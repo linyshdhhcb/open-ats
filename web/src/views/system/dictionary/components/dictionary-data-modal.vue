@@ -1,0 +1,262 @@
+<!--
+  * 字典数据 弹窗
+  *
+  * @Author linyi
+  * @Date 2026年12月27日
+  * @Email jingshuihuayue@qq.com
+-->
+<template>
+  <a-drawer :width="1000" :open="visible" :body-style="{ paddingBottom: '80px' }" title="字典值" @close="onClose">
+    <a-form class="ats-query-form">
+      <a-row class="ats-query-form-row">
+        <a-form-item label="关键字" class="ats-query-form-item">
+          <a-input style="width: 300px" v-model:value="keywords" @change="search" placeholder="关键字" />
+        </a-form-item>
+        <a-form-item label="禁用" class="ats-query-form-item">
+          <BooleanSelect v-model:value="disabledFlag" @change="search" style="width: 150px" />
+        </a-form-item>
+
+        <a-form-item class="ats-query-form-item ats-margin-left10">
+          <a-button type="primary" @click="queryData">
+            <template #icon> <SearchOutlined /> </template>
+            查询
+          </a-button>
+          <a-button @click="resetQuery" class="ats-margin-left10">
+            <template #icon> <ReloadOutlined /> </template>
+            重置
+          </a-button>
+        </a-form-item>
+      </a-row>
+    </a-form>
+
+    <a-row class="ats-table-btn-block">
+      <div class="ats-table-operate-block">
+        <a-button @click="addOrUpdateData()" type="primary" v-privilege="'support:dictData:add'">
+          <template #icon>
+            <PlusOutlined />
+          </template>
+          新建
+        </a-button>
+
+        <a-button
+          @click="confirmBatchDelete"
+          type="primary"
+          danger
+          :disabled="selectedRowKeyList.length === 0"
+          v-privilege="'support:dictData:delete'"
+        >
+          <template #icon>
+            <DeleteOutlined />
+          </template>
+          批量删除
+        </a-button>
+      </div>
+      <div class="ats-table-setting-block"></div>
+    </a-row>
+
+    <a-table
+      size="small"
+      :dataSource="tableData"
+      :columns="columns"
+      rowKey="dictDataId"
+      :pagination="false"
+      :row-selection="{ selectedRowKeys: selectedRowKeyList, onChange: onSelectChange }"
+      bordered
+    >
+      <template #bodyCell="{ record, column }">
+        <template v-if="column.dataIndex === 'dataLabel'">
+          <span v-if="record.color" :style="{ color: record.color }">{{ record.dataLabel }}</span>
+          <span v-else> {{ record.dataLabel }} </span>
+        </template>
+        <template v-if="column.dataIndex === 'disabledFlag'">
+          <a-switch
+            @change="(checked: boolean) => handleChangeDisabled(checked, record)"
+            v-model:checked="record.enabled"
+            checked-children="启用中"
+            un-checked-children="已禁用"
+          />
+        </template>
+        <template v-if="column.dataIndex === 'action'">
+          <a-button @click="addOrUpdateData(record)" type="link" v-privilege="'support:dictData:update'">编辑</a-button>
+        </template>
+      </template>
+    </a-table>
+
+    <div class="ats-query-table-page">共计 {{ tableData.length }} 条</div>
+    <DictionaryDataFormModal ref="dictDataFormModalRef" @reloadList="queryData" />
+  </a-drawer>
+</template>
+<script setup lang="ts">
+  import type { DictItem } from '/@/types/system/dictionary-types';
+  import { reactive, ref } from 'vue';
+  import DictionaryDataFormModal from './dictionary-data-form-modal.vue';
+  import { dictionaryApi } from '/@/api/system/dictionary-api';
+  import { useLoading } from '/@/composables/use-loading';
+  import { message, Modal, theme } from 'ant-design-vue';
+  import { errorReporter } from '/@/utils/error-reporting-utils';
+  import BooleanSelect from '/@/components/common/boolean-select.vue';
+  import _ from 'lodash';
+  import { dictStyle } from '/@/constants/system/dictionary-constants';
+
+  const pageLoading = useLoading();
+
+  const { useToken } = theme;
+  const { token } = useToken();
+
+  // 是否展示抽屉
+  const visible = ref(false);
+  const dictId = ref<number>();
+  const dictCode = ref('');
+
+  function showModal(id: number, code: string) {
+    dictId.value = id;
+    dictCode.value = code;
+    visible.value = true;
+    queryData();
+  }
+
+  function onClose() {
+    visible.value = false;
+    dictId.value = undefined;
+    dictCode.value = '';
+  }
+
+  const columns = reactive([
+    {
+      title: '值',
+      dataIndex: 'dataValue',
+    },
+    {
+      title: '名称',
+      dataIndex: 'dataLabel',
+    },
+    {
+      title: '状态',
+      width: 90,
+      dataIndex: 'disabledFlag',
+    },
+    {
+      title: '排序',
+      width: 50,
+      dataIndex: 'sortOrder',
+    },
+    {
+      title: '备注',
+      width: 200,
+      ellipsis: true,
+      dataIndex: 'remark',
+    },
+    {
+      title: '更新时间',
+      width: 150,
+      dataIndex: 'updateTime',
+    },
+    {
+      title: '操作',
+      width: 70,
+      dataIndex: 'action',
+    },
+  ]);
+
+  // ----------------------- 表格 查询 ------------------------
+  const keywords = ref('');
+  const disabledFlag = ref<boolean>();
+
+  const selectedRowKeyList = ref<number[]>([]);
+  const tableLoading = ref(false);
+  type DictRow = DictItem & { enabled: boolean; color?: string };
+  const dictDataList = ref<DictRow[]>([]);
+  const tableData = ref<DictRow[]>([]);
+
+  function onSelectChange(selectedRowKeys: number[]) {
+    selectedRowKeyList.value = selectedRowKeys;
+  }
+
+  function search() {
+    tableData.value = dictDataList.value.filter((item) => {
+      const searchTerm = keywords.value?.toLowerCase();
+      const keywordsFilterFlag =
+        !searchTerm || [item.dataValue, item.dataLabel, item.remark].some((value) => value?.toLowerCase().includes(searchTerm));
+      let disabledFilterFlag = _.isNil(disabledFlag.value) ? true : item.disabledFlag === disabledFlag.value;
+      return disabledFilterFlag && keywordsFilterFlag;
+    });
+  }
+
+  function resetQuery() {
+    keywords.value = '';
+    disabledFlag.value = undefined;
+    queryData();
+  }
+
+  async function queryData() {
+    if (dictId.value == null) return;
+    try {
+      tableLoading.value = true;
+      let responseData = await dictionaryApi.getItems(dictId.value);
+      dictDataList.value = responseData.data.map((item) => {
+        const style = dictStyle(item.dataStyle);
+        return { ...item, enabled: !item.disabledFlag, color: style && token.value[style.color] };
+      });
+      search();
+    } catch (e) {
+      errorReporter.captureError(e);
+    } finally {
+      tableLoading.value = false;
+    }
+  }
+
+  // ----------------------- 启用/禁用 ------------------------
+  async function handleChangeDisabled(disabledFlag: boolean, dictData: DictRow) {
+    pageLoading.show();
+    try {
+      await dictionaryApi.toggleItemDisabled(dictData.dictDataId);
+      dictData.disabledFlag = !disabledFlag;
+      message.success('操作成功');
+    } catch (e) {
+      errorReporter.captureError(e);
+    } finally {
+      pageLoading.hide();
+    }
+  }
+
+  // ----------------------- 批量 删除 ------------------------
+
+  function confirmBatchDelete() {
+    Modal.confirm({
+      title: '提示',
+      content: '确定要删除选中值吗?',
+      okText: '删除',
+      okType: 'danger',
+      onOk() {
+        batchDelete();
+      },
+      cancelText: '取消',
+      onCancel() {},
+    });
+  }
+
+  async function batchDelete() {
+    try {
+      pageLoading.show();
+      await dictionaryApi.batchRemoveItems(selectedRowKeyList.value);
+      message.success('删除成功');
+      await queryData();
+    } catch (e) {
+      errorReporter.captureError(e);
+    } finally {
+      pageLoading.hide();
+    }
+  }
+
+  // ----------------------- 弹窗表单操作 ------------------------
+
+  const dictDataFormModalRef = ref<InstanceType<typeof DictionaryDataFormModal>>();
+  function addOrUpdateData(rowData?: DictItem) {
+    if (dictId.value == null) return;
+    dictDataFormModalRef.value?.showModal(rowData, dictId.value, dictCode.value);
+  }
+
+  defineExpose({
+    showModal,
+  });
+</script>

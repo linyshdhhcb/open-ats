@@ -1,0 +1,47 @@
+/*
+ * 文件上传
+ *
+ * @Author linyi
+ * @Date 2026年12月27日
+ * @Email jingshuihuayue@qq.com
+ */
+import type { PageQuery, Page } from '/@/types/api-types';
+import type { UploadedFile, StoredFile } from '/@/types/file/file-types';
+import { postRequest, getRequest, getDownload } from '/@/api/http-client';
+
+export const fileApi = {
+  // 文件上传
+  upload: (param: FormData, folder: number) => {
+    return postRequest<UploadedFile>(`/support/file/upload?folder=${folder}`, param);
+  },
+
+  /**
+   * 分页查询
+   */
+  getPage: (
+    param: PageQuery & {
+      folderType?: number;
+      fileName?: string;
+      fileKey?: string;
+      fileType?: string;
+      creatorName?: string;
+      createTimeBegin?: string;
+      createTimeEnd?: string;
+    }
+  ) => {
+    return postRequest<Page<StoredFile>>('/support/file/queryPage', param);
+  },
+  /**
+   * 获取文件URL：根据fileKey
+   */
+  getUrl: (fileKey: string) => {
+    return getRequest(`/support/file/getFileUrl?fileKey=${fileKey}`);
+  },
+
+  /**
+   * 下载文件流（根据fileKey）
+   */
+  download: (fileKey: string) => {
+    return getDownload('/support/file/downLoad', { fileKey });
+  },
+};

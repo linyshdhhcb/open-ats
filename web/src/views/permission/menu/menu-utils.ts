@@ -1,0 +1,161 @@
+/*
+ * 此文件是处理 菜单数据的类，主要用于：
+ * 1、菜单树形表格的构造
+ * 2、菜单的前端过滤
+ *
+ * @Author linyi
+ * @Date 2026年12月27日
+ * @Email jingshuihuayue@qq.com
+ */
+
+import type { MenuEntry } from '/@/types/permission/menu-types';
+
+import _ from 'lodash';
+
+export interface MenuFilter {
+  keywords?: string;
+  menuType?: number;
+  frameFlag?: number;
+  cacheFlag?: number;
+  visibleFlag?: number;
+  disabledFlag?: number;
+}
+
+/**
+ * 过滤菜单
+ * @param {*} menuList
+ * @param {*} queryForm
+ * @returns
+ */
+export const filterMenuByQueryForm = (menuList: MenuEntry[], queryForm: MenuFilter) => {
+  if (!menuList || menuList.length === 0) {
+    return [];
+  }
+
+  let filterResult = [];
+  for (const menu of menuList) {
+    if (isMenuExistKeywords(menu, queryForm.keywords) && isMenuExistMenuType(menu, queryForm.menuType) && isMenuExistMenuFlag(menu, queryForm)) {
+      filterResult.push(menu);
+    }
+  }
+  return filterResult;
+};
+
+/**
+ * 构建菜单表格树形数据
+ */
+export const buildMenuTableTree = (menuList: MenuEntry[]) => {
+  let topMenuList = [];
+  const menuIdSet = new Set<number>();
+  for (const menu of menuList) {
+    menuIdSet.add(menu.menuId);
+  }
+
+  for (const menu of menuList) {
+    const parentId = menu.parentId;
+    // 不存在父节点，则为顶级菜单
+    if (!menuIdSet.has(parentId)) {
+      topMenuList.push(menu);
+    }
+  }
+
+  recursiveMenuTree(menuList, topMenuList);
+  return topMenuList;
+};
+
+/**
+ * 递归遍历菜单树形数据
+ * @param {*} menuList
+ * @param {*} parentArray
+ */
+function recursiveMenuTree(menuList: MenuEntry[], parentArray: MenuEntry[]) {
+  for (const parent of parentArray) {
+    const children = menuList.filter((e) => e.parentId === parent.menuId);
+    if (children.length > 0) {
+      parent.children = children;
+      recursiveMenuTree(menuList, parent.children);
+    }
+  }
+}
+
+/**
+ * 过滤菜单状态
+ * @param {*} menu
+ * @param {*} queryForm
+ * @returns
+ */
+function isMenuExistMenuFlag(menu: MenuEntry, queryForm: MenuFilter) {
+  let frameFlagCondition = false;
+  if (!_.isNil(queryForm.frameFlag)) {
+    frameFlagCondition = !_.isNil(menu.frameFlag) && menu.frameFlag === (queryForm.frameFlag === 1);
+  } else {
+    frameFlagCondition = true;
+  }
+
+  let cacheFlagCondition = false;
+  if (!_.isNil(queryForm.cacheFlag)) {
+    cacheFlagCondition = !_.isNil(menu.cacheFlag) && menu.cacheFlag === (queryForm.cacheFlag === 1);
+  } else {
+    cacheFlagCondition = true;
+  }
+
+  let visibleFlagCondition = false;
+  if (!_.isNil(queryForm.visibleFlag)) {
+    visibleFlagCondition = !_.isNil(menu.visibleFlag) && menu.visibleFlag === (queryForm.visibleFlag === 1);
+  } else {
+    visibleFlagCondition = true;
+  }
+
+  let disabledFlagCondition = false;
+  if (!_.isNil(queryForm.disabledFlag)) {
+    disabledFlagCondition = !_.isNil(menu.disabledFlag) && menu.disabledFlag === (queryForm.disabledFlag === 1);
+  } else {
+    disabledFlagCondition = true;
+  }
+
+  return frameFlagCondition && cacheFlagCondition && visibleFlagCondition && disabledFlagCondition;
+}
+
+/**
+ * 过滤菜单类型
+ * @param {*} menu
+ * @param {*} menuType
+ * @returns
+ */
+function isMenuExistMenuType(menu: MenuEntry, menuType?: number) {
+  if (!menuType) {
+    return true;
+  }
+
+  if (menu.menuType && menu.menuType === menuType) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 过滤关键字
+ */
+function isMenuExistKeywords(menu: MenuEntry, keywords?: string) {
+  if (!keywords) {
+    return true;
+  }
+
+  if (menu.component && menu.component.indexOf(keywords) > -1) {
+    return true;
+  }
+
+  if (menu.menuName && menu.menuName.indexOf(keywords) > -1) {
+    return true;
+  }
+  if (menu.path && menu.path.indexOf(keywords) > -1) {
+    return true;
+  }
+  if (menu.apiPerms && menu.apiPerms.indexOf(keywords) > -1) {
+    return true;
+  }
+  if (menu.webPerms && menu.webPerms.indexOf(keywords) > -1) {
+    return true;
+  }
+  return false;
+}
