@@ -1,0 +1,9 @@
+# OpenATS 开发约定
+
+先读 docs/migration.md、docs/smart-admin-review.md 第 5 节与 docs/product-definition.md。R、P、F 分别标识角色、入口与功能，P0/P1/P2 表示阶段。开发招聘领域之前核对相应产品规则和验收场景。
+
+- 只维护 server/pom.xml。新增 Java 包放 org.openats.modules.<业务域>，跨域只使用公开 api 或其中声明的事件。禁止跨域引用 Mapper、实体、内部服务及新增例外清单。目录与命名见 docs/foundation-normalization.md。
+- 领域示例为 opening、candidate、application、interview、offer。一个候选人可有多条应聘。内部职务 position 不得充当招聘职位。配置与业务规则分离。
+- Vue 3、Ant Design Vue、@ant-design/icons-vue 与 Less 沿用现有约定。菜单组件路径与磁盘大小写一致，更新后测试深链和刷新。
+- 使用隔离虚构数据做允许与拒绝用例。禁止把演示账号、凭据、真实简历或导出数据写入仓库。数据库结构、业务规则和生产变更另行确认。勿对已有数据库执行 baseline.sql。
+- 后端在 server 执行 mvn clean package，前端在 web 执行 npm ci --ignore-scripts 和 npm run build。测试覆盖与尚未验收项写入 docs/migration-result.md。
