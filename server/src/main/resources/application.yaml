@@ -1,0 +1,128 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${OPENATS_DB_HOST:127.0.0.1}:${OPENATS_DB_PORT:5432}/${OPENATS_DB_NAME:openats}?currentSchema=public&ApplicationName=openats-server
+    username: ${OPENATS_DB_USER}
+    password: ${OPENATS_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    initial-size: 2
+    min-idle: 2
+    max-active: 10
+    max-wait: 60000
+    time-between-eviction-runs-millis: 60000
+    min-evictable-idle-time-millis: 300000
+    filters: stat
+    druid:
+      method:
+        pointcut: org.openats..*Service.*
+  data:
+    redis:
+      database: ${OPENATS_REDIS_DATABASE:1}
+      host: ${OPENATS_REDIS_HOST:127.0.0.1}
+      port: ${OPENATS_REDIS_PORT:6379}
+      password: ${OPENATS_REDIS_PASSWORD:}
+      timeout: 10000ms
+      lettuce:
+        pool:
+          max-active: 5
+          min-idle: 1
+          max-idle: 3
+          max-wait: 30000ms
+  mail:
+    host: ${OPENATS_MAIL_HOST:127.0.0.1}
+    port: 465
+    username: ${OPENATS_MAIL_USER:}
+    password: ${OPENATS_MAIL_PASSWORD:}
+    test-connection: false
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+            socketFactory:
+              class: com.sun.mail.util.MailSSLSocketFactory
+              fallback: false
+        debug: false
+  jackson:
+    serialization:
+      write-enums-using-to-string: true
+      write-dates-as-timestamps: false
+    deserialization:
+      read-enums-using-to-string: true
+      fail-on-unknown-properties: false
+    default-property-inclusion: always
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  cache:
+    type: redis
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    mail:
+      enabled: false
+server:
+  address: ${OPENATS_BIND:127.0.0.1}
+  port: ${SERVER_PORT:1024}
+  servlet:
+    context-path: /
+  tomcat:
+    basedir: ${project.log-directory}/tomcat
+file:
+  storage:
+    mode: local
+    local:
+      url-prefix: ${OPENATS_FILE_URL_PREFIX:http://127.0.0.1:${server.port}/upload/}
+      upload-path: ${OPENATS_STORAGE:./.runtime/uploads/}
+    cloud:
+      region: ''
+      endpoint: ''
+      bucket-name: ''
+      access-key: ''
+      secret-key: ''
+      private-url-expire-seconds: 3600
+      public-url-prefix: ''
+springdoc:
+  swagger-ui:
+    enabled: false
+    server-base-url: http://127.0.0.1:${server.port}
+  api-docs:
+    enabled: false
+knife4j:
+  enable: false
+http:
+  pool:
+    max-total: 20
+    connect-timeout: 50000
+    read-timeout: 50000
+    write-timeout: 50000
+    keep-alive: 300000
+access-control-allow-origin: ${OPENATS_WEB_ORIGIN:http://127.0.0.1:8081}
+heart-beat:
+  interval-seconds: 300
+reload:
+  interval-seconds: 300
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 2592000
+  active-timeout: -1
+  is-concurrent: false
+  is-share: false
+  token-style: simple-uuid
+  auto-renew: true
+  is-log: false
+  log-level: debug
+  is-print: false
+  is-read-cookie: false
+project:
+  name: openats
+  log-directory: ${OPENATS_LOG_DIR:./.runtime/logs}

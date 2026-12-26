@@ -1,0 +1,50 @@
+package org.openats.modules.permission.role.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.time.LocalDateTime;
+import lombok.Data;
+import org.openats.modules.permission.scope.enums.DataScopeTypeEnum;
+import org.openats.modules.permission.scope.enums.DataScopeViewTypeEnum;
+
+/**
+ * 数据范围与角色关系
+ *
+ * @Author linyi
+ * @Date 2026年12月27日
+ * @Email jingshuihuayue@qq.com
+ */
+@Data
+@TableName("t_role_data_scope")
+public class RoleDataScopeEntity {
+    /**
+     * 主键id
+     */
+    @TableId(type = IdType.AUTO)
+    private Long id;
+    /**
+     * 数据范围id
+     * {@link DataScopeTypeEnum}
+     */
+    private Integer dataScopeType;
+    /**
+     * 数据范围类型
+     * {@link DataScopeViewTypeEnum}
+     */
+    private Integer viewType;
+    /**
+     * 角色id
+     */
+    private Long roleId;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+
+    /**
+     * 创建时间
+     */
+    private LocalDateTime createTime;
+}

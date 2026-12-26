@@ -1,0 +1,69 @@
+package org.openats.modules.notification.message.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.time.LocalDateTime;
+import lombok.Data;
+import org.openats.modules.notification.message.enums.MessageTypeEnum;
+
+/**
+ * 消息实体
+ *
+ * 
+ * @date 2024/06/22 20:20
+ */
+@Data
+@TableName("t_message")
+public class MessageEntity {
+
+    @TableId(type = IdType.AUTO)
+    private Long messageId;
+
+    /**
+     * 消息类型
+     *
+     * @see MessageTypeEnum
+     */
+    private Integer messageType;
+    /**
+     * 接收者类型
+     *
+     * @see org.openats.common.enums.UserTypeEnum
+     */
+    private Integer receiverUserType;
+
+    /**
+     * 接收者id
+     */
+    private Long receiverUserId;
+
+    /**
+     * 相关业务id
+     */
+    private String dataId;
+
+    /**
+     * 消息标题
+     */
+    private String title;
+
+    /**
+     * 消息内容
+     */
+    private String content;
+
+    /**
+     * 是否已读
+     */
+    private Boolean readFlag;
+
+    /**
+     * 已读时间
+     */
+    private LocalDateTime readTime;
+
+    private LocalDateTime updateTime;
+
+    private LocalDateTime createTime;
+}

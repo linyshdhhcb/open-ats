@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.system.health.mapper.HeartbeatRecordMapper">
+
+
+    <update id="updateHeartBeatTimeById">
+        update t_heart_beat_record
+        set heart_beat_time = #{heartBeatTime}
+        <where>
+            heart_beat_record_id = #{id}
+        </where>
+    </update>
+
+    <select id="query" resultType="org.openats.modules.system.health.entity.HeartbeatRecordEntity">
+        SELECT *
+        FROM t_heart_beat_record
+        WHERE LOWER(project_path) = LOWER(#{projectPath})
+          AND LOWER(server_ip) = LOWER(#{serverIp})
+          AND process_no = #{processNo}
+    </select>
+
+    <select id="pageQuery" resultType="org.openats.modules.system.health.vo.HeartbeatRecordVO">
+        SELECT
+        *
+        FROM
+        t_heart_beat_record
+        <where>
+            <if test="query.startDate != null ">
+                AND heart_beat_time &gt;= CAST(#{query.startDate} AS date)
+            </if>
+            <if test="query.endDate != null ">
+                AND heart_beat_time &lt; CAST(#{query.endDate} AS date) + 1
+            </if>
+            <if test="query.keywords != null and query.keywords != ''">
+                AND (
+                    STRPOS(LOWER(project_path), LOWER(#{query.keywords})) &gt; 0
+                    OR STRPOS(LOWER(server_ip), LOWER(#{query.keywords})) &gt; 0
+                    OR STRPOS(CAST(process_no AS text), LOWER(#{query.keywords})) &gt; 0
+                )
+            </if>
+        </where>
+        order by heart_beat_time desc
+    </select>
+
+</mapper>

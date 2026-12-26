@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.auth.security.mapper.LoginFailMapper">
+
+    <!-- 分页查询 -->
+    <select id="queryPage" resultType="org.openats.modules.auth.security.vo.LoginFailVO">
+        SELECT login_fail_id, user_id, user_type, login_name, login_fail_count,
+               CAST(lock_flag AS integer) AS lock_flag,
+               login_lock_begin_time, create_time, update_time
+        FROM t_login_fail
+        <where>
+            <!--登录名-->
+            <if test="queryForm.loginName != null and queryForm.loginName != ''">
+                AND STRPOS(LOWER(t_login_fail.login_name), LOWER(#{queryForm.loginName})) &gt; 0
+            </if>
+            <!--锁定状态-->
+            <if test="queryForm.lockFlag != null ">
+                AND t_login_fail.lock_flag = #{queryForm.lockFlag}
+            </if>
+            <!--登录失败锁定时间-->
+            <if test="queryForm.loginLockBeginTimeBegin != null">
+                AND t_login_fail.login_lock_begin_time &gt;= CAST(#{queryForm.loginLockBeginTimeBegin} AS date)
+            </if>
+            <if test="queryForm.loginLockBeginTimeEnd != null">
+                AND t_login_fail.login_lock_begin_time &lt; CAST(#{queryForm.loginLockBeginTimeEnd} AS date) + 1
+            </if>
+        </where>
+        ORDER BY t_login_fail.update_time DESC NULLS LAST
+    </select>
+
+
+    <select id="selectByUserIdAndUserType"
+            resultType="org.openats.modules.auth.security.entity.LoginFailEntity">
+        select *
+        from t_login_fail
+        where user_id = #{userId}
+          and user_type = #{userType}
+    </select>
+
+    <delete id="deleteByUserIdAndUserType">
+        delete
+        from t_login_fail
+        where user_id = #{userId}
+          and user_type = #{userType}
+    </delete>
+
+
+</mapper>

@@ -1,0 +1,42 @@
+package org.openats.modules.notification.message.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.openats.modules.notification.message.dto.MessageQueryDTO;
+import org.openats.modules.notification.message.entity.MessageEntity;
+import org.openats.modules.notification.message.vo.MessageVO;
+import org.springframework.stereotype.Component;
+
+/**
+ * 消息 接受者类型枚举
+ *
+ * 
+ * @date 2024/06/22 20:20
+ */
+@Mapper
+public interface MessageMapper extends BaseMapper<MessageEntity> {
+
+    /**
+     * 分页查询消息
+     *
+     */
+    List<MessageVO> query(Page<?> page, @Param("query") MessageQueryDTO queryForm);
+
+    /**
+     * 更新已读状态
+     */
+    Integer updateReadFlag(@Param("messageId") Long messageId,
+                           @Param("receiverUserType") Integer receiverUserType,
+                           @Param("receiverUserId") Long receiverUserId,
+                           @Param("readFlag") Boolean readFlag);
+
+    /**
+     * 查询未读消息数
+     */
+    Long getUnreadCount( @Param("receiverUserType") Integer receiverUserType,
+                         @Param("receiverUserId") Long receiverUserId);
+
+}

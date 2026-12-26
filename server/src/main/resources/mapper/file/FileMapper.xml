@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.file.mapper.FileMapper">
+
+
+    <!-- 分页查询 -->
+    <select id="queryPage" resultType="org.openats.modules.file.vo.FileVO">
+        SELECT
+        *
+        FROM t_file
+        <where>
+            <!--文件夹类型-->
+            <if test="queryForm.folderType != null">
+                AND t_file.folder_type = #{queryForm.folderType}
+            </if>
+            <!--文件名词-->
+            <if test="queryForm.fileName != null and queryForm.fileName != ''">
+                AND STRPOS(LOWER(t_file.file_name), LOWER(#{queryForm.fileName})) &gt; 0
+            </if>
+            <!--文件Key-->
+            <if test="queryForm.fileKey != null and queryForm.fileKey != ''">
+                AND STRPOS(LOWER(t_file.file_key), LOWER(#{queryForm.fileKey})) &gt; 0
+            </if>
+            <!--文件类型-->
+            <if test="queryForm.fileType != null">
+                AND LOWER(t_file.file_type) = LOWER(#{queryForm.fileType})
+            </if>
+            <!--创建人-->
+            <if test="queryForm.creatorName != null and queryForm.creatorName != ''">
+                AND STRPOS(LOWER(t_file.creator_name), LOWER(#{queryForm.creatorName})) &gt; 0
+            </if>
+            <!--创建时间-->
+            <if test="queryForm.createTimeBegin != null">
+                AND t_file.create_time &gt;= CAST(#{queryForm.createTimeBegin} AS date)
+            </if>
+            <if test="queryForm.createTimeEnd != null">
+                AND t_file.create_time &lt; CAST(#{queryForm.createTimeEnd} AS date) + 1
+            </if>
+        </where>
+        <if test="queryForm.sortItemList == null or queryForm.sortItemList.size == 0">
+            ORDER BY t_file.create_time DESC
+        </if>
+    </select>
+
+    <select id="getByFileKey" resultType="org.openats.modules.file.vo.FileVO">
+        SELECT * FROM t_file where LOWER(file_key) = LOWER(#{fileKey})
+    </select>
+
+
+    <select id="selectByFileKeyList" resultType="org.openats.modules.file.vo.FileVO">
+        select * from t_file where LOWER(file_key) in
+        <foreach collection="fileKeyList" open="(" close=")" separator="," item="item">
+            LOWER(#{item})
+        </foreach>
+    </select>
+
+</mapper>
