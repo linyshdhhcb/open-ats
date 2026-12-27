@@ -23,16 +23,21 @@ Invoke-RegressionStep Maven "$work/server" { mvn -o -gs ../settings.xml -s ../se
 if ($results.Maven -eq 'PASS') {
     $reports = Get-ChildItem "$work/server/target/surefire-reports/TEST-*.xml"
     $count = $skips = 0
+    $postgresSuites = @('PersonalDataPostgresTest', 'DictionaryWritePostgresTest')
     foreach ($report in $reports) {
         $suite = ([xml](Get-Content -Raw -LiteralPath $report.FullName)).testsuite
         $count += [int]$suite.tests
         $skips += [int]$suite.skipped
+        if ([int]$suite.tests -gt 0) {
+            $postgresSuites = @($postgresSuites | Where-Object { $_ -ne ($suite.name -split '\.')[-1] })
+        }
         foreach ($item in $suite.testcase) {
             if ($null -ne $item.skipped) { Write-Warning "Skipped $($item.classname).$($item.name)" }
         }
     }
     Write-Host "JUnit total $count, skipped $skips"
-    if (!$count -or $skips) { $results.Maven = 'INCOMPLETE' }
+    if ($postgresSuites.Count) { Write-Warning "Missing PostgreSQL tests: $($postgresSuites -join ', ')" }
+    if (!$count -or $skips -or $postgresSuites.Count) { $results.Maven = 'INCOMPLETE' }
 }
 Invoke-RegressionStep Web "$root/web" { node --test 'tests/*.test.mjs' }
 Invoke-RegressionStep Migration $root { & $Python -I -B -X utf8 scripts/check_migration.py }

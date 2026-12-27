@@ -13,7 +13,7 @@
 所有行都由 `ManagementAccessTest#enforceEndpointContract` 按方法和路径逐条执行。此处在实际方法授权后截断，未进入业务方法体。后两列说明这一共同检查以外的证据。
 
 - **入口** 表示本行为全局操作或共享查询，当前未定义额外对象授权。**待补** 表示仍要验证给定对象、状态或写入结果。两类均只计入口，末列说明原因或待验证范围。
-- **身份** 检查控制器传给服务的当前员工或操作人。**流程** 检查登录、发码或策略生效条件。**局部** 表示仅覆盖部分分支，例如添加成员的拒绝、单个移除的拒绝或批量移除的允许。
+- **身份** 检查控制器传给服务的当前员工或操作人。**流程** 检查登录、发码、策略生效条件或通过授权后的写入参数。**局部** 表示仅覆盖部分分支，例如添加成员的拒绝、单个移除的拒绝或批量移除的允许。
 - **对象** 检查允许和拒绝路径中的操作范围或目标选择，包含下游服务，可使用存储替身。**数据库** 使用隔离 PostgreSQL 实例，分别检查个人数据或字典写入的范围与结果。只将实际执行成功的数据库用例计入当次验收。
 - 每行只列代表性用例。类名和方法名以 `#` 分隔，多项以英文逗号分隔。Java 检查引用能唯一定位到非禁用的 JUnit 测试方法。运行入口专项只会检查引用，完整验证还需运行被引用的测试并检查跳过项。测试与资源说明是否语义一致仍需评审。
 
@@ -49,7 +49,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GET | /department/treeList | STAFF | - | DepartmentController.departmentTree | 部门树 | 入口 | 员工共享目录或配置 |
 | GET | /department/listAll | STAFF | - | DepartmentController.listAll | 部门目录 | 入口 | 员工共享目录或配置 |
-| POST | /department/add | system:department:add | 86 | DepartmentController.addDepartment | 在指定层级新增部门 | 对象 | OrganizationWriteTest#departmentCreationUsesRequestedParent |
+| POST | /department/add | system:department:add | 86 | DepartmentController.addDepartment | 在指定层级新增部门 | 流程 | OrganizationWriteTest#departmentCreationUsesRequestedParent |
 | POST | /department/update | system:department:update | 87 | DepartmentController.updateDepartment | 修改指定部门 | 对象 | OrganizationWriteTest#departmentUpdateRequiresParentAndExistingTarget |
 | GET | /department/delete/{departmentId} | system:department:delete | 88 | DepartmentController.deleteDepartment | 有员工或子部门时不可删除 | 对象 | OrganizationWriteTest#departmentDeletionRequiresEmptyTarget |
 | POST | /employee/query | STAFF | - | EmployeeController.query | 员工目录分页 | 入口 | 员工共享目录或配置 |
@@ -67,9 +67,9 @@
 | GET | /employee/getPasswordComplexityEnabled | STAFF | - | EmployeeController.getPasswordComplexityEnabled | 只读取密码复杂度开关 | 入口 | 全局开关 |
 | GET | /position/queryList | STAFF | - | PositionController.queryList | 员工选用的内部职务列表 | 入口 | 员工共享目录或配置 |
 | POST | /position/queryPage | ADMIN | - | PositionController.queryPage | 内部职务管理分页 | 入口 | 管理员全局读取 |
-| POST | /position/add | ADMIN | - | PositionController.add | 新增内部职务 | 对象 | OrganizationWriteTest#positionCreationUsesSubmittedFields |
-| POST | /position/update | ADMIN | - | PositionController.update | 修改指定内部职务 | 对象 | OrganizationWriteTest#positionUpdateUsesRequestedId |
-| POST | /position/batchDelete | ADMIN | - | PositionController.batchDelete(ValidateList) | 批量删除内部职务 | 对象 | OrganizationWriteTest#positionBatchDeletionUsesSelectedIds |
+| POST | /position/add | ADMIN | - | PositionController.add | 新增内部职务 | 流程 | OrganizationWriteTest#positionCreationUsesSubmittedFields |
+| POST | /position/update | ADMIN | - | PositionController.update | 修改指定内部职务 | 流程 | OrganizationWriteTest#positionUpdateUsesRequestedId |
+| POST | /position/batchDelete | ADMIN | - | PositionController.batchDelete(ValidateList) | 批量删除内部职务 | 流程 | OrganizationWriteTest#positionBatchDeletionUsesSelectedIds |
 | GET | /position/delete/{positionId} | ADMIN | - | PositionController.batchDelete(Long) | 删除单个内部职务 | 对象 | OrganizationWriteTest#singlePositionDeletionUsesOnlyRequestedId |
 
 ## 菜单、角色、成员与数据范围
