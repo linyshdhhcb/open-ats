@@ -1,0 +1,17 @@
+package org.openats.modules.offer.mapper;
+
+import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.openats.modules.offer.entity.OfferEntity;
+
+@Mapper
+public interface OfferMapper {
+    int create(@Param("r") OfferEntity row, @Param("request") String request);
+    int content(@Param("r") OfferEntity row);
+    OfferEntity prior(@Param("company") Long company, @Param("actor") Long actor, @Param("request") String request);
+    OfferEntity find(@Param("id") Long id);
+    long count(@Param("company") Long company, @Param("ids") List<Long> openings);
+    List<OfferEntity> page(@Param("company") Long company, @Param("ids") List<Long> openings,
+                           @Param("limit") int limit, @Param("offset") long offset);
+}

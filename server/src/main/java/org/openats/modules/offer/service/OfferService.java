@@ -1,0 +1,186 @@
+package org.openats.modules.offer.service;
+
+import java.math.BigDecimal;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.openats.common.enums.UserErrorCodeEnum;
+import org.openats.common.model.CurrentStaff;
+import org.openats.common.response.ApiResponse;
+import org.openats.common.response.PageResult;
+import org.openats.modules.application.api.DraftAccess;
+import org.openats.modules.offer.config.OfferProperties;
+import org.openats.modules.offer.dto.*;
+import org.openats.modules.offer.entity.OfferEntity;
+import org.openats.modules.offer.mapper.OfferMapper;
+import org.openats.modules.offer.vo.*;
+import org.openats.modules.opening.api.ApplicationAccess;
+import org.openats.modules.opening.api.OfferTerms;
+import org.openats.modules.opening.api.OfferTerms.Terms;
+import org.openats.modules.organization.api.EmployeeDirectory;
+import org.openats.modules.recruiting.api.OpeningAccess;
+import org.openats.modules.recruiting.api.OpeningAccess.Grant;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class OfferService {
+    private final CurrentStaff identity;
+    private final OfferMapper mapper;
+    private final DraftAccess applications;
+    private final ApplicationAccess openings;
+    private final OfferTerms terms;
+    private final EmployeeDirectory directory;
+    private final OpeningAccess recruiting;
+    private final OfferProperties properties;
+
+    @Transactional
+    public ApiResponse<OfferReceiptVO> create(OfferCreateDTO input) {
+        var subject = applications.lockForDraft(input.getApplicationId());
+        if (subject == null) return denied();
+        LocalDate date;
+        BigDecimal amount = new BigDecimal(input.getAmount());
+        try {
+            date = input.getAgreedDate() == null ? null : LocalDate.parse(input.getAgreedDate());
+            if (amount.signum() <= 0 || (date != null && date.getYear() < 1)
+                    || Currency.getInstance(input.getCurrency()).getDefaultFractionDigits() < 0) return invalid();
+        } catch (DateTimeException | IllegalArgumentException ex) {
+            return invalid();
+        }
+        var old = mapper.prior(subject.companyId(), subject.actorId(), input.getRequestId());
+        if (old != null) {
+            if (!old.getApplicationId().equals(input.getApplicationId())
+                    || !old.getApplicationVersion().equals(input.getExpectedVersion())
+                    || !old.getAssignmentId().equals(subject.assignmentId())
+                    || !old.getSeatId().equals(input.getSeatId()) || old.getAmount().compareTo(amount) != 0
+                    || !old.getCurrency().equals(input.getCurrency()) || !old.getPeriod().equals(input.getPeriod())
+                    || !Objects.equals(old.getAgreedDate(), date)) return invalid();
+            return receipt(old);
+        }
+        if (!input.getExpectedVersion().equals(subject.version())) return invalid();
+        var seats = terms.terms(List.of(input.getSeatId()), false);
+        if (seats.isEmpty() || !subject.openingId().equals(seats.get(0).openingId())) return invalid();
+        var locked = terms.terms(List.of(input.getSeatId()), true);
+        if (locked.isEmpty()) return invalid();
+        var seat = locked.get(0);
+        if (!subject.companyId().equals(seat.companyId()) || !subject.openingId().equals(seat.openingId())
+                || !subject.assignmentId().equals(seat.assignmentId()) || !"OPEN".equals(seat.status())) return invalid();
+        String name = directory.departmentName(seat.departmentId());
+        if (name == null || name.isBlank()) return invalid();
+        var row = new OfferEntity();
+        row.setApplicationId(input.getApplicationId());
+        row.setApplicationVersion(subject.version());
+        row.setCompanyId(subject.companyId());
+        row.setOpeningId(subject.openingId());
+        row.setAssignmentId(subject.assignmentId());
+        row.setCreatedBy(subject.actorId());
+        row.setSeatId(seat.seatId());
+        row.setSeatNo(seat.seatNo());
+        row.setDepartmentId(seat.departmentId());
+        row.setDepartmentName(name);
+        row.setTitle(seat.title());
+        row.setLocation(seat.location());
+        row.setSeatLocation(seat.seatLocation());
+        row.setAmount(amount);
+        row.setCurrency(input.getCurrency());
+        row.setPeriod(input.getPeriod());
+        row.setAgreedDate(date);
+        if (mapper.create(row, input.getRequestId()) != 1 || mapper.content(row) != 1) {
+            throw new IllegalStateException("录用草稿写入不完整");
+        }
+        return receipt(row);
+    }
+
+    private List<Grant> readers(Long company, Long actor) {
+        if (actor == null) return List.of();
+        return recruiting.grants(company, actor).stream()
+                .filter(g -> !g.manager() && g.actions().contains("OFFER_READ")).toList();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<PageResult<OfferVO>> queryPage(OfferQueryDTO input) {
+        Long company = input.getCompanyId();
+        Long actor = identity.currentStaffId();
+        var grants = readers(company, actor);
+        if (grants.isEmpty()) return denied();
+        var ids = openings.scheduledOpenings(company, actor, grants.stream().map(Grant::id).toList());
+        if (input.getOpeningId() != null) {
+            if (!ids.contains(input.getOpeningId())) return denied();
+            ids = List.of(input.getOpeningId());
+        }
+        int size = input.getPageSize();
+        long total = ids.isEmpty() ? 0 : mapper.count(company, ids);
+        List<OfferEntity> rows = total == 0 ? List.of() : mapper.page(company, ids, size, (input.getPageNum()-1L)*size);
+        var page = new PageResult<OfferVO>();
+        page.setPageNum(input.getPageNum().longValue());
+        page.setPageSize((long) size);
+        page.setPages((total + size - 1) / size);
+        page.setTotal(total);
+        page.setList(views(rows, actor, grants));
+        page.setEmptyFlag(page.getList().isEmpty());
+        return ApiResponse.ok(page);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<OfferVO> detail(Long id) {
+        var row = mapper.find(id);
+        if (row == null) return denied();
+        Long actor = identity.currentStaffId();
+        var grants = readers(row.getCompanyId(), actor);
+        if (grants.isEmpty()) return denied();
+        var result = views(List.of(row), actor, grants);
+        return result.isEmpty() ? denied() : ApiResponse.ok(result.get(0));
+    }
+
+    private List<OfferVO> views(List<OfferEntity> rows, Long actor, List<Grant> grants) {
+        if (rows.isEmpty()) return List.of();
+        var current = terms.terms(rows.stream().map(OfferEntity::getSeatId).distinct().toList(), false)
+                .stream().collect(Collectors.toMap(Terms::seatId, Function.identity()));
+        var names = directory.departmentNames(rows.stream().map(OfferEntity::getDepartmentId).distinct().toList());
+        List<OfferVO> result = new ArrayList<>();
+        for (var row : rows) {
+            var seat = current.get(row.getSeatId());
+            if (seat == null || !actor.equals(seat.ownerId()) || !row.getCompanyId().equals(seat.companyId())
+                    || !row.getOpeningId().equals(seat.openingId())) continue;
+            var grant = grants.stream().filter(g -> g.id().equals(seat.assignmentId())
+                    && g.permits(seat.departmentId(), "OFFER_READ")).findFirst();
+            if (grant.isEmpty()) continue;
+            boolean changed = !row.getTitle().equals(seat.title()) || !row.getLocation().equals(seat.location())
+                    || !row.getSeatLocation().equals(seat.seatLocation()) || !row.getSeatNo().equals(seat.seatNo())
+                    || !row.getDepartmentId().equals(seat.departmentId())
+                    || !row.getDepartmentName().equals(names.get(seat.departmentId()));
+            String rule = changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
+            String amount = grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
+            result.add(new OfferVO(row.getOfferId(), row.getOpeningId(), row.getApplicationId(), row.getSeatId(),
+                    row.getSeatNo(), row.getTitle(), row.getDepartmentName(), row.getLocation(), amount,
+                    row.getCurrency(), row.getPeriod(), Objects.toString(row.getAgreedDate(), null), row.getVersion(),
+                    row.getContentVersion(), row.getStatus(), changed, rule != null, rule));
+        }
+        return result;
+    }
+
+    private String preview(Terms seat) {
+        var matching = properties.getRules().stream().filter(r -> seat.companyId().equals(r.getCompanyId())
+                && seat.departmentId().equals(r.getDepartmentId())).toList();
+        if (matching.size() != 1) return null;
+        String version = matching.get(0).getVersion();
+        return version == null || version.isBlank() ? null : version;
+    }
+
+    private static ApiResponse<OfferReceiptVO> receipt(OfferEntity row) {
+        return ApiResponse.ok(new OfferReceiptVO(row.getOfferId(), 1L, 1L));
+    }
+
+    private static <T> ApiResponse<T> denied() {
+        return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+    }
+
+    private static <T> ApiResponse<T> invalid() {
+        return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, "请核对报价、应聘版本、名额与请求编号");
+    }
+}

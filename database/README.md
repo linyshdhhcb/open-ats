@@ -109,3 +109,11 @@ openats:
 
 仅在开发分支的隔离测试库执行。新库使用 baseline.sql。已有 T05 库先快照，再以库所有者执行 psql -v ON_ERROR_STOP=1 -f database/migrations/006_interview.sql。失败时检查事务回滚，需要撤销已提交升级时恢复至隔离快照并配套回退应用。
 菜单 350–353 按职责单独授权，安排页还需要 321、341。迁移不会自动给旧角色授权。配置 openats.recruiting.approvals[].interviewer-employee-ids 时只指定授权成员，actions 按职责开放 INTERVIEW_SCHEDULE、INTERVIEW_ATTENDANCE、INTERVIEW_RESULT。由 R02 分配授权，安排人须匹配职位当前 ownerAssignmentId 对应的 R04，兼任面试官需独立的 R09 授权且不授予档案字段。
+
+### T07 录用草稿
+
+仅在开发分支和隔离测试库执行。新库使用 baseline.sql。T06 隔离库先做快照，以库所有者执行 psql -v ON_ERROR_STOP=1 -f database/migrations/007_offer.sql。脚本在一个事务中扩展分工动作长度、补充同岗约束、新增录用单及内容版本、注册菜单 360–363。冲突时检查回滚。需要撤销已提交升级时恢复隔离快照并回退配套应用。
+
+菜单 360 下分别配置列表 361、详情 362、创建 363，不自动向现有角色授权。创建页面还需职位 321 和应聘 341。招聘名单 actions 允许 OFFER_READ、OFFER_CREATE、SALARY_WRITE 后由 R02 显式授权本岗 R04，拟稿还需同一分工的 OPENING_READ 和 APPLICATION_READ。fields 中的 SALARY 单独控制金额读取，回执不返回报价。
+
+测试配置维护人通过 openats.offer.rules 列表配置 company-id、department-id、version。默认空列表。仅在公司和部门唯一匹配、版本非空、名额空闲且条款未变时显示命中。此为预览，不提供发放接口。测试规则不得作为正式免审依据。

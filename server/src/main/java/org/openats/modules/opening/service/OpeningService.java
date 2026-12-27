@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class OpeningService implements ApplicationAccess {
+public class OpeningService implements ApplicationAccess, org.openats.modules.opening.api.OfferTerms {
     private final OpeningMapper mapper;
     private final CurrentStaff identity;
     private final OpeningAccess access;
@@ -68,7 +68,8 @@ public class OpeningService implements ApplicationAccess {
         if (row == null) return null;
         Long company = row.getCompanyId();
         Long department = row.getDepartmentId();
-        boolean writing = operation == Operation.REGISTER || operation == Operation.ADVANCE || operation == Operation.SCHEDULE;
+        boolean writing = operation == Operation.REGISTER || operation == Operation.ADVANCE || operation == Operation.SCHEDULE
+                || operation == Operation.DRAFT;
         if (writing) {
             if (!access.lockForWrite(company, department, actor, actor)) return null;
             row = mapper.find(openingId, true);
@@ -86,6 +87,7 @@ public class OpeningService implements ApplicationAccess {
                 case MATERIAL -> read;
                 case BOARD -> board;
                 case ADVANCE -> advance;
+                case DRAFT -> board && grant.actions().containsAll(List.of("OFFER_READ", "OFFER_CREATE", "SALARY_WRITE"));
                 case SCHEDULE -> board && grant.actions().contains("INTERVIEW_SCHEDULE");
             };
             if (!permitted) continue;
@@ -107,6 +109,11 @@ public class OpeningService implements ApplicationAccess {
     public List<Long> scheduledOpenings(Long company, Long actor, List<Long> assignments) {
         return assignments.isEmpty() || !actor.equals(identity.currentStaffId())
                 ? List.of() : mapper.scheduledOpenings(company, actor, assignments);
+    }
+
+    @Override
+    public List<Terms> terms(List<Long> seats, boolean lock) {
+        return seats.isEmpty() ? List.of() : mapper.terms(seats, lock);
     }
 
     private static boolean canRead(OpeningVO row, List<Grant> grants) {

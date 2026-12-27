@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class ApplicationService implements InterviewAccess {
+public class ApplicationService implements InterviewAccess, org.openats.modules.application.api.DraftAccess {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final ApplicationAccess openings;
     private final CandidateMaterials materials;
@@ -48,6 +48,16 @@ public class ApplicationService implements InterviewAccess {
         Long version = mapper.interviewVersion(scope.companyId(), opening, id);
         return new InterviewSubject(scope.companyId(), opening, scope.departmentId(), scope.actorId(),
                 scope.assignmentId(), version);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Subject lockForDraft(Long id) {
+        Long opening = mapper.opening(id);
+        var scope = openings.applicationScope(opening, Operation.DRAFT);
+        if (scope == null || scope.restricted()) return null;
+        return new Subject(scope.companyId(), opening, scope.actorId(), scope.assignmentId(),
+                mapper.interviewVersion(scope.companyId(), opening, id));
     }
 
     @Transactional

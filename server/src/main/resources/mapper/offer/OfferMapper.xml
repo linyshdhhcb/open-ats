@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.offer.mapper.OfferMapper">
+    <insert id="create" useGeneratedKeys="true" keyProperty="r.offerId" keyColumn="offer_id">
+        INSERT INTO t_offer(company_id,opening_id,application_id,application_version,seat_id,assignment_id,created_by,request_id)
+        VALUES(#{r.companyId},#{r.openingId},#{r.applicationId},#{r.applicationVersion},#{r.seatId},
+               #{r.assignmentId},#{r.createdBy},#{request})
+    </insert>
+    <insert id="content">
+        INSERT INTO t_offer_content(offer_id,title,department_id,department_name,location,seat_location,seat_no,
+                                    amount,currency,period,agreed_date)
+        VALUES(#{r.offerId},#{r.title},#{r.departmentId},#{r.departmentName},#{r.location},#{r.seatLocation},
+               #{r.seatNo},#{r.amount},#{r.currency},#{r.period},#{r.agreedDate})
+    </insert>
+    <sql id="draft">
+        SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.seat_id,
+               o.assignment_id,o.created_by,o.version,o.status,c.content_version,c.title,c.department_id,
+               c.department_name,c.location,c.seat_location,c.seat_no,c.amount,c.currency,c.period,c.agreed_date
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+    </sql>
+    <select id="prior" resultType="org.openats.modules.offer.entity.OfferEntity">
+        <include refid="draft"/>
+        WHERE o.company_id=#{company} AND o.created_by=#{actor} AND o.request_id=#{request}
+    </select>
+    <select id="find" resultType="org.openats.modules.offer.entity.OfferEntity">
+        <include refid="draft"/> WHERE o.offer_id=#{id}
+    </select>
+    <sql id="scope">
+        WHERE o.company_id=#{company} AND o.opening_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) FROM t_offer o <include refid="scope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.offer.entity.OfferEntity">
+        <include refid="draft"/> <include refid="scope"/>
+        ORDER BY o.offer_id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

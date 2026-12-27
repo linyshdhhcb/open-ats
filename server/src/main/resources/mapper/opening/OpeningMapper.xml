@@ -76,4 +76,12 @@
         INSERT INTO t_opening_receipt(company_id,actor_id,command,request_id,content_digest,opening_id,version)
         VALUES (#{companyId},#{actorId},#{command},#{requestId},#{contentDigest},#{openingId},#{version})
     </insert>
+    <select id="terms" resultType="org.openats.modules.opening.api.OfferTerms$Terms">
+        SELECT o.company_id,o.opening_id,o.department_id,o.owner_assignment_id AS assignment_id,
+               o.owner_employee_id AS owner_id,s.seat_id,s.seat_no,o.title,o.location,s.location AS seat_location,s.status
+        FROM t_opening o JOIN t_opening_seat s USING(company_id,opening_id,department_id)
+        WHERE s.seat_id IN
+        <foreach collection="seats" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <if test="lock">FOR UPDATE</if>
+    </select>
 </mapper>
