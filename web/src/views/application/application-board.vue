@@ -1,0 +1,117 @@
+<script setup lang="ts">
+  import { computed, onActivated, onDeactivated, shallowRef, watch } from 'vue';
+  import { assignmentApi } from '/@/api/recruiting/assignment-api';
+  import { openingApi } from '/@/api/opening/opening-api';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import { useUserStore } from '/@/store/auth/user-store';
+  import { positiveId } from '/@/utils/recruiting-id-utils';
+  import { boardGrants, ownerBoard, sharedBoard } from './board-policy';
+  import StageBoard from './components/stage-board.vue';
+
+  const user = useUserStore();
+  const active = shallowRef(true);
+  onActivated(() => { active.value = true; });
+  onDeactivated(() => { active.value = false; });
+  const board = computed(() => hasWebPermission('application:board'));
+  const query = computed(() => hasWebPermission('application:query'));
+  const advance = computed(() => hasWebPermission('application:advance'));
+  const browse = computed(() => hasWebPermission('opening:query'));
+  const mode = shallowRef<'owned' | 'shared'>('owned');
+  const shared = computed(() => !browse.value || mode.value === 'shared');
+  const companyId = shallowRef<number>();
+  const selectedId = shallowRef<number>();
+  const sharedId = shallowRef<number>();
+  const invalid = shallowRef(false);
+  const filters = shallowRef({ pageNum: 1, keyword: '' });
+  const { data, loading, ready, refresh } = useAuthorizedQuery(
+    () => active.value && board.value ? user.employeeId : null,
+    async () => (await assignmentApi.context()).data
+  );
+  const companies = computed(() => (data.value?.companies ?? []).filter(c => boardGrants(c, user.employeeId).length));
+  const company = computed(() => companies.value.find(c => c.companyId === companyId.value) ?? companies.value[0]);
+  const companyOptions = computed(() => companies.value.map(c => ({ label: c.companyName, value: c.companyId })));
+  const key = computed(() => company.value && !shared.value ? {
+    companyId: company.value.companyId, pageNum: filters.value.pageNum, pageSize: 10, keyword: filters.value.keyword || undefined,
+  } : null);
+  const { data: jobs, ready: loaded, loading: pending, refresh: reload } = useAuthorizedQuery(() => key.value, async body =>
+    (await openingApi.queryPage(body)).data
+  );
+  const choices = computed(() => (jobs.value?.list ?? []).flatMap(job => {
+    const access = company.value && ownerBoard(company.value, user.employeeId, job, query.value, advance.value);
+    return access ? [{ label: job.title + ' · #' + job.openingId, value: job.openingId, access }] : [];
+  }));
+  const selected = computed(() => choices.value.find(c => c.value === selectedId.value) ?? choices.value[0]);
+  const access = computed(() => {
+    if (!shared.value) return selected.value?.access;
+    if (!sharedId.value) return;
+    return sharedBoard(sharedId.value, companies.value.flatMap(c => boardGrants(c, user.employeeId)), query.value);
+  });
+  watch([() => user.token, () => active.value], () => {
+    companyId.value = sharedId.value = selectedId.value = undefined;
+    mode.value = 'owned';
+    invalid.value = false;
+    filters.value = { pageNum: 1, keyword: '' };
+  }, { flush: 'sync' });
+  function lookup(value: string) {
+    sharedId.value = positiveId(value);
+    invalid.value = !sharedId.value;
+  }
+  function search(keyword: string) {
+    selectedId.value = undefined;
+    filters.value = { pageNum: 1, keyword: keyword.trim() };
+  }
+  function chooseCompany(id: number) {
+    companyId.value = id;
+    search('');
+  }
+</script>
+
+<template>
+  <a-card v-if="active">
+    <header>
+      <h2>招聘看板</h2>
+      <a-space wrap>
+        <a-radio-group v-if="browse && companies.length" v-model:value="mode" button-style="solid">
+          <a-radio-button value="owned">我负责的职位</a-radio-button>
+          <a-radio-button value="shared">只读协助</a-radio-button>
+        </a-radio-group>
+        <a-button v-if="board" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+      </a-space>
+    </header>
+    <a-result v-if="!board" status="403" title="无权查看招聘看板" />
+    <a-spin v-else-if="loading" />
+    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败，请刷新" />
+    <a-empty v-else-if="!company" description="暂无有效的职位和应聘查看分工" />
+    <template v-else>
+      <div v-if="shared" class="toolbar">
+        <a-input-search class="lookup" placeholder="输入协助职位编号" aria-label="协助职位编号" enter-button="查看" :maxlength="16"
+          :default-value="sharedId?.toString()" @search="lookup" />
+        <span v-if="invalid" role="alert">请输入有效的正整数编号</span>
+        <span v-else>只读协助仅展示授权的应聘，不能推进阶段。</span>
+      </div>
+      <div v-else class="toolbar">
+        <a-select class="company" :options="companyOptions" :value="company.companyId" aria-label="选择公司" @change="chooseCompany" />
+        <a-input-search :key="company.companyId" :default-value="filters.keyword" class="search" placeholder="搜索职位名称"
+          aria-label="搜索职位名称" allow-clear :maxlength="100" @search="search" />
+        <a-select v-if="choices.length" class="lookup" aria-label="选择职位" :value="selected?.value"
+          :options="choices" @change="(id: number) => selectedId = id" />
+        <a-spin v-if="pending" />
+        <a-button v-else-if="!loaded" @click="reload">重新加载职位</a-button>
+        <span v-else-if="!choices.length">本页没有可查看的负责职位</span>
+        <a-pagination simple hide-on-single-page :current="filters.pageNum" :total="jobs?.total" :page-size="10"
+          @change="(pageNum: number) => filters = { ...filters, pageNum }" />
+      </div>
+      <StageBoard v-if="access" :key="(shared ? 'shared-' : 'owner-') + access.openingId" :access="access" @denied="refresh" />
+    </template>
+  </a-card>
+</template>
+
+<style scoped lang="less">
+  header, .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  header { justify-content: space-between; }
+  h2 { color: inherit; font-size: 20px; margin: 0; font-weight: 600; }
+  .company, .search { width: 195px; }
+  .lookup { width: 265px; }
+  .toolbar span { opacity: .75; }
+</style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, shallowRef, watch } from 'vue';
+  import { stageLabels } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import type { ApplicationReceipt, ResumeSummary } from '/@/types/application/application-types';
@@ -25,6 +26,10 @@
     dialog.value = undefined;
   }, { flush: 'sync' });
 
+  function stageName(row: ResumeSummary) {
+    return stageLabels[row.stage];
+  }
+
   function saved(result: ApplicationReceipt) {
     receipt.value = result;
     dialog.value = undefined;
@@ -42,7 +47,7 @@
       </a-button>
     </header>
     <a-alert v-if="receipt" type="success" show-icon closable class="notice" @close="receipt = undefined"
-      :message="'应聘 #' + receipt.applicationId + ' 已登记，进入初筛'" />
+      :message="'应聘 #' + receipt.applicationId + ' 已登记，进入' + stageLabels[receipt.stage]" />
     <a-alert v-if="!access.read" type="info" show-icon message="当前分工仅可登记，查看应聘和简历需要单独授权。" />
     <a-result v-else-if="!ready && !loading" status="warning" title="无法加载本岗简历">
       <template #extra><a-button @click="refresh">重新加载</a-button></template>
@@ -59,7 +64,9 @@
         <a-table-column title="来源" key="sourceName" data-index="sourceName" />
         <a-table-column title="投递日期" key="appliedDate" data-index="appliedDate" :width="130" />
         <a-table-column title="阶段" key="stage" :width="90">
-          <template #default><a-tag color="processing">初筛</a-tag></template>
+          <template #default="{ record }">
+            <a-tag :color="record.stage === 'INTERVIEW' ? 'cyan' : 'processing'">{{ stageName(record) }}</a-tag>
+          </template>
         </a-table-column>
         <a-table-column title="操作" key="actions" :width="155">
           <template #default="{ record }">
