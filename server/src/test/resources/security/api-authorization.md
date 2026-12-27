@@ -183,6 +183,14 @@
 | POST | /application/resumes | application:query | 331 | ApplicationController.resumes | 仅本岗获权应聘摘要，列表与计数保持相同范围，摘要不含联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#oneCandidateTwoOpenings, ApplicationAccessPostgresTest#handoffRechecksReadAndReplay |
 | GET | /application/detail/{id} | application:query | 331 | ApplicationController.detail | 按应聘号核验当前分工与材料读取权，只有获准 CONTACT 才返回当次联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#handoffRechecksReadAndReplay, ApplicationAccessPostgresTest#sourceAndDatePrecision, ApplicationAccessPostgresTest#oneCandidateTwoOpenings |
 
+## 录用草稿
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /offer/queryPage | offer:query | 361 | OfferController.queryPage | 本公司当前负责职位的获权草稿，按范围计数，薪资字段单独授权 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
+| GET | /offer/detail/{id} | offer:detail | 362 | OfferController.detail | 核验本岗读取权与薪资字段，比较原条款并预览当前唯一命中的免审规则 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#previewUsesCurrentRulesAndOriginalTerms, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
+| POST | /offer/create | offer:create | 363 | OfferController.create | 当前负责人有创建及报价写权，面试阶段同岗应聘和名额，原币及约定日期独立保存，草稿不占席 | 数据库 | OfferAccessPostgresTest#originalQuoteAndIndependentDates, OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#invalidInputsLeaveNoDraft, OfferAccessPostgresTest#concurrentRetriesKeepOneVersion, OfferAccessPostgresTest#contentFailureRollsBack, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
+
 ## 维护与验收
 
 在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/spring-security.md)。
