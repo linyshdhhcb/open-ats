@@ -13,6 +13,11 @@ import org.openats.common.enums.UserErrorCodeEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.modules.application.dto.RegisterDTO;
+import org.openats.modules.application.dto.BoardQueryDTO;
+import org.openats.modules.application.dto.AdvanceDTO;
+import org.openats.modules.application.vo.BoardCardVO;
+import org.openats.modules.opening.api.ApplicationAccess.Operation;
+import org.openats.modules.opening.api.ApplicationAccess.Scope;
 import org.openats.modules.application.dto.ResumeQueryDTO;
 import org.openats.modules.application.entity.ApplicationEntity;
 import org.openats.modules.application.entity.RegistrationEntity;
@@ -35,7 +40,7 @@ public class ApplicationService {
 
     @Transactional
     public ApiResponse<RegistrationVO> register(RegisterDTO input) {
-        var scope = openings.applicationScope(input.getOpeningId(), true);
+        var scope = openings.applicationScope(input.getOpeningId(), Operation.REGISTER);
         if (scope == null) return denied();
         String phone = clean(input.getPhone());
         String email = clean(input.getEmail());
@@ -55,7 +60,7 @@ public class ApplicationService {
         Long candidate = null;
         if (input.getReuseApplicationId() != null) {
             if (!scope.reuse()) return denied();
-            var prior = mapper.detail(scope.companyId(), input.getOpeningId(), input.getReuseApplicationId());
+            var prior = mapper.detail(scope, input.getOpeningId(), input.getReuseApplicationId());
             if (prior == null) return denied();
             candidate = prior.getCandidateId();
         }
@@ -78,11 +83,11 @@ public class ApplicationService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiResponse<PageResult<ApplicationVO>> resumes(ResumeQueryDTO input) {
         Long opening = input.getOpeningId();
-        var scope = openings.applicationScope(opening, false);
-        if (scope == null) return denied();
+        var scope = openings.applicationScope(opening, Operation.MATERIAL);
+        if (!visible(scope, opening)) return denied();
         int size = input.getPageSize();
-        long total = mapper.count(scope.companyId(), opening);
-        var rows = mapper.page(scope.companyId(), opening, (input.getPageNum() - 1L) * size, size);
+        long total = mapper.count(scope, opening, null);
+        var rows = mapper.page(scope, opening, null, (input.getPageNum() - 1L) * size, size);
         var snapshots = materials.snapshots(scope.companyId(),
                 rows.stream().map(ApplicationEntity::getResumeId).toList(), false);
         var result = new PageResult<ApplicationVO>();
@@ -98,12 +103,72 @@ public class ApplicationService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiResponse<ApplicationVO> detail(Long id) {
         Long opening = mapper.opening(id);
-        var scope = openings.applicationScope(opening, false);
+        var scope = openings.applicationScope(opening, Operation.MATERIAL);
         if (scope == null) return denied();
-        var row = mapper.detail(scope.companyId(), opening, id);
+        var row = mapper.detail(scope, opening, id);
         if (row == null) return denied();
         var material = materials.snapshots(scope.companyId(), List.of(row.getResumeId()), scope.contact());
-        return ApiResponse.ok(view(row, material.get(row.getResumeId())));
+        var result = view(row, material.get(row.getResumeId()));
+        result.setHistory(mapper.history(scope, id));
+        return ApiResponse.ok(result);
+    }
+
+    private boolean visible(Scope scope, Long opening) {
+        // Distinguish an empty column from a guessed opening without any reader grant.
+        return scope != null && (!scope.restricted() || mapper.count(scope, opening, null) > 0);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<PageResult<BoardCardVO>> queryPage(BoardQueryDTO input) {
+        Long opening = input.getOpeningId();
+        var scope = openings.applicationScope(opening, Operation.BOARD);
+        if (!visible(scope, opening)) return denied();
+        int size = input.getPageSize();
+        long total = mapper.count(scope, opening, input.getStage());
+        var rows = mapper.page(scope, opening, input.getStage(), (input.getPageNum() - 1L) * size, size);
+        var snapshots = materials.snapshots(scope.companyId(),
+                rows.stream().map(ApplicationEntity::getResumeId).toList(), false);
+        var result = new PageResult<BoardCardVO>();
+        result.setPageNum(input.getPageNum().longValue());
+        result.setPageSize((long) size);
+        result.setPages((total + size - 1) / size);
+        result.setTotal(total);
+        result.setEmptyFlag(rows.isEmpty());
+        result.setList(rows.stream().map(row -> new BoardCardVO(row.getApplicationId(), opening,
+                snapshots.get(row.getResumeId()).name(), row.getStage(), row.getVersion(), row.getAppliedDate(),
+                row.getEnteredAt(), scope.advance() && "SCREENING".equals(row.getStage()))).toList());
+        return ApiResponse.ok(result);
+    }
+
+    @Transactional
+    public ApiResponse<RegistrationVO> advance(AdvanceDTO input) {
+        Long opening = mapper.opening(input.getApplicationId());
+        // Lock company and opening in the same order as reassignment. Recheck the actor even on retries.
+        var scope = openings.applicationScope(opening, Operation.ADVANCE);
+        if (scope == null || !scope.advance() || scope.restricted()) return denied();
+        if (!"INTERVIEW".equals(input.getTargetStage())) return invalid("只可从初筛推进到面试");
+        var key = new RegistrationEntity();
+        key.setCompanyId(scope.companyId());
+        key.setActorId(scope.actorId());
+        key.setAssignmentId(scope.assignmentId());
+        key.setApplicationId(input.getApplicationId());
+        key.setRequestId(input.getRequestId());
+        key.setContentDigest(digest(input.getApplicationId(), input.getTargetStage(),
+                input.getExpectedVersion(), input.getReason()));
+        var prior = mapper.advanceReceipt(key);
+        if (prior != null) {
+            if (!scope.assignmentId().equals(prior.getAssignmentId())) return denied();
+            if (!key.getContentDigest().equals(prior.getContentDigest())) return invalid("请求编号已用于其他内容");
+            return ApiResponse.ok(new RegistrationVO(prior.getApplicationId(), prior.getVersion(), prior.getStage()));
+        }
+        if (mapper.advance(key, input.getExpectedVersion(), opening) != 1) {
+            return invalid("应聘阶段或版本已变化，请刷新看板");
+        }
+        if (mapper.finishScreening(key) != 1 || mapper.startInterview(key, input.getReason()) != 1
+                || mapper.rememberAdvance(key) != 1) {
+            throw new IllegalStateException("阶段访问或回执写入不完整");
+        }
+        return ApiResponse.ok(new RegistrationVO(key.getApplicationId(), input.getExpectedVersion() + 1, "INTERVIEW"));
     }
 
     private static ApplicationVO view(ApplicationEntity row, CandidateMaterials.Snapshot snapshot) {

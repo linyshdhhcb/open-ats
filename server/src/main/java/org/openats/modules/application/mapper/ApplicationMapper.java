@@ -6,14 +6,22 @@ import org.apache.ibatis.annotations.Param;
 import org.openats.modules.application.dto.RegisterDTO;
 import org.openats.modules.application.entity.ApplicationEntity;
 import org.openats.modules.application.entity.RegistrationEntity;
+import org.openats.modules.application.vo.StageVisitVO;
+import org.openats.modules.opening.api.ApplicationAccess.Scope;
 
 @Mapper
 public interface ApplicationMapper {
     Long opening(@Param("id") long id);
-    ApplicationEntity detail(@Param("company") long company, @Param("opening") long opening, @Param("id") long id);
-    long count(@Param("company") long company, @Param("opening") long opening);
-    List<ApplicationEntity> page(@Param("company") long company, @Param("opening") long opening,
+    ApplicationEntity detail(@Param("scope") Scope scope, @Param("opening") long opening, @Param("id") long id);
+    long count(@Param("scope") Scope scope, @Param("opening") long opening, @Param("stage") String stage);
+    List<ApplicationEntity> page(@Param("scope") Scope scope, @Param("opening") long opening, @Param("stage") String stage,
                                  @Param("offset") long offset, @Param("limit") int limit);
+    List<StageVisitVO> history(@Param("scope") Scope scope, @Param("id") long id);
+    RegistrationEntity advanceReceipt(RegistrationEntity key);
+    int advance(@Param("key") RegistrationEntity key, @Param("expected") long expected, @Param("opening") long opening);
+    int finishScreening(RegistrationEntity key);
+    int startInterview(@Param("key") RegistrationEntity key, @Param("reason") String reason);
+    int rememberAdvance(RegistrationEntity key);
     RegistrationEntity receipt(RegistrationEntity key);
     int register(@Param("input") RegisterDTO input, @Param("key") RegistrationEntity key,
                  @Param("candidate") long candidate, @Param("resume") long resume);

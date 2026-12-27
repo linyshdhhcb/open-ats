@@ -95,3 +95,12 @@ openats:
 - 在 T02 核准名单的 actions 中按需加入 APPLICATION_REGISTER、APPLICATION_READ、RESUME_READ、RESUME_REUSE，fields 中按需允许 CONTACT。R02 给 R04 配置同一条有效分工，须同时包含 OPENING_READ 和所需的业务动作，随后由该分工担当职位负责人。
 - 代录需要 APPLICATION_REGISTER。列表和详情需要 APPLICATION_READ、RESUME_READ。详情仅在拥有 CONTACT 时返回联系方式和自由文本。复用还要求 RESUME_REUSE，在本岗原应聘行发起，重新确认意向并录入本次材料。
 - 向同一员工新增分工不会替换旧职位的负责人分工。应按实际授权建岗或执行合法交接。不可用多个分工拼接权限，不按手机号或邮箱自动合并。
+
+## T05 招聘看板与阶段推进（开发分支限定）
+
+全新隔离库执行当前 baseline.sql。已有 T04 隔离库先停写并保留快照，使用表所有者和 psql 的 ON_ERROR_STOP=1 执行 migrations/005_board.sql。脚本给原初筛访问补充流程版本 1，沿用进入时刻作为原记录时间，不重置停留时长。菜单或残留授权冲突时事务回滚。提交后回退应恢复升级前快照和配套应用。只按顺序执行缺失的版本。
+
+- 在角色管理按需配置父菜单 50、看板 340、查询 341、推进 342。负责人选岗另需职位查询 321，查看详情另需按岗查询 331。升级不自动向已有角色授予权限。
+- 看板按当前 R04 负责人分工的 OPENING_READ 与 APPLICATION_READ 核权。推进还需在核准名单允许 APPLICATION_ADVANCE 并将该动作授予同一分工。详情要求 RESUME_READ，联系方式、正文和推进原因仍受 CONTACT 控制。新增分工不会自动接管已有职位。
+- 单条只读协助仅在隔离样本中配置。t_application_reader 的 company_id、application_id、assignment_id、owner_assignment_id 分别绑定公司、应聘、协助者分工与当前负责人分工。协助者须在有效范围内有看板读取动作，负责人分工也必须仍然有效。只显示获准记录，不开放联系人、正文、原因、推进或整岗查询。通过只读协助入口输入获准的职位编号，本轮不提供分配协助权的管理接口。
+- 仅允许初筛到面试。推进成功关闭原访问并以同一时刻开启新访问，写入版本和独立回执。办结、淘汰、恢复与面试排期不在本轮开放。

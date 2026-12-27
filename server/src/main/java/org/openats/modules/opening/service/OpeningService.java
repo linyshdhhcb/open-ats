@@ -61,29 +61,45 @@ public class OpeningService implements ApplicationAccess {
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public Scope applicationScope(Long openingId, boolean writing) {
+    public Scope applicationScope(Long openingId, Operation operation) {
         Long actor = identity.currentStaffId();
         if (actor == null || openingId == null) return null;
         var row = mapper.find(openingId, false);
         if (row == null) return null;
         Long company = row.getCompanyId();
         Long department = row.getDepartmentId();
+        boolean writing = operation == Operation.REGISTER || operation == Operation.ADVANCE;
         if (writing) {
             if (!access.lockForWrite(company, department, actor, actor)) return null;
             row = mapper.find(openingId, true);
             if (row == null || !company.equals(row.getCompanyId()) || !department.equals(row.getDepartmentId())
-                    || row.getAvailableCount() < 1) return null;
+                    || (operation == Operation.REGISTER && row.getAvailableCount() < 1)) return null;
         }
-        if (!actor.equals(row.getOwnerEmployeeId())) return null;
+        var readers = new java.util.ArrayList<Long>();
         for (var grant : access.grants(company, actor)) {
-            if (grant.manager() || !grant.id().equals(row.getOwnerAssignmentId())
-                    || !grant.permits(department, "OPENING_READ")) continue;
-            boolean read = grant.actions().containsAll(List.of("APPLICATION_READ", "RESUME_READ"));
-            if (writing ? !grant.actions().contains("APPLICATION_REGISTER") : !read) return null;
-            return new Scope(company, actor, grant.id(), read && grant.fields().contains("CONTACT"),
-                    read && grant.actions().contains("RESUME_REUSE"));
+            if (grant.manager() || !grant.permits(department, "OPENING_READ")) continue;
+            boolean board = grant.actions().contains("APPLICATION_READ");
+            boolean read = board && grant.actions().contains("RESUME_READ");
+            boolean advance = board && grant.actions().contains("APPLICATION_ADVANCE");
+            boolean permitted = switch (operation) {
+                case REGISTER -> grant.actions().contains("APPLICATION_REGISTER");
+                case MATERIAL -> read;
+                case BOARD -> board;
+                case ADVANCE -> advance;
+            };
+            if (!permitted) continue;
+            if (actor.equals(row.getOwnerEmployeeId()) && grant.id().equals(row.getOwnerAssignmentId())) {
+                return new Scope(company, actor, grant.id(), read && grant.fields().contains("CONTACT"),
+                        read && grant.actions().contains("RESUME_REUSE"), advance, false, List.of());
+            }
+            if (!writing) readers.add(grant.id());
         }
-        return null;
+        if (readers.isEmpty()) return null;
+        Long owner = row.getOwnerAssignmentId();
+        boolean activeOwner = access.grants(company, row.getOwnerEmployeeId()).stream()
+                .anyMatch(g -> g.id().equals(owner) && !g.manager() && g.permits(department, "OPENING_READ")
+                        && g.actions().contains("APPLICATION_READ"));
+        return activeOwner ? new Scope(company, actor, owner, false, false, false, true, List.copyOf(readers)) : null;
     }
 
     private static boolean canRead(OpeningVO row, List<Grant> grants) {

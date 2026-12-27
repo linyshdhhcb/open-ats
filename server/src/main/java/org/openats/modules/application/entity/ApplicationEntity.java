@@ -23,4 +23,5 @@ public class ApplicationEntity {
     private String entryMode;
     private String stage;
     private Long version;
+    private Instant enteredAt;
 }

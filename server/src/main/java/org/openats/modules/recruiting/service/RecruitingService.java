@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RecruitingService implements OpeningAccess {
     private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
-            "OPENING_REASSIGN", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE");
+            "OPENING_REASSIGN", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE");
     private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
     private final CurrentStaff identity;
     private final EmployeeDirectory directory;
@@ -252,7 +252,7 @@ public class RecruitingService implements OpeningAccess {
 
     private static boolean eligibleRole(String role, Long target, List<String> actions, Approval approved) {
         if ("R03".equals(role)) return approved.getManagerEmployeeIds().contains(target)
-                && Collections.disjoint(actions, List.of("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE"));
+                && Collections.disjoint(actions, List.of("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE"));
         return "R04".equals(role) && !actions.contains("OPENING_REASSIGN");
     }
 

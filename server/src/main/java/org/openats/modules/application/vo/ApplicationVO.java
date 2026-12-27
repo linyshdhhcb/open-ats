@@ -32,4 +32,5 @@ public class ApplicationVO {
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Instant createdAt;
     private String entryMode;
+    private java.util.List<StageVisitVO> history;
 }

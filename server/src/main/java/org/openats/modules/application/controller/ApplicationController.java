@@ -7,6 +7,9 @@ import lombok.RequiredArgsConstructor;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.modules.application.dto.RegisterDTO;
+import org.openats.modules.application.dto.BoardQueryDTO;
+import org.openats.modules.application.dto.AdvanceDTO;
+import org.openats.modules.application.vo.BoardCardVO;
 import org.openats.modules.application.dto.ResumeQueryDTO;
 import org.openats.modules.application.service.ApplicationService;
 import org.openats.modules.application.vo.ApplicationVO;
@@ -21,6 +24,20 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ApplicationController {
     private final ApplicationService service;
+
+    @PostMapping("/application/queryPage")
+    @PreAuthorize("@permission.has('application:board')")
+    @Operation(summary = "招聘看板")
+    public ApiResponse<PageResult<BoardCardVO>> queryPage(@Valid @RequestBody BoardQueryDTO request) {
+        return service.queryPage(request);
+    }
+
+    @PostMapping("/application/advance")
+    @PreAuthorize("@permission.has('application:advance')")
+    @Operation(summary = "推进应聘")
+    public ApiResponse<RegistrationVO> advance(@Valid @RequestBody AdvanceDTO request) {
+        return service.advance(request);
+    }
 
     @PostMapping("/application/register")
     @PreAuthorize("@permission.has('application:register')")
