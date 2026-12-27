@@ -49,7 +49,7 @@
 </script>
 
 <template>
-  <a-space wrap class="toolbar">
+  <div class="ats-list-toolbar">
     <template v-if="read">
       <span>开始日期（北京）</span>
       <a-range-picker v-model:value="range" value-format="YYYY-MM-DD" @change="page = 1" />
@@ -57,7 +57,7 @@
     <a-button v-if="schedule" type="primary" @click="scheduleOpen = true">
       <template #icon><PlusOutlined /></template>安排面试
     </a-button>
-  </a-space>
+  </div>
   <a-alert v-if="!read" show-icon message="查看面试日程需要单独授权。" />
   <a-result v-else-if="!ready && !loading" status="warning" title="日程加载失败">
     <template #extra><a-button @click="refresh">重试</a-button></template>
@@ -118,7 +118,6 @@
 </template>
 
 <style scoped lang="less">
-  .toolbar { margin-bottom: 16px; }
   .pager { margin-top: 16px; text-align: right; }
   small { opacity: .75; font-size: 12px; }
   strong, .conclusion { overflow-wrap: anywhere; }

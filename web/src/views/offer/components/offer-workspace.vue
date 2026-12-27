@@ -45,14 +45,14 @@
 </script>
 
 <template>
-  <a-space wrap class="toolbar">
-    <a-input-search v-if="read" v-model:value="filter" placeholder="按职位编号筛选" allow-clear @search="search" />
+  <div class="ats-list-toolbar">
+    <a-input-search class="keyword" v-if="read" v-model:value="filter" placeholder="按职位编号筛选" allow-clear @search="search" />
     <a-select v-if="read" v-model:value="workStatus" allow-clear aria-label="办理状态" placeholder="全部办理状态"
       :options="statuses" class="status-filter" @change="page = 1" />
     <a-button v-if="create" type="primary" @click="creating = true">
       <template #icon><PlusOutlined /></template>新建草稿
     </a-button>
-  </a-space>
+  </div>
   <a-alert v-if="!read" show-icon message="查看录用列表需要单独授权。" />
   <a-result v-else-if="!ready && !loading" status="warning" title="录用列表加载失败">
     <template #extra><a-button @click="refresh">重试</a-button></template>
@@ -110,8 +110,8 @@
 </template>
 
 <style scoped lang="less">
+  .keyword { width: 240px; }
   .status-filter { width: 160px; }
-  .toolbar { margin-bottom: 16px; }
   .pager { margin-top: 16px; text-align: right; }
   strong { overflow-wrap: anywhere; }
 </style>

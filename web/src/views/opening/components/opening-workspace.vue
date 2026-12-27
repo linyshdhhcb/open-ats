@@ -63,7 +63,7 @@
 </script>
 
 <template>
-  <a-space class="toolbar" wrap>
+  <div class="ats-list-toolbar">
     <template v-if="readable">
       <a-input-search v-model:value="keyword" placeholder="搜索职位" aria-label="搜索职位" allow-clear
         class="keyword" :maxlength="100" @search="search" />
@@ -73,7 +73,7 @@
     <a-button v-if="createDepartments.length" type="primary" @click="edit()">
       <template #icon><PlusOutlined /></template>新建职位
     </a-button>
-  </a-space>
+  </div>
   <a-alert v-if="receipt" class="receipt" type="success" show-icon closable @close="receipt = undefined"
     :message="'已创建职位 #' + receipt.openingId + '，共 ' + receipt.seatIds.length + ' 个名额'" />
   <a-alert v-if="!readable" type="info" show-icon message="当前分工仅可创建职位，查看职位需要单独授权。" />
@@ -115,7 +115,7 @@
 </template>
 
 <style scoped lang="less">
-  .toolbar, .receipt { margin-bottom: 16px; }
+  .receipt { margin-bottom: 16px; }
   .keyword { width: 240px; max-width: 100%; }
   .department { width: 158px; }
   .title { font-weight: 600; white-space: normal; word-break: break-all; text-align: left; padding: 0; height: auto; max-width: 175px; }
