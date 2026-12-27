@@ -1,5 +1,6 @@
 package org.openats.infrastructure.security;
 
+import io.swagger.v3.oas.models.Operation;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
@@ -20,6 +21,7 @@ import org.junit.platform.commons.support.ReflectionSupport;
 import org.openats.common.annotation.AdministratorOnly;
 import org.openats.common.annotation.NoNeedLogin;
 import org.openats.infrastructure.security.session.StaffSessions;
+import org.openats.infrastructure.web.ApiOperationCustomizer;
 import org.openats.modules.audit.operation.service.OperateLogService;
 import org.openats.modules.auth.captcha.service.CaptchaService;
 import org.openats.modules.auth.history.service.LoginLogService;
@@ -109,6 +111,23 @@ class ManagementAccessTest {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
         assertEquals(97, matrix.size());
         assertEquals(40, actions.size());
+    }
+
+    @Test
+    void documentationMatchesEveryAccessRule() {
+        var customizer = new ApiOperationCustomizer();
+        for (var endpoint : matrix.values()) {
+            Operation operation = customizer.customize(new Operation(), handlers.get(endpoint.route()));
+            if (endpoint.rule().equals("PUBLIC")) {
+                assertThat(operation.getSecurity()).as(endpoint.route()).isEmpty();
+            } else {
+                assertThat(operation.getSecurity()).as(endpoint.route()).isNull();
+            }
+            String note = String.valueOf(operation.getDescription());
+            assertEquals(endpoint.rule().equals("ADMIN"), note.contains("仅管理员"), endpoint.route());
+            assertEquals(endpoint.isAction(), note.contains("访问条件"), endpoint.route());
+            if (endpoint.isAction()) assertThat(note).as(endpoint.route()).contains(endpoint.rule());
+        }
     }
 
     @Test

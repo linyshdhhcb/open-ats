@@ -70,7 +70,7 @@
 | POST | /position/add | ADMIN | - | PositionController.add | 新增内部职务 | 流程 | OrganizationWriteTest#positionCreationUsesSubmittedFields |
 | POST | /position/update | ADMIN | - | PositionController.update | 修改指定内部职务 | 流程 | OrganizationWriteTest#positionUpdateUsesRequestedId |
 | POST | /position/batchDelete | ADMIN | - | PositionController.batchDelete(ValidateList) | 批量删除内部职务 | 流程 | OrganizationWriteTest#positionBatchDeletionUsesSelectedIds |
-| GET | /position/delete/{positionId} | ADMIN | - | PositionController.batchDelete(Long) | 删除单个内部职务 | 对象 | OrganizationWriteTest#singlePositionDeletionUsesOnlyRequestedId |
+| GET | /position/delete/{positionId} | ADMIN | - | PositionController.batchDelete(Long) | 删除单个内部职务 | 流程 | OrganizationWriteTest#singlePositionDeletionUsesOnlyRequestedId |
 
 ## 菜单、角色、成员与数据范围
 
