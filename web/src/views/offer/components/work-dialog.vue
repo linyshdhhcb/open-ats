@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, onScopeDispose, reactive, shallowRef } from 'vue';
   import { message } from 'ant-design-vue';
   import { offerApi } from '/@/api/offer/offer-api';
@@ -90,7 +91,7 @@
         </a-form-item>
       </template>
       <a-form-item v-else-if="action === 'reassign'" label="新经办人" required extra="仅改派本次释放事项，不变更职位负责人。">
-        <a-input v-model:value="form.employee" placeholder="接手人员工编号" inputmode="numeric" />
+        <StaffPicker v-model:value="form.employee" purpose="release" :company-id="access.companyId" :department-id="row.departmentId" :exclude="row.handlerEmployeeId" />
       </a-form-item>
       <a-form-item v-else-if="action === 'confirmRelease'" label="撤销结果" required extra="本次核实将释放原占用名额。">
         <a-checkbox v-model:checked="form.revoked">已核实撤销完成</a-checkbox>

@@ -25,6 +25,8 @@ public class ApplicationVO {
     private String phone;
     private String email;
     private String resumeText;
+    private String bodyFormat;
+    private Boolean attached;
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Instant appliedAt;
     @JsonFormat(shape = JsonFormat.Shape.STRING)

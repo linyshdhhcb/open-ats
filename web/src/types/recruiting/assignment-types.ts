@@ -26,6 +26,7 @@ export interface RecruitingCompany {
   companyId: number;
   companyName: string;
   departmentIds: number[];
+  departmentNames?: Record<number, string>;
   assignments: Assignment[];
 }
 

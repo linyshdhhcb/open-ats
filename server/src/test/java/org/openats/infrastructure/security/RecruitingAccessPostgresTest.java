@@ -68,6 +68,23 @@ class RecruitingAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void purposeBoundChoices() throws Exception {
+        var initial = "/recruiting/choices?purpose=initialize&approvalRef=main";
+        denied(perform(HR, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(initial)));
+        assertEquals(MANAGER, success(perform(ADMIN, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(initial)))
+                .required("people").get(0).required("id").asLong());
+        long company = initialize().required("companyId").asLong();
+        String path = "/recruiting/choices?purpose=R04&companyId=" + company;
+        for (long actor : List.of(HR, WILDCARD, SECOND_MANAGER)) {
+            denied(perform(actor, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)));
+        }
+        var people = success(perform(MANAGER, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)))
+                .required("people");
+        assertEquals(List.of(HR, BACKUP), people.findValues("id").stream().map(JsonNode::asLong).toList());
+        assertFalse(people.toString().contains("phone"));
+    }
+
+    @Test
     void contextAndScopedQueries() throws Exception {
         var main = initialize().required("companyId").asLong();
         var north = initializeNorth();

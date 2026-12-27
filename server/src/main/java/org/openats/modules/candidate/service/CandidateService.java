@@ -18,6 +18,21 @@ public class CandidateService implements CandidateMaterials {
     private final CandidateMapper mapper;
 
     @Override
+    public void stage(Upload upload) {
+        if (mapper.stage(upload) != 1) throw new IllegalStateException("暂存失败");
+    }
+
+    @Override
+    public boolean available(String asset, Long company, Long opening, Long assignment, Long actor) {
+        return mapper.available(asset, company, opening, assignment, actor) != null;
+    }
+
+    @Override
+    public String original(Long company, Long resume, boolean download) {
+        return mapper.original(company, resume, download);
+    }
+
+    @Override
     public Saved append(Long company, Long actor, Long candidate, Submission input) {
         var row = new ResumeEntity();
         if (candidate == null) {
@@ -35,6 +50,6 @@ public class CandidateService implements CandidateMaterials {
         if (resumeIds.isEmpty()) return Map.of();
         return mapper.snapshots(company, resumeIds, contact).stream().collect(Collectors.toMap(
                 ResumeEntity::getResumeId, r -> new Snapshot(r.getName(), r.getResumeVersion(),
-                        r.getPhone(), r.getEmail(), r.getResumeText())));
+                        r.getPhone(), r.getEmail(), r.getResumeText(), r.getBodyFormat(), r.getAttached())));
     }
 }

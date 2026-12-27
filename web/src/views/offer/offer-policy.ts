@@ -12,6 +12,7 @@ export function offerAccess(company: RecruitingCompany, employeeId: number) {
   const creators = readers.filter(item =>
     ['OPENING_READ', 'APPLICATION_READ', 'OFFER_CREATE', 'SALARY_WRITE'].every(action => item.actions.includes(action)));
   return {
+    companyId: company.companyId,
     read: readers.length > 0 || reassign,
     reassign,
     respondOffline: readers.some(item => item.actions.includes('OFFER_RESPOND')),

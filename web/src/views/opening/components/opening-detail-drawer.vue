@@ -32,7 +32,7 @@
       <a-descriptions :title="data.title" :column="2" size="small">
         <a-descriptions-item label="公司">{{ company.companyName }}</a-descriptions-item>
         <a-descriptions-item label="职位编号">{{ data.openingId }}</a-descriptions-item>
-        <a-descriptions-item label="部门编号">{{ data.departmentId }}</a-descriptions-item>
+        <a-descriptions-item label="所属部门">{{ company.departmentNames?.[data.departmentId] || '部门 ' + data.departmentId }}</a-descriptions-item>
         <a-descriptions-item label="工作地">{{ data.location }}</a-descriptions-item>
         <a-descriptions-item label="负责人员工编号">{{ data.ownerEmployeeId }}</a-descriptions-item>
         <a-descriptions-item label="目标到岗日">{{ data.targetDate || '未指定' }}</a-descriptions-item>

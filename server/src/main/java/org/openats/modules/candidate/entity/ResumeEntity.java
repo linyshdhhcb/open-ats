@@ -13,4 +13,6 @@ public class ResumeEntity {
     private String phone;
     private String email;
     private String resumeText;
+    private String bodyFormat;
+    private Boolean attached;
 }

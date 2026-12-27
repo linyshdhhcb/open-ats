@@ -127,7 +127,8 @@
           <a-input v-model:value="draft.amount" inputmode="decimal" placeholder="报价金额" :maxlength="13" />
         </a-form-item>
         <a-form-item label="币种" required>
-          <a-input v-model:value="draft.currency" aria-label="币种" placeholder="例如 CNY" :maxlength="3" />
+          <a-auto-complete v-model:value="draft.currency" aria-label="币种" placeholder="例如 CNY"
+            :options="['CNY','USD','EUR','HKD','JPY','GBP','SGD'].map(value => ({ value }))" />
         </a-form-item>
         <a-form-item label="计薪周期" required>
           <a-select v-model:value="draft.period" aria-label="计薪周期"

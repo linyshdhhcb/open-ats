@@ -32,7 +32,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
                 INSERT INTO t_role (role_id,role_name,role_code) VALUES (43004,'Intake','intake')
                 """, """
                 INSERT INTO t_role_menu (role_id,menu_id) VALUES
-                (43004,321),(43004,322),(43004,323),(43004,331),(43004,332),(43004,341),(43004,342)
+                (43004,321),(43004,322),(43004,323),(43004,331),(43004,332),(43004,333),(43004,334),(43004,341),(43004,342)
                 """, """
                 INSERT INTO t_role_employee (role_id,employee_id)
                 VALUES (43004,41003),(43004,41004),(43004,41008)
@@ -64,7 +64,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     void cleanApplications() {
         db.batchUpdate("DELETE FROM t_advance_receipt", "DELETE FROM t_application_reader",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
-                "DELETE FROM t_resume", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
+                "DELETE FROM t_resume", "DELETE FROM t_resume_asset", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
                 "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43004", "DELETE FROM t_role_menu WHERE role_id=43004",
                 "DELETE FROM t_role WHERE role_id=43004");
@@ -94,6 +94,66 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
 
     private long add(String key) throws Exception {
         return success(register(HR, input(key))).required("applicationId").asLong();
+    }
+
+    @Test
+    void markdownVersion() throws Exception {
+        long first = success(register(HR, input("plain"))).required("applicationId").asLong();
+        var next = input("formatted");
+        next.put("bodyFormat", "MARKDOWN");
+        next.put("resumeText", "## Experience");
+        next.put("reuseApplicationId", first);
+        long second = success(register(HR, next)).required("applicationId").asLong();
+        assertEquals("PLAIN", success(detail(HR, first)).required("bodyFormat").asText());
+        assertEquals("MARKDOWN", success(detail(HR, second)).required("bodyFormat").asText());
+        next.put("bodyFormat", "PLAIN");
+        assertNotEquals(0, register(HR, next).required("code").asInt());
+    }
+
+    @Test
+    void privateOriginal() throws Exception {
+        var stream = new java.io.ByteArrayOutputStream();
+        try (var pdf = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            pdf.save(stream);
+        }
+        var data = java.util.Base64.getEncoder().encodeToString(stream.toByteArray());
+        var payload = Map.of("name", "example.pdf", "openingId", opening, "pdf", data);
+        denied(submit(OTHER, "/application/upload", payload));
+        assertNotEquals(0, submit(HR, "/application/upload", Map.of(
+                "openingId", opening, "pdf", "YWJj", "name", "wrong.pdf")).required("code").asInt());
+        var file = success(submit(HR, "/application/upload", payload));
+        var form = input("original");
+        form.remove("resumeText");
+        form.put("assetId", file.required("assetId").asText());
+        var receipt = success(register(HR, form));
+        assertEquals(receipt, success(register(HR, form)));
+        long id = receipt.required("applicationId").asLong();
+        assertTrue(success(detail(HR, id)).required("attached").asBoolean());
+        success(perform(HR, get("/application/preview/{id}", id)));
+        assertEquals(data, success(perform(HR, get("/application/download/{id}", id))).asText());
+        denied(perform(OTHER, get("/application/download/{id}", id)));
+        db.update("DELETE FROM t_role_menu WHERE role_id=43004 AND menu_id=334");
+        success(perform(HR, get("/application/preview/{id}", id)));
+        denied(perform(HR, get("/application/download/{id}", id)));
+        db.update("INSERT INTO t_role_menu(role_id, menu_id) VALUES(43004,334)");
+        db.update("DELETE FROM t_role_menu WHERE role_id=43004 AND menu_id=333");
+        denied(perform(HR, get("/application/preview/{id}", id)));
+        success(perform(HR, get("/application/download/{id}", id)));
+        db.update("INSERT INTO t_role_menu(role_id, menu_id) VALUES(43004,333)");
+        var expired = success(submit(HR, "/application/upload", payload));
+        db.update("UPDATE t_resume_asset SET expires_at=now()-interval '1 minute'");
+        var stale = input("stale-asset");
+        stale.put("assetId", expired.required("assetId").asText());
+        assertNotEquals(0, register(HR, stale).required("code").asInt());
+        bean(org.openats.modules.candidate.service.ResumeExpiry.class).expire();
+        assertEquals(1, count("SELECT count(*) FROM t_resume_asset"));
+        assertEquals(data, success(perform(HR, get("/application/download/{id}", id))).asText());
+        form.put("requestId", "again");
+        assertNotEquals(0, register(HR, form).required("code").asInt());
+        db.update("UPDATE t_recruiting_assignment SET fields='' WHERE employee_id=?", HR);
+        denied(perform(HR, get("/application/preview/{id}", id)));
+        denied(perform(HR, get("/application/download/{id}", id)));
     }
 
     private JsonNode detail(long actor, long application) throws Exception {

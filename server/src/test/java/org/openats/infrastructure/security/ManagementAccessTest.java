@@ -117,8 +117,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(124, matrix.size());
-        assertEquals(67, actions.size());
+        assertEquals(128, matrix.size());
+        assertEquals(69, actions.size());
     }
 
     @Test

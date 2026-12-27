@@ -39,6 +39,27 @@ public class ApplicationController {
         return service.advance(request);
     }
 
+    @PostMapping("/application/upload")
+    @PreAuthorize("@permission.has('application:register')")
+    @Operation(summary = "暂存本岗 PDF 简历")
+    public ApiResponse<java.util.Map<String, String>> upload(@Valid @RequestBody org.openats.modules.application.dto.ResumeUploadDTO input) {
+        return service.upload(input);
+    }
+
+    @GetMapping("/application/preview/{id}")
+    @PreAuthorize("@permission.has('application:preview')")
+    @Operation(summary = "预览简历原件文本")
+    public ApiResponse<String> preview(@PathVariable Long id) {
+        return service.original(id, false);
+    }
+
+    @GetMapping("/application/download/{id}")
+    @PreAuthorize("@permission.has('application:download')")
+    @Operation(summary = "下载简历原件")
+    public ApiResponse<String> download(@PathVariable Long id) {
+        return service.original(id, true);
+    }
+
     @PostMapping("/application/register")
     @PreAuthorize("@permission.has('application:register')")
     @Operation(summary = "手录应聘")

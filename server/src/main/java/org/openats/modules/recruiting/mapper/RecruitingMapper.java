@@ -15,6 +15,8 @@ public interface RecruitingMapper {
     List<Long> departments(@Param("id") long id);
     int addDepartment(@Param("company") long company, @Param("department") long department);
     int addMember(@Param("company") long company, @Param("employee") long employee, @Param("department") long department);
+    List<AssignmentEntity> eligibleRows(@Param("company") long company, @Param("department") long department);
+    List<Long> members(@Param("company") long company);
     Long membership(@Param("company") long company, @Param("employee") long employee);
     int addAssignment(@Param("row") AssignmentEntity row, @Param("actor") long actor);
     List<AssignmentEntity> mine(@Param("employee") long employee);

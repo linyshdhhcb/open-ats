@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, onScopeDispose, shallowRef } from 'vue';
   import { useUserStore } from '/@/store/auth/user-store';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -22,7 +23,7 @@
   const count = shallowRef(1);
   const targetDate = shallowRef<string>();
   const reason = shallowRef('');
-  const options = computed(() => props.departments.map(value => ({ value, label: '部门 ' + value })));
+  const options = computed(() => props.departments.map(value => ({ value, label: props.company.departmentNames?.[value] || '部门 ' + value })));
   const problem = shallowRef('');
   const submitting = shallowRef(false);
   const uncertain = shallowRef(false);
@@ -32,7 +33,7 @@
 
   function prepare() {
     const ownerEmployeeId = positiveId(owner.value);
-    if (!ownerEmployeeId) return '请填写有效的负责人员工编号';
+    if (!ownerEmployeeId) return '请填写有效的负责人';
     const target = props.target;
     if (target) {
       if (ownerEmployeeId === user.employeeId) return '不能将职位改派给自己';
@@ -97,7 +98,7 @@
     @cancel="!submitting && emit('close')" @ok="save">
     <a-form layout="vertical" :disabled="submitting || uncertain" @submit.prevent>
       <a-alert v-if="target" type="warning" show-icon :message="target.title"
-        :description="company.companyName + ' · 部门 ' + target.departmentId + ' · 原负责人 #' + target.ownerEmployeeId + '。改派将同步更新名额负责人。'" />
+        :description="company.companyName + ' · ' + (company.departmentNames?.[target.departmentId] || '部门 ' + target.departmentId) + ' · 原负责人 #' + target.ownerEmployeeId + '。改派将同步更新名额负责人。'" />
       <template v-else>
         <a-form-item label="职位名称" required><a-input v-model:value="title" :maxlength="100" placeholder="请输入职位名称" /></a-form-item>
         <a-form-item :label="company.companyName + ' · 所属部门'" required>
@@ -105,8 +106,9 @@
         </a-form-item>
         <a-form-item label="工作地" required><a-input v-model:value="location" :maxlength="100" placeholder="城市、办公地点或门店" /></a-form-item>
       </template>
-      <a-form-item :label="target ? '新负责人员工编号' : '负责人员工编号'" required extra="负责人须有该部门的职位查看权。">
-        <a-input v-model:value="owner" inputmode="numeric" placeholder="请输入员工编号" />
+      <a-form-item :label="target ? '新负责人' : '负责人'" required extra="负责人须有该部门的职位查看权。">
+        <StaffPicker v-model:value="owner" :purpose="target ? 'transfer' : 'create'" :company-id="company.companyId"
+          :department-id="target?.departmentId ?? department" :exclude="target?.ownerEmployeeId" />
       </a-form-item>
       <a-form-item v-if="target" label="改派原因" required>
         <a-textarea v-model:value="reason" :maxlength="200" :rows="3" show-count />

@@ -227,7 +227,7 @@ public class OfferService {
             String amount = actor.equals(seat.ownerId()) && grant.isPresent() && seat.assignmentId().equals(assignment)
                     && grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
             result.add(new OfferVO(row.getOfferId(), row.getOpeningId(), row.getApplicationId(), row.getSeatId(),
-                    row.getSeatNo(), row.getTitle(), row.getDepartmentName(), row.getLocation(), amount,
+                    row.getSeatNo(), row.getTitle(), row.getDepartmentId(), row.getDepartmentName(), row.getLocation(), amount,
                     row.getCurrency(), row.getPeriod(), Objects.toString(row.getAgreedDate(), null), row.getVersion(),
                     row.getContentVersion(), row.getStatus(), changed, rule != null, rule, canIssue,
                     row.getOccupationId(), row.getIssuedAt(), row.getWorkStatus(), row.getResponseId(),

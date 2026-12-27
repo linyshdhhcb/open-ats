@@ -78,3 +78,11 @@ test('T04 routes keep list scoped to opening and accept identical registration r
   const data = build({}, previous);
   for (let i = 0; i < 2; i++) assert.deepEqual(applicationApi.register(data), ['POST', '/application/register', data]);
 });
+
+test('PDF alone or with Markdown requires contact access and preserves the exact upload reference', () => {
+  const assetId = '4ea7150d-aacc-42cf-8c2c-10af498700e6';
+  assert.equal(build({ assetId, resumeText: '' }).assetId, assetId);
+  assert.equal(build({ assetId, bodyFormat: 'MARKDOWN' }).bodyFormat, 'MARKDOWN');
+  assert.equal(typeof build({ assetId }, undefined, { ...all, contact: false }), 'string');
+  assert.equal(typeof build({ resumeText: '  ' }), 'string');
+});

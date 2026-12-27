@@ -18,7 +18,7 @@
     ? allowedDepartments(props.company, user.employeeId, 'OPENING_READ') : []);
   const createDepartments = computed(() => hasWebPermission('opening:create')
     ? allowedDepartments(props.company, user.employeeId, 'OPENING_CREATE') : []);
-  const options = computed(() => readDepartments.value.map(value => ({ label: '部门 ' + value, value })));
+  const options = computed(() => readDepartments.value.map(value => ({ label: props.company.departmentNames?.[value] || '部门 ' + value, value })));
   const readable = computed(() => !!readDepartments.value.length);
   const keyword = shallowRef('');
   const filters = shallowRef<{ keyword?: string; departmentId?: number; pageNum: number; pageSize: number }>({ pageNum: 1, pageSize: 10 });
@@ -86,7 +86,7 @@
       <a-table-column title="职位名称" key="title" :width="205">
         <template #default="{ record }">
           <a-button type="link" class="title" @click="detail = record.openingId">{{ record.title }}</a-button>
-          <div class="muted">职位 #{{ record.openingId }} · 部门 {{ record.departmentId }}</div>
+          <div class="muted">职位 #{{ record.openingId }} · {{ company.departmentNames?.[record.departmentId] || '部门 ' + record.departmentId }}</div>
         </template>
       </a-table-column>
       <a-table-column title="工作地" key="location" data-index="location" :ellipsis="true" />

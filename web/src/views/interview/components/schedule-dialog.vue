@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, reactive, shallowRef, watch } from 'vue';
   import { applicationApi } from '/@/api/application/application-api';
   import { interviewApi } from '/@/api/interview/interview-api';
@@ -22,7 +23,7 @@
       (await openingApi.queryPage({ companyId: props.companyId, pageNum, pageSize: 10 })).data
   );
   const options = computed(() => (jobs.value?.list ?? []).filter(props.access.owns).map(row => ({
-    label: row.title + ' · #' + row.openingId, value: row.openingId,
+    label: row.title + ' · #' + row.openingId, value: row.openingId, departmentId: row.departmentId,
   })));
   const job = computed(() => options.value.find(o => o.value === jobId.value) ?? options.value[0]);
   watch(job, () => {
@@ -41,7 +42,7 @@
   const { locked, sending, retry, problem, save } = useInterviewSubmit(() => {
     if (!job.value || !selected.value) return '请选择面试阶段的应聘';
     const employeeId = positiveId(interviewer.value);
-    if (!employeeId) return '请填写已获准的面试官员工编号';
+    if (!employeeId) return '请填写已获准的面试官';
     const body = scheduleBody(draft, selected.value, job.value.value, employeeId, requestId());
     return typeof body === 'string' ? body : () => interviewApi.schedule(body);
   }, () => props.access.schedule, emit);
@@ -66,8 +67,8 @@
           <a-button v-if="job && !cardLoading && !cardReady" type="link" @click="reloadCards">重新加载应聘</a-button>
           <a-pagination v-model:current="cardPage" simple hide-on-single-page :disabled="locked" :total="cards?.total" :page-size="10" />
         </a-form-item>
-        <a-form-item label="面试官员工编号" required>
-          <a-input v-model:value="interviewer" placeholder="面试官员工编号" inputmode="numeric" />
+        <a-form-item label="面试官" required>
+          <StaffPicker v-model:value="interviewer" purpose="schedule" :company-id="companyId" :department-id="job?.departmentId" />
         </a-form-item>
         <a-form-item label="面试地点" required>
           <a-input v-model:value="draft.location" placeholder="面试地点" :maxlength="120" />

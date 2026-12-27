@@ -62,7 +62,7 @@
             <a-table-column title="职责与范围" key="role" :width="155">
               <template #default="{ record }">
                 {{ record.roleCode === 'R02' ? '招聘管理员' : record.roleCode === 'R03' ? '招聘负责人' : record.roleCode === 'R09' ? '面试官' : '招聘 HR' }}
-                <div class="muted detail">{{ record.departmentId == null ? '全公司' : '部门 ' + record.departmentId }}</div>
+                <div class="muted detail">{{ record.departmentId == null ? '全公司' : company?.departmentNames?.[record.departmentId] || '部门 ' + record.departmentId }}</div>
               </template>
             </a-table-column>
             <a-table-column title="操作与敏感字段" key="permissions">
@@ -121,7 +121,7 @@
   const companies = computed(() => context.data.value?.companies ?? []);
   const companyId = ref<number>();
   const company = computed(() => companies.value.find((item) => item.companyId === companyId.value));
-  const departmentOptions = computed(() => company.value?.departmentIds.map(value => ({ value, label: '部门 ' + value })) ?? []);
+  const departmentOptions = computed(() => company.value?.departmentIds.map(value => ({ value, label: company.value?.departmentNames?.[value] || '部门 ' + value })) ?? []);
   const manager = computed(() => canManage(company.value, user.employeeId));
   const allowRead = computed(() => manager.value && hasWebPermission('recruiting:assignment:query'));
   const allowGrant = computed(() => manager.value && hasWebPermission('recruiting:assignment:grant'));

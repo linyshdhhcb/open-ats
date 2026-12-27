@@ -37,6 +37,7 @@ export interface Offer extends OfferReceipt, OfferTerms {
   seatId: number;
   seatNo: number;
   title: string;
+  departmentId: number;
   departmentName: string;
   location: string;
   amount?: string;

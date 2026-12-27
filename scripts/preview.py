@@ -108,7 +108,7 @@ def seed(db, secret, env):
                 VALUES (%s,%s,%s,%s,%s,1,false,false,false)""", (n, uid, names[n], hashed, LABELS[n]))
         for code, users, menus in [
             ("manager", [2], [50,310,311,312,313]),
-            ("staff", [3,4,5], [50,310,320,321,322,323,330,331,332,340,341,342,
+            ("staff", [3,4,5], [50,310,320,321,322,323,330,331,332,333,334,340,341,342,
                                350,351,352,353,360,361,362,363,364,365,366,367,368]),
             ("reviewer", [6], [50,350,351,353]),
         ]:
@@ -153,7 +153,7 @@ def serve(port, names, check):
                     return self.send_error(405)
                 return super().do_GET()
             size = self.headers.get("Content-Length", "0")
-            if not size.isdecimal() or len(size) > 8 or int(size) > 8388608 or "Transfer-Encoding" in self.headers:
+            if not size.isdecimal() or len(size) > 8 or int(size) > 14680064 or "Transfer-Encoding" in self.headers:
                 return self.send_error(413)
             headers = {k: self.headers[k] for k in ("Authorization", "Content-Type", "User-Agent")
                        if k in self.headers}

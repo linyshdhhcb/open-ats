@@ -38,6 +38,63 @@ public class RecruitingService implements OpeningAccess {
     private final RecruitingMapper mapper;
     private final RecruitingApprovalProperties policy;
 
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public ApiResponse<RecruitingChoicesVO> choices(String purpose, Long company, Long department, String ref) {
+        Long actor = identity.currentStaffId();
+        if (actor == null || !active(directory.membershipProfiles(List.of(actor)).get(actor))) return denied();
+        if ("initialize".equals(purpose)) {
+            if (!administrator() || ref.isBlank()) return denied();
+            Approval a = approval(ref);
+            if (a == null || a.getAdminEmployeeId() == null || !a.getMemberEmployeeIds().contains(a.getAdminEmployeeId())
+                    || actor.equals(a.getAdminEmployeeId())) return denied();
+            return people(a, List.of(a.getAdminEmployeeId()), true);
+        }
+        if (company == null) return denied();
+        Approval a = policyFor(mapper.company(company, false));
+        if (a == null) return denied();
+        if (Set.of("R03", "R04", "R09").contains(purpose)) {
+            if (!identity.has("recruiting:assignment:grant") || !manager(company, actor, a)) return denied();
+            var permitted = switch (purpose) {
+                case "R03" -> a.getManagerEmployeeIds();
+                case "R09" -> a.getInterviewerEmployeeIds();
+                default -> a.getMemberEmployeeIds();
+            };
+            return people(a, mapper.members(company).stream().filter(id -> !actor.equals(id)
+                    && permitted.contains(id) && a.getMemberEmployeeIds().contains(id)).toList(), false);
+        }
+        if (department == null || !a.getDepartmentIds().contains(department)) return denied();
+        String action = switch (purpose) {
+            case "create" -> "OPENING_CREATE";
+            case "transfer" -> "OPENING_REASSIGN";
+            case "schedule" -> "INTERVIEW_SCHEDULE";
+            case "release" -> "OFFER_REASSIGN";
+            default -> null;
+        };
+        if (action == null || !identity.has(action.toLowerCase(Locale.ROOT).replace('_', ':'))
+                || grants(company, actor).stream().noneMatch(g -> g.permits(department, action))) return denied();
+        var rows = mapper.eligibleRows(company, department);
+        var profiles = directory.membershipProfiles(rows.stream().map(AssignmentEntity::getEmployeeId).distinct().toList());
+        var ids = rows.stream().filter(row -> "ACTIVE".equals(status(row, profiles.get(row.getEmployeeId()), a)))
+                .filter(row -> {
+                    var actions = values(row.getActions());
+                    if ("schedule".equals(purpose)) return "R09".equals(row.getRoleCode()) && actions.contains("INTERVIEW_RESULT");
+                    if (!"R04".equals(row.getRoleCode())) return false;
+                    return "release".equals(purpose) ? actions.containsAll(List.of("OFFER_READ", "OFFER_RELEASE"))
+                            : actions.contains("OPENING_READ");
+                }).map(AssignmentEntity::getEmployeeId).distinct().toList();
+        return people(a, ids, false);
+    }
+
+    private ApiResponse<RecruitingChoicesVO> people(Approval a, List<Long> ids, boolean initial) {
+        var names = directory.departmentNames(a.getDepartmentIds());
+        var profiles = directory.membershipProfiles(ids);
+        var people = ids.stream().map(profiles::get).filter(RecruitingService::active)
+                .filter(p -> names.containsKey(p.getDepartmentId()))
+                .map(p -> new RecruitingChoicesVO.Person(p.getEmployeeId(), p.getActualName(), names.get(p.getDepartmentId())))
+                .sorted(Comparator.comparing(RecruitingChoicesVO.Person::id)).toList();
+        return ApiResponse.ok(new RecruitingChoicesVO(people, initial ? names : Map.of(), initial ? a.getCompanyName() : null));
+    }
+
     @Transactional
     public ApiResponse<RecruitingReceiptVO> initialize(RecruitingInitializeDTO input) {
         Long actor = identity.currentStaffId();
@@ -104,7 +161,7 @@ public class RecruitingService implements OpeningAccess {
             var ids = effective.stream().anyMatch(row -> row.departmentId() == null)
                     ? mapper.departments(entry.getKey())
                     : effective.stream().map(AssignmentVO::departmentId).distinct().sorted().toList();
-            companies.add(new RecruitingContextVO.Company(entry.getKey(), company.getCompanyName(), ids, effective));
+            companies.add(new RecruitingContextVO.Company(entry.getKey(), company.getCompanyName(), ids, directory.departmentNames(ids), effective));
         }
         return ApiResponse.ok(new RecruitingContextVO(companies));
     }

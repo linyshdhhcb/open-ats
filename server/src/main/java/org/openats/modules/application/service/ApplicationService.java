@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ApplicationService implements InterviewAccess, org.openats.modules.application.api.DraftAccess {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+    private final org.openats.common.model.CurrentStaff identity;
     private final ApplicationAccess openings;
     private final CandidateMaterials materials;
     private final ApplicationMapper mapper;
@@ -61,9 +62,53 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     }
 
     @Transactional
+    public ApiResponse<java.util.Map<String, String>> upload(org.openats.modules.application.dto.ResumeUploadDTO input) {
+        var scope = openings.applicationScope(input.getOpeningId(), Operation.REGISTER);
+        if (scope == null || !scope.contact() || !identity.has("application:query")) return denied();
+        if (!input.getName().matches("(?i)[^/\\\\\\p{Cntrl}]+\\.pdf")) return invalid("请选择 PDF 简历");
+        byte[] pdf;
+        String extracted;
+        try {
+            pdf = java.util.Base64.getDecoder().decode(input.getPdf());
+            if (pdf.length < 8 || pdf.length > 10485760 ||
+                    !new String(pdf, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) return invalid("PDF 格式或大小不符");
+            try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+                if (doc.isEncrypted() || doc.getNumberOfPages() < 1 || doc.getNumberOfPages() > 100)
+                    return invalid("仅支持未加密且不超过 100 页的 PDF");
+                var text = new org.apache.pdfbox.text.PDFTextStripper();
+                extracted = text.getText(doc).replace("\u0000", "").strip();
+                if (extracted.length() > 100000) return invalid("简历文本过长");
+            }
+        } catch (java.io.IOException | IllegalArgumentException ex) {
+            return invalid("无法读取 PDF，请检查文件或改用手录");
+        }
+        String id = java.util.UUID.randomUUID().toString();
+        materials.stage(new CandidateMaterials.Upload(id, scope.companyId(), input.getOpeningId(), scope.assignmentId(),
+                scope.actorId(), input.getName(), pdf, extracted));
+        return ApiResponse.ok(java.util.Map.of("assetId", id, "text", identity.has("application:preview") ? extracted : ""));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<String> original(Long id, boolean download) {
+        if (!identity.has("application:query")) return denied();
+        Long opening = mapper.opening(id);
+        var scope = openings.applicationScope(opening, Operation.MATERIAL);
+        if (scope == null || !scope.contact()) return denied();
+        var row = mapper.detail(scope, opening, id);
+        if (row == null) return denied();
+        String data = materials.original(scope.companyId(), row.getResumeId(), download);
+        return data == null ? denied() : ApiResponse.ok(data);
+    }
+
+    @Transactional
     public ApiResponse<RegistrationVO> register(RegisterDTO input) {
         var scope = openings.applicationScope(input.getOpeningId(), Operation.REGISTER);
         if (scope == null) return denied();
+        if (clean(input.getResumeText()) == null) {
+            if (input.getAssetId() == null) return invalid("请上传简历或填写正文");
+            input.setResumeText(null);
+        }
+        if (input.getAssetId() != null && (!scope.contact() || !identity.has("application:query"))) return denied();
         String phone = clean(input.getPhone());
         String email = clean(input.getEmail());
         if ((phone == null && email == null) || (phone != null && phone.chars().noneMatch(Character::isDigit))) {
@@ -79,6 +124,9 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
                 input.getResumeText(), input.getSourceCode(), input.getEvidenceRef(), input.getAppliedDate(),
                 input.getPrecision(), input.getAppliedAt(), input.getReuseApplicationId()));
 
+        if (input.getAssetId() != null || !"PLAIN".equals(input.getBodyFormat())) {
+            key.setContentDigest(digest(key.getContentDigest(), input.getBodyFormat(), input.getAssetId()));
+        }
         Long candidate = null;
         if (input.getReuseApplicationId() != null) {
             if (!scope.reuse()) return denied();
@@ -92,8 +140,10 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
             if (!key.getContentDigest().equals(receipt.getContentDigest())) return invalid("请求编号已用于其他内容");
             return ApiResponse.ok(new RegistrationVO(receipt.getApplicationId(), receipt.getVersion(), receipt.getStage()));
         }
+        if (input.getAssetId() != null && !materials.available(input.getAssetId(), scope.companyId(),
+                input.getOpeningId(), scope.assignmentId(), scope.actorId())) return invalid("原件已过期或不可用，请重新上传");
         var saved = materials.append(scope.companyId(), scope.actorId(), candidate,
-                new CandidateMaterials.Submission(input.getName().strip(), phone, email, input.getResumeText()));
+                new CandidateMaterials.Submission(input.getName().strip(), phone, email, input.getResumeText(), input.getBodyFormat(), input.getAssetId()));
         if (saved == null) return denied();
         if (mapper.register(input, key, saved.candidateId(), saved.resumeId()) != 1
                 || mapper.startVisit(key) != 1 || mapper.remember(key) != 1) {
@@ -202,6 +252,8 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         result.setPhone(snapshot.phone());
         result.setEmail(snapshot.email());
         result.setResumeText(snapshot.resumeText());
+        result.setBodyFormat(snapshot.format());
+        result.setAttached(snapshot.attached());
         result.setSourceCode(row.getSourceCode());
         result.setSourceName(row.getSourceName());
         result.setAppliedDate(row.getAppliedDate());

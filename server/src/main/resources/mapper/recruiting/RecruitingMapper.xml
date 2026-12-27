@@ -34,6 +34,15 @@
                a.fields, a.valid_until, a.revoked_at, a.version, m.department_id AS member_department
         FROM t_recruiting_assignment a JOIN t_recruiting_member m USING(company_id, employee_id)
     </sql>
+    <select id="members" resultType="long">
+        SELECT m.employee_id FROM t_recruiting_member m JOIN t_employee e USING(employee_id, department_id)
+        WHERE m.company_id=#{company}
+    </select>
+    <select id="eligibleRows" resultType="org.openats.modules.recruiting.entity.AssignmentEntity">
+        <include refid="rows"/>
+        WHERE a.company_id=#{company} AND (a.department_id IS NULL OR a.department_id=#{department})
+          AND a.revoked_at IS NULL
+    </select>
     <select id="mine" resultType="org.openats.modules.recruiting.entity.AssignmentEntity">
         <include refid="rows"/>
         WHERE a.employee_id=#{employee} AND a.revoked_at IS NULL

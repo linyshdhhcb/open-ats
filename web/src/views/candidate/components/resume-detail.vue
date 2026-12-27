@@ -1,4 +1,7 @@
 <script setup lang="ts">
+  import { onScopeDispose, shallowRef, watch } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import ResumeMarkdown from './resume-markdown.vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { displayDuration, displayTime, stageLabels } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
@@ -10,6 +13,32 @@
     if (item.applicationId !== id || item.openingId !== props.openingId) throw new Error('应聘范围已变更');
     return item;
   }, () => emit('denied'));
+  const originalText = shallowRef('');
+  const fileError = shallowRef(false);
+  let generation = 0;
+  watch([data, () => props.contact], () => { generation++; originalText.value = ''; fileError.value = false; }, { flush: 'sync' });
+  onScopeDispose(() => { generation++; });
+  async function original(action: 'preview' | 'download') {
+    const token = ++generation;
+    originalText.value = '';
+    fileError.value = false;
+    try {
+      const result = await applicationApi.original(props.applicationId, action);
+      if (generation !== token || !props.contact) return;
+      if (action === 'preview') {
+        originalText.value = result.data || '未提取到文字，扫描件请由获权人员下载查看。';
+        return;
+      }
+      const bytes = Uint8Array.from(atob(result.data), x => x.charCodeAt(0));
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      link.download = 'resume-' + props.applicationId + '.pdf';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch {
+      if (generation === token) { fileError.value = true; emit('denied'); }
+    }
+  }
 </script>
 
 <template>
@@ -42,7 +71,16 @@
         </li>
       </ol>
       <a-divider orientation="left">简历 v{{ data.resumeVersion }}</a-divider>
-      <p v-if="contact && data.resumeText">{{ data.resumeText }}</p>
+      <template v-if="contact && (data.resumeText || data.attached)">
+        <template v-if="data.attached">
+          <a-button v-if="hasWebPermission('application:preview')" @click="original('preview')">预览 PDF 文字</a-button>
+          <a-button v-if="hasWebPermission('application:download')" @click="original('download')">下载 PDF 原件</a-button>
+          <a-alert v-if="fileError" message="原件不可用，请刷新权限" />
+          <p v-if="originalText">{{ originalText }}</p>
+        </template>
+        <ResumeMarkdown v-if="data.bodyFormat === 'MARKDOWN' && data.resumeText" :text="data.resumeText" />
+        <p v-else-if="data.resumeText">{{ data.resumeText }}</p>
+      </template>
       <a-alert v-else type="info" message="联系方式和简历正文未开放。" show-icon />
     </template>
   </a-drawer>

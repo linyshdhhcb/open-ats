@@ -13,10 +13,10 @@
 
       <template v-if="mode === 'initialize'">
         <a-form-item label="公司名称" required>
-          <a-input v-model:value="name" :maxlength="100" placeholder="核准名单中的公司全称" />
+          <a-input :value="name" readonly placeholder="先填写下方核准引用并加载名单" />
         </a-form-item>
-        <a-form-item label="部门编号" required>
-          <a-input v-model:value="departments" placeholder="多个编号用逗号分隔，如 10, 12" />
+        <a-form-item label="核准部门" required>
+          <a-select mode="multiple" disabled :value="approvedNames" />
         </a-form-item>
       </template>
       <template v-if="!revoke">
@@ -29,11 +29,13 @@
           <div v-if="roleCode === 'R09'" class="role-tip">仅可指定核准的面试官。兼任招聘 HR 时需单独授予此分工。</div>
           <div v-if="roleCode === 'R03'" class="role-tip">仅可指定核准的负责人。授予查看职位后，可查看范围内全部职位。</div>
         </a-form-item>
-        <a-form-item :label="mode === 'initialize' ? '招聘管理员员工编号' : '员工编号'" required>
-          <a-input v-model:value="employee" inputmode="numeric" placeholder="请填写在职员工编号" />
+        <a-form-item :label="mode === 'initialize' ? '招聘管理员' : '员工'" required>
+          <StaffPicker v-if="mode === 'grant'" v-model:value="employee" :purpose="roleCode" :company-id="company?.companyId" />
+          <a-input v-else readonly :value="adminName" />
         </a-form-item>
         <a-form-item label="核准引用编号" required>
           <a-input v-model:value="reference" :maxlength="64" placeholder="企业核准名单的引用编号" />
+          <a-button v-if="mode === 'initialize'" :loading="lookup" @click="loadApproval">加载核准名单</a-button>
         </a-form-item>
       </template>
 
@@ -41,7 +43,7 @@
         <a-form-item label="授权范围" required>
           <a-select v-model:value="department" placeholder="选择全公司或指定部门">
             <a-select-option value="all">全公司</a-select-option>
-            <a-select-option v-for="id in company?.departmentIds" :key="id" :value="id">部门 {{ id }}</a-select-option>
+            <a-select-option v-for="id in company?.departmentIds" :key="id" :value="id">{{ company?.departmentNames?.[id] || "部门 " + id }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item label="操作权限" required>
@@ -69,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+  import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
   import type { Dayjs } from 'dayjs';
   import type { Assignment, AssignmentReceipt, RecruitingAction, RecruitingCompany, RecruitingField } from '/@/types/recruiting/assignment-types';
@@ -105,6 +108,36 @@
   const departments = ref('');
   const employee = ref('');
   const reference = ref('');
+  const approvedNames = ref<string[]>([]);
+  const adminName = ref('');
+  const lookup = ref(false);
+  watch(reference, () => {
+    if (props.mode !== 'initialize') return;
+    employee.value = name.value = departments.value = adminName.value = '';
+    approvedNames.value = [];
+  });
+  async function loadApproval() {
+    const approvalRef = reference.value.trim();
+    if (!approvalRef || lookup.value) return;
+    employee.value = name.value = departments.value = adminName.value = '';
+    approvedNames.value = [];
+    lookup.value = true;
+    problem.value = '';
+    try {
+      const { data } = await assignmentApi.choices({ purpose: 'initialize', approvalRef });
+      if (reference.value.trim() !== approvalRef) return;
+      if (!data.people.length || !data.companyName) throw new Error();
+      name.value = data.companyName;
+      departments.value = Object.keys(data.departments).join(',');
+      approvedNames.value = Object.values(data.departments);
+      employee.value = String(data.people[0].id);
+      adminName.value = data.people[0].name;
+    } catch {
+      problem.value = '核准名单不可用，请核对引用编号';
+    } finally {
+      lookup.value = false;
+    }
+  }
   const actions = ref<RecruitingAction[]>([]);
   const fields = ref<RecruitingField[]>([]);
   watch(roleCode, () => {

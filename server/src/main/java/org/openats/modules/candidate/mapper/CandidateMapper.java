@@ -8,6 +8,11 @@ import org.openats.modules.candidate.entity.ResumeEntity;
 
 @Mapper
 public interface CandidateMapper {
+    int stage(org.openats.modules.candidate.api.CandidateMaterials.Upload input);
+    String available(@Param("asset") String asset, @Param("company") Long company, @Param("opening") Long opening,
+                     @Param("assignment") Long assignment, @Param("actor") Long actor);
+    String original(@Param("company") Long company, @Param("resume") Long resume, @Param("download") boolean download);
+    int expire();
     int insertCandidate(@Param("company") Long company, @Param("actor") Long actor,
                         @Param("input") Submission input, @Param("row") ResumeEntity row);
     String lockName(@Param("company") Long company, @Param("candidate") Long candidate);

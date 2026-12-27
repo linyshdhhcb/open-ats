@@ -352,6 +352,30 @@ def verify_recruiting_upgrade(owner):
             """).fetchone() == (True,)
             assert not restored.execute("SELECT has_schema_privilege(current_user,'public','CREATE')").fetchone()[0]
             assert restored.execute("SELECT count(*) FROM t_offer_response").fetchone()[0] == 0
+        upgrade = (HERE / "migrations/010_resume_assets.sql").read_text(encoding="utf-8")
+        before_assets = snapshot(db)
+        old = archive.with_name("before-assets.dump")
+        recovery_tool(owner, "pg_dump", "-Fc", "-d", "upgrade_test", "-f", old)
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES (9100,334)")
+        try:
+            db.execute(upgrade)
+        except psycopg.errors.RaiseException:
+            db.execute("ROLLBACK")
+        else:
+            raise AssertionError("Stale resume permission accepted")
+        assert db.execute("SELECT to_regclass('t_resume_asset')").fetchone() == (None,)
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=334")
+        db.execute(upgrade)
+        db.execute(upgrade)
+        db.execute("CREATE DATABASE restored_assets TEMPLATE template0")
+        recovery_tool(owner, "pg_restore", "--exit-on-error", "--single-transaction", "-d", "restored_assets", old)
+        with psycopg.connect(**owner, dbname="restored_assets") as rolled_back:
+            assert snapshot(rolled_back) == before_assets
+            assert rolled_back.execute("SELECT to_regclass('t_resume_asset')").fetchone() == (None,)
+            rolled_back.execute(upgrade)
+            assert snapshot(rolled_back)["columns"] == snapshot(db)["columns"]
+        print("T12 permission conflict, full pre-010 recovery and repeat upgrade passed.")
+        assert db.execute("SELECT body_format, asset_id FROM t_resume LIMIT 1").fetchone() == ("PLAIN", None)
         print("T08 archive restored into a separate empty database, snapshot matched and T09 reapplied.")
     print("T02 through T09 isolated upgrade, stale authorization rollback and repeat passed.")
 
@@ -361,10 +385,10 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 50
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 462
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 51
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 473
         assert scalar("SELECT count(*) FROM t_employee") == 0
-        assert scalar("SELECT count(*) FROM t_menu") == 90
+        assert scalar("SELECT count(*) FROM t_menu") == 92
         assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 19
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")

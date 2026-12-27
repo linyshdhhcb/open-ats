@@ -51,6 +51,8 @@ export interface ApplicationDetail extends ResumeSummary {
   phone?: string;
   email?: string;
   resumeText?: string;
+  attached?: boolean;
+  bodyFormat?: 'PLAIN' | 'MARKDOWN';
   appliedAt?: string;
   acceptedAt: string;
   createdAt: string;
@@ -64,6 +66,8 @@ export interface Registration {
   phone?: string;
   email?: string;
   resumeText: string;
+  assetId?: string;
+  bodyFormat?: 'PLAIN' | 'MARKDOWN';
   sourceCode: SourceCode;
   intentConfirmed: true;
   evidenceRef: string;

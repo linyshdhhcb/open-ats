@@ -24,6 +24,8 @@ export interface ResumeDraft {
   phone: string;
   email: string;
   resumeText: string;
+  assetId?: string;
+  bodyFormat?: 'PLAIN' | 'MARKDOWN';
   sourceCode?: SourceCode;
   intentConfirmed: boolean;
   evidenceRef: string;
@@ -48,7 +50,8 @@ export function registrationBody(draft: ResumeDraft, openingId: number, access: 
   if (!name || name.length > 80 || (previous && name !== previous.name)) return '请核对候选人姓名';
   if (!phone && !email) return '请至少填写手机号或邮箱中的一项';
   if (phone.length > 32 || email.length > 120 || (email && !/^[^@\s]+@[^@\s]+$/.test(email))) return '请核对联系方式';
-  if (!resumeText || resumeText.length > 10000) return '请填写本次简历正文，最多 10000 字';
+  if (draft.assetId && !access.contact) return '简历附件授权已变更';
+  if ((!resumeText && !draft.assetId) || resumeText.length > 10000) return '请填写本次简历正文或上传 PDF，正文最多 10000 字';
   if (!sourceCode || !['REFERRAL', 'EVENT', 'UNKNOWN'].includes(sourceCode)) return '请选择投递来源';
   if (!draft.intentConfirmed || !evidenceRef || evidenceRef.length > 120) return '请先确认本人应聘意向，并填写凭证编号';
   const date = new Date(appliedDate + 'T00:00:00Z');
@@ -61,6 +64,8 @@ export function registrationBody(draft: ResumeDraft, openingId: number, access: 
     appliedAt = new Date(appliedDate + 'T' + draft.time + '+08:00').toISOString();
   }
   return {
+    ...(draft.assetId ? { assetId: draft.assetId } : {}),
+    ...(draft.bodyFormat ? { bodyFormat: draft.bodyFormat } : {}),
     openingId, requestId, name, sourceCode, resumeText, intentConfirmed: true, evidenceRef, precision, appliedDate,
     ...(appliedAt && { appliedAt }), ...(phone && { phone }), ...(email && { email }),
     ...(previous && { reuseApplicationId: previous.applicationId }),

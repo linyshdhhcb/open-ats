@@ -27,6 +27,14 @@ public class RecruitingController {
         return service.context();
     }
 
+    @GetMapping("/recruiting/choices")
+    @Operation(summary = "按招聘操作选择人员")
+    public ApiResponse<RecruitingChoicesVO> choices(@RequestParam(defaultValue = "") String purpose,
+            @RequestParam(required = false) Long companyId, @RequestParam(required = false) Long departmentId,
+            @RequestParam(defaultValue = "") String approvalRef) {
+        return service.choices(purpose, companyId, departmentId, approvalRef);
+    }
+
     @PostMapping("/recruiting/initialize")
     @AdministratorOnly
     @Operation(summary = "按核准名单初始化招聘主体")

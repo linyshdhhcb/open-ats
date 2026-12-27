@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, onScopeDispose, reactive, shallowRef } from 'vue';
+  import ResumeMarkdown from './resume-markdown.vue';
   import { applicationApi } from '/@/api/application/application-api';
   import { useUserStore } from '/@/store/auth/user-store';
   import type { ApplicationReceipt, Registration, ResumeSummary } from '/@/types/application/application-types';
@@ -13,7 +14,7 @@
   const token = user.token;
   const draft = reactive<ResumeDraft>({
     name: props.previous?.name ?? '', phone: '', email: '', resumeText: '', evidenceRef: '',
-    precision: 'DATE', intentConfirmed: false,
+    bodyFormat: 'MARKDOWN', precision: 'DATE', intentConfirmed: false,
   });
   const sources = [
     { value: 'REFERRAL', label: '员工推荐' },
@@ -22,15 +23,49 @@
   ];
   const problem = shallowRef('');
   const sending = shallowRef(false);
+  const uploading = shallowRef(false);
+  const preview = shallowRef(false);
+  const pdfName = shallowRef('');
+  const extracted = shallowRef('');
+  async function upload(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || locked.value || !current()) return;
+    problem.value = '';
+    if (!/\.pdf$/i.test(file.name) || !file.size || file.size > 10485760) {
+      problem.value = '仅支持非空且不超过 10 MB 的 PDF';
+      return;
+    }
+    uploading.value = true;
+    try {
+      const pdf = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      if (!current()) return;
+      const { data } = await applicationApi.upload({ openingId: props.opening.openingId, name: file.name, pdf });
+      if (!current()) return;
+      draft.assetId = data.assetId;
+      pdfName.value = file.name;
+      extracted.value = data.text;
+    } catch {
+      if (current()) problem.value = '上传失败，请检查文件和权限，原选择未变更';
+    } finally {
+      uploading.value = false;
+    }
+  }
   const retry = shallowRef<Registration>();
-  const locked = computed(() => sending.value || !!retry.value);
+  const locked = computed(() => uploading.value || sending.value || !!retry.value);
   let disposed = false;
   onScopeDispose(() => { disposed = true; });
   function current() {
     return !disposed && user.isCurrentSession(token) && props.access.register && (!props.previous || props.access.reuse);
   }
   async function save() {
-    if (!current() || sending.value) return;
+    if (!current() || sending.value || uploading.value) return;
     const body = retry.value ?? registrationBody(draft, props.opening.openingId, props.access, props.previous, requestId());
     if (typeof body === 'string') {
       problem.value = body;
@@ -60,7 +95,7 @@
 
 <template>
   <a-modal open :title="previous ? '复用本岗档案' : '手录应聘'" :width="680" :mask-closable="false" :closable="!sending"
-    :keyboard="!sending" :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
+    :keyboard="!sending" :confirm-loading="sending || uploading" :cancel-button-props="{ disabled: sending }"
     :ok-text="retry ? '按原请求重试' : '确认登记'" @ok="save" @cancel="emit('close')">
     <p><strong>{{ opening.title }}</strong> · 职位 #{{ opening.openingId }}</p>
     <a-alert v-if="previous" type="info" show-icon class="hint"
@@ -74,14 +109,37 @@
           <a-select v-model:value="draft.sourceCode" :options="sources" placeholder="选择本次来源" />
         </a-form-item>
         <a-form-item label="电话（与邮箱至少填一项）">
-          <a-input v-model:value="draft.phone" :maxlength="32" />
+          <a-input v-model:value="draft.phone" type="tel" autocomplete="off" :maxlength="32" />
         </a-form-item>
         <a-form-item label="邮箱">
-          <a-input v-model:value="draft.email" :maxlength="120" />
+          <a-input v-model:value="draft.email" type="email" autocomplete="off" :maxlength="120" />
         </a-form-item>
       </div>
-      <a-form-item label="本次简历正文" required>
-        <a-textarea v-model:value="draft.resumeText" :maxlength="10000" :rows="4" show-count placeholder="填写与本职位有关的工作经历、教育背景和技能" />
+      <a-form-item v-if="access.contact" label="简历原件" extra="PDF，最多 10 MB、100 页。原件和正文至少提供一项。未提交的文件 24 小时后过期。">
+        <input v-if="!draft.assetId" type="file" aria-label="上传简历原件" accept="application/pdf,.pdf" :disabled="locked" @change="upload" />
+        <span v-if="uploading">正在读取 PDF…</span>
+        <template v-if="draft.assetId">
+          {{ pdfName }}
+          <a-button type="link" @click="draft.assetId = undefined; extracted = ''; pdfName = ''">移除</a-button>
+          <details v-if="extracted">
+            <summary>校对提取文字</summary>
+            <pre style="white-space: pre-wrap; max-height: 180px; overflow: auto">{{ extracted }}</pre>
+            <a-button :disabled="!!draft.resumeText || extracted.length > 10000"
+              @click="draft.resumeText = extracted; draft.bodyFormat = 'PLAIN'; preview = false">填入空白正文</a-button>
+          </details>
+        </template>
+      </a-form-item>
+      <a-form-item label="本次简历正文" :required="!draft.assetId">
+        <a-radio-group v-model:value="draft.bodyFormat" @change="preview = false">
+          <a-radio value="MARKDOWN">Markdown</a-radio><a-radio value="PLAIN">纯文本</a-radio>
+        </a-radio-group>
+        <a-button v-if="draft.bodyFormat === 'MARKDOWN'" type="link" @click="preview = !preview">{{ preview ? '编辑' : '预览' }}</a-button>
+        <div v-if="!preview && draft.bodyFormat === 'MARKDOWN'">
+          <a-button v-for="(value, title) in { 标题: '## 工作经历', 加粗: '**重点**', 列表: '- 项目经历' }" :key="title"
+            size="small" @click="draft.resumeText += (draft.resumeText ? '\n' : '') + value">{{ title }}</a-button>
+        </div>
+        <ResumeMarkdown v-if="preview" :text="draft.resumeText" />
+        <a-textarea v-else v-model:value="draft.resumeText" :maxlength="10000" :rows="6" show-count placeholder="工作经历、教育背景和技能" />
       </a-form-item>
       <div class="pair">
         <a-form-item label="投递日期（北京时间）" required>
