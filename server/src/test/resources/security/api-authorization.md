@@ -165,6 +165,14 @@
 | POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人的读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
 | POST | /opening/reassign | opening:reassign | 323 | OpeningController.reassign | 仅同范围有读取和改派权的 R03，校验原分工和职位版本，禁止改派给自己 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats |
 
+## 应聘管理
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /application/register | application:register | 332 | ApplicationController.register | 当前职位负责人核实意向后代录，复用须有同岗材料授权，禁止指定初始阶段 | 数据库 | ApplicationAccessPostgresTest#concurrentRegistration, ApplicationAccessPostgresTest#invalidInputLeavesNothing, ApplicationAccessPostgresTest#reuseAndIndependentSubmissions, ApplicationAccessPostgresTest#stageFailureRollsBack |
+| POST | /application/resumes | application:query | 331 | ApplicationController.resumes | 仅本岗获权应聘摘要，列表与计数保持相同范围，摘要不含联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#oneCandidateTwoOpenings, ApplicationAccessPostgresTest#handoffRechecksReadAndReplay |
+| GET | /application/detail/{id} | application:query | 331 | ApplicationController.detail | 按应聘号核验当前分工与材料读取权，只有获准 CONTACT 才返回当次联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#handoffRechecksReadAndReplay, ApplicationAccessPostgresTest#sourceAndDatePrecision, ApplicationAccessPostgresTest#oneCandidateTwoOpenings |
+
 ## 维护与验收
 
 在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/spring-security.md)。

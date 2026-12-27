@@ -22,6 +22,7 @@ import org.openats.common.annotation.AdministratorOnly;
 import org.openats.common.annotation.NoNeedLogin;
 import org.openats.infrastructure.security.session.StaffSessions;
 import org.openats.infrastructure.web.ApiOperationCustomizer;
+import org.openats.modules.application.service.ApplicationService;
 import org.openats.modules.audit.operation.service.OperateLogService;
 import org.openats.modules.auth.captcha.service.CaptchaService;
 import org.openats.modules.auth.history.service.LoginLogService;
@@ -75,7 +76,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmployeeService.class, PositionService.class, MenuService.class, RoleDataScopeService.class,
         RoleEmployeeService.class, RoleMenuService.class, RoleService.class, DataScopeService.class,
         SecurityPolicy.class, ConfigService.class, DictionaryService.class, HeartbeatService.class,
-        TableColumnService.class, RecruitingService.class, OpeningService.class
+        TableColumnService.class, RecruitingService.class, OpeningService.class, ApplicationService.class
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ManagementAccessTest {
@@ -112,8 +113,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(108, matrix.size());
-        assertEquals(52, actions.size());
+        assertEquals(111, matrix.size());
+        assertEquals(54, actions.size());
     }
 
     @Test
