@@ -2,15 +2,15 @@
 
 单工程模块化管理后台。当前版本用于本地开发和迁移验证。尚未交付招聘业务、企业级数据隔离和候选人门户。请使用虚构数据，勿直接公网部署。
 
-[基础工程结构与依赖](docs/foundation-normalization.md) · [迁移清单](docs/migration.md) · [裁剪与命名规范](docs/smart-admin-review.md) · [迁移结果](docs/migration-result.md) · [产品定义](docs/product-definition.md)
+[基础工程结构与依赖](docs/foundation-normalization.md) · [迁移清单](docs/migration.md) · [裁剪与命名规范](docs/smart-admin-review.md) · [迁移结果](docs/migration-result.md) · [认证与权限](docs/spring-security.md) · [产品定义](docs/product-definition.md)
 
 ## 本机快速启动
 
-需要 JDK 17 或 21、Maven 3.9、Node.js 与 npm、PostgreSQL 和隔离 Redis 实例。首次创建开发管理员需 Python 3.12。所有命令从本项目根目录开始。不要把连接信息写到代码或版本库。
+需要 JDK 17 或 21、Maven 3.9、Node.js 22 或更高版本与 npm、PostgreSQL 和隔离 Redis 实例。首次创建开发管理员需 Python 3.12。所有命令从本项目根目录开始。不要把连接信息写到代码或版本库。
 
-1. 在本机 PostgreSQL 准备名为 openats 的**全新空库**（UTF-8）。使用数据库所有者账号，从项目根目录执行 `psql -X -h 127.0.0.1 -p 5432 -U <数据库所有者> -d openats -v ON_ERROR_STOP=1 -f database/baseline.sql`，将占位符替换为实际用户名。脚本未包含 DROP 和默认用户。不要叠加 SmartAdmin 历史 SQL、角色、登录数据或定时任务。给运行账号授予该开发库所需的 public 模式使用权限、表读写权限和序列使用权限。
+1. 按[数据库初始化与授权](database/README.md)在本机 PostgreSQL 16 上创建全新的 UTF-8 开发库 `openats`，导入 `database/baseline.sql`，为应用账号授予表读写和序列使用权限。基线不含默认账号。已有 MySQL 数据不会自动导入。
 
-2. 在 PowerShell 设置本机连接。默认 PostgreSQL 端口 5432，Redis 端口 6379、库号 1。必须使用独立开发 Redis，避免与其他实例共用会话。按需设置 OPENATS_DB_PORT、OPENATS_DB_NAME、OPENATS_REDIS_PORT、OPENATS_REDIS_DATABASE 和 OPENATS_REDIS_PASSWORD。
+2. 在 PowerShell 设置本机连接。默认 PostgreSQL 端口 5432，Redis 端口 6379、库号 1。必须使用独立开发 Redis，避免与其他实例共用会话。默认主机为 127.0.0.1。按需设置 OPENATS_DB_HOST、OPENATS_DB_PORT、OPENATS_DB_NAME、OPENATS_REDIS_PORT、OPENATS_REDIS_DATABASE 和 OPENATS_REDIS_PASSWORD。
 
 ```powershell
 $env:OPENATS_DB_USER = Read-Host '开发库用户名'

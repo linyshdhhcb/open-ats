@@ -1,6 +1,6 @@
 # OpenATS 基础工程规范化
 
-**范围**　管理后台，单个 Maven 工程、一个启动类、一个可执行 JAR。后端按业务域组织代码，保留 HTTP 路径、请求与响应字段、权限标识和数据库结构。原项目只读，已有开发库无需重导 SQL。
+**范围**　管理后台，单个 Maven 工程、一个启动类、一个可执行 JAR。后端按业务域组织代码，保留 HTTP 路径、请求与响应字段、权限标识和业务表字段。原项目只读。当前数据库为 PostgreSQL，基线只用于新库。
 
 下表记录首次基础工程迁移的历史快照。当前后端包名见第 1 节，前端目录对应关系见第 3 节。
 
@@ -114,4 +114,4 @@ audit, notification, system → 无其他业务域依赖
 
 从根目录运行 `python scripts/check_migration.py`，有相邻上游目录时同时验证 1,019 个文件的哈希。在 server 执行 `mvn clean package`，在 web 执行 `npm ci --ignore-scripts`、`npm run typecheck`、`npm run build`。生产构建和严格类型检查分别记录。
 
-动态验收使用虚构账号和独立 MySQL、Redis。先检查错误登录、无会话访问、正确登录和菜单刷新，再测试角色替换成功、冲突回滚、普通账号拒绝以及会话注销。结果及尚未覆盖的风险见[迁移记录](migration-result.md)。
+动态验收使用虚构账号和独立 PostgreSQL、Redis。先检查错误登录、无会话访问、正确登录和菜单刷新，再测试角色替换成功、冲突回滚、普通账号拒绝以及会话注销。结果及尚未覆盖的风险见[迁移记录](migration-result.md)。
