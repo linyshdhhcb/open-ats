@@ -15,6 +15,7 @@ import org.openats.common.model.SystemEnvironment;
 import org.openats.common.util.TextUtils;
 import org.slf4j.Logger;
 import org.springframework.data.redis.core.*;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -29,6 +30,13 @@ import org.springframework.util.CollectionUtils;
 public class RedisService {
 
     private static final Logger log = org.slf4j.LoggerFactory.getLogger(RedisService.class);
+
+    private static final RedisScript<Long> CONSUME_IF_EQUAL = RedisScript.of("""
+            if redis.call('GET', KEYS[1]) == ARGV[1] then
+                return redis.call('DEL', KEYS[1])
+            end
+            return 0
+            """, Long.class);
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
@@ -164,6 +172,15 @@ public class RedisService {
      */
     public String get(String key) {
         return key == null ? null : redisValueOperations.get(key);
+    }
+
+    /** 复用写入时的键和值序列化方式，仅在值完全一致时原子删除。 */
+    public boolean consumeIfEqual(String key, String expected) {
+        if (key == null || expected == null) {
+            return false;
+        }
+        Long removed = redisValueOperations.getOperations().execute(CONSUME_IF_EQUAL, List.of(key), expected);
+        return Long.valueOf(1L).equals(removed);
     }
 
     public <T> T getObject(String key, Class<T> clazz) {

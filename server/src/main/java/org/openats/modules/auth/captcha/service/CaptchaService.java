@@ -7,7 +7,6 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
 import jakarta.annotation.Resource;
 import java.awt.*;
-import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.openats.common.constant.RedisKeyConstants;
@@ -80,21 +79,15 @@ public class CaptchaService {
         if (StringUtils.isBlank(captchaForm.getCaptchaUuid()) || StringUtils.isBlank(captchaForm.getCaptchaCode())) {
             return ApiResponse.userErrorParam("请输入正确验证码");
         }
-        /*
-         * 1、校验redis里的验证码
-         * 2、校验成功后，删除redis
-         */
         String redisCaptchaKey = redisService.generateRedisKey(RedisKeyConstants.Support.CAPTCHA, captchaForm.getCaptchaUuid());
-        String redisCaptchaCode = redisService.get(redisCaptchaKey);
-        if (StringUtils.isBlank(redisCaptchaCode)) {
+        if (redisService.consumeIfEqual(redisCaptchaKey, captchaForm.getCaptchaCode())) {
+            return ApiResponse.ok();
+        }
+        // 仅区分失败提示，不依据本次查询放行。
+        if (!redisService.hasKey(redisCaptchaKey)) {
             return ApiResponse.userErrorParam("验证码已过期，请刷新重试");
         }
-        if (!Objects.equals(redisCaptchaCode, captchaForm.getCaptchaCode())) {
-            return ApiResponse.userErrorParam("验证码错误，请输入正确的验证码");
-        }
-        // 删除已使用的验证码
-        redisService.delete(redisCaptchaKey);
-        return ApiResponse.ok();
+        return ApiResponse.userErrorParam("验证码错误，请输入正确的验证码");
     }
 
 }
