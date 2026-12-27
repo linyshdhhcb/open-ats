@@ -35,6 +35,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  */
 @Slf4j
 @Aspect
+@org.springframework.core.annotation.Order(0) // Observe method-security denials as well as controller results.
 public final class OperateLogAspect {
 
     private static final String POINT_CUT = "@within(org.openats.modules.audit.operation.annotation.OperateLog)"
@@ -74,12 +75,24 @@ public final class OperateLogAspect {
     }
 
     private void handleLog(JoinPoint joinPoint, Exception failure, Object response) {
+        Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
+        capture(method, joinPoint.getTarget().getClass(), joinPoint.getArgs(), failure, response);
+    }
+
+    public void bindingFailure(Method method, Exception failure) {
+        capture(method, method.getDeclaringClass(), new Object[0], failure, null);
+    }
+
+    private void capture(Method method, Class<?> target, Object[] args, Exception failure, Object response) {
         try {
             RequestUser actor = identity.currentStaff();
             if (actor == null || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
                 return;
             }
-            var entry = createEntry(joinPoint, actor, attributes.getRequest(), failure, response);
+            var entry = createEntry(method, target, actor, attributes.getRequest(), failure, response);
+            if (method.getDeclaringClass().isAnnotationPresent(org.openats.modules.audit.api.AuditedAction.class)) {
+                AuditReferences.attach(entry, attributes, args, response);
+            }
             // The task retains only the writer and record, never the join point or request context.
             Consumer<OperateLogEntity> save = writer;
             taskExecutor.execute(() -> write(save, entry));
@@ -88,15 +101,14 @@ public final class OperateLogAspect {
         }
     }
 
-    private static OperateLogEntity createEntry(JoinPoint point, RequestUser actor, HttpServletRequest request,
+    private static OperateLogEntity createEntry(Method method, Class<?> target, RequestUser actor, HttpServletRequest request,
                                                  Exception failure, Object response) {
-        Method method = ((MethodSignature) point.getSignature()).getMethod();
         var entry = OperateLogEntity.builder()
                 .operateUserId(actor.getUserId())
                 .operateUserType(actor.getUserType().getValue())
                 .operateUserName(actor.getUserName())
                 .url(request.getRequestURI())
-                .method(point.getTarget().getClass().getName() + "." + method.getName())
+                .method(target.getName() + "." + method.getName())
                 .ip(actor.getIp())
                 .ipRegion(IpAddressUtils.getRegion(actor.getIp()))
                 .userAgent(actor.getUserAgent())

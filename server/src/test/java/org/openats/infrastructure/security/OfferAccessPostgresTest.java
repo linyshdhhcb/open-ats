@@ -845,4 +845,20 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1, count("SELECT count(*) FROM t_offer_response"));
         assertEquals(1, count("SELECT count(*) FROM t_offer_action"));
     }
+
+    @Test
+    void rejectedBindingHasOnlySafeMetadata() throws Exception {
+        String marker = "invalid-quote-51003";
+        var form = draft("invalid-input");
+        form.put("amount", marker);
+        var invalid = audited(HR, post("/offer/create").contentType(MediaType.APPLICATION_JSON)
+                .header("User-Agent", marker).content(json.writeValueAsBytes(form)),
+                "MethodArgumentNotValidException", marker);
+        rejected(invalid);
+        assertFalse(invalid.toString().contains(marker));
+        form.put("unexpected", marker);
+        rejected(audited(HR, post("/offer/create").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(form)), "HttpMessageNotReadableException", marker));
+        counts(0);
+    }
 }
