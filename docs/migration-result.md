@@ -488,3 +488,12 @@
 首轮集成工作树未安装前端依赖，Web 失败。安装锁定依赖后完整重跑已通过 Web。临时静态服务最初缺 JS 与 CSS 类型标识，补齐后浏览器复验通过。Druid 统计过滤器对 PostgreSQL 的角色成员锁表语句记录 31 次合并解析错误，相关组织及权限测试均通过，统计日志兼容问题仍存在。
 
 **未完全验证**　LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 创建符号链接时因 Windows 缺少特权中止，与历史基线一致。保留原断言及退出码，需在具备权限的测试环境补跑。T01 不涉及文件变更。招聘用例 A01–A30 未执行，T02 未启用。
+
+## 2026-12-27 T02 公司与招聘分工
+
+开发分支 ats/v0.1/integration，基线 f256ecc，页面 2083427，验收 84da8f2，集成 b92b556。用户确认开发分支和隔离测试库范围。未在共享库执行、未合并 main。名单默认空，启用与回退见 database/README.md。R02 撤销后不能通过首次初始化进行换任。后续需要单独确定换任流程。
+
+- database/verify_postgres.py 在临时 PostgreSQL 上验证新建、模拟旧库升级、重复执行、残留授权冲突回滚及原角色权限保留。check_migration.py 核对 14 个页面、49 个动作和 104 条矩阵。
+- scripts/check-regression.ps1 退出 2。JUnit 共 380 项，379 通过，0 失败或错误，Windows 符号链接限制同 T01。权限入口 104/104、证据方法 118/118。Web、Migration、Bootstrap 通过。旧 Druid 锁表统计问题仍在。
+- 聚合取样时招聘专项有 12 项。首次专项执行时 MockMvc 未加载本地 IP 库，已在夹具初始化，随后增加审计成功与拒绝的最小记录断言，单独重跑 RecruitingAccessPostgresTest 并打包，13/13 通过。覆盖 A01、A13、A14、A15 分工部分，含真实临时库事务、会话、撤权竞争、重试、调岗与失效。职位及发放断言留待 T03、T08。
+- Web 类型检查、46 项 Node 测试与生产构建通过，保留大包警告。B 用模拟响应在 Edge 验证分工交互，HMR 连接受限。集成包 scripts/verify_login_page.py 验证匿名深链、双因素设置与验证码渲染。未使用真人账号或完成登录态分工页面端到端联调。
