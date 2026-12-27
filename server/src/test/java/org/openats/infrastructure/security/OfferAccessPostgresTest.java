@@ -35,6 +35,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     private long application;
     private long seat;
     private JsonNode owner;
+    private long backupAssignment;
 
     @BeforeEach
     void prepare() throws Exception {
@@ -60,7 +61,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
                 approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER))));
         company = initialize().required("companyId").asLong();
         owner = assign(HR);
-        assign(BACKUP);
+        backupAssignment = assign(BACKUP).required("assignmentId").asLong();
         var job = job("opening");
         opening = job.required("openingId").asLong();
         seat = job.required("seatIds").required(0).asLong();
@@ -358,6 +359,26 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         rejected(replies.get(1 - winner));
         assertEquals(accepted, success(issue(winner == 0 ? first : second)));
         facts(1, 1);
+    }
+
+    @Test
+    void independentOwnerCanIssueSameSeat() throws Exception {
+        allowIssue();
+        // Independent initial state with a different sole owner, preserving the original application.
+        assertEquals(1, db.update("UPDATE t_opening SET owner_employee_id=?,owner_assignment_id=? WHERE opening_id=?",
+                BACKUP, backupAssignment, opening));
+        assertEquals(1, db.update("UPDATE t_opening_seat SET owner_employee_id=?,owner_assignment_id=? WHERE seat_id=?",
+                BACKUP, backupAssignment, seat));
+        var form = draft("alternate");
+        denied(save(form));
+        long id = success(submit(BACKUP, "/offer/create", form)).required("offerId").asLong();
+        var request = Map.of("offerId", id, "expectedVersion", 1, "contentVersion", 1,
+                "ruleVersion", "v1", "requestId", "alternate-issue");
+        denied(issue(request));
+        success(submit(BACKUP, "/offer/issue", request));
+        assertEquals(BACKUP, db.queryForObject("SELECT issued_by FROM t_offer_issue", Long.class).longValue());
+        assertEquals(seat, db.queryForObject("SELECT seat_id FROM t_seat_occupation", Long.class).longValue());
+        assertEquals(0, count("SELECT count(*) FROM t_onboarding"));
     }
 
     @Test
