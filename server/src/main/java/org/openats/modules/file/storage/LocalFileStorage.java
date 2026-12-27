@@ -4,14 +4,17 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.net.NetUtil;
 import jakarta.annotation.PostConstruct;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.openats.common.enums.SystemErrorCodeEnum;
@@ -21,7 +24,6 @@ import org.openats.modules.file.vo.FileDownloadVO;
 import org.openats.modules.file.vo.FileMetadataVO;
 import org.openats.modules.file.vo.FileUploadVO;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.util.FileCopyUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -34,7 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 public class LocalFileStorage implements FileStorage {
 
-    private static final String FILE_SEPARATOR = "/";
+    private static final Pattern KEY_SEGMENT = Pattern.compile("[\\p{L}\\p{N}_-]+(?:\\.[\\p{L}\\p{N}_-]+)*");
 
     public static final String UPLOAD_MAPPING = "/upload";
 
@@ -70,45 +72,84 @@ public class LocalFileStorage implements FileStorage {
         if (null == multipartFile) {
             return ApiResponse.userErrorParam("上传文件不能为空");
         }
-        String filePath = uploadPath + path;
-        File directory = new File(filePath);
-        if (!directory.exists()) {
-            // 目录不存在，新建
-            directory.mkdirs();
+        if (StringUtils.isBlank(path)) {
+            return ApiResponse.userErrorParam("文件夹错误");
         }
-        if (!path.endsWith(FILE_SEPARATOR)) {
-            path = path + FILE_SEPARATOR;
-        }
-        FileUploadVO fileUploadVO = new FileUploadVO();
-        //原文件名
-        String originalFileName = multipartFile.getOriginalFilename();
-        //新文件名
-        String uuid = UUID.randomUUID().toString().replaceAll("-", "");
+        String folder = path.endsWith("/") ? path : path + "/";
+        String uuid = UUID.randomUUID().toString().replace("-", "");
         String time = LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATETIME_FORMATTER);
-        String newFileName = uuid + "_" + time;
-        String fileType = FilenameUtils.getExtension(originalFileName);
-        if (TextUtils.isNotEmpty(fileType)) {
-            newFileName = newFileName + "." + fileType;
-        }
-        //生成文件key
-        String fileKey = path + newFileName;
-        //创建文件
-        File fileTemp = new File(new File(filePath + newFileName).getAbsolutePath());
         try {
-            multipartFile.transferTo(fileTemp);
-            fileUploadVO.setFileUrl(this.generateFileUrl(fileKey));
-            fileUploadVO.setFileName(newFileName);
-            fileUploadVO.setFileKey(fileKey);
-            fileUploadVO.setFileSize(multipartFile.getSize());
-            fileUploadVO.setFileType(FilenameUtils.getExtension(originalFileName));
+            String fileType = FilenameUtils.getExtension(multipartFile.getOriginalFilename());
+            String name = uuid + "_" + time + (TextUtils.isNotEmpty(fileType) ? "." + fileType : "");
+            String key = folder + name;
+            Path target = resolveFile(key, true);
+            writeNewFile(multipartFile, target);
+
+            FileUploadVO upload = new FileUploadVO();
+            upload.setFileUrl(this.generateFileUrl(key));
+            upload.setFileName(name);
+            upload.setFileKey(key);
+            upload.setFileSize(multipartFile.getSize());
+            upload.setFileType(fileType);
+            return ApiResponse.ok(upload);
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.userErrorParam("文件路径无效");
         } catch (IOException e) {
-            if (fileTemp.exists() && fileTemp.isFile()) {
-                fileTemp.delete();
-            }
-            log.error("", e);
+            log.error("本地文件上传失败，异常类型 {}", e.getClass().getSimpleName());
             return ApiResponse.error(SystemErrorCodeEnum.SYSTEM_ERROR, "上传失败");
         }
-        return ApiResponse.ok(fileUploadVO);
+    }
+
+    // 文件键只使用服务端生成的相对路径，先校验全部分段，再逐级创建及检查目录。
+    private Path resolveFile(String key, boolean createParents) throws IOException {
+        if (StringUtils.isBlank(uploadPath) || StringUtils.isBlank(key)) {
+            throw new IllegalArgumentException();
+        }
+        for (String segment : key.split("/", -1)) {
+            if (segment.length() > 255 || !KEY_SEGMENT.matcher(segment).matches()) {
+                throw new IllegalArgumentException();
+            }
+        }
+        Path root = Path.of(uploadPath).toAbsolutePath().normalize();
+        if (createParents) {
+            Files.createDirectories(root);
+        }
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException();
+        }
+        root = root.toRealPath();
+        Path target = root.resolve(key).normalize();
+        if (!target.startsWith(root) || target.equals(root)) {
+            throw new IllegalArgumentException();
+        }
+        Path directory = root;
+        for (Path segment : root.relativize(target.getParent())) {
+            directory = directory.resolve(segment);
+            if (createParents) {
+                Files.createDirectories(directory);
+            }
+            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) || !directory.toRealPath().equals(directory)) {
+                throw new IllegalArgumentException();
+            }
+        }
+        if (!createParents && !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException();
+        }
+        return target;
+    }
+
+    private static void writeNewFile(MultipartFile file, Path target) throws IOException {
+        boolean created = false;
+        try (InputStream in = file.getInputStream();
+             OutputStream out = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, LinkOption.NOFOLLOW_LINKS)) {
+            created = true;
+            in.transferTo(out);
+        } catch (IOException e) {
+            if (created) {
+                Files.deleteIfExists(target);
+            }
+            throw e;
+        }
     }
 
     /**
@@ -145,47 +186,36 @@ public class LocalFileStorage implements FileStorage {
      */
     @Override
     public ApiResponse<FileDownloadVO> download(String fileKey) {
-        String filePath = uploadPath + fileKey;
-        File localFile = new File(filePath);
-        InputStream in = null;
         try {
-            in = Files.newInputStream(localFile.toPath());
-            // 输入流转换为字节流
-            byte[] buffer = FileCopyUtils.copyToByteArray(in);
-            FileDownloadVO fileDownloadVO = new FileDownloadVO();
-            fileDownloadVO.setData(buffer);
-
-            FileMetadataVO fileMetadataDTO = new FileMetadataVO();
-            fileMetadataDTO.setFileName(localFile.getName());
-            fileMetadataDTO.setFileSize(localFile.length());
-            fileMetadataDTO.setFileFormat(FilenameUtils.getExtension(localFile.getName()));
-            fileDownloadVO.setMetadata(fileMetadataDTO);
-
-            return ApiResponse.ok(fileDownloadVO);
-        } catch (IOException e) {
-            log.error("文件下载-发生异常：", e);
-            return ApiResponse.error(SystemErrorCodeEnum.SYSTEM_ERROR, "文件下载失败");
-        } finally {
-            try {
-                // 关闭输入流
-                if (in != null) {
-                    in.close();
-                }
-            } catch (IOException e) {
-                log.error("文件下载-发生异常：", e);
+            Path target = resolveFile(fileKey, false);
+            try (InputStream in = Files.newInputStream(target, LinkOption.NOFOLLOW_LINKS)) {
+                FileDownloadVO download = new FileDownloadVO();
+                download.setData(in.readAllBytes());
+                FileMetadataVO metadata = new FileMetadataVO();
+                metadata.setFileName(target.getFileName().toString());
+                metadata.setFileSize((long) download.getData().length);
+                metadata.setFileFormat(FilenameUtils.getExtension(metadata.getFileName()));
+                download.setMetadata(metadata);
+                return ApiResponse.ok(download);
             }
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.userErrorParam("文件不存在或路径无效");
+        } catch (IOException e) {
+            log.error("本地文件下载失败，异常类型 {}", e.getClass().getSimpleName());
+            return ApiResponse.error(SystemErrorCodeEnum.SYSTEM_ERROR, "文件下载失败");
         }
     }
 
     @Override
     public ApiResponse<String> delete(String fileKey) {
-        String filePath = uploadPath + fileKey;
-        File localFile = new File(filePath);
         try {
-            FileUtils.forceDelete(localFile);
+            Files.delete(resolveFile(fileKey, false));
+            return ApiResponse.ok();
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.userErrorParam("文件不存在或路径无效");
         } catch (IOException e) {
-            log.error("删除本地文件失败：{}", filePath, e);
+            log.error("本地文件删除失败，异常类型 {}", e.getClass().getSimpleName());
+            return ApiResponse.error(SystemErrorCodeEnum.SYSTEM_ERROR, "文件删除失败");
         }
-        return ApiResponse.ok();
     }
 }
