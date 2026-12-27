@@ -6,12 +6,14 @@
  * @Email jingshuihuayue@qq.com
  */
 import type { Component } from 'vue';
+import type { Composer } from 'vue-i18n';
 import type { EnumPlugin } from '/@/types/enum';
 
-declare module 'vue' {
+declare module '@vue/runtime-core' {
   interface ComponentCustomProperties {
+    $t: Composer['t'];
     $enumPlugin: EnumPlugin;
-    $lodash: typeof import('lodash');
+    $lodash: Pick<typeof import('lodash'), 'isEmpty'>;
     $antIcons: Record<string, Component>;
   }
 }

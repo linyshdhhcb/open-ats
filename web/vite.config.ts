@@ -22,6 +22,11 @@ export default ({ mode }) => {
     root: process.cwd(),
     resolve: {
       alias: [
+        // 使用包内分模块源码，让 Rollup 移除未使用的 SM2、SM3 初始化。
+        {
+          find: /^sm-cipher$/,
+          replacement: pathResolve('node_modules/sm-cipher/src/index.ts'),
+        },
         // 国际化替换
         {
           find: 'vue-i18n',
