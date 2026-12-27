@@ -18,7 +18,7 @@ LOOPBACK = "127.0.0.1"
 
 
 @contextmanager
-def temporary_database():
+def temporary_database(*, check_upgrade=False):
     runtime = HERE.parent / ".runtime"
     runtime.mkdir(exist_ok=True)
     # Do not inherit database selection, login, or service settings.
@@ -74,6 +74,10 @@ def temporary_database():
                 admin.execute("GRANT USAGE ON SCHEMA public TO fixture_app")
                 admin.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fixture_app")
                 admin.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO fixture_app")
+            if check_upgrade:
+                with psycopg.connect(**params, dbname="postgres") as owner_db:
+                    owner_db.execute("CREATE DATABASE upgrade_test")
+                verify_recruiting_upgrade(params)
             yield dict(params, dbname="openats", user="fixture_app", password=secret)
         finally:
             subprocess.run([*control, "-m", "fast", "stop"], env=env, check=True, stdout=subprocess.DEVNULL)
@@ -108,21 +112,48 @@ def verify_read_permission_upgrade(db):
     print("Read permission upgrade, conflict rollback, repeat and grant preservation passed.")
 
 
+def verify_recruiting_upgrade(owner):
+    """Only in the disposable cluster, against the previous menu sequence and schema."""
+    with psycopg.connect(**owner, dbname="upgrade_test") as db:
+        current = (HERE / "baseline.sql").read_text(encoding="utf-8")
+        previous, marker, _ = current.partition("CREATE TABLE t_recruiting_company")
+        assert marker and "START WITH 314" in previous
+        db.execute(previous.replace("START WITH 314", "START WITH 304") + "COMMIT;")
+        upgrade = (HERE / "migrations/002_recruiting.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,103),(9100,311)")
+        try:
+            db.execute(upgrade)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("Upgrade adopted a stale grant")
+        assert db.execute("SELECT to_regclass('t_recruiting_company')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=311")
+        for _ in range(2):
+            db.execute(upgrade)
+            assert db.execute("SELECT count(*) FROM t_recruiting_member").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 310 AND 313").fetchone()[0] == 4
+            assert db.execute("SELECT role_id, menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 313
+    print("T02 isolated upgrade, stale authorization rollback and repeat passed.")
+
+
 def verify(params):
     with psycopg.connect(**params) as db:
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 22
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 198
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 27
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 230
         assert scalar("SELECT count(*) FROM t_employee") == 0
-        assert scalar("SELECT count(*) FROM t_menu") == 63
-        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 13
+        assert scalar("SELECT count(*) FROM t_menu") == 67
+        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 14
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 19
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 21
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):
@@ -162,5 +193,5 @@ def verify(params):
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without Python -O to enable test assertions")
-    with temporary_database() as options:
+    with temporary_database(check_upgrade=True) as options:
         verify(options)

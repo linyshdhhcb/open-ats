@@ -34,6 +34,13 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
     private final ObjectMapper json = new ObjectMapper();
     private final Map<Long, String> sessions = new HashMap<>();
 
+    @org.junit.jupiter.api.BeforeAll
+    static void loadLocalRegions() throws Exception {
+        // MockMvc does not run the servlet listener that normally loads this bundled database.
+        var resource = RecruitingAccessPostgresTest.class.getResource("/ip2region.xdb");
+        org.openats.common.util.IpAddressUtils.init(java.nio.file.Path.of(resource.toURI()).toString());
+    }
+
     @BeforeEach
     void seed() {
         db.batchUpdate("""
@@ -150,6 +157,23 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
         }
+    }
+
+    @Test
+    void initializationAuditKeepsOnlyResultCode() throws Exception {
+        String base = "SELECT count(*) FROM t_operate_log WHERE operate_user_id=41001 "
+                + "AND url='/recruiting/initialize' AND param IS NULL AND jsonb_typeof(response::jsonb)='object' "
+                + "AND (response::jsonb - 'code')='{}'::jsonb AND response::jsonb->>'code' IS NOT NULL ";
+        String ok = base + "AND success_flag";
+        String refused = base + "AND NOT success_flag";
+        long beforeOk = count(ok), beforeRefused = count(refused);
+        success(send(ADMIN, "initialize", initial("audit")));
+        assertNotEquals(0, send(ADMIN, "initialize", initial("duplicate")).required("code").asInt());
+        for (int i = 0; i < 100 && (count(ok) <= beforeOk || count(refused) <= beforeRefused); i++) {
+            Thread.sleep(30);
+        }
+        assertTrue(count(ok) > beforeOk);
+        assertTrue(count(refused) > beforeRefused);
     }
 
     @Test

@@ -1,0 +1,304 @@
+package org.openats.modules.recruiting.service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.*;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.openats.common.enums.UserErrorCodeEnum;
+import org.openats.common.model.CurrentStaff;
+import org.openats.common.response.ApiResponse;
+import org.openats.common.response.PageResult;
+import org.openats.modules.organization.api.EmployeeDirectory;
+import org.openats.modules.organization.api.EmployeeProfile;
+import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
+import org.openats.modules.recruiting.config.RecruitingApprovalProperties.Approval;
+import org.openats.modules.recruiting.dto.*;
+import org.openats.modules.recruiting.entity.*;
+import org.openats.modules.recruiting.mapper.RecruitingMapper;
+import org.openats.modules.recruiting.vo.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class RecruitingService {
+    private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ");
+    private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
+    private final CurrentStaff identity;
+    private final EmployeeDirectory directory;
+    private final RecruitingMapper mapper;
+    private final RecruitingApprovalProperties policy;
+
+    @Transactional
+    public ApiResponse<RecruitingReceiptVO> initialize(RecruitingInitializeDTO input) {
+        Long actor = identity.currentStaffId();
+        if (actor == null || !administrator() || actor.equals(input.getAdminEmployeeId())) return denied();
+        Approval approved = approval(input.getApprovalRef());
+        if (approved == null || !input.getCompanyName().equals(approved.getCompanyName())
+                || !input.getAdminEmployeeId().equals(approved.getAdminEmployeeId())
+                || !sameIds(input.getDepartmentIds(), approved.getDepartmentIds())) return denied();
+
+        var members = approved.getMemberEmployeeIds();
+        var departments = approved.getDepartmentIds();
+        if (!members.contains(approved.getAdminEmployeeId()) || !sameIds(members, members)
+                || !directory.lockActiveEmployeeIds(members).containsAll(members)
+                || directory.departmentNames(departments).size() != departments.size()) return denied();
+        var profiles = directory.membershipProfiles(members);
+        for (var id : members) {
+            var profile = profiles.get(id);
+            if (!active(profile) || !departments.contains(profile.getDepartmentId())) return denied();
+        }
+
+        var company = new CompanyEntity();
+        company.setCompanyName(approved.getCompanyName());
+        company.setApprovalRef(approved.getApprovalRef());
+        // Unique approval_ref arbitrates simultaneous first writes before a company row exists.
+        boolean created = mapper.createCompany(company, actor) == 1;
+        if (!created) {
+            company = mapper.companyByRef(approved.getApprovalRef());
+        }
+        Long id = company.getCompanyId();
+        var key = command(id, actor, "INITIALIZE", input.getRequestId(), input.getApprovalRef(),
+                input.getCompanyName(), input.getAdminEmployeeId(), sorted(departments), sorted(members));
+        if (!created) {
+            var prior = mapper.receipt(key);
+            return prior == null ? conflict("该核准名单已初始化") : replay(key, prior);
+        }
+        for (Long department : departments) mapper.addDepartment(id, department);
+        for (Long member : members) mapper.addMember(id, member, profiles.get(member).getDepartmentId());
+        var row = new AssignmentEntity();
+        row.setCompanyId(id);
+        row.setEmployeeId(input.getAdminEmployeeId());
+        row.setRoleCode("R02");
+        row.setActions("MANAGE_ASSIGNMENTS");
+        row.setFields("");
+        mapper.addAssignment(row, actor);
+        return remember(key, row.getAssignmentId(), 1L);
+    }
+
+    @Transactional(readOnly = true)
+    public ApiResponse<RecruitingContextVO> context() {
+        Long actor = identity.currentStaffId();
+        if (actor == null) return denied();
+        var me = directory.membershipProfiles(List.of(actor)).get(actor);
+        if (!active(me)) return denied();
+        var groups = mapper.mine(actor).stream().collect(Collectors.groupingBy(
+                AssignmentEntity::getCompanyId, LinkedHashMap::new, Collectors.toList()));
+        var companies = new ArrayList<RecruitingContextVO.Company>();
+        for (var entry : groups.entrySet()) {
+            var company = mapper.company(entry.getKey(), false);
+            Approval approved = policyFor(company);
+            var effective = entry.getValue().stream()
+                    .filter(row -> "ACTIVE".equals(status(row, me, approved)))
+                    .map(row -> view(row, me, "ACTIVE")).toList();
+            if (effective.isEmpty()) continue;
+            var ids = effective.stream().anyMatch(row -> row.departmentId() == null)
+                    ? mapper.departments(entry.getKey())
+                    : effective.stream().map(AssignmentVO::departmentId).distinct().sorted().toList();
+            companies.add(new RecruitingContextVO.Company(entry.getKey(), company.getCompanyName(), ids, effective));
+        }
+        return ApiResponse.ok(new RecruitingContextVO(companies));
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public ApiResponse<PageResult<AssignmentVO>> assignments(RecruitingQueryDTO input) {
+        Long actor = identity.currentStaffId();
+        if (actor == null) return denied();
+        Long company = input.getCompanyId();
+        Approval approved = policyFor(mapper.company(company, false));
+        if (!manager(company, actor, approved)) return denied();
+        var department = input.getDepartmentId();
+        if (department != null && !approved.getDepartmentIds().contains(department)) return denied();
+        int size = input.getPageSize();
+        long total = mapper.count(company, department);
+        var rows = mapper.page(company, department, (input.getPageNum() - 1L) * size, size);
+        var employees = directory.membershipProfiles(rows.stream().map(AssignmentEntity::getEmployeeId).distinct().toList());
+        var page = new PageResult<AssignmentVO>();
+        page.setPageNum(input.getPageNum().longValue());
+        page.setPageSize((long) size);
+        page.setTotal(total);
+        page.setPages((total + size - 1) / size);
+        page.setEmptyFlag(rows.isEmpty());
+        page.setList(rows.stream().map(row -> {
+            var employee = employees.get(row.getEmployeeId());
+            return view(row, employee, status(row, employee, approved));
+        }).toList());
+        return ApiResponse.ok(page);
+    }
+
+    @Transactional
+    public ApiResponse<RecruitingReceiptVO> grant(RecruitingGrantDTO input) {
+        Long actor = identity.currentStaffId();
+        Long target = input.getEmployeeId();
+        if (actor == null || actor.equals(target)) return denied();
+        Long company = input.getCompanyId();
+        // All changes to a company's grants acquire the same row before re-checking delegation.
+        Approval approved = policyFor(mapper.company(company, true));
+        if (approved == null || !input.getApprovalRef().equals(approved.getApprovalRef())
+                || !approved.getMemberEmployeeIds().contains(target)
+                || !directory.lockActiveEmployeeIds(List.of(actor, target)).containsAll(List.of(actor, target))
+                || !manager(company, actor, approved)) return denied();
+
+        var department = mapper.membership(company, target);
+        var employee = directory.membershipProfiles(List.of(target)).get(target);
+        if (department == null || !active(employee) || !department.equals(employee.getDepartmentId())
+                || (input.getDepartmentId() != null && !department.equals(input.getDepartmentId()))
+                || !allowed(input.getActions(), input.getFields(), approved)) return denied();
+
+        String actions = String.join(",", sorted(input.getActions()));
+        String fields = String.join(",", sorted(input.getFields()));
+        var key = command(company, actor, "GRANT", input.getRequestId(), target, input.getDepartmentId(),
+                actions, fields, input.getValidUntil(), input.getApprovalRef());
+        var prior = mapper.receipt(key);
+        if (prior != null) return replay(key, prior);
+        if (input.getValidUntil() != null && !input.getValidUntil().isAfter(Instant.now())) {
+            return conflict("授权截止时间必须晚于当前时间");
+        }
+        var row = new AssignmentEntity();
+        row.setCompanyId(company);
+        row.setEmployeeId(target);
+        row.setDepartmentId(input.getDepartmentId());
+        row.setRoleCode("R04");
+        row.setActions(actions);
+        row.setFields(fields);
+        if (input.getValidUntil() != null) row.setValidUntil(input.getValidUntil().atOffset(ZoneOffset.UTC));
+        mapper.addAssignment(row, actor);
+        return remember(key, row.getAssignmentId(), 1L);
+    }
+
+    @Transactional
+    public ApiResponse<RecruitingReceiptVO> revoke(RecruitingRevokeDTO input) {
+        Long actor = identity.currentStaffId();
+        if (actor == null) return denied();
+        Long company = input.getCompanyId();
+        var subject = mapper.company(company, true);
+        if (subject == null || !directory.lockActiveEmployeeIds(List.of(actor)).contains(actor)) return denied();
+        var row = mapper.assignment(company, input.getAssignmentId());
+        if (row == null || actor.equals(row.getEmployeeId())) return denied();
+        if ("R02".equals(row.getRoleCode())) {
+            if (!administrator()) return denied();
+        } else if (!manager(company, actor, policyFor(subject))) {
+            return denied();
+        }
+        var key = command(company, actor, "REVOKE", input.getRequestId(),
+                input.getAssignmentId(), input.getExpectedVersion(), input.getReason());
+        var prior = mapper.receipt(key);
+        if (prior != null) return replay(key, prior);
+        if (mapper.revoke(company, input.getAssignmentId(), input.getExpectedVersion(), actor, input.getReason()) != 1) {
+            return conflict("分工已发生变化，请刷新后重试");
+        }
+        return remember(key, input.getAssignmentId(), input.getExpectedVersion() + 1);
+    }
+
+    private boolean administrator() {
+        var staff = identity.currentStaff();
+        return staff != null && Boolean.TRUE.equals(staff.getAdministratorFlag());
+    }
+
+    private Approval approval(String ref) {
+        var matches = policy.getApprovals().stream().filter(a -> ref.equals(a.getApprovalRef())).toList();
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    private Approval policyFor(CompanyEntity company) {
+        if (company == null) return null;
+        var a = approval(company.getApprovalRef());
+        return a != null && company.getCompanyName().equals(a.getCompanyName())
+                && sameIds(mapper.departments(company.getCompanyId()), a.getDepartmentIds()) ? a : null;
+    }
+
+    private static boolean sameIds(List<Long> a, List<Long> b) {
+        return !a.isEmpty() && a.size() == b.size() && a.stream().allMatch(id -> id != null && id > 0)
+                && new HashSet<>(a).size() == a.size() && new HashSet<>(a).equals(new HashSet<>(b));
+    }
+
+    private static <T extends Comparable<? super T>> List<T> sorted(List<T> items) {
+        return items.stream().sorted().toList();
+    }
+
+    private static boolean active(EmployeeProfile p) {
+        return p != null && Boolean.FALSE.equals(p.getDisabledFlag()) && Boolean.FALSE.equals(p.getDeletedFlag());
+    }
+
+    private boolean manager(Long company, Long actor, Approval approved) {
+        if (approved == null) return false;
+        var row = mapper.manager(company, actor);
+        return row != null && "ACTIVE".equals(status(row, directory.membershipProfiles(List.of(actor)).get(actor), approved));
+    }
+
+    private static String status(AssignmentEntity row, EmployeeProfile employee, Approval approved) {
+        if (row.getRevokedAt() != null) return "REVOKED";
+        if (row.getValidUntil() != null && !row.getValidUntil().toInstant().isAfter(Instant.now())) return "EXPIRED";
+        if (approved == null || !active(employee) || !row.getMemberDepartment().equals(employee.getDepartmentId())
+                || !approved.getDepartmentIds().contains(row.getMemberDepartment())
+                || !approved.getMemberEmployeeIds().contains(row.getEmployeeId())) return "INACTIVE";
+        boolean valid = switch (row.getRoleCode()) {
+            case "R02" -> row.getEmployeeId().equals(approved.getAdminEmployeeId());
+            case "R04" -> allowed(values(row.getActions()), values(row.getFields()), approved);
+            default -> false;
+        };
+        return valid ? "ACTIVE" : "INACTIVE";
+    }
+
+    private static boolean allowed(List<String> actions, List<String> fields, Approval approved) {
+        return !actions.isEmpty() && new HashSet<>(actions).size() == actions.size()
+                && new HashSet<>(fields).size() == fields.size()
+                && ACTIONS.containsAll(actions) && FIELDS.containsAll(fields)
+                && approved.getActions().containsAll(actions) && approved.getFields().containsAll(fields);
+    }
+
+    private static List<String> values(String csv) {
+        return csv.isBlank() ? List.of() : List.of(csv.split(","));
+    }
+
+    private static AssignmentVO view(AssignmentEntity row, EmployeeProfile employee, String status) {
+        String name = active(employee) && row.getMemberDepartment().equals(employee.getDepartmentId())
+                && !"INACTIVE".equals(status) ? employee.getActualName() : null;
+        return new AssignmentVO(row.getCompanyId(), row.getAssignmentId(), row.getEmployeeId(), name,
+                row.getRoleCode(), row.getDepartmentId(), values(row.getActions()), values(row.getFields()),
+                row.getValidUntil() == null ? null : row.getValidUntil().toInstant(), status, row.getVersion());
+    }
+
+    private static ReceiptEntity command(Long company, Long actor, String command, String request, Object... parts) {
+        var key = new ReceiptEntity();
+        key.setCompanyId(company);
+        key.setActorId(actor);
+        key.setCommand(command);
+        key.setRequestId(request);
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            for (Object part : parts) {
+                String s = part == null ? "" : part.toString();
+                digest.update(((part == null ? -1 : s.length()) + ":" + s).getBytes(StandardCharsets.UTF_8));
+            }
+            key.setContentDigest(HexFormat.of().formatHex(digest.digest()));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        return key;
+    }
+
+    private static ApiResponse<RecruitingReceiptVO> replay(ReceiptEntity key, ReceiptEntity prior) {
+        if (!key.getContentDigest().equals(prior.getContentDigest())) return conflict("请求编号已用于其他内容");
+        return ApiResponse.ok(new RecruitingReceiptVO(key.getCompanyId(), prior.getAssignmentId(), prior.getVersion()));
+    }
+
+    private ApiResponse<RecruitingReceiptVO> remember(ReceiptEntity key, Long id, Long version) {
+        key.setAssignmentId(id);
+        key.setVersion(version);
+        mapper.remember(key);
+        return replay(key, key);
+    }
+
+    private static <T> ApiResponse<T> denied() {
+        return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+    }
+
+    private static <T> ApiResponse<T> conflict(String message) {
+        return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, message);
+    }
+}

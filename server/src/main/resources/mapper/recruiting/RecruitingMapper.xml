@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.recruiting.mapper.RecruitingMapper">
+    <insert id="createCompany" useGeneratedKeys="true" keyProperty="company.companyId" keyColumn="company_id">
+        INSERT INTO t_recruiting_company(approval_ref, company_name, created_by)
+        VALUES (#{company.approvalRef}, #{company.companyName}, #{actor})
+        ON CONFLICT (approval_ref) DO NOTHING
+    </insert>
+    <select id="companyByRef" resultType="org.openats.modules.recruiting.entity.CompanyEntity">
+        SELECT company_id, approval_ref, company_name FROM t_recruiting_company WHERE approval_ref = #{ref}
+    </select>
+    <select id="company" resultType="org.openats.modules.recruiting.entity.CompanyEntity" flushCache="true" useCache="false">
+        SELECT company_id, approval_ref, company_name FROM t_recruiting_company WHERE company_id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="departments" resultType="long">
+        SELECT department_id FROM t_recruiting_department WHERE company_id=#{id} ORDER BY department_id
+    </select>
+    <insert id="addDepartment">
+        INSERT INTO t_recruiting_department(company_id,department_id) VALUES (#{company},#{department})
+    </insert>
+    <insert id="addMember">
+        INSERT INTO t_recruiting_member(company_id,employee_id,department_id) VALUES (#{company},#{employee},#{department})
+    </insert>
+    <select id="membership" resultType="long">
+        SELECT department_id FROM t_recruiting_member WHERE company_id=#{company} AND employee_id=#{employee}
+    </select>
+    <insert id="addAssignment" useGeneratedKeys="true" keyColumn="assignment_id" keyProperty="row.assignmentId">
+        INSERT INTO t_recruiting_assignment(company_id,employee_id,department_id,role_code,actions,fields,valid_until,granted_by)
+        VALUES (#{row.companyId},#{row.employeeId},#{row.departmentId},#{row.roleCode},#{row.actions},#{row.fields},#{row.validUntil},#{actor})
+    </insert>
+    <sql id="rows">
+        SELECT a.assignment_id, a.company_id, a.employee_id, a.department_id, a.role_code, a.actions,
+               a.fields, a.valid_until, a.revoked_at, a.version, m.department_id AS member_department
+        FROM t_recruiting_assignment a JOIN t_recruiting_member m USING(company_id, employee_id)
+    </sql>
+    <select id="mine" resultType="org.openats.modules.recruiting.entity.AssignmentEntity">
+        <include refid="rows"/>
+        WHERE a.employee_id=#{employee} AND a.revoked_at IS NULL
+          AND (a.valid_until IS NULL OR a.valid_until > statement_timestamp())
+        ORDER BY a.company_id, a.assignment_id
+    </select>
+    <select id="manager" resultType="org.openats.modules.recruiting.entity.AssignmentEntity">
+        <include refid="rows"/>
+        WHERE a.company_id=#{company} AND a.employee_id=#{employee} AND a.role_code='R02' AND a.revoked_at IS NULL
+        ORDER BY a.assignment_id DESC LIMIT 1
+    </select>
+    <select id="assignment" resultType="org.openats.modules.recruiting.entity.AssignmentEntity">
+        <include refid="rows"/> WHERE a.company_id=#{company} AND a.assignment_id=#{id}
+    </select>
+    <sql id="scope">
+        WHERE a.company_id=#{company}
+        <if test="department != null">AND a.department_id=#{department}</if>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) FROM t_recruiting_assignment a <include refid="scope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.recruiting.entity.AssignmentEntity">
+        <include refid="rows"/> <include refid="scope"/>
+        ORDER BY a.assignment_id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <update id="revoke">
+        UPDATE t_recruiting_assignment SET revoked_by=#{actor}, revoked_at=statement_timestamp(),
+            reason=#{reason}, version=version+1
+        WHERE company_id=#{company} AND assignment_id=#{id} AND version=#{version} AND revoked_at IS NULL
+    </update>
+    <select id="receipt" resultType="org.openats.modules.recruiting.entity.ReceiptEntity">
+        SELECT assignment_id, version, content_digest FROM t_recruiting_receipt
+        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND command=#{command} AND request_id=#{requestId}
+    </select>
+    <insert id="remember">
+        INSERT INTO t_recruiting_receipt(company_id,actor_id,command,request_id,content_digest,assignment_id,version)
+        VALUES (#{companyId},#{actorId},#{command},#{requestId},#{contentDigest},#{assignmentId},#{version})
+    </insert>
+</mapper>

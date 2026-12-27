@@ -1,0 +1,25 @@
+package org.openats.modules.recruiting.config;
+
+import java.util.List;
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+/** 本地部署的核准名单。未配置时禁止初始化与委派。 */
+@Data
+@Component
+@ConfigurationProperties(prefix = "openats.recruiting")
+public class RecruitingApprovalProperties {
+    private List<Approval> approvals = List.of();
+
+    @Data
+    public static class Approval {
+        private String approvalRef;
+        private String companyName;
+        private Long adminEmployeeId;
+        private List<Long> departmentIds = List.of();
+        private List<Long> memberEmployeeIds = List.of();
+        private List<String> actions = List.of();
+        private List<String> fields = List.of();
+    }
+}

@@ -7,6 +7,8 @@ import java.util.Set;
 
 public interface EmployeeDirectory {
     EmployeeProfile findById(Long employeeId);
+    /** 批量读取成员的姓名、部门和在用状态，不加载联系方式或凭据。 */
+    Map<Long, EmployeeProfile> membershipProfiles(Collection<Long> employeeIds);
     EmployeeProfile findByLoginName(String loginName);
     String departmentName(Long departmentId);
     Map<Long, String> departmentNames(List<Long> departmentIds);

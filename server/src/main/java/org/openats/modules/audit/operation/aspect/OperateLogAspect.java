@@ -37,7 +37,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Aspect
 public final class OperateLogAspect {
 
-    private static final String POINT_CUT = "@within(org.openats.modules.audit.operation.annotation.OperateLog) || @annotation(org.openats.modules.audit.operation.annotation.OperateLog)";
+    private static final String POINT_CUT = "@within(org.openats.modules.audit.operation.annotation.OperateLog)"
+            + " || @annotation(org.openats.modules.audit.operation.annotation.OperateLog)"
+            + " || @within(org.openats.modules.audit.api.AuditedAction)";
 
     private final CurrentStaff identity;
     private final Consumer<OperateLogEntity> writer;
