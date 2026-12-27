@@ -105,7 +105,7 @@ Spring MVC 的 `RequestContextHolder` 仍用于读取审计和防重复提交所
 3. [MVC 测试配置](../server/src/test/java/org/openats/infrastructure/security/AuthorizationMvc.java) 使用实际过滤链、员工身份加载和方法授权，用虚构接口参数隔离 DTO 校验，在授权完成后、控制器方法体执行前停止。允许时必须到达指定处理方法且无拒绝响应。拒绝时必须未到达该方法且无业务数据，分别断言 30007（无效会话）、30005（无权限）、30008（账号不可用）。
 4. [个人身份测试](../server/src/test/java/org/openats/infrastructure/security/PersonalAccessTest.java) 实际调用 11 个个人接口的控制器，检查传给服务的操作人、接收人、员工或表格标识。资源规则变更应另补服务测试，可参照[角色委派](../server/src/test/java/org/openats/modules/permission/role/service/RoleGrantTest.java)、[文件归属](../server/src/test/java/org/openats/modules/file/service/FileAccessTest.java)和[配置访问](../server/src/test/java/org/openats/modules/system/config/service/ConfigAccessTest.java)。
 
-矩阵最后两列标记验证层次和代表用例。每行都要有可执行的用例引用。Java 校验引用及 120 个接口生成的权限说明，Python 比对矩阵与种子菜单，聚合脚本再用本次 Surefire 报告核对入口执行数和每个引用方法的通过记录。测试使用替身时只证明调用范围和参数，其他验证以用例中的实际断言为准。
+矩阵最后两列标记验证层次和代表用例。每行都要有可执行的用例引用。Java 校验引用及 124 个接口生成的权限说明，Python 比对矩阵与种子菜单，聚合脚本再用本次 Surefire 报告核对入口执行数和每个引用方法的通过记录。测试使用替身时只证明调用范围和参数，其他验证以用例中的实际断言为准。
 
 ### 共享查询与管理操作的回归范围
 

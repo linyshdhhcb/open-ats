@@ -1,6 +1,7 @@
 package org.openats.infrastructure.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,10 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** T07–T08. Drafting, issuing and reading salary have independent grants. */
+/** T07–T09. Draft, issue, offline decisions, disposition and salary grants are independent. */
 class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     private static final List<String> ACTIONS = List.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
-            "APPLICATION_REGISTER", "APPLICATION_ADVANCE", "OFFER_CREATE", "OFFER_READ", "SALARY_WRITE", "OFFER_ISSUE");
+            "APPLICATION_REGISTER", "APPLICATION_ADVANCE", "OFFER_CREATE", "OFFER_READ", "SALARY_WRITE", "OFFER_ISSUE",
+            "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL");
     private static final String AMOUNT = "9876543210.12";
     private long company;
     private long opening;
@@ -33,14 +35,18 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
                 """, """
                 INSERT INTO t_role_menu (role_id,menu_id) VALUES
                 (43007,321),(43007,322),(43007,331),(43007,332),(43007,341),(43007,342),
-                (43007,361),(43007,362),(43007,363),(43007,364)
+                (43007,361),(43007,362),(43007,363),(43007,364),(43007,365),(43007,366),(43007,367),(43007,368)
                 """, """
                 INSERT INTO t_role_employee (role_id,employee_id)
-                VALUES (43007,41003),(43007,41007),(43007,41008)
+                VALUES (43007,41003),(43007,41004),(43007,41007),(43007,41008)
                 """);
         startSession(BACKUP);
-        var approved = approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, BACKUP));
-        approved.setActions(ACTIONS);
+        startSession(OTHER);
+        var approved = approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, BACKUP, OTHER));
+        approved.setManagerEmployeeIds(List.of(OTHER));
+        var actions = new java.util.ArrayList<>(ACTIONS);
+        actions.add("OFFER_REASSIGN");
+        approved.setActions(actions);
         approved.setFields(List.of("SALARY"));
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(approved,
                 approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER))));
@@ -62,7 +68,8 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     @AfterEach
     void cleanOffers() {
         bean(OfferProperties.class).setRules(List.of());
-        db.batchUpdate("DELETE FROM t_offer_issue", "DELETE FROM t_seat_occupation",
+        db.batchUpdate("DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response",
+                "DELETE FROM t_offer_issue", "DELETE FROM t_seat_occupation",
                 "DELETE FROM t_offer_content", "DELETE FROM t_offer", "DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
@@ -515,4 +522,283 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         facts(1, 0);
     }
 
+    private JsonNode issued(String key) throws Exception {
+        allowIssue();
+        return success(issue(command(key, application, seat)));
+    }
+
+    private Map<String, Object> action(JsonNode issue, int version, String key) {
+        return new HashMap<>(Map.of("offerId", issue.required("offerId").asLong(),
+                "occupationId", issue.required("occupationId").asLong(), "contentVersion", 1,
+                "expectedVersion", version, "requestId", key, "evidence", "Fixture verification"));
+    }
+
+    private Map<String, Object> reply(JsonNode issued, String decision) {
+        var result = action(issued, 2, "reply-" + decision);
+        result.put("decision", decision);
+        result.put("respondedAt", issued.required("issuedAt").asText());
+        return result;
+    }
+
+    private JsonNode respond(Map<String, ?> form) throws Exception {
+        return submit(HR, "/offer/respondOffline", form);
+    }
+
+    private Map<String, Object> release(JsonNode issued, JsonNode view) {
+        var body = action(issued, view.required("version").asInt(), "release");
+        body.put("responseId", view.required("responseId").asLong());
+        body.put("revoked", true);
+        return body;
+    }
+
+    private Map<String, Object> arrival(JsonNode issued, JsonNode view) {
+        var body = action(issued, 3, "arrival");
+        body.put("onboardingId", view.required("onboardingId").asLong());
+        body.put("actualDate", Instant.parse(issued.required("issuedAt").asText())
+                .atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate().toString());
+        return body;
+    }
+
+    private JsonNode filtered(long actor, String status) throws Exception {
+        return success(submit(actor, "/offer/queryPage", Map.of("companyId", company, "pageNum", 1,
+                "pageSize", 10, "workStatus", status)));
+    }
+
+    private void responseFacts(boolean accepted) {
+        assertEquals(1, count("SELECT count(*) FROM t_offer_response"));
+        assertEquals(accepted ? 1 : 0, count("SELECT count(*) FROM t_onboarding"));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='OCCUPIED'"));
+        assertEquals(1, count("SELECT count(*) FROM t_seat_occupation WHERE released_at IS NULL"));
+        assertEquals(accepted ? "PENDING_ARRIVAL" : "REJECTED",
+                db.queryForObject("SELECT stage FROM t_application WHERE application_id=?", String.class, application));
+        assertEquals(accepted ? "ACCEPTED" : "REJECTED", db.queryForObject("SELECT status FROM t_offer", String.class));
+    }
+
+    @Test
+    void offlineAuthorityAndVersion() throws Exception {
+        var issued = issued("authorize");
+        var request = reply(issued, "ACCEPT");
+        for (long actor : List.of(BACKUP, SECOND_MANAGER)) rejected(submit(actor, "/offer/respondOffline", request));
+        var reduced = ACTIONS.stream().filter(a -> !a.equals("OFFER_RESPOND")).sorted().toList();
+        assertEquals(1, db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",", reduced), owner.required("assignmentId").asLong()));
+        denied(respond(request));
+        assertEquals(1, db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",", ACTIONS.stream().sorted().toList()), owner.required("assignmentId").asLong()));
+        for (var entry : Map.of("expectedVersion", 1, "contentVersion", 2, "occupationId", 999999L,
+                "evidence", " ", "respondedAt", "2099-01-01T00:00:00Z", "recordedBy", HR).entrySet()) {
+            var invalid = new HashMap<>(request);
+            invalid.put(entry.getKey(), entry.getValue());
+            rejected(respond(invalid));
+        }
+        var early = new HashMap<>(request);
+        early.put("respondedAt", Instant.parse(issued.required("issuedAt").asText()).minusSeconds(60).toString());
+        rejected(respond(early));
+        assertEquals(0, count("SELECT count(*) FROM t_offer_response"));
+        var receipt = success(respond(request));
+        hidden(receipt);
+        assertEquals(receipt, success(respond(request)));
+        rejected(respond(reply(issued, "REJECT")));
+        request.put("decision", "REJECT");
+        rejected(respond(request));
+        responseFacts(true);
+    }
+
+    @Test
+    void oppositeDecisionsRace() throws Exception {
+        var issued = issued("race");
+        var replies = concurrently(() -> respond(reply(issued, "REJECT")), () -> respond(reply(issued, "ACCEPT")));
+        int winner = replies.get(0).required("code").asInt() == 0 ? 0 : 1;
+        var accepted = success(replies.get(winner));
+        rejected(replies.get(1 - winner));
+        assertEquals(accepted, success(respond(reply(issued, winner == 1 ? "ACCEPT" : "REJECT"))));
+        responseFacts(winner == 1);
+        assertEquals(1, count("SELECT count(*) FROM t_offer_action"));
+    }
+
+    @Test
+    void refusalReassignmentIsScoped() throws Exception {
+        var grant = grant(company, "grant-supervisor");
+        grant.put("employeeId", OTHER);
+        grant.put("roleCode", "R03");
+        grant.put("actions", List.of("OFFER_REASSIGN"));
+        grant.put("fields", List.of());
+        success(send(MANAGER, "grant", grant));
+        var issued = issued("reassign");
+        long id = issued.required("offerId").asLong();
+        assertEquals(0, filtered(OTHER, "PENDING_RELEASE").required("total").asInt());
+        success(respond(reply(issued, "REJECT")));
+        rejected(respond(reply(issued, "ACCEPT")));
+        responseFacts(false);
+        var pending = filtered(OTHER, "PENDING_RELEASE");
+        assertEquals(1, pending.required("total").asInt());
+        hidden(pending);
+        var view = success(detail(OTHER, id));
+        hidden(view);
+        assertTrue(view.required("canReassign").asBoolean());
+        assertFalse(view.required("canRelease").asBoolean());
+        var body = action(issued, 3, "reassign");
+        body.put("responseId", view.required("responseId").asLong());
+        body.put("previousAssignmentId", view.required("handlerAssignmentId").asLong());
+        body.put("newEmployeeId", BACKUP);
+        rejected(submit(HR, "/offer/reassign", body));
+        rejected(submit(OTHER, "/offer/confirmRelease", release(issued, view)));
+        var invalid = new HashMap<>(body);
+        invalid.put("newEmployeeId", SECOND_MANAGER);
+        rejected(submit(OTHER, "/offer/reassign", invalid));
+        invalid = new HashMap<>(body);
+        invalid.put("previousAssignmentId", 999999L);
+        rejected(submit(OTHER, "/offer/reassign", invalid));
+        var receipt = success(submit(OTHER, "/offer/reassign", body));
+        assertEquals(4, receipt.required("version").asInt());
+        assertEquals(receipt, success(submit(OTHER, "/offer/reassign", body)));
+        responseFacts(false);
+        var assigned = success(detail(BACKUP, id));
+        hidden(assigned);
+        assertEquals(BACKUP, assigned.required("handlerEmployeeId").asLong());
+        assertEquals(view.required("responseId"), assigned.required("responseId"));
+        assertTrue(assigned.required("canRelease").asBoolean());
+        assertEquals(1, filtered(BACKUP, "PENDING_RELEASE").required("total").asInt());
+        var command = release(issued, assigned);
+        rejected(submit(HR, "/offer/confirmRelease", command));
+        responseFacts(false);
+        success(submit(BACKUP, "/offer/confirmRelease", command));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='OPEN'"));
+        assertEquals(0, filtered(OTHER, "PENDING_RELEASE").required("total").asInt());
+    }
+
+    @Test
+    void oldReleaseProtectsLaterOccupation() throws Exception {
+        long other = register("replacement");
+        advance(other, "advance-replacement");
+        var opened = db.queryForObject("SELECT opened_at FROM t_opening_seat", java.sql.Timestamp.class);
+        var issued = issued("first");
+        long id = issued.required("offerId").asLong();
+        success(respond(reply(issued, "REJECT")));
+        var view = success(detail(HR, id));
+        var form = release(issued, view);
+        for (var entry : Map.of("revoked", false, "responseId", 999999L, "occupationId", 999999L,
+                "contentVersion", 2, "expectedVersion", 2, "evidence", " ").entrySet()) {
+            var invalid = new HashMap<>(form);
+            invalid.put(entry.getKey(), entry.getValue());
+            rejected(submit(HR, "/offer/confirmRelease", invalid));
+        }
+        rejected(submit(BACKUP, "/offer/confirmRelease", form));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='OCCUPIED'"));
+        var receipt = success(submit(HR, "/offer/confirmRelease", form));
+        assertEquals(1, count("SELECT count(*) FROM t_offer_response WHERE released_at IS NOT NULL"));
+        assertEquals(1, filtered(HR, "RELEASED").required("total").asInt());
+        var next = success(issue(command("replacement", other, seat)));
+        assertNotEquals(issued.required("occupationId"), next.required("occupationId"));
+        assertEquals(receipt, success(submit(HR, "/offer/confirmRelease", form)));
+        form.put("requestId", "late-release");
+        rejected(submit(HR, "/offer/confirmRelease", form));
+        form.put("occupationId", next.required("occupationId").asLong());
+        rejected(submit(HR, "/offer/confirmRelease", form));
+        assertEquals(1, count("SELECT count(*) FROM t_seat_occupation WHERE released_at IS NOT NULL"));
+        assertEquals(next.required("occupationId").asLong(), db.queryForObject(
+                "SELECT occupation_id FROM t_seat_occupation WHERE released_at IS NULL", Long.class).longValue());
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='OCCUPIED'"));
+        assertEquals(opened, db.queryForObject("SELECT opened_at FROM t_opening_seat", java.sql.Timestamp.class));
+    }
+
+    @Test
+    void arrivalRequiresAcceptedVersionAndAuthority() throws Exception {
+        var issued = issued("arrival");
+        var early = action(issued, 2, "early-arrival");
+        early.put("onboardingId", 1);
+        early.put("actualDate", "2025-03-15");
+        rejected(submit(HR, "/offer/confirmArrival", early));
+        success(respond(reply(issued, "ACCEPT")));
+        var view = success(detail(HR, issued.required("offerId").asLong()));
+        assertTrue(view.required("canConfirmArrival").asBoolean());
+        var command = arrival(issued, view);
+        for (var entry : Map.of("actualDate", "2099-01-01", "onboardingId", 999999L,
+                "occupationId", 999999L, "verifiedAt", "2025-01-02T00:00:00Z", "evidence", " ").entrySet()) {
+            var invalid = new HashMap<>(command);
+            invalid.put(entry.getKey(), entry.getValue());
+            rejected(submit(HR, "/offer/confirmArrival", invalid));
+        }
+        rejected(submit(BACKUP, "/offer/confirmArrival", command));
+        var reduced = ACTIONS.stream().filter(a -> !a.equals("OFFER_ARRIVAL")).sorted().toList();
+        assertEquals(1, db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",", reduced), owner.required("assignmentId").asLong()));
+        denied(submit(HR, "/offer/confirmArrival", command));
+        responseFacts(true);
+        assertEquals(1, db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",", ACTIONS.stream().sorted().toList()), owner.required("assignmentId").asLong()));
+        var receipt = success(submit(HR, "/offer/confirmArrival", command));
+        assertEquals(receipt, success(submit(HR, "/offer/confirmArrival", command)));
+        command.put("requestId", "other-arrival");
+        rejected(submit(HR, "/offer/confirmArrival", command));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='FILLED'"));
+        assertEquals(1, count("SELECT count(*) FROM t_application WHERE stage='ARRIVED'"));
+        assertEquals(1, filtered(HR, "ARRIVED").required("total").asInt());
+        assertEquals(1, count("SELECT count(*) FROM t_offer WHERE status='ACCEPTED'"));
+    }
+
+    private JsonNode issueWithPlan(String date) throws Exception {
+        allowIssue();
+        var body = draft("dated");
+        if (date == null) body.remove("agreedDate");
+        else body.put("agreedDate", date);
+        long id = success(save(body)).required("offerId").asLong();
+        return success(issue(Map.of("offerId", id, "expectedVersion", 1, "contentVersion", 1,
+                "ruleVersion", "v1", "requestId", "dated-issue")));
+    }
+
+    @Test
+    void plannedAndActualDatesRemainIndependent() throws Exception {
+        assertEquals(1, db.update("UPDATE t_opening_seat SET target_date=DATE '2025-03-10' WHERE seat_id=?", seat));
+        var issued = issueWithPlan("2025-03-12");
+        long id = issued.required("offerId").asLong();
+        assertEquals(1, db.update("UPDATE t_offer_issue SET issued_at=TIMESTAMPTZ '2025-03-10 00:00:00+00'"));
+        assertEquals(1, db.update("UPDATE t_seat_occupation SET occupied_at=TIMESTAMPTZ '2025-03-10 00:00:00+00'"));
+        var request = reply(issued, "ACCEPT");
+        request.put("respondedAt", "2025-03-10T16:30:00Z");
+        success(respond(request));
+        var view = success(detail(HR, id));
+        assertEquals("2025-03-12", view.required("plannedDate").asText());
+        assertFalse(view.hasNonNull("actualDate"));
+        assertEquals(1, filtered(HR, "PENDING_ARRIVAL").required("total").asInt());
+        responseFacts(true);
+        var arrival = arrival(issued, view);
+        arrival.put("actualDate", "2025-03-10");
+        rejected(submit(HR, "/offer/confirmArrival", arrival));
+        arrival.put("actualDate", "2025-03-15");
+        success(submit(HR, "/offer/confirmArrival", arrival));
+        var verified = success(detail(HR, id));
+        assertEquals("2025-03-15", verified.required("actualDate").asText());
+        assertEquals("2025-03-12", verified.required("plannedDate").asText());
+        assertTrue(verified.hasNonNull("verifiedAt"));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE target_date=DATE '2025-03-10'"));
+        assertEquals(1, count("""
+                SELECT count(*) FROM t_onboarding WHERE planned_date=DATE '2025-03-12'
+                  AND actual_date=DATE '2025-03-15' AND (verified_at AT TIME ZONE 'Asia/Shanghai')::date > actual_date
+                """));
+    }
+
+    @Test
+    void arrivalRollbackAndMissingPlan() throws Exception {
+        var issued = issueWithPlan(null);
+        success(respond(reply(issued, "ACCEPT")));
+        var view = success(detail(HR, issued.required("offerId").asLong()));
+        assertFalse(view.hasNonNull("plannedDate"));
+        var form = arrival(issued, view);
+        db.execute("ALTER TABLE t_offer_action ADD CONSTRAINT fixture_no_arrival CHECK (request_id <> 'arrival')");
+        try {
+            rejected(submit(HR, "/offer/confirmArrival", form));
+            responseFacts(true);
+            assertEquals(1, count("SELECT count(*) FROM t_onboarding WHERE planned_date IS NULL"
+                    + " AND actual_date IS NULL AND verified_at IS NULL"));
+            assertEquals(0, count("SELECT count(*) FROM t_offer_action WHERE request_id='arrival'"));
+            assertEquals(1, count("SELECT count(*) FROM t_offer WHERE status='ACCEPTED' AND version=3"));
+        } finally {
+            db.execute("ALTER TABLE t_offer_action DROP CONSTRAINT fixture_no_arrival");
+        }
+        success(submit(HR, "/offer/confirmArrival", form));
+        assertEquals(1, count("SELECT count(*) FROM t_onboarding WHERE planned_date IS NULL"
+                + " AND actual_date IS NOT NULL AND verified_at IS NOT NULL"));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='FILLED'"));
+    }
 }
