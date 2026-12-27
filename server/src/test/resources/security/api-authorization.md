@@ -187,9 +187,10 @@
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | /offer/queryPage | offer:query | 361 | OfferController.queryPage | 本公司当前负责职位的获权草稿，按范围计数，薪资字段单独授权 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
-| GET | /offer/detail/{id} | offer:detail | 362 | OfferController.detail | 核验本岗读取权与薪资字段，比较原条款并预览当前唯一命中的免审规则 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#previewUsesCurrentRulesAndOriginalTerms, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
+| POST | /offer/queryPage | offer:query | 361 | OfferController.queryPage | 本公司当前负责职位的获权录用单，按范围计数，薪资字段单独授权 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay, OfferAccessPostgresTest#issueRetriesAndHistory |
+| GET | /offer/detail/{id} | offer:detail | 362 | OfferController.detail | 核验本岗读取权与薪资字段，草稿比较原条款并预览免审规则，已发单保留所发快照 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#previewUsesCurrentRulesAndOriginalTerms, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay, OfferAccessPostgresTest#issueRetriesAndHistory |
 | POST | /offer/create | offer:create | 363 | OfferController.create | 当前负责人有创建及报价写权，面试阶段同岗应聘和名额，原币及约定日期独立保存，草稿不占席 | 数据库 | OfferAccessPostgresTest#originalQuoteAndIndependentDates, OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#invalidInputsLeaveNoDraft, OfferAccessPostgresTest#concurrentRetriesKeepOneVersion, OfferAccessPostgresTest#contentFailureRollsBack, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
+| POST | /offer/issue | offer:issue | 364 | OfferController.issue | 当前负责人有发放和读取权，复核条款、版本、已启用的唯一免审规则，按应聘和名额互斥占用，事务回滚与撤权后重放 | 数据库 | OfferAccessPostgresTest#issueCompetingApplications, OfferAccessPostgresTest#issueCompetingSeats, OfferAccessPostgresTest#issueIndependentOpenings, OfferAccessPostgresTest#issueRetriesAndHistory, OfferAccessPostgresTest#issueRequiresCurrentAuthority, OfferAccessPostgresTest#issueRechecksRulesAndTerms, OfferAccessPostgresTest#issueRejectsControlledFields, OfferAccessPostgresTest#issueFailureRollsBack |
 
 ## 维护与验收
 
