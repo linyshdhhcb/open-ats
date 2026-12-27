@@ -156,6 +156,15 @@
 | POST | /recruiting/grant | recruiting:assignment:grant | 312 | RecruitingController.grant | 限本主体已核准成员、有效部门、动作和字段，排除本人 | 数据库 | RecruitingAccessPostgresTest#grantChecksApproval, RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#grantReplayCannotChangeTarget, RecruitingAccessPostgresTest#managerRevokedBeforeGrantCannotIssueNewCommand |
 | POST | /recruiting/revoke | recruiting:assignment:revoke | 313 | RecruitingController.revoke | 按实际主体、原分工版本和角色核对撤销资格，不能自撤 | 数据库 | RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#revokeChecksBothCompanyAndTargetRole, RecruitingAccessPostgresTest#competingManagerRevocationAndGrantLeaveOnlyCommittedResults |
 
+## 招聘职位与名额
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /opening/queryPage | opening:query | 321 | OpeningController.queryPage | R03 限获权部门，R04 仅本人负责职位，分页和计数使用相同范围 | 数据库 | OpeningAccessPostgresTest#visibleRowsAndTotals |
+| GET | /opening/detail/{id} | opening:query | 321 | OpeningController.detail | 仅返回有权读取的职位与名额，改派后原负责人失权 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats, OpeningAccessPostgresTest#visibleRowsAndTotals |
+| POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人的读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
+| POST | /opening/reassign | opening:reassign | 323 | OpeningController.reassign | 仅同范围有读取和改派权的 R03，校验原分工和职位版本，禁止改派给自己 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats |
+
 ## 维护与验收
 
 在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/spring-security.md)。
