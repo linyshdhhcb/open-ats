@@ -532,3 +532,20 @@
 ### 聚合结果
 
 scripts/check-regression.ps1 返回 2。JUnit 401 项，400 通过，0 失败，0 错误。Windows 权限限制导致既有 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，保留 INCOMPLETE 标记。接口 111/111、权限证据 130/130。Web、Migration、Bootstrap 通过。T04 业务验收通过，整体回归仍有上述环境例外。
+
+## 2026-12-27 T05 招聘看板与阶段推进
+
+共同基线 4168ba7，页面 36e2532，独立测试 47d7b1a，集成 1b51cd0。开发分支 ats/v0.1/integration。只在临时 PostgreSQL、Redis 与浏览器上下文内使用虚构数据。权限配置和回退见 database/README.md。
+
+- 数据库新增单条协助、推进回执两张表及阶段历史字段。首轮静态检查发现全新库包含升级语句，已改为建表时直接定义字段。python -B -X utf8 database/verify_postgres.py 验证新库 39 表、349 列、77 个菜单节点、逐次升级、重复执行、冲突回滚和原角色权限保留。在 T04 隔离样本上保留原有初筛记录及进入时间。python -I -B -X utf8 scripts/check_migration.py 核对 17 页、56 动作和 113 条映射。
+- Maven 离线定向打包通过 136 项，其中 ArchitectureTest 6、ManagementAccessTest 116、ApplicationAccessPostgresTest 14。主动构造初筛及面试访问失败，验证事务回滚与原请求重试。A05 同号并发、不同编号竞争、旧版本及撤权重试均已覆盖。A17 覆盖单条协助、无权记录不参与总数、空页、材料权限及双方撤权。A26 真实推进两段访问共用时间边界，另用已知日期夹具验证 4 日至 5 日初筛为 86400 秒，未把 2 日至 4 日的等待计入。
+- Web 类型检查、构建与 Edge 模拟测试通过。模拟覆盖超时原号重试、冲突刷新、只读协助、阶段历史和亮暗主题图标。首次模拟响应共享对象造成弹窗等待超时，分离模拟响应后通过。模拟服务的热更新连接被浏览器阻断，构建仍有分块提示。
+
+### T05 真实联调与收尾验收
+
+使用临时 PostgreSQL、Redis、Chrome 五个独立账号上下文和负责人两个标签页。沿用 T02 临时图形出题方式，仅在解包副本内生成测试题，登录校验和业务调用均通过实际服务。另以未改动的 JAR 运行 scripts/verify_login_page.py，通过登录页、双因素配置、随机验证码渲染与匿名跳转验证。首轮临时站点登录表单等待超时，扩大请求队列后复验；第二轮 Playwright 单页上下文无法创建第二个标签，改为显式创建独立上下文后全程重跑通过。
+
+1. 建岗两席、同一档案登记两次。隔离库给协助者预置第一条应聘的只读关系，按职位编号查询，初筛只见一条且无推进按钮。
+2. 当前负责人同时打开两个标签，确认同一应聘。第一次成功，版本变为 2，初筛、面试各一条。旧页面提交被拒并重新加载两列。详情显示两段访问和推进原因。独立数据库查询确认两条应聘共三条阶段访问、一条推进回执。
+3. 改派后原负责人刷新失权，接手人可见获准应聘，无 CONTACT 时不返回电话、邮箱和正文。T02 至 T04 既有业务路径复验通过。
+4. scripts/check-regression.ps1 返回 2。JUnit 410 项，409 通过、0 失败、0 错误。Windows 缺少创建符号链接权限，既有 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，保留 Maven INCOMPLETE。权限入口 113/113，证据方法 137/137，Node 60/60，Web、Migration、Bootstrap 均通过。T05 业务验收通过，保留上述环境例外。
