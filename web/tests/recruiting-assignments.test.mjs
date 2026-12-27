@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { canManage, canRevoke, departmentIds, positiveId, requestId } from '../src/views/recruiting/assignment-policy.ts';
+import { positiveId, requestId, departmentIds } from '../src/utils/recruiting-id-utils.ts';
+import { canManage, canRevoke } from '../src/views/recruiting/assignment-policy.ts';
 
 const admin = {
   companyId: 7, employeeId: 11, roleCode: 'R02', status: 'ACTIVE',
@@ -22,8 +23,9 @@ test('assignment management requires an active personal company-wide grant in th
   }
 });
 
-test('managers revoke only other active HR assignments in the selected scope', () => {
+test('managers revoke only other active HR or manager assignments in the selected scope', () => {
   assert.equal(canRevoke(hr, company, 11), true);
+  assert.equal(canRevoke({ ...hr, roleCode: 'R03' }, company, 11), true);
   assert.equal(canRevoke(hr, company, 12), false);
   for (const change of [
     { companyId: 8 }, { employeeId: 11 }, { roleCode: 'R02' }, { status: 'REVOKED' }, { status: 'EXPIRED' },
