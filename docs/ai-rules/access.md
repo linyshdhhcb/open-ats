@@ -6,8 +6,8 @@
 
 ## 现有管理端的检查顺序
 
-1. 从 [StaffSessionInterceptor](../../server/src/main/java/org/openats/modules/auth/interceptor/StaffSessionInterceptor.java) 追踪登录主体、放行分支与方法注解。对照 [EmployeeController](../../server/src/main/java/org/openats/modules/organization/employee/controller/EmployeeController.java) 及对应 Service。逐个核实入口，不能从一处注解推断整类接口都受保护。
-2. 管理动作核对 @SaCheckPermission、菜单动作权限串和前端调用。服务端还需验证对象归属、可操作范围、字段和状态。本人维护与管理他人分开测试。不能用前端传入的员工、部门或公司 ID 证明权限。
+1. 从 [员工认证配置](../../server/src/main/java/org/openats/modules/auth/config/StaffAuthenticationConfiguration.java) 和 [Spring Security 过滤链](../../server/src/main/java/org/openats/infrastructure/security/config/StaffSecurityConfiguration.java) 追踪公开路由、登录主体和方法鉴权。对照 [EmployeeController](../../server/src/main/java/org/openats/modules/organization/employee/controller/EmployeeController.java) 及对应 Service。逐个核实入口，不能从一处注解推断整类接口都受保护。
+2. 管理动作核对 `@PreAuthorize` 中的 `@permission.has(...)`、`@AdministratorOnly`、菜单动作权限串和前端调用。服务端还需验证对象归属、可操作范围、字段和状态。本人维护与管理他人分开测试。不能用前端传入的员工、部门或公司 ID 证明权限。
 3. 对修改角色、禁用员工、撤销权限等场景，检查事务提交后缓存和旧会话的实际行为。区分刷新授权与强制下线，依当前用例约定验收。校验操作者和目标员工不同的情形。
 4. 企业隔离和候选人入口尚未交付。接入前需确认真实范围来源、查询约束和失败策略。不能假定已有 JWT、租户插件、自动行过滤或字段级授权。范围缺失时禁止放宽成全量数据。
 

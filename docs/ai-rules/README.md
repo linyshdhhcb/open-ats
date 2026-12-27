@@ -30,7 +30,7 @@
 | [蓝鲸 Spring Boot](https://github.com/TencentBlueKing/bk-ci/tree/32490c226cff26830826865e3087be83a779a050/ai/skills/springboot-backend-conventions) 与 [服务划分](https://github.com/TencentBlueKing/bk-ci/blob/32490c226cff26830826865e3087be83a779a050/ai/skills/backend-microservice-development/SKILL.md) | 吸收归属、契约、事务失败和可观察结果。采用本地 Maven 模块化单体和 ArchUnit，不搬 Kotlin、Gradle、微服务部署或蓝鲸分表规则 |
 | 蓝鲸 [工作流评测](https://github.com/TencentBlueKing/bk-ci/blob/32490c226cff26830826865e3087be83a779a050/ai/evals/lightweight-ai-workflow-pilot.md) | 用真实口吻的小改、跨域需求和越界操作测试规则选择与停止条件。规则评测和应用单测分开记录 |
 | 悟空 [AGENTS.md](https://github.com/WuKongOpenSource/Wukong-AICRM/blob/c33e89853b66812e3c5e1604d4057d59e83c544b/AGENTS.md) 与 [CLAUDE.md](https://github.com/WuKongOpenSource/Wukong-AICRM/blob/c33e89853b66812e3c5e1604d4057d59e83c544b/CLAUDE.md) | 借鉴短入口、具体反例和架构说明分离。文档提到的工具目录须核实实际存在。若未来使用其他助手，入口只引用同一份正文 |
-| 悟空 [后端构建](https://github.com/WuKongOpenSource/Wukong-AICRM/blob/c33e89853b66812e3c5e1604d4057d59e83c544b/backend/pom.xml) 对比 [OpenATS 构建](../../server/pom.xml) | 悟空 Java 21、Boot 3.3.12。OpenATS 目标 Java 17、Boot 3.5.4。保留本地 Sa-Token、MySQL、Redis、MyBatis-Plus 与 Vue 项目约定，不假设有悟空的租户拦截器、Flyway 或权限错误码 |
+| 悟空 [后端构建](https://github.com/WuKongOpenSource/Wukong-AICRM/blob/c33e89853b66812e3c5e1604d4057d59e83c544b/backend/pom.xml) 对比 [OpenATS 构建](../../server/pom.xml) | 悟空 Java 21、Boot 3.3.12。OpenATS 目标 Java 17、Boot 3.5.16。沿用本地 Spring Security、PostgreSQL、Redis、MyBatis-Plus 与 Vue 项目约定，不假设有悟空的租户拦截器、Flyway 或权限错误码 |
 
 ## 示例走查：员工变更角色后旧会话仍能访问
 

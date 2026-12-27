@@ -4,7 +4,7 @@
 
 ## 先确定归属
 
-[构建定义](../../server/pom.xml)使用 Java 17、Spring Boot 3.5.4、MyBatis-Plus 和 Sa-Token。即使用 JDK 21 构建，源码仍须满足 release 17。单入口 [OpenAtsApplication](../../server/src/main/java/org/openats/OpenAtsApplication.java)，不增加子 POM、独立启动器或分布式依赖来解决包边界。
+[构建定义](../../server/pom.xml)使用 Java 17、Spring Boot 3.5.16、MyBatis-Plus 和 Spring Security。即使用 JDK 21 构建，源码仍须满足 release 17。单入口 [OpenAtsApplication](../../server/src/main/java/org/openats/OpenAtsApplication.java)，不增加子 POM、独立启动器或分布式依赖来解决包边界。
 
 采用模块化单体，先按业务域归类，再按功能和职责分层。目录与[基础工程规范](../foundation-normalization.md#1-目录和文件名)一致。
 
@@ -51,7 +51,7 @@ modules/organization/
 
 - 需要时增加 `converter`、`enums`、`constant`、`cache` 等职责包。禁止恢复 `domain` 中间层、`form` 或通用 `manager` 层。新增职责包或后缀前先确认现有分类无法表达其用途。
 - 普通业务直接使用具体 Service 类，优先构造器注入。多实现或跨域契约再抽取接口。不要机械创建接口、实现、仓储、转换器全套类。
-- 保留需要 Spring 代理的独立调用边界。例如员工事务写入放在 `employee.repository.EmployeeRepository`，登录缓存放在 `auth.login.cache.LoginCache`，心跳调度放在 `system.health.scheduler.HeartbeatScheduler`。
+- 保留需要 Spring 代理的独立调用边界。例如员工事务写入放在 `employee.repository.EmployeeRepository`，会话撤销由 `auth.login.service.StaffSessionRevocation` 在事务提交后处理，心跳调度放在 `system.health.scheduler.HeartbeatScheduler`。
 
 ## Java 文件命名
 
@@ -67,7 +67,7 @@ modules/organization/
 | 转换器、枚举、常量 | `XxxConverter`、`XxxEnum`、`XxxConstants` | `EmployeeConverter`、`LoginDeviceEnum`、`StaffCacheConstants` |
 | 配置、配置属性 | `XxxConfig`、`XxxProperties` | `RedisConfig`、`FileProperties` |
 | 工具、异常 | `XxxUtils`、`XxxException` | `TextUtils`、`BusinessException` |
-| 拦截器、监听器、定时任务 | `XxxInterceptor`、`XxxListener`、`XxxJob` | `StaffSessionInterceptor`、`WebServerListener`、`HeartbeatJob` |
+| 过滤器、监听器、定时任务 | `XxxFilter`、`XxxListener`、`XxxJob` | `StaffBearerFilter`、`WebServerListener`、`HeartbeatJob` |
 | 测试 | `XxxTest` | `EmployeeCredentialServiceTest` |
 
 同类请求统一使用 `DTO`，不混用 `Form`、`Request`。跨域公开 DTO 放在域级 `api`，如 `system.api.SecurityPolicyDTO`。业务响应使用 `VO`，不直接返回实体。测试在 `server/src/test/java` 下镜像被测类的包路径。
