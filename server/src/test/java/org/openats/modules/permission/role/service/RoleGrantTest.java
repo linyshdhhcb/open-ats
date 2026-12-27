@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openats.infrastructure.security.authorization.PermissionChecker;
+import org.openats.modules.organization.api.EmployeeDirectory;
 import org.openats.modules.permission.api.StaffTestIdentity;
 import org.openats.modules.permission.menu.entity.MenuEntity;
 import org.openats.modules.permission.role.adapter.EmployeeRoleAdapter;
@@ -33,7 +34,8 @@ class RoleGrantTest {
     private final RoleMenuMapper menus = mock(RoleMenuMapper.class);
     private final RoleDataScopeMapper scopes = mock(RoleDataScopeMapper.class);
     private final RoleMapper roles = mock(RoleMapper.class);
-    private final RoleGrantGuard guard = new RoleGrantGuard(memberships, menus, scopes, roles, new PermissionChecker());
+    private final EmployeeDirectory directory = mock(EmployeeDirectory.class);
+    private final RoleGrantGuard guard = new RoleGrantGuard(memberships, menus, scopes, roles, new PermissionChecker(), directory);
     private final RoleEmployeeRepository writes = mock(RoleEmployeeRepository.class);
     private final EmployeeRoleAdapter employeeRoles = new EmployeeRoleAdapter(memberships, writes, guard);
     private final RoleEmployeeService service = new RoleEmployeeService();
@@ -45,6 +47,8 @@ class RoleGrantTest {
         ReflectionTestUtils.setField(service, "grantGuard", guard);
         when(memberships.selectRoleIdByEmployeeId(7L)).thenReturn(List.of(2L));
         when(roles.selectById(anyLong())).thenReturn(new RoleEntity());
+        when(directory.lockActiveEmployeeIds(anyCollection())).thenAnswer(call ->
+                Set.copyOf(call.<java.util.Collection<Long>>getArgument(0)));
     }
 
     @AfterEach void clear() { StaffTestIdentity.clear(); }
@@ -106,8 +110,19 @@ class RoleGrantTest {
         verifyNoInteractions(writes);
     }
 
-    @Test void grantedEditorMayAssignWithinAuthority() {
+    @Test void editingWithoutRoleVisibilityCanOnlyPreserveAssignments() {
         grantActions("system:employee:update,system:role:employee:*");
+        when(memberships.selectRoleIdByEmployeeId(8L)).thenReturn(List.of(4L));
+        employeeRoles.replace(8L, null);
+        employeeRoles.replace(8L, List.of(4L));
+        assertThrows(AccessDeniedException.class, () -> employeeRoles.replace(8L, List.of()));
+        assertThrows(AccessDeniedException.class, () -> employeeRoles.replace(8L, List.of(4L, 5L)));
+        verify(memberships, never()).deleteByEmployeeIdRoleId(any(), any());
+        verifyNoInteractions(writes);
+    }
+
+    @Test void grantedEditorMayAssignWithinAuthority() {
+        grantActions("system:employee:update,system:employee:role:query,system:role:employee:*");
         when(menus.queryMenuIdByRoleId(4L)).thenReturn(List.of(12L));
         employeeRoles.replace(8L, List.of(4L));
         verify(writes).saveBatch(argThat(rows -> rows.size() == 1
@@ -128,7 +143,7 @@ class RoleGrantTest {
     }
 
     @Test void removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite() {
-        grantActions("system:employee:update,system:role:employee:batch:delete");
+        grantActions("system:employee:update,system:employee:role:query,system:role:employee:batch:delete");
         when(memberships.selectRoleIdByEmployeeId(8L)).thenReturn(List.of(4L));
         assertThrows(AccessDeniedException.class, () -> employeeRoles.replace(8L, List.of()));
         assertThrows(AccessDeniedException.class, () -> service.removeRoleEmployee(8L, 4L));

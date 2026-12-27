@@ -39,7 +39,7 @@
       <a-button class="btn" @click="batchDelete" v-privilege="'system:employee:delete'">批量删除</a-button>
 
       <span class="table-column-operate">
-        <TableOperator v-model="columns" :tableId="TABLE_ID_CONST.SYSTEM.EMPLOYEE" :refresh="queryEmployee" />
+        <TableOperator :key="Number(canReadRoles)" v-model="columns" :tableId="TABLE_ID_CONST.SYSTEM.EMPLOYEE" :refresh="queryEmployee" />
       </span>
     </div>
 
@@ -101,13 +101,13 @@
   </a-card>
 </template>
 <script setup lang="ts">
-  import type { Employee, EmployeeForm, EmployeeQuery } from '/@/types/organization/employee-types';
+  import type { Employee, EmployeeQuery } from '/@/types/organization/employee-types';
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
   import { message, Modal } from 'ant-design-vue';
-  import cloneDeep from 'lodash/cloneDeep.js';
   import join from 'lodash/join.js';
   import { computed, createVNode, reactive, ref, watch } from 'vue';
   import { employeeApi } from '/@/api/organization/employee-api';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import { PAGE_SIZE } from '/@/constants/common-constants';
   import { useLoading } from '/@/composables/use-loading';
   import EmployeeFormModal from './employee-form-modal.vue';
@@ -135,7 +135,8 @@
 
   // ----------------------- 表格/列表/ 搜索 ---------------------
   //字段
-  const columns = ref([
+  const canReadRoles = computed(() => hasWebPermission('system:employee:role:query'));
+  const baseColumns = [
     {
       title: '姓名',
       dataIndex: 'actualName',
@@ -195,7 +196,11 @@
       dataIndex: 'operate',
       width: 140,
     },
-  ]);
+  ];
+  const columns = ref(baseColumns);
+  watch(canReadRoles, (allowed) => {
+    columns.value = baseColumns.filter((column) => allowed || column.dataIndex !== 'roleNameList');
+  }, { immediate: true, flush: 'sync' });
   const tableData = ref<Employee[]>([]);
 
   let defaultParams = {
@@ -328,14 +333,7 @@
 
   // 展示编辑弹窗
   function showDrawer(rowData?: Employee) {
-    let params: Partial<EmployeeForm> = {};
-    if (rowData) {
-      params = cloneDeep(rowData);
-      params.disabledFlag = params.disabledFlag ? 1 : 0;
-    } else if (props.departmentId) {
-      params.departmentId = props.departmentId;
-    }
-    employeeFormModal.value?.showDrawer(params);
+    employeeFormModal.value?.showDrawer(rowData, props.departmentId);
   }
 
   // 重置密码

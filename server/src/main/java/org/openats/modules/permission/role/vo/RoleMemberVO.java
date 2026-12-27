@@ -1,5 +1,6 @@
 package org.openats.modules.permission.role.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.openats.common.enums.GenderEnum;
  * @Email jingshuihuayue@qq.com
  */
 @Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class RoleMemberVO {
 
     @Schema(description = "主键id")

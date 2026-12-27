@@ -26,6 +26,8 @@ class PageQueryUtilsTest {
     private record Example(PageQueryDTO query, String qualified, String unqualified) {}
 
     private static List<Example> examples() {
+        var members = new RoleEmployeeQueryDTO();
+        members.setRoleId("42");
         return List.of(
                 new Example(new OperateLogQueryDTO(), "t_operate_log.success_flag", "operate_log_id"),
                 new Example(new LoginLogQueryDTO(), "t_login_log.login_result", "login_log_id"),
@@ -34,7 +36,7 @@ class PageQueryUtilsTest {
                 new Example(new MessageQueryDTO(), "t_message.message_id", "read_time"),
                 new Example(new EmployeeQueryDTO(), "t_department.department_name", "employee_id"),
                 new Example(new PositionQueryDTO(), "t_position.position_level", "sort"),
-                new Example(new RoleEmployeeQueryDTO(), "t_employee.employee_id", "actual_name"),
+                new Example(members, "t_employee.employee_id", "actual_name"),
                 new Example(new ConfigQueryDTO(), "t_config.config_key", "config_name"),
                 new Example(new DictionaryQueryDTO(), "t_dict.dict_code", "dict_id"),
                 new Example(new HeartbeatRecordQueryDTO(), "t_heart_beat_record.heart_beat_time", "process_no"));
@@ -69,6 +71,19 @@ class PageQueryUtilsTest {
                 assertTrue(page.orders().get(1).isAsc());
             }
         }
+    }
+
+    @Test
+    void residualMembershipSupportsOnlyIdentifierOrdering() {
+        var members = new RoleEmployeeQueryDTO();
+        members.setRoleId("42");
+        members.setPageNum(1L);
+        members.setPageSize(10L);
+        members.setResidual(true);
+        members.setSortItemList(List.of(order("t_role_employee.employee_id", true)));
+        assertEquals(1, PageQueryUtils.convert2PageQuery(members).orders().size());
+        members.setSortItemList(List.of(order("actual_name", true)));
+        assertThrows(BusinessException.class, () -> PageQueryUtils.convert2PageQuery(members));
     }
 
     @Test

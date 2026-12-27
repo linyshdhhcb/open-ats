@@ -9,15 +9,17 @@
 <template>
   <a-card title="角色列表" class="role-container" style="padding: 0">
     <template #extra>
-      <a-button type="primary" size="small" @click="showRoleFormModal()" v-privilege="'system:role:add'">添加</a-button>
+      <a-button type="primary" size="small" @click="showRoleFormModal()" v-if="hasWebPermission('system:role:add')" :disabled="!ready">添加</a-button>
     </template>
-    <a-menu mode="vertical" v-model:selectedKeys="selectedKeys">
+    <a-spin v-if="loading" />
+    <a-button v-else-if="!ready" @click="queryAllRole">重新加载</a-button>
+    <a-menu v-else mode="vertical" v-model:selectedKeys="selectedKeys">
       <a-menu-item v-for="item in roleList" :key="item.roleId">
         <a-popover placement="right">
           <template #content>
             <div style="display: flex; flex-direction: column">
-              <a-button type="text" @click="deleteRole(item.roleId)" v-privilege="'system:role:delete'">删除</a-button>
-              <a-button type="text" @click="showRoleFormModal(item)" v-privilege="'system:role:update'">编辑</a-button>
+              <a-button type="text" @click="deleteRole(item.roleId)" v-if="hasWebPermission('system:role:delete')">删除</a-button>
+              <a-button type="text" @click="showRoleFormModal(item)" v-if="hasWebPermission('system:role:update')">编辑</a-button>
             </div>
           </template>
           {{ item.roleName }}
@@ -25,13 +27,14 @@
       </a-menu-item>
     </a-menu>
   </a-card>
-  <RoleFormModal ref="roleFormModal" @refresh="queryAllRole" />
+  <RoleFormModal v-if="ready" ref="roleFormModal" @refresh="queryAllRole" />
 </template>
 <script setup lang="ts">
   import type { Role } from '/@/types/permission/role-types';
   import { message, Modal } from 'ant-design-vue';
-  import isEmpty from 'lodash/isEmpty.js';
-  import { computed, onMounted, ref } from 'vue';
+  import { computed, ref, watch } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { roleApi } from '/@/api/permission/role-api';
   import { useLoading } from '/@/composables/use-loading';
   import RoleFormModal from './role-form-modal.vue';
@@ -40,32 +43,22 @@
   const pageLoading = useLoading();
 
   // ----------------------- 角色列表显示 ---------------------
-  const roleList = ref<Role[]>([]);
+  const selectedKeys = ref<number[]>([]);
+  const { data: roleList, ready, loading, refresh: queryAllRole, capture } = useAuthorizedQuery(
+    () => hasWebPermission('system:role:query') ? true : null,
+    async () => (await roleApi.getList()).data
+  );
+  watch(roleList, (roles) => {
+    selectedKeys.value = roles?.length ? [roles[0].roleId] : [];
+  }, { flush: 'sync' });
+  const selectRoleId = computed(() => ready.value ? selectedKeys.value[0] ?? null : null);
 
-  onMounted(queryAllRole);
-
-  // 查询列表
-  async function queryAllRole() {
-    let res = await roleApi.getList();
-    roleList.value = res.data;
-    if (!isEmpty(res.data) && res.data[0].roleId) {
-      selectedKeys.value = [res.data[0].roleId];
-    }
-  }
-
-  let selectedKeys = ref<number[]>([]);
-  const selectRoleId = computed(() => {
-    if (!selectedKeys.value.length) {
-      return null;
-    }
-    return selectedKeys.value[0];
-  });
   // ----------------------- 添加、修改、删除 ---------------------------------
   const roleFormModal = ref<InstanceType<typeof RoleFormModal>>();
 
   // 显示表单框
   function showRoleFormModal(role?: Role) {
-    roleFormModal.value?.showModal(role);
+    if (ready.value && hasWebPermission(role ? 'system:role:update' : 'system:role:add')) roleFormModal.value?.showModal(role);
   }
 
   // 删除角色
@@ -73,15 +66,18 @@
     if (!roleId) {
       return;
     }
+    const current = capture();
     Modal.confirm({
       title: '提示',
       content: '确定要删除该角色么？',
       okText: '确定',
       okType: 'danger',
       async onOk() {
+        if (!current() || !ready.value || !hasWebPermission('system:role:delete')) return;
         pageLoading.show();
         try {
           await roleApi.remove(roleId);
+          if (!current()) return;
           message.info('删除成功');
           queryAllRole();
         } catch (e) {

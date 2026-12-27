@@ -110,6 +110,10 @@ class OrganizationAccessPostgresTest extends ManagementPostgresFixture {
         assertEquals(before, versions());
 
         db.update("INSERT INTO t_role_menu (role_id, menu_id) VALUES (23001,103)");
+        form.setDisabledFlag(true);
+        assertThrows(AccessDeniedException.class, () -> employees.addEmployee(form));
+        assertEquals(before, versions(), "Cannot assign roles to a new disabled account");
+        form.setDisabledFlag(false);
         for (long role : List.of(23003L, 23004L, 23999L)) {
             form.setRoleIdList(List.of(23002L, role));
             assertThrows(AccessDeniedException.class, () -> employees.addEmployee(form));
@@ -264,7 +268,29 @@ class OrganizationAccessPostgresTest extends ManagementPostgresFixture {
                 .filter(row -> row.get("employeeId").asLong() == 20005L).findFirst().orElseThrow();
         assertEquals("North/Child", child.path("departmentName").asText());
         assertEquals("Analyst", child.path("positionName").asText());
-        assertEquals("Assignable", child.at("/roleNameList/0").asText());
+        assertFalse(child.has("roleNameList"));
+        assertFalse(child.has("roleIdList"));
+    }
+
+    @Test
+    void employeeRoleFieldsFollowTheCurrentGrant() throws Exception {
+        String query = """
+                {"pageNum":1,"pageSize":10,"departmentId":21002}
+                """;
+        db.update("INSERT INTO t_role_menu (role_id, menu_id) VALUES (23001,274)");
+        var plain = read("/employee/query", query).required("list").get(0);
+        assertFalse(plain.has("roleNameList"));
+        assertFalse(plain.has("roleIdList"));
+        db.update("INSERT INTO t_role_menu (role_id, menu_id) VALUES (23001,275)");
+        var allowed = read("/employee/query", query).required("list").get(0);
+        assertEquals("Assignable", allowed.at("/roleNameList/0").asText());
+        assertEquals(23002, allowed.at("/roleIdList/0").asLong());
+        db.update("DELETE FROM t_role_menu WHERE role_id=23001 AND menu_id=275");
+        var revoked = read("/employee/query", query).required("list").get(0);
+        assertFalse(revoked.has("roleIdList"));
+        assertFalse(revoked.has("roleNameList"));
+        db.update("UPDATE t_employee SET administrator_flag=true WHERE employee_id=20001");
+        assertEquals(23002, read("/employee/query", query).at("/list/0/roleIdList/0").asLong());
     }
 
     @Test

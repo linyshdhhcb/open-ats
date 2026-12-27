@@ -6,8 +6,7 @@
  * @Email jingshuihuayue@qq.com
  */
 import type { PageQuery, Page, Draft } from '/@/types/api-types';
-import type { Role, ScopeChoice, DataScope } from '/@/types/permission/role-types';
-import type { Employee } from '/@/types/organization/employee-types';
+import type { Role, RoleMember, ScopeChoice, DataScope } from '/@/types/permission/role-types';
 import { getRequest, postRequest } from '/@/api/http-client';
 
 export const roleApi = {
@@ -56,8 +55,8 @@ export const roleApi = {
   /**
    * @description: 获取角色成员-员工列表
    */
-  getEmployeePage: (params: PageQuery & { roleId?: number; keywords?: string }) => {
-    return postRequest<Page<Employee>>('/role/employee/queryEmployee', params);
+  getEmployeePage: (params: PageQuery & { roleId: number; keywords?: string; residual: boolean }) => {
+    return postRequest<Page<RoleMember>>('/role/employee/queryEmployee', params);
   },
   /**
    * @description: 从角色成员列表中移除员工
@@ -72,10 +71,10 @@ export const roleApi = {
     return postRequest('/role/employee/batchRemoveRoleEmployee', data);
   },
   /**
-   * @description: 根据角色id获取角色员工列表(无分页)
+   * @description: 选人时只读取已关联的员工 ID
    */
-  getEmployees: (roleId: number) => {
-    return getRequest<Employee[]>(`/role/employee/getAllEmployeeByRoleId/${roleId}`);
+  getSelectedIds: (roleId: number) => {
+    return getRequest<number[]>(`/role/employee/selectedIds/${roleId}`);
   },
   /**
    * @description: 角色成员列表中批量添加员工

@@ -14,7 +14,7 @@
 
 - **身份** 检查控制器传给服务的当前员工或操作人。**流程** 检查登录、验证码、策略开关、接口与范围选项或通过授权后的写入参数。
 - **对象** 检查允许和拒绝路径中的操作范围或目标选择，包含下游服务，可使用存储替身。**数据库** 通过隔离 PostgreSQL 验证查询结果或写入范围。写入类用例还会独立读回提交后的记录。
-- 共享目录和全局查询沿用原授权范围。按 ID、状态或层级筛选是返回结果的约束，不额外授予或限制员工权限。验证码还要检查 Redis 写入与过期时间。
+- 管理目录按读取动作授权。员工分页仍要求 STAFF，角色字段独立检查按钮 275。验证码还要检查 Redis 写入与过期时间。
 - 每行只列代表性用例。类名和方法名以 `#` 分隔，多项以英文逗号分隔。Java 检查引用能唯一定位到非禁用的 JUnit 测试方法。运行入口专项只会检查引用，完整验证还需运行被引用的测试并检查跳过项。测试与资源说明是否语义一致仍需评审。
 
 ## 登录、会话与安全策略
@@ -52,11 +52,11 @@
 | POST | /department/add | system:department:add | 86 | DepartmentController.addDepartment | 在指定层级新增部门 | 流程 | OrganizationWriteTest#departmentCreationUsesRequestedParent |
 | POST | /department/update | system:department:update | 87 | DepartmentController.updateDepartment | 修改指定部门 | 对象 | OrganizationWriteTest#departmentUpdateRequiresParentAndExistingTarget |
 | GET | /department/delete/{departmentId} | system:department:delete | 88 | DepartmentController.deleteDepartment | 有员工或子部门时不可删除 | 对象 | OrganizationWriteTest#departmentDeletionRequiresEmptyTarget |
-| POST | /employee/query | STAFF | - | EmployeeController.query | 员工目录分页 | 数据库 | OrganizationAccessPostgresTest#employeePageIncludesChildrenAndExcludesDeleted |
+| POST | /employee/query | STAFF | - | EmployeeController.query | 未删除员工分页，角色名称和 ID 仅对持有 system:employee:role:query（按钮 275）的员工或管理员返回 | 数据库 | OrganizationAccessPostgresTest#employeePageIncludesChildrenAndExcludesDeleted, OrganizationAccessPostgresTest#employeeRoleFieldsFollowTheCurrentGrant |
 | GET | /employee/queryAll | STAFF | - | EmployeeController.queryAllEmployee | 员工目录，支持状态筛选 | 数据库 | OrganizationAccessPostgresTest#employeeDirectoryFiltersStatus |
 | GET | /employee/getAllEmployeeByDepartmentId/{departmentId} | STAFF | - | EmployeeController.getAllEmployeeByDepartmentId | 按部门查询员工 | 数据库 | OrganizationAccessPostgresTest#employeeDepartmentListsOnlyDirectMembers |
-| POST | /employee/add | system:employee:add | 91 | EmployeeController.addEmployee | 新增员工，分配角色需另行复核成员新增权限和委派上限 | 数据库 | OrganizationAccessPostgresTest#creationRollsBackRejectedAssignments, OrganizationAccessPostgresTest#creationHonorsIdentityAndRoleBoundaries, RoleGrantTest#employeeMaintenanceAloneCannotAssignRolesOnCreateOrEdit |
-| POST | /employee/update | system:employee:update | 92 | EmployeeController.updateEmployee | 变更角色按增减分别复核成员权限，不得自授，省略角色列表保持原值 | 对象 | RoleGrantTest#editingOwnMembershipCannotAddEvenForAdministrator, RoleGrantTest#grantedEditorMayAssignWithinAuthority |
+| POST | /employee/add | system:employee:add | 91 | EmployeeController.addEmployee | 新增员工，分配角色还需目标启用、成员新增权限及委派上限 | 数据库 | OrganizationAccessPostgresTest#creationRollsBackRejectedAssignments, OrganizationAccessPostgresTest#creationHonorsIdentityAndRoleBoundaries, RoleGrantTest#employeeMaintenanceAloneCannotAssignRolesOnCreateOrEdit |
+| POST | /employee/update | system:employee:update | 92 | EmployeeController.updateEmployee | 替换已有角色需查看员工角色并分开复核增减动作，省略列表保持原值 | 对象 | RoleGrantTest#editingOwnMembershipCannotAddEvenForAdministrator, RoleGrantTest#grantedEditorMayAssignWithinAuthority, RoleGrantTest#editingWithoutRoleVisibilityCanOnlyPreserveAssignments |
 | GET | /employee/update/disabled/{employeeId} | system:employee:disabled | 93 | EmployeeController.updateDisableFlag | 变更指定账号状态并触发会话撤销 | 数据库 | OrganizationAccessPostgresTest#statusChangeRevokesOnlyTargetDevices, EmployeePasswordChangeTest#statusChangeNotifiesOnlyTheUpdatedEmployee, PasswordSessionRevocationTest#changesOutsideTransactionsRevokeOnlyTheAffectedEmployeesImmediately |
 | POST | /employee/update/batch/department | system:employee:department:update | 94 | EmployeeController.batchUpdateDepartment | 指定员工批量调部门，核对员工集合 | 对象 | OrganizationWriteTest#employeeTransferRequiresCompleteBatch |
 | POST | /employee/update/batch/delete | system:employee:delete | 96 | EmployeeController.batchUpdateDeleteFlag | 批量逻辑删除并触发会话撤销 | 数据库 | OrganizationAccessPostgresTest#batchDeletionRevokesOnlySelectedEmployees, EmployeePasswordChangeTest#batchDeletionStillNotifiesEveryEmployeeWhenRevocationFails, PasswordSessionRevocationTest#changesOutsideTransactionsRevokeOnlyTheAffectedEmployeesImmediately |
@@ -76,27 +76,29 @@
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | /menu/query | STAFF | - | MenuController.queryMenuList | 菜单目录 | 数据库 | PermissionAccessPostgresTest#menuListRequiresConnectedNonDeletedRows |
-| GET | /menu/detail/{menuId} | STAFF | - | MenuController.getMenuDetail | 指定菜单详情 | 数据库 | PermissionAccessPostgresTest#menuDetailUsesRequestedId |
-| GET | /menu/tree | STAFF | - | MenuController.queryMenuTree | 菜单树 | 数据库 | PermissionAccessPostgresTest#menuTreeHonorsOnlyMenu |
-| GET | /menu/auth/url | STAFF | - | MenuController.getAuthUrl | 读取系统接口地址清单 | 流程 | PermissionAccessPostgresTest#urlCatalogExcludesPublicEndpoints |
+| GET | /menu/query | system:menu:query | 270 | MenuController.queryMenuList | 菜单目录 | 数据库 | PermissionAccessPostgresTest#menuListRequiresConnectedNonDeletedRows |
+| GET | /menu/detail/{menuId} | system:menu:query | 270 | MenuController.getMenuDetail | 指定菜单详情 | 数据库 | PermissionAccessPostgresTest#menuDetailUsesRequestedId |
+| GET | /menu/tree | system:menu:query | 270 | MenuController.queryMenuTree | 菜单树 | 数据库 | PermissionAccessPostgresTest#menuTreeHonorsOnlyMenu |
+| GET | /menu/auth/url | ADMIN | - | MenuController.getAuthUrl | 读取系统接口地址清单 | 流程 | PermissionAccessPostgresTest#urlCatalogExcludesPublicEndpoints |
 | POST | /menu/add | system:menu:add | 105 | MenuController.addMenu | 新增菜单定义 | 身份 | StaffIdentityConsumersTest#menuWritesUseTheCurrentActorInsteadOfSubmittedIds |
 | POST | /menu/update | system:menu:update | 106 | MenuController.updateMenu | 锁内复核，已分配菜单新增或恢复动作须校验本人持有关系、委派权限及新增动作 | 对象 | PermissionDefinitionTest#cannotDelegateAnUnownedActionToAnotherAssignedMenu, PermissionDefinitionTest#mayDelegateAnOwnedActionToAnotherAssignedMenu |
 | GET | /menu/batchDelete | system:menu:batchDelete | 40 | MenuController.batchDeleteMenu | 逻辑删除选中菜单及其下级菜单 | 身份 | StaffIdentityConsumersTest#menuWritesUseTheCurrentActorInsteadOfSubmittedIds |
-| GET | /role/get/{roleId} | STAFF | - | RoleController.getRole | 指定角色详情 | 数据库 | PermissionAccessPostgresTest#roleDetailUsesRequestedId |
-| GET | /role/getAll | STAFF | - | RoleController.getAllRole | 角色目录 | 数据库 | PermissionAccessPostgresTest#roleCatalogIsShared |
+| GET | /role/get/{roleId} | system:role:query | 271 | RoleController.getRole | 指定角色详情 | 数据库 | PermissionAccessPostgresTest#roleDetailUsesRequestedId |
+| GET | /role/getAll | system:role:query | 271 | RoleController.getAllRole | 角色目录 | 数据库 | PermissionAccessPostgresTest#roleCatalogIsShared |
+| GET | /role/assignable | system:role:employee:add | 103 | RoleController.assignable | 按操作者可委派的菜单和数据范围提供角色 ID 与名称 | 数据库 | PermissionAccessPostgresTest#assignableRolesRespectBothDelegationLimits |
 | POST | /role/add | system:role:add | 97 | RoleController.addRole | 新增角色定义 | 对象 | ManagementWritesTest#createRoleChecksUniqueness |
 | POST | /role/update | system:role:update | 99 | RoleController.updateRole | 锁内复核，不可改变本人持有角色的编码 | 对象 | PermissionDefinitionTest#cannotRenameOwnGrantedRoleCode, PermissionDefinitionTest#mayEditOwnRoleLabelWithUnchangedCode |
-| GET | /role/delete/{roleId} | system:role:delete | 98 | RoleController.deleteRole | 锁内复核，存在成员时不可删除 | 对象 | ManagementWritesTest#deleteRoleRequiresFreshGrantsAndNoMembers |
-| GET | /role/menu/getRoleSelectedMenu/{roleId} | STAFF | - | RoleMenuController.getRoleSelectedMenu | 指定角色的菜单勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedMenusBelongToRequestedRole |
+| GET | /role/delete/{roleId} | system:role:delete | 98 | RoleController.deleteRole | 锁内复核，存在成员时不可删除 | 数据库 | ManagementWritesTest#deleteRoleRequiresFreshGrantsAndNoMembers, PermissionAccessPostgresTest#residualAssignmentsStillBlockRoleDeletion |
+| GET | /role/menu/getRoleSelectedMenu/{roleId} | system:role:menu:query | 272 | RoleMenuController.getRoleSelectedMenu | 指定角色的菜单勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedMenusBelongToRequestedRole |
 | POST | /role/menu/updateRoleMenu | system:role:menu:update | 104 | RoleMenuController.updateRoleMenu | 锁内复核新增菜单，禁止给本人角色增权，非管理员受可委派菜单限制 | 对象 | RoleGrantTest#mixedMenuEditsCheckSelfAndDelegationBeforeReplacement |
-| GET | /dataScope/list | STAFF | - | DataScopeController.dataScopeList | 数据范围选项 | 流程 | PermissionAccessPostgresTest#scopeOptionsAreOrdered |
-| GET | /role/dataScope/getRoleDataScopeList/{roleId} | STAFF | - | RoleDataScopeController.dataScopeListByRole | 指定角色的数据范围 | 数据库 | PermissionAccessPostgresTest#scopesBelongToRequestedRole |
+| GET | /dataScope/list | system:role:dataScope:query | 273 | DataScopeController.dataScopeList | 数据范围选项 | 流程 | PermissionAccessPostgresTest#scopeOptionsAreOrdered |
+| GET | /role/dataScope/getRoleDataScopeList/{roleId} | system:role:dataScope:query | 273 | RoleDataScopeController.dataScopeListByRole | 指定角色的数据范围 | 数据库 | PermissionAccessPostgresTest#scopesBelongToRequestedRole |
 | POST | /role/dataScope/updateRoleDataScopeList | system:role:dataScope:update | 100 | RoleDataScopeController.updateRoleDataScopeList | 锁内复核范围提升，禁止扩大本人角色范围，非管理员受可委派范围限制 | 对象 | RoleGrantTest#dataScopeChangesCheckSelfAndDelegationBeforeWrite |
-| POST | /role/employee/queryEmployee | STAFF | - | RoleEmployeeController.queryEmployee | 角色成员分页 | 数据库 | PermissionAccessPostgresTest#memberPageCombinesRoleAndKeyword, PermissionAccessPostgresTest#membershipReadsFollowExistingAssignmentsRegardlessOfAccountStatus |
-| GET | /role/employee/getAllEmployeeByRoleId/{roleId} | STAFF | - | RoleEmployeeController.listAllEmployeeRoleId | 指定角色成员 | 数据库 | PermissionAccessPostgresTest#memberListIsRoleSpecific, PermissionAccessPostgresTest#membershipReadsFollowExistingAssignmentsRegardlessOfAccountStatus |
-| GET | /role/employee/getRoles/{employeeId} | STAFF | - | RoleEmployeeController.getRoleByEmployeeId | 指定员工的角色勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedRolesBelongToRequestedEmployee |
-| POST | /role/employee/batchAddRoleEmployee | system:role:employee:add | 103 | RoleEmployeeController.addEmployeeList | 锁内复核动作，新增成员不得包含本人，非管理员受菜单和范围上限约束 | 数据库 | PermissionAccessPostgresTest#addMembersChecksDelegationAndRejectsSelf, RoleGrantTest#administratorCannotAddSelfInMixedBatch, RoleGrantTest#delegatedRoleCannotExceedActorMenuOrScope |
+| POST | /role/employee/queryEmployee | system:role:employee:query | 274 | RoleEmployeeController.queryEmployee | 指定角色的日常成员含停用账号，残留分页只返回待清理员工 ID | 数据库 | PermissionAccessPostgresTest#memberPageCombinesRoleAndKeyword, PermissionAccessPostgresTest#membershipSeparatesDisabledAndResidualAccounts |
+| GET | /role/employee/getAllEmployeeByRoleId/{roleId} | system:role:employee:query | 274 | RoleEmployeeController.listAllEmployeeRoleId | 指定角色未删除成员，含停用账号 | 数据库 | PermissionAccessPostgresTest#memberListIsRoleSpecific, PermissionAccessPostgresTest#membershipSeparatesDisabledAndResidualAccounts |
+| GET | /role/employee/selectedIds/{roleId} | system:role:employee:add | 103 | RoleEmployeeController.selectedIds | 仅返回目标角色中未删除员工的 ID，用于新增成员时排除原有关联 | 数据库 | PermissionAccessPostgresTest#selectedIdsExcludeDeletedAndCarryNoProfiles |
+| GET | /role/employee/getRoles/{employeeId} | ADMIN | - | RoleEmployeeController.getRoleByEmployeeId | 指定员工的角色勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedRolesBelongToRequestedEmployee |
+| POST | /role/employee/batchAddRoleEmployee | system:role:employee:add | 103 | RoleEmployeeController.addEmployeeList | 锁内复核动作，新增成员不得包含本人，非管理员受菜单和范围上限约束，仅可新分配给有效员工 | 数据库 | PermissionAccessPostgresTest#addMembersChecksDelegationAndRejectsSelf, RoleGrantTest#administratorCannotAddSelfInMixedBatch, RoleGrantTest#delegatedRoleCannotExceedActorMenuOrScope, PermissionAccessPostgresTest#newAssignmentsRequireActiveTargets |
 | GET | /role/employee/removeEmployee | system:role:employee:delete | 102 | RoleEmployeeController.removeEmployee | 锁内复核单个成员移除动作 | 数据库 | PermissionAccessPostgresTest#singleRemovalNeedsItsOwnAction, RoleGrantTest#removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite |
 | POST | /role/employee/batchRemoveRoleEmployee | system:role:employee:batch:delete | 101 | RoleEmployeeController.batchRemoveEmployee | 锁内复核批量移除动作，与单个移除分开授权 | 数据库 | PermissionAccessPostgresTest#batchRemovalNeedsItsOwnAction, RoleGrantTest#removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite |
 

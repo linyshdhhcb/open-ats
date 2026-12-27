@@ -35,6 +35,7 @@ public class RoleMenuController {
 
     @Operation(summary = "获取角色关联菜单权限 ")
     @GetMapping("/role/menu/getRoleSelectedMenu/{roleId}")
+    @PreAuthorize("@permission.has('system:role:menu:query')")
     public ApiResponse<RoleMenuTreeVO> getRoleSelectedMenu(@PathVariable Long roleId) {
         return roleMenuService.getRoleSelectedMenu(roleId);
     }

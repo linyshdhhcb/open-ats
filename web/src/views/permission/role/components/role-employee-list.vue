@@ -6,280 +6,198 @@
   * @Email jingshuihuayue@qq.com
   *
 -->
+<script setup lang="ts">
+  import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
+  import { message } from 'ant-design-vue';
+  import { useSelectedRoleId } from '../composables/use-selected-role-id';
+  import { roleApi } from '/@/api/permission/role-api';
+  import { PAGE_SIZE, showTableTotal, PAGE_SIZE_OPTIONS } from '/@/constants/common-constants';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import EmployeeTableSelectModal from '/@/components/organization/employee-table-select-modal.vue';
+  import { errorReporter } from '/@/utils/error-reporting-utils';
+
+  const selectRoleId = useSelectedRoleId();
+  const canAdd = computed(() => hasWebPermission('system:role:employee:add'));
+  const canRemove = computed(() => hasWebPermission('system:role:employee:delete'));
+  const canBatchRemove = computed(() => hasWebPermission('system:role:employee:batch:delete'));
+  const query = reactive({ pageNum: 1, pageSize: PAGE_SIZE, keywords: '', residual: false });
+  const selected = ref<number[]>([]);
+  const saving = shallowRef(false);
+  const opening = shallowRef(false);
+  const confirmation = shallowRef<{ ids: number[]; batch: boolean }>();
+  const picker = useTemplateRef('picker');
+
+  watch(selectRoleId, () => {
+    query.pageNum = 1;
+    query.keywords = '';
+    query.residual = false;
+  }, { flush: 'sync' });
+
+  const { data: page, ready, loading, refresh, capture } = useAuthorizedQuery(
+    () => hasWebPermission('system:role:employee:query') ? selectRoleId.value : null,
+    async (roleId) => {
+      const params = { ...query, roleId };
+      const { data } = await roleApi.getEmployeePage(params);
+      // An ID is the only field needed to review or remove a residual association.
+      return params.residual ? { ...data, list: data.list.map(({ employeeId }) => ({ employeeId })) } : data;
+    }
+  );
+
+  watch([page, canAdd, canRemove, canBatchRemove], () => {
+    selected.value = [];
+    confirmation.value = undefined;
+    picker.value?.closeModal();
+  }, { flush: 'sync' });
+
+  function search(reset = false) {
+    if (reset) query.keywords = '';
+    query.pageNum = 1;
+    refresh();
+  }
+
+  function switchView() {
+    query.residual = !query.residual;
+    search(true);
+  }
+
+  const columns = computed(() => [
+    ...(query.residual ? [{ title: '员工 ID', dataIndex: 'employeeId' }] : [
+      { title: '姓名', dataIndex: 'actualName' },
+      { title: '手机号', dataIndex: 'phone' },
+      { title: '登录账号', dataIndex: 'loginName' },
+      { title: '部门', dataIndex: 'departmentName' },
+      { title: '状态', dataIndex: 'disabledFlag' },
+    ]),
+    ...(canRemove.value ? [{ title: '操作', dataIndex: 'operate', width: 100 }] : []),
+  ]);
+  const selection = computed(() => canBatchRemove.value ? {
+    selectedRowKeys: selected.value,
+    onChange: (keys: number[]) => { selected.value = keys; },
+  } : undefined);
+
+  async function openPicker() {
+    const roleId = selectRoleId.value;
+    if (!roleId || !ready.value || !canAdd.value || query.residual || opening.value || saving.value) return;
+    const current = capture();
+    opening.value = true;
+    try {
+      const { data } = await roleApi.getSelectedIds(roleId);
+      if (current() && canAdd.value) picker.value?.showModal(data);
+    } catch (error) {
+      errorReporter.captureError(error);
+    } finally {
+      opening.value = false;
+    }
+  }
+
+  function confirmRemoval(employeeId?: number) {
+    const batch = employeeId === undefined;
+    const ids = batch ? [...selected.value] : [employeeId];
+    if (!ready.value || !ids.length || !(batch ? canBatchRemove.value : canRemove.value)) return;
+    confirmation.value = { ids, batch };
+  }
+
+  function removeMembers() {
+    const request = confirmation.value;
+    if (!request) return;
+    confirmation.value = undefined;
+    changeMembers(request.batch ? 'batch' : 'remove', request.ids);
+  }
+
+  async function changeMembers(action: 'add' | 'remove' | 'batch', employeeIdList: number[]) {
+    const roleId = selectRoleId.value;
+    if (!roleId || !ready.value || !employeeIdList.length || saving.value) return;
+    const current = capture();
+    saving.value = true;
+    try {
+      if (action === 'add') {
+        if (!canAdd.value || query.residual) return;
+        await roleApi.batchAddEmployees({ roleId, employeeIdList });
+      } else if (action === 'batch') {
+        if (!canBatchRemove.value) return;
+        await roleApi.batchRemoveEmployees({ roleId, employeeIdList });
+      } else {
+        if (!canRemove.value) return;
+        await roleApi.removeEmployee(employeeIdList[0], roleId);
+      }
+      if (!current()) return;
+      message.success(action === 'add' ? '添加成功' : '移除成功');
+      if (action !== 'add' && page.value?.list.length === employeeIdList.length && query.pageNum > 1) query.pageNum--;
+      await refresh();
+    } catch (error) {
+      errorReporter.captureError(error);
+    } finally {
+      saving.value = false;
+    }
+  }
+</script>
+
 <template>
   <div>
     <div class="header">
-      <div>
-        关键字：
-        <a-input style="width: 250px" v-model:value="queryForm.keywords" placeholder="姓名/手机号/登录账号" />
-        <a-button class="button-style" v-if="selectRoleId" type="primary" @click="onSearch">搜索</a-button>
-        <a-button class="button-style" v-if="selectRoleId" type="default" @click="resetQueryRoleEmployee">重置</a-button>
-      </div>
-
-      <div>
-        <a-button class="button-style" v-if="selectRoleId" type="primary" @click="addRoleEmployee" v-privilege="'system:role:employee:add'"
-          >添加员工</a-button
-        >
-        <a-button
-          class="button-style"
-          v-if="selectRoleId"
-          type="primary"
-          danger
-          @click="batchDelete"
-          v-privilege="'system:role:employee:batch:delete'"
-          >批量移除</a-button
-        >
-      </div>
+      <a-space v-if="!query.residual">
+        <a-input style="width: 220px" v-model:value="query.keywords" placeholder="姓名/手机号/登录账号" @pressEnter="search()" />
+        <a-button type="primary" @click="search()">搜索</a-button>
+        <a-button @click="search(true)">重置</a-button>
+      </a-space>
+      <span v-else>仅显示已删除或不存在的员工关联，解除后不影响正常成员。</span>
+      <a-space>
+        <a-button @click="switchView" :disabled="saving">{{ query.residual ? '返回成员列表' : '查看残留关联' }}</a-button>
+        <a-button v-if="!query.residual && canAdd" type="primary" :loading="opening" :disabled="!ready || saving" @click="openPicker">
+          添加员工
+        </a-button>
+        <a-button v-if="canBatchRemove" type="primary" danger :disabled="!ready || saving || !selected.length" @click="confirmRemoval()">
+          {{ query.residual ? '批量解除' : '批量移除' }}
+        </a-button>
+      </a-space>
     </div>
-
     <a-table
-      :loading="tableLoading"
-      :dataSource="tableData"
+      :loading="loading || saving"
+      :dataSource="page?.list ?? []"
       :columns="columns"
       :pagination="false"
       :scroll="{ y: 400 }"
       rowKey="employeeId"
-      :row-selection="{ selectedRowKeys: selectedRowKeyList, onChange: onSelectChange }"
+      :row-selection="selection"
       size="small"
       bordered
     >
       <template #bodyCell="{ text, record, column }">
-        <template v-if="column.dataIndex === 'disabledFlag'">
-          <a-tag :color="text ? 'error' : 'processing'">{{ text ? '禁用' : '启用' }}</a-tag>
-        </template>
-        <template v-else-if="column.dataIndex === 'gender'">
-          <span>{{ $enumPlugin.getDescByValue('GENDER_ENUM', text) }}</span>
-        </template>
-        <template v-if="column.dataIndex === 'operate'">
-          <a @click="deleteEmployeeRole(record.employeeId)" v-privilege="'system:role:employee:delete'">移除</a>
-        </template>
+        <a-tag v-if="column.dataIndex === 'disabledFlag'" :color="text ? 'error' : 'processing'">{{ text ? '禁用' : '启用' }}</a-tag>
+        <a v-else-if="column.dataIndex === 'operate' && canRemove" @click="confirmRemoval(record.employeeId)">
+          {{ query.residual ? '解除关联' : '移除' }}
+        </a>
       </template>
     </a-table>
     <div class="ats-query-table-page">
       <a-pagination
-        showSizeChanger
-        showQuickJumper
-        show-less-items
+        showSizeChanger showQuickJumper show-less-items
         :pageSizeOptions="PAGE_SIZE_OPTIONS"
-        :defaultPageSize="queryForm.pageSize"
-        v-model:current="queryForm.pageNum"
-        v-model:pageSize="queryForm.pageSize"
-        :total="total"
-        @change="queryRoleEmployee"
+        v-model:current="query.pageNum"
+        v-model:pageSize="query.pageSize"
+        :disabled="loading || saving"
+        :total="page?.total ?? 0"
+        @change="refresh"
         :show-total="showTableTotal"
       />
     </div>
-    <EmployeeTableSelectModal ref="selectEmployeeModal" @selectData="selectData" />
+    <EmployeeTableSelectModal v-if="canAdd && ready && !query.residual" ref="picker" @selectData="changeMembers('add', $event)" />
+    <a-modal
+      :open="!!confirmation" :title="query.residual ? '解除残留关联' : '移除角色成员'"
+      ok-type="danger" ok-text="确定" @ok="removeMembers" @cancel="confirmation = undefined"
+    >
+      确定移除所选的 {{ confirmation?.ids.length }} 个角色关联吗？
+    </a-modal>
   </div>
 </template>
-<script setup lang="ts">
-  import type { Employee } from '/@/types/organization/employee-types';
-  import { useSelectedRoleId } from '../composables/use-selected-role-id';
-  import { message, Modal } from 'ant-design-vue';
-  import isEmpty from 'lodash/isEmpty.js';
-  import { computed, onMounted, reactive, ref, watch } from 'vue';
-  import { roleApi } from '/@/api/permission/role-api';
-  import { PAGE_SIZE, showTableTotal, PAGE_SIZE_OPTIONS } from '/@/constants/common-constants';
-  import { useLoading } from '/@/composables/use-loading';
-  import EmployeeTableSelectModal from '/@/components/organization/employee-table-select-modal.vue';
-  import { errorReporter } from '/@/utils/error-reporting-utils';
-
-  const pageLoading = useLoading();
-
-  // ----------------------- 以下是字段定义 emits props ---------------------
-  const selectRoleId = useSelectedRoleId();
-
-  // ----------------------- 员工列表：显示和搜索 ------------------------
-  watch(
-    () => selectRoleId.value,
-    () => queryRoleEmployee()
-  );
-
-  onMounted(queryRoleEmployee);
-
-  const defaultQueryForm: { pageNum: number; pageSize: number; roleId?: number; keywords?: string } = {
-    pageNum: 1,
-    pageSize: PAGE_SIZE,
-    roleId: undefined,
-    keywords: undefined,
-  };
-  // 查询表单
-  const queryForm = reactive({ ...defaultQueryForm });
-  // 总数
-  const total = ref(0);
-  // 表格数据
-  const tableData = ref<Employee[]>([]);
-  // 表格loading效果
-  const tableLoading = ref(false);
-
-  function resetQueryRoleEmployee() {
-    queryForm.keywords = '';
-    queryRoleEmployee();
-  }
-
-  function onSearch() {
-    queryForm.pageNum = 1;
-    queryRoleEmployee();
-  }
-
-  async function queryRoleEmployee() {
-    const roleId = selectRoleId.value;
-    if (!roleId) return;
-    try {
-      tableLoading.value = true;
-      queryForm.roleId = roleId;
-      let res = await roleApi.getEmployeePage(queryForm);
-      tableData.value = res.data.list;
-      total.value = res.data.total;
-    } catch (e) {
-      errorReporter.captureError(e);
-    } finally {
-      tableLoading.value = false;
-    }
-  }
-
-  const columns = reactive([
-    {
-      title: '姓名',
-      dataIndex: 'actualName',
-    },
-    {
-      title: '手机号',
-      dataIndex: 'phone',
-    },
-    {
-      title: '登录账号',
-      dataIndex: 'loginName',
-    },
-    {
-      title: '部门',
-      dataIndex: 'departmentName',
-    },
-    {
-      title: '状态',
-      dataIndex: 'disabledFlag',
-    },
-    {
-      title: '操作',
-      dataIndex: 'operate',
-      width: 60,
-    },
-  ]);
-
-  // ----------------------- 添加成员 ---------------------------------
-  const selectEmployeeModal = ref<InstanceType<typeof EmployeeTableSelectModal>>();
-
-  async function addRoleEmployee() {
-    const roleId = selectRoleId.value;
-    if (!roleId) return;
-    let res = await roleApi.getEmployees(roleId);
-    let selectedIdList = res.data.map((e) => e.employeeId) || [];
-    selectEmployeeModal.value?.showModal(selectedIdList);
-  }
-
-  async function selectData(list: number[]) {
-    const roleId = selectRoleId.value;
-    if (!roleId) return;
-    if (isEmpty(list)) {
-      message.warning('请选择角色人员');
-      return;
-    }
-    pageLoading.show();
-    try {
-      let params = {
-        employeeIdList: list,
-        roleId,
-      };
-      await roleApi.batchAddEmployees(params);
-      message.success('添加成功');
-      await queryRoleEmployee();
-    } catch (e) {
-      errorReporter.captureError(e);
-    } finally {
-      pageLoading.hide();
-    }
-  }
-
-  // ----------------------- 移除成员 ---------------------------------
-  // 删除角色成员方法
-  async function deleteEmployeeRole(employeeId: number) {
-    const roleId = selectRoleId.value;
-    if (!roleId) return;
-    Modal.confirm({
-      title: '提示',
-      content: '确定要删除该角色成员么？',
-      okText: '确定',
-      okType: 'danger',
-      async onOk() {
-        pageLoading.show();
-        try {
-          await roleApi.removeEmployee(employeeId, roleId);
-          message.success('移除成功');
-          await queryRoleEmployee();
-        } catch (e) {
-          errorReporter.captureError(e);
-        } finally {
-          pageLoading.hide();
-        }
-      },
-      cancelText: '取消',
-      onCancel() {},
-    });
-  }
-
-  // ----------------------- 批量删除 ---------------------------------
-
-  const selectedRowKeyList = ref<number[]>([]);
-  const hasSelected = computed(() => selectedRowKeyList.value.length > 0);
-
-  function onSelectChange(selectedRowKeys: number[]) {
-    selectedRowKeyList.value = selectedRowKeys;
-  }
-
-  // 批量移除
-  function batchDelete() {
-    const roleId = selectRoleId.value;
-    if (!roleId) return;
-    if (!hasSelected.value) {
-      message.warning('请选择要删除的角色成员');
-      return;
-    }
-    Modal.confirm({
-      title: '提示',
-      content: '确定移除这些角色成员吗？',
-      okText: '确定',
-      okType: 'danger',
-      async onOk() {
-        pageLoading.show();
-        try {
-          let params = {
-            employeeIdList: selectedRowKeyList.value,
-            roleId,
-          };
-          await roleApi.batchRemoveEmployees(params);
-          message.success('移除成功');
-          selectedRowKeyList.value = [];
-          await queryRoleEmployee();
-        } catch (e) {
-          errorReporter.captureError(e);
-        } finally {
-          pageLoading.hide();
-        }
-      },
-      cancelText: '取消',
-      onCancel() {},
-    });
-  }
-</script>
-
 <style scoped lang="less">
   .header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     margin: 20px 0;
-  }
-  .button-style {
-    margin: 0 10px;
   }
 </style>

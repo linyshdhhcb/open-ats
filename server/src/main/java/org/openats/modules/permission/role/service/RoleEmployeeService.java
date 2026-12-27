@@ -1,14 +1,11 @@
 package org.openats.modules.permission.role.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
-import org.apache.commons.collections4.CollectionUtils;
 import org.openats.common.constant.StringConstants;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
@@ -53,24 +50,25 @@ public class RoleEmployeeService {
      *
      */
     public ApiResponse<PageResult<RoleMemberVO>> queryEmployee(RoleEmployeeQueryDTO roleEmployeeQueryForm) {
-        Page page = PageQueryUtils.convert2PageQuery(roleEmployeeQueryForm);
-        List<RoleMemberVO> employeeList = roleEmployeeMapper.selectRoleEmployeeByName(page, roleEmployeeQueryForm)
-                .stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-        List<Long> departmentIdList = employeeList.stream().filter(e -> e != null && e.getDepartmentId() != null).map(RoleMemberVO::getDepartmentId).collect(Collectors.toList());
-        if (CollectionUtils.isNotEmpty(departmentIdList)) {
+        Page<?> page = PageQueryUtils.convert2PageQuery(roleEmployeeQueryForm);
+        List<RoleMemberVO> employeeList = roleEmployeeMapper.selectRoleEmployeeByName(page, roleEmployeeQueryForm);
+        List<Long> departmentIdList = employeeList.stream().map(RoleMemberVO::getDepartmentId)
+                .filter(Objects::nonNull).distinct().toList();
+        if (!departmentIdList.isEmpty()) {
             Map<Long, String> departmentIdNameMap = directory.departmentNames(departmentIdList);
             employeeList.forEach(e -> {
                 e.setDepartmentName(departmentIdNameMap.getOrDefault(e.getDepartmentId(), StringConstants.EMPTY));
             });
         }
-        PageResult<RoleMemberVO> pageResult = PageQueryUtils.convert2PageResult(page, employeeList, RoleMemberVO.class);
-        return ApiResponse.ok(pageResult);
+        return ApiResponse.ok(PageQueryUtils.convert2PageResult(page, employeeList));
     }
 
     public List<RoleMemberVO> getAllEmployeeByRoleId(Long roleId) {
         return roleEmployeeMapper.selectEmployeeByRoleId(roleId);
+    }
+
+    public List<Long> selectedIds(Long roleId) {
+        return roleEmployeeMapper.selectVisibleEmployeeIds(roleId);
     }
 
     /**
@@ -106,24 +104,12 @@ public class RoleEmployeeService {
      */
     @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> batchAddRoleEmployee(RoleEmployeeUpdateDTO roleEmployeeUpdateForm) {
-        grantGuard.lock();
         Long roleId = roleEmployeeUpdateForm.getRoleId();
-
-        // 已选择的员工id列表
-        Set<Long> selectedEmployeeIdList = roleEmployeeUpdateForm.getEmployeeIdList();
-        // 数据库里已有的员工id列表
-        Set<Long> dbEmployeeIdList = roleEmployeeMapper.selectEmployeeIdByRoleIdList(Lists.newArrayList(roleId));
-        // 从已选择的员工id列表里 过滤数据库里不存在的 即需要添加的员工 id
-        Set<Long> addEmployeeIdList = selectedEmployeeIdList.stream().filter(id -> !dbEmployeeIdList.contains(id)).collect(Collectors.toSet());
-
-        if (addEmployeeIdList.isEmpty()) {
-            grantGuard.requireAction(RoleGrantGuard.ADD_MEMBER);
-            return ApiResponse.ok();
-        }
-        grantGuard.requireAddMembers(addEmployeeIdList, List.of(roleId));
+        Set<Long> addEmployeeIdList = grantGuard.lockNewMembers(roleId, roleEmployeeUpdateForm.getEmployeeIdList());
+        if (addEmployeeIdList.isEmpty()) return ApiResponse.ok();
         List<RoleEmployeeEntity> roleEmployeeList = addEmployeeIdList.stream()
                 .map(employeeId -> new RoleEmployeeEntity(roleId, employeeId))
-                .collect(Collectors.toList());
+                .toList();
         roleEmployeeRepository.saveBatch(roleEmployeeList);
         return ApiResponse.ok();
     }

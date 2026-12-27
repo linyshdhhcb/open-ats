@@ -7,34 +7,31 @@
   *
 -->
 <template>
-  <div class="height100">
+  <a-result v-if="!canRead" status="403" title="无权查看角色列表" />
+  <div v-else-if="active" class="height100">
     <a-row :gutter="10" type="flex" class="height100">
       <a-col flex="200px">
         <RoleListPanel ref="roleList" />
       </a-col>
       <a-col flex="1" class="role-setting">
-        <RoleSetting />
+        <RoleSetting v-if="selectRoleId" />
+        <a-empty v-else description="请选择角色" />
       </a-col>
     </a-row>
   </div>
 </template>
 <script setup lang="ts">
   import { selectedRoleKey } from './composables/use-selected-role-id';
-  import { computed, provide, ref } from 'vue';
+  import { computed, onActivated, onDeactivated, provide, shallowRef, useTemplateRef } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import RoleListPanel from './components/role-list-panel.vue';
   import RoleSetting from './components/role-setting.vue';
-  defineProps({
-    value: Object,
-  });
-  defineEmits(['update:value']);
-
-  const roleList = ref<InstanceType<typeof RoleListPanel>>();
-  const selectRoleId = computed(() => {
-    if (!roleList.value) {
-      return null;
-    }
-    return roleList.value.selectRoleId;
-  });
+  const canRead = computed(() => hasWebPermission('system:role:query'));
+  const active = shallowRef(true);
+  onActivated(() => { active.value = true; });
+  onDeactivated(() => { active.value = false; });
+  const roleList = useTemplateRef('roleList');
+  const selectRoleId = computed(() => (canRead.value && active.value ? roleList.value?.selectRoleId ?? null : null));
   provide(selectedRoleKey, selectRoleId);
 </script>
 <style scoped lang="less">

@@ -10,6 +10,7 @@ import org.openats.common.response.ApiResponse;
 import org.openats.modules.permission.role.dto.RoleCreateDTO;
 import org.openats.modules.permission.role.dto.RoleUpdateDTO;
 import org.openats.modules.permission.role.service.RoleService;
+import org.openats.modules.permission.role.vo.AssignableRoleVO;
 import org.openats.modules.permission.role.vo.RoleVO;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -51,14 +52,23 @@ public class RoleController {
 
     @Operation(summary = "获取角色数据 ")
     @GetMapping("/role/get/{roleId}")
+    @PreAuthorize("@permission.has('system:role:query')")
     public ApiResponse<RoleVO> getRole(@PathVariable("roleId") Long roleId) {
         return roleService.getRoleById(roleId);
     }
 
     @Operation(summary = "获取所有角色 ")
     @GetMapping("/role/getAll")
+    @PreAuthorize("@permission.has('system:role:query')")
     public ApiResponse<List<RoleVO>> getAllRole() {
         return roleService.getAllRole();
+    }
+
+    @Operation(summary = "获取当前操作人可分配的角色选项")
+    @GetMapping("/role/assignable")
+    @PreAuthorize("@permission.has('system:role:employee:add')")
+    public ApiResponse<List<AssignableRoleVO>> assignable() {
+        return roleService.assignable();
     }
 
 }

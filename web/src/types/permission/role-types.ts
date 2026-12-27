@@ -30,3 +30,13 @@ export interface RoleMenus {
   menuTreeList: RoleMenuNode[];
   selectedMenuId: number[];
 }
+
+// 已删除或不存在的员工只返回关联 ID。
+export interface RoleMember {
+  employeeId: number;
+  actualName?: string;
+  phone?: string;
+  loginName?: string;
+  departmentName?: string;
+  disabledFlag?: boolean;
+}

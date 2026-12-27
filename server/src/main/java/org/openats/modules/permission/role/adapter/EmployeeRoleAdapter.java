@@ -49,6 +49,9 @@ public class EmployeeRoleAdapter implements EmployeeRoles {
         added.removeAll(previous);
         var removed = new LinkedHashSet<>(previous);
         removed.removeAll(roleIds);
+        if (added.isEmpty() && removed.isEmpty()) return;
+        // A full replacement must not discard assignments hidden from a profile-only editor.
+        grantGuard.requireAction("system:employee:role:query");
         if (!added.isEmpty()) grantGuard.requireAddMembers(List.of(employeeId), added);
         if (!removed.isEmpty()) grantGuard.requireAction(RoleGrantGuard.REMOVE_MEMBER);
         for (Long roleId : removed) memberships.deleteByEmployeeIdRoleId(employeeId, roleId);

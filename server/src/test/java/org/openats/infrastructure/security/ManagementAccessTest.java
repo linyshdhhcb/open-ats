@@ -93,7 +93,8 @@ class ManagementAccessTest {
         mvc = AuthorizationMvc.build(context);
         matrix = ApiAuthorization.readMatrix();
         actions = matrix.values().stream().filter(ApiAuthorization::isAction)
-                .map(ApiAuthorization::rule).collect(Collectors.toSet());
+                .map(ApiAuthorization::rule).collect(Collectors.toCollection(HashSet::new));
+        actions.add("system:employee:role:query"); // Employee role fields have a separate grant.
         mapping.getHandlerMethods().forEach((info, handler) -> {
             var methods = info.getMethodsCondition().getMethods();
             assertFalse(methods.isEmpty(), () -> "Explicit HTTP method required for " + handler);
@@ -109,8 +110,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(97, matrix.size());
-        assertEquals(40, actions.size());
+        assertEquals(99, matrix.size());
+        assertEquals(46, actions.size());
     }
 
     @Test

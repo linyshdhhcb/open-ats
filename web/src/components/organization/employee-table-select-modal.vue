@@ -6,7 +6,7 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal v-model:open="visible" :width="900" title="选择人员" @cancel="closeModal" @ok="onSelectEmployee">
+  <a-modal v-model:open="visible" :width="900" title="选择在用员工" :ok-button-props="{ disabled: !ready || !newEmployeeIds.length }" @cancel="closeModal" @ok="onSelectEmployee">
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
         <a-form-item label="关键字" class="ats-query-form-item">
@@ -14,12 +14,6 @@
         </a-form-item>
         <a-form-item label="部门" class="ats-query-form-item">
           <DepartmentTreeSelect style="width: 200px" v-model:value="params.departmentId" />
-        </a-form-item>
-        <a-form-item label="状态" class="ats-query-form-item">
-          <a-select style="width: 120px" v-model:value="params.disabledFlag" placeholder="请选择状态" allowClear>
-            <a-select-option :key="1"> 禁用 </a-select-option>
-            <a-select-option :key="0"> 启用 </a-select-option>
-          </a-select>
         </a-form-item>
         <a-form-item class="ats-query-form-item ats-margin-left10">
           <a-button type="primary" @click="onSearch">
@@ -38,11 +32,11 @@
       </a-row>
     </a-form>
     <a-table
-      :row-selection="{ selectedRowKeys: selectedRowKeyList, onChange: onSelectChange, getCheckboxProps: getCheckboxProps }"
+      :row-selection="{ selectedRowKeys: selectedRowKeyList, onChange: onSelectChange, getCheckboxProps, preserveSelectedRowKeys: true }"
       :loading="tableLoading"
       size="small"
       :columns="columns"
-      :data-source="tableData"
+      :data-source="page?.list ?? []"
       :pagination="false"
       bordered
       rowKey="employeeId"
@@ -67,7 +61,7 @@
         :defaultPageSize="params.pageSize"
         v-model:current="params.pageNum"
         v-model:pageSize="params.pageSize"
-        :total="total"
+        :total="page?.total ?? 0"
         @change="queryEmployee"
         :show-total="(total: number) => `共${total}条`"
       />
@@ -76,48 +70,41 @@
 </template>
 <script setup lang="ts">
   import type { Employee } from '/@/types/organization/employee-types';
-  import { message } from 'ant-design-vue';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import { computed, reactive, ref } from 'vue';
   import { employeeApi } from '/@/api/organization/employee-api';
   import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '/@/constants/common-constants';
   import DepartmentTreeSelect from './department-tree-select.vue';
-  import { errorReporter } from '/@/utils/error-reporting-utils';
 
-  // ----------------------- 以下是字段定义 emits props ---------------------
-  const emits = defineEmits(['selectData']);
-  defineExpose({
-    showModal,
-  });
-
-  // ----------------------- modal  显示与隐藏 ---------------------
+  const emit = defineEmits<{ selectData: [ids: number[]] }>();
+  defineExpose({ showModal, closeModal });
 
   const visible = ref(false);
-  async function showModal(selectEmployeeId?: number[]) {
-    originalRowKeyList.value = selectEmployeeId || [];
-    selectedRowKeyList.value = selectEmployeeId || [];
+  const defaultParams = { departmentId: undefined, keyword: '', pageNum: 1, pageSize: PAGE_SIZE };
+  const params = reactive({ ...defaultParams });
+  const { data: page, loading: tableLoading, ready, refresh: queryEmployee } = useAuthorizedQuery(
+    () => visible.value && hasWebPermission('system:role:employee:add') ? true : null,
+    async () => (await employeeApi.getPage({ ...params, disabledFlag: false })).data
+  );
+
+  const originalIds = ref(new Set<string>());
+  const selectedRowKeyList = ref<number[]>([]);
+  const newEmployeeIds = computed(() => selectedRowKeyList.value.filter((id) => !originalIds.value.has(String(id))));
+
+  function showModal(ids: number[]) {
+    originalIds.value = new Set(ids.map(String));
+    selectedRowKeyList.value = [...ids];
     visible.value = true;
-    onSearch();
   }
+
   function closeModal() {
+    visible.value = false;
     Object.assign(params, defaultParams);
     selectedRowKeyList.value = [];
-    visible.value = false;
+    originalIds.value.clear();
   }
-  // ----------------------- 员工查询表单与查询 ---------------------
-  const tableLoading = ref(false);
-  const total = ref<number>();
 
-  let defaultParams = {
-    departmentId: undefined,
-    disabledFlag: undefined,
-    employeeIdList: undefined,
-    keyword: undefined,
-    searchCount: undefined,
-    pageNum: 1,
-    pageSize: PAGE_SIZE,
-    sortItemList: undefined,
-  };
-  const params = reactive({ ...defaultParams });
   function reset() {
     Object.assign(params, defaultParams);
     queryEmployee();
@@ -128,49 +115,20 @@
     queryEmployee();
   }
 
-  async function queryEmployee() {
-    tableLoading.value = true;
-    try {
-      let res = await employeeApi.getPage(params);
-      tableData.value = res.data.list;
-      total.value = res.data.total;
-    } catch (error) {
-      errorReporter.captureError(error);
-    } finally {
-      tableLoading.value = false;
-    }
-  }
-
-  // ----------------------- 员工表格选择 ---------------------
-  const originalRowKeyList = ref<number[]>([]);
-  let selectedRowKeyList = ref<number[]>([]);
-  const hasSelected = computed(() => selectedRowKeyList.value.length !== originalRowKeyList.value.length);
-
   function onSelectChange(selectedRowKeys: number[]) {
     selectedRowKeyList.value = selectedRowKeys;
   }
 
   function onSelectEmployee() {
-    if (!hasSelected.value) {
-      message.warning('请选择角色人员');
-      return;
-    }
-    // 过滤出新选择的人员id
-    const newEmployeeIdList = selectedRowKeyList.value.filter((id) => !originalRowKeyList.value.includes(id));
-    emits('selectData', newEmployeeIdList);
+    if (!ready.value || !newEmployeeIds.value.length) return;
+    emit('selectData', newEmployeeIds.value);
     closeModal();
   }
 
   function getCheckboxProps(record: Employee) {
-    return {
-      // 角色员工列表的添加员工弹窗中 禁止添加选择已存在该角色的员工
-      disabled: originalRowKeyList.value.includes(record.employeeId),
-    };
+    return { disabled: record.disabledFlag !== false || originalIds.value.has(String(record.employeeId)) };
   }
 
-  // ----------------------- 员工表格渲染 ---------------------
-  const tableData = ref<Employee[]>([]);
-  //字段
   const columns = [
     {
       title: '姓名',

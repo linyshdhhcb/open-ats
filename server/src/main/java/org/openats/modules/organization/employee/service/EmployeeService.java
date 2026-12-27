@@ -1,7 +1,6 @@
 package org.openats.modules.organization.employee.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -98,11 +97,16 @@ public class EmployeeService {
             return ApiResponse.ok(pageResult);
         }
 
-        // 查询员工角色
-        List<Long> employeeIdList = employeeList.stream().map(EmployeeVO::getEmployeeId).collect(Collectors.toList());
-        List<EmployeeRoles.Assignment> roleEmployeeEntityList = employeeIdList.isEmpty() ? Collections.emptyList() : employeeRoles.findAssignments(employeeIdList);
-        Map<Long, List<Long>> employeeRoleIdListMap = roleEmployeeEntityList.stream().collect(Collectors.groupingBy(EmployeeRoles.Assignment::employeeId, Collectors.mapping(EmployeeRoles.Assignment::roleId, Collectors.toList())));
-        Map<Long, List<String>> employeeRoleNameListMap = roleEmployeeEntityList.stream().collect(Collectors.groupingBy(EmployeeRoles.Assignment::employeeId, Collectors.mapping(EmployeeRoles.Assignment::roleName, Collectors.toList())));
+        if (permission.has("system:employee:role:query")) {
+            var employeeIds = employeeList.stream().map(EmployeeVO::getEmployeeId).toList();
+            var assignments = employeeRoles.findAssignments(employeeIds).stream()
+                    .collect(Collectors.groupingBy(EmployeeRoles.Assignment::employeeId));
+            for (var employee : employeeList) {
+                var roles = assignments.getOrDefault(employee.getEmployeeId(), List.of());
+                employee.setRoleIdList(roles.stream().map(EmployeeRoles.Assignment::roleId).toList());
+                employee.setRoleNameList(roles.stream().map(EmployeeRoles.Assignment::roleName).toList());
+            }
+        }
 
         // 查询员工职位
         List<Long> positionIdList = employeeList.stream().map(EmployeeVO::getPositionId).filter(Objects::nonNull).collect(Collectors.toList());
@@ -110,8 +114,6 @@ public class EmployeeService {
         Map<Long, String> positionNameMap = positionEntityList.stream().collect(Collectors.toMap(PositionEntity::getPositionId, PositionEntity::getPositionName));
 
         employeeList.forEach(e -> {
-            e.setRoleIdList(employeeRoleIdListMap.getOrDefault(e.getEmployeeId(), Lists.newArrayList()));
-            e.setRoleNameList(employeeRoleNameListMap.getOrDefault(e.getEmployeeId(), Lists.newArrayList()));
             e.setDepartmentName(departmentService.getDepartmentPath(e.getDepartmentId()));
             e.setPositionName(positionNameMap.get(e.getPositionId()));
         });
@@ -301,7 +303,8 @@ public class EmployeeService {
             return ApiResponse.ok();
         }
         // 更新删除
-        List<EmployeeEntity> deleteList = employeeIdList.stream().map(e -> {
+        // 与批量授权的目标行锁顺序一致，事件仍按原请求顺序发布。
+        List<EmployeeEntity> deleteList = employeeIdList.stream().sorted(Comparator.nullsLast(Long::compareTo)).map(e -> {
             EmployeeEntity updateEmployee = new EmployeeEntity();
             updateEmployee.setEmployeeId(e);
             updateEmployee.setDeletedFlag(true);

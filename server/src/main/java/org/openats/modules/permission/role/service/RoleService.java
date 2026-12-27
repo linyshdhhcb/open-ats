@@ -1,5 +1,6 @@
 package org.openats.modules.permission.role.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.Objects;
@@ -12,6 +13,7 @@ import org.openats.modules.permission.role.entity.RoleEntity;
 import org.openats.modules.permission.role.mapper.RoleEmployeeMapper;
 import org.openats.modules.permission.role.mapper.RoleMapper;
 import org.openats.modules.permission.role.mapper.RoleMenuMapper;
+import org.openats.modules.permission.role.vo.AssignableRoleVO;
 import org.openats.modules.permission.role.vo.RoleVO;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -131,5 +133,17 @@ public class RoleService {
         List<RoleEntity> roleEntityList = roleMapper.selectList(null);
         List<RoleVO> roleList = BeanCopyUtils.copyList(roleEntityList, RoleVO.class);
         return ApiResponse.ok(roleList);
+    }
+
+    @Transactional(readOnly = true)
+    public ApiResponse<List<AssignableRoleVO>> assignable() {
+        var roles = roleMapper.selectList(Wrappers.<RoleEntity>lambdaQuery()
+                .select(RoleEntity::getRoleId, RoleEntity::getRoleName)
+                .orderByAsc(RoleEntity::getRoleId));
+        var assignable = grants.assignableRoles();
+        return ApiResponse.ok(roles.stream()
+                .filter(role -> assignable.test(role.getRoleId()))
+                .map(role -> new AssignableRoleVO(role.getRoleId(), role.getRoleName()))
+                .toList());
     }
 }

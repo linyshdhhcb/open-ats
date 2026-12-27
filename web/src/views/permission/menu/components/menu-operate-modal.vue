@@ -24,7 +24,7 @@
         </a-radio-group>
       </a-form-item>
       <a-form-item :label="form.menuType === MENU_TYPE_ENUM.CATALOG.value ? '上级目录' : '上级菜单'">
-        <MenuTreeSelect ref="parentMenuTreeSelect" v-model:value="form.parentId" />
+        <MenuTreeSelect :treeData="options ?? []" v-model:value="form.parentId" />
       </a-form-item>
       <!--      目录 菜单 start   -->
       <template v-if="form.menuType === MENU_TYPE_ENUM.CATALOG.value || form.menuType === MENU_TYPE_ENUM.MENU.value">
@@ -70,7 +70,7 @@
           <a-input v-model:value="form.menuName" placeholder="请输入功能点名称" />
         </a-form-item>
         <a-form-item label="功能点关联菜单">
-          <MenuTreeSelect ref="contextMenuTreeSelect" v-model:value="form.contextMenuId" />
+          <MenuTreeSelect :treeData="options ?? []" v-model:value="form.contextMenuId" />
         </a-form-item>
         <a-form-item label="功能点状态" name="funcDisabledFlag">
           <a-switch
@@ -102,8 +102,8 @@
     </a-form>
     <div class="footer">
       <a-button style="margin-right: 8px" @click="onClose">取消</a-button>
-      <a-button style="margin-right: 8px" type="primary" @click="onSubmit(false)">提交 </a-button>
-      <a-button v-if="!form.menuId" type="primary" @click="onSubmit(true)">提交并添加下一个 </a-button>
+      <a-button style="margin-right: 8px" type="primary" :disabled="!ready || saving" @click="onSubmit(false)">提交 </a-button>
+      <a-button v-if="!form.menuId" type="primary" :disabled="!ready || saving" @click="onSubmit(true)">提交并添加下一个 </a-button>
     </div>
   </a-drawer>
 </template>
@@ -113,7 +113,9 @@
   import { message } from 'ant-design-vue';
   import cloneDeep from 'lodash/cloneDeep.js';
   import isEmpty from 'lodash/isEmpty.js';
-  import { nextTick, reactive, ref } from 'vue';
+  import { computed, reactive, ref, shallowRef, watch } from 'vue';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import MenuTreeSelect from './menu-tree-select.vue';
   import { menuApi } from '/@/api/permission/menu-api';
   import IconSelect from '/@/components/common/icon-select.vue';
@@ -132,8 +134,7 @@
   // 是否展示抽屉
   const visible = ref(false);
 
-  const contextMenuTreeSelect = ref<InstanceType<typeof MenuTreeSelect>>();
-  const parentMenuTreeSelect = ref<InstanceType<typeof MenuTreeSelect>>();
+  const saving = shallowRef(false);
 
   //展开编辑窗口
   async function showDrawer(rowData?: Partial<MenuEntry>) {
@@ -145,25 +146,13 @@
       }
     }
     visible.value = true;
-    refreshParentAndContext();
-  }
-
-  function refreshParentAndContext() {
-    nextTick(() => {
-      if (contextMenuTreeSelect.value) {
-        contextMenuTreeSelect.value?.queryMenuTree();
-      }
-      if (parentMenuTreeSelect.value) {
-        parentMenuTreeSelect.value?.queryMenuTree();
-      }
-    });
   }
 
   // 隐藏窗口
   function onClose() {
-    Object.assign(form, formDefault);
-    formRef.value?.resetFields();
     visible.value = false;
+    formRef.value?.resetFields();
+    Object.assign(form, formDefault);
   }
 
   // ----------------------- form表单相关操作 ------------------------
@@ -190,8 +179,16 @@
   };
   const form = reactive<Partial<MenuEntry>>({ ...formDefault });
 
+  const canEdit = computed(() => hasWebPermission('system:menu:query') &&
+    hasWebPermission(form.menuId ? 'system:menu:update' : 'system:menu:add'));
+  const { data: options, ready, capture, refresh } = useAuthorizedQuery(
+    () => visible.value && canEdit.value ? true : null,
+    async () => (await menuApi.getTree(true)).data
+  );
+  watch(canEdit, (allowed) => { if (!allowed && visible.value) onClose(); });
+
   function continueResetForm() {
-    refreshParentAndContext();
+    refresh();
     const menuType = form.menuType;
     const parentId = form.parentId;
     const webPerms = form.webPerms;
@@ -235,15 +232,18 @@
   }
 
   const onSubmit = async (continueFlag = false) => {
-    if (!formRef.value) return;
-    let validateFormRes = await validateForm(formRef.value);
+    if (!formRef.value || !ready.value || saving.value) return;
+    const current = capture();
+    const validateFormRes = await validateForm(formRef.value);
+    if (!current() || saving.value) return;
     if (!validateFormRes) {
       message.error('参数验证错误，请仔细填写表单数据!');
       return;
     }
+    saving.value = true;
     pageLoading.show();
     try {
-      let params = cloneDeep(form);
+      const params = cloneDeep(form);
       // 若无父级ID 默认设置为0
       if (!params.parentId) {
         params.parentId = 0;
@@ -253,6 +253,7 @@
       } else {
         await menuApi.create(params);
       }
+      if (!current()) return;
       message.success(`${params.menuId ? '修改' : '添加'}成功`);
       if (continueFlag) {
         continueResetForm();
@@ -263,6 +264,7 @@
     } catch (error) {
       errorReporter.captureError(error);
     } finally {
+      saving.value = false;
       pageLoading.hide();
     }
   };

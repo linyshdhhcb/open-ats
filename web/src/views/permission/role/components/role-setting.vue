@@ -6,32 +6,30 @@
   * @Email jingshuihuayue@qq.com
   *
 -->
-<template>
-  <a-card class="role-container">
-    <a-tabs v-model:activeKey="activeKey">
-      <a-tab-pane key="1" tab="角色-功能权限">
-        <RoleTree />
-      </a-tab-pane>
-      <a-tab-pane key="2" tab="角色-数据范围">
-        <RoleDataScope />
-      </a-tab-pane>
-      <a-tab-pane key="3" tab="角色-员工列表">
-        <RoleEmployeeList />
-      </a-tab-pane>
-    </a-tabs>
-  </a-card>
-</template>
 <script setup lang="ts">
-  import { ref } from 'vue';
+  import { computed, shallowRef, watch } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import RoleDataScope from './role-data-scope.vue';
   import RoleEmployeeList from './role-employee-list.vue';
   import RoleTree from './role-tree/role-tree.vue';
 
-  defineProps({
-    value: Number,
-  });
-
-  defineEmits(['update:value']);
-
-  let activeKey = ref<string>();
+  const tabs = computed(() => [
+    { key: 'menu', title: '角色-功能权限', action: 'system:role:menu:query', view: RoleTree },
+    { key: 'scope', title: '角色-数据范围', action: 'system:role:dataScope:query', view: RoleDataScope },
+    { key: 'members', title: '角色-员工列表', action: 'system:role:employee:query', view: RoleEmployeeList },
+  ].filter((tab) => hasWebPermission(tab.action)));
+  const activeKey = shallowRef<string>();
+  watch(tabs, (available) => {
+    if (!available.some((tab) => tab.key === activeKey.value)) activeKey.value = available[0]?.key;
+  }, { immediate: true });
 </script>
+<template>
+  <a-card class="role-container">
+    <a-tabs v-if="tabs.length" v-model:activeKey="activeKey" destroyInactiveTabPane>
+      <a-tab-pane v-for="tab in tabs" :key="tab.key" :tab="tab.title">
+        <component v-if="activeKey === tab.key" :is="tab.view" />
+      </a-tab-pane>
+    </a-tabs>
+    <a-empty v-else description="暂无可查看的角色设置" />
+  </a-card>
+</template>

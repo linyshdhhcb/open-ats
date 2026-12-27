@@ -7,10 +7,11 @@
  */
 
 import type { Page, Draft } from '/@/types/api-types';
-import type { Employee, EmployeeForm, EmployeeQuery } from '/@/types/organization/employee-types';
+import type { Employee, EmployeeForm, EmployeeQuery, EmployeeRoleOption } from '/@/types/organization/employee-types';
 import { getRequest, postEncryptRequest, postRequest } from '/@/api/http-client';
 
 export const employeeApi = {
+  getAssignableRoles: () => getRequest<EmployeeRoleOption[]>('/role/assignable'),
   /**
    * 查询所有员工
    */

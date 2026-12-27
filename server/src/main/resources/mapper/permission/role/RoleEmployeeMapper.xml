@@ -21,44 +21,59 @@
     </select>
 
 
+    <sql id="memberColumns">
+        employee_id, login_name, actual_name, phone, department_id, disabled_flag, create_time
+    </sql>
+
+    <sql id="visibleMembers">
+        FROM t_employee
+        WHERE deleted_flag = FALSE
+          AND EXISTS (
+              SELECT 1 FROM t_role_employee er
+              WHERE er.employee_id = t_employee.employee_id AND er.role_id = CAST(#{roleId} AS bigint)
+          )
+    </sql>
+
     <select id="selectRoleEmployeeByName" resultMap="RoleMemberResponse">
-        SELECT
-        t_employee.employee_id,
-        t_employee.login_name,
-        t_employee.actual_name,
-        t_employee.phone,
-        t_employee.department_id,
-        t_employee.disabled_flag,
-        t_employee.create_time
-        FROM
-        t_role_employee
-        left join t_employee  on t_role_employee.employee_id = t_employee.employee_id
-        left join t_role  on t_role_employee.role_id = t_role.role_id
-        <where>
-            <if test="queryForm.keywords != null and queryForm.keywords!= ''">
-                AND (
-                    STRPOS(LOWER(t_employee.actual_name), LOWER(#{queryForm.keywords})) &gt; 0
-                    OR STRPOS(LOWER(t_employee.phone), LOWER(#{queryForm.keywords})) &gt; 0
-                    OR STRPOS(LOWER(t_employee.login_name), LOWER(#{queryForm.keywords})) &gt; 0
-                )
-            </if>
-            <if test="queryForm.roleId != null">
-                AND t_role_employee.role_id = CAST(NULLIF(#{queryForm.roleId}, '') AS bigint)
-            </if>
-        </where>
+        <bind name="roleId" value="queryForm.roleId"/>
+        <choose>
+            <when test="queryForm.residual == true">
+                SELECT employee_id
+                FROM t_role_employee
+                WHERE role_id = CAST(#{roleId} AS bigint)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM t_employee e
+                      WHERE e.employee_id = t_role_employee.employee_id AND e.deleted_flag = FALSE
+                  )
+                <if test="queryForm.keywords != null and queryForm.keywords != ''">
+                    AND STRPOS(CAST(employee_id AS text), #{queryForm.keywords}) &gt; 0
+                </if>
+            </when>
+            <otherwise>
+                SELECT <include refid="memberColumns"/>
+                <include refid="visibleMembers"/>
+                <if test="queryForm.keywords != null and queryForm.keywords != ''">
+                    AND (
+                        STRPOS(LOWER(actual_name), LOWER(#{queryForm.keywords})) &gt; 0
+                        OR STRPOS(LOWER(phone), LOWER(#{queryForm.keywords})) &gt; 0
+                        OR STRPOS(LOWER(login_name), LOWER(#{queryForm.keywords})) &gt; 0
+                    )
+                </if>
+            </otherwise>
+        </choose>
+        ORDER BY employee_id
     </select>
 
     <select id="selectEmployeeByRoleId" resultMap="RoleMemberResponse">
-        SELECT t_employee.employee_id,
-               t_employee.login_name,
-               t_employee.actual_name,
-               t_employee.phone,
-               t_employee.department_id,
-               t_employee.disabled_flag,
-               t_employee.create_time
-        FROM t_role_employee
-        left join t_employee  on t_role_employee.employee_id = t_employee.employee_id
-        WHERE t_role_employee.role_id = #{roleId}
+        SELECT <include refid="memberColumns"/>
+        <include refid="visibleMembers"/>
+        ORDER BY employee_id
+    </select>
+
+    <select id="selectVisibleEmployeeIds" resultType="java.lang.Long">
+        SELECT employee_id
+        <include refid="visibleMembers"/>
+        ORDER BY employee_id
     </select>
 
     <select id="selectEmployeeIdByRoleIdList" resultType="java.lang.Long">

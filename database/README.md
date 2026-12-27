@@ -28,6 +28,17 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO openats_app;
 
 账号或库名冲突时先核实目标，保留已有实例及数据。成功后按[快速启动](../README.md#本机快速启动)第 2 步设置 `OPENATS_DB_USER` 和 `OPENATS_DB_PASSWORD`，使用刚创建的应用账号。首次初始化只能在本机交互式终端运行，`OPENATS_DB_HOST` 须为 `127.0.0.1`。管理员的登录密码单独设置。
 
+## 升级已有的 OpenATS 库
+
+本次增加 270–275 六个管理端读取按钮，不改表结构。已有 OpenATS PostgreSQL 库只应用[增量脚本](migrations/001_management_read_permissions.sql)。全新库导入当前基线即可。
+
+```powershell
+$env:PGCLIENTENCODING = 'UTF8'
+psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U openats_app -d openats -f database/migrations/001_management_read_permissions.sql
+```
+
+脚本在同一事务中校验父菜单、编号及权限编码。重复执行会跳过一致的按钮，遇到编号冲突或残留授权会回滚，请先核对本地自定义项。不会授予任何角色新权限，也不清理旧成员。切换前先核对自定义通配权限，在角色管理页按[操作分工](../docs/spring-security.md#菜单角色与成员读取)配置需要的读取按钮。仅有员工建档、消息选人权限时不需要查看全局角色目录。同步发布前后端并刷新登录资料。
+
 ## 隔离回归
 
 需要 Python 3.12 及同一版本的 `initdb`、`pg_ctl`、`psql`。以普通用户运行。验证脚本新建仅监听回环地址的临时实例，使用随机端口和临时账户，结束后停止并清理，不使用 `OPENATS_DB_*` 指定的库。

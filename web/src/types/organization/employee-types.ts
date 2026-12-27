@@ -13,8 +13,8 @@ export interface Employee {
   positionName?: string;
   disabledFlag: boolean;
   administratorFlag: boolean;
-  roleIdList: number[];
-  roleNameList: string[];
+  roleIdList?: number[];
+  roleNameList?: string[];
   createTime: string;
   remark?: string;
 }
@@ -24,6 +24,11 @@ export type EmployeeForm = Pick<Employee, 'loginName' | 'actualName' | 'phone' |
   departmentId?: number;
   disabledFlag: boolean | number;
 };
+
+export interface EmployeeRoleOption {
+  roleId: number;
+  roleName: string;
+}
 
 export interface EmployeeQuery extends PageQuery {
   keyword?: string;

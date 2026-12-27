@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.openats.common.annotation.AdministratorOnly;
 import org.openats.common.constant.SystemApiTagConstants;
 import org.openats.common.model.CurrentStaff;
 import org.openats.common.model.RequestUrlVO;
@@ -59,24 +60,28 @@ public class MenuController {
 
     @Operation(summary = "查询菜单列表 ")
     @GetMapping("/menu/query")
+    @PreAuthorize("@permission.has('system:menu:query')")
     public ApiResponse<List<MenuVO>> queryMenuList() {
         return ApiResponse.ok(menuService.queryMenuList(null));
     }
 
     @Operation(summary = "查询菜单详情 ")
     @GetMapping("/menu/detail/{menuId}")
+    @PreAuthorize("@permission.has('system:menu:query')")
     public ApiResponse<MenuVO> getMenuDetail(@PathVariable Long menuId) {
         return menuService.getMenuDetail(menuId);
     }
 
     @Operation(summary = "查询菜单树 ")
     @GetMapping("/menu/tree")
+    @PreAuthorize("@permission.has('system:menu:query')")
     public ApiResponse<List<MenuTreeVO>> queryMenuTree(@RequestParam("onlyMenu") Boolean onlyMenu) {
         return menuService.queryMenuTree(onlyMenu);
     }
 
     @Operation(summary = "获取所有请求路径 ")
     @GetMapping("/menu/auth/url")
+    @AdministratorOnly
     public ApiResponse<List<RequestUrlVO>> getAuthUrl() {
         return menuService.getAuthUrl();
     }

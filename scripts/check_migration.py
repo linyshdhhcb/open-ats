@@ -96,7 +96,8 @@ for r in menus.values():
 # Pin each action to its reviewed button ID, including actions shared by multiple routes.
 # check-regression.ps1 also runs ManagementAccessTest against the actual MVC declarations.
 matrix = read(server / "src/test/resources/security/api-authorization.md")
-expected_buttons = {}
+# Employee search remains STAFF. Only its two role fields use this separate action.
+expected_buttons = {"275": "system:employee:role:query"}
 routes = set()
 for row in matrix.splitlines():
     if not row.startswith("|") or row.startswith(("| 方法 ", "| --- ")):
@@ -112,7 +113,7 @@ for row in matrix.splitlines():
         continue
     check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
           f"Missing or conflicting button for {method} {path}")
-check(len(routes) == 97, f"Expected 97 API routes, found {len(routes)}")
+check(len(routes) == 99, f"Expected 99 API routes, found {len(routes)}")
 check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
 seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
 check(seed_buttons.keys() == expected_buttons.keys(),

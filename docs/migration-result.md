@@ -2,6 +2,23 @@
 
 [快速迁移](migration.md) · [功能取舍与规范](smart-admin-review.md) · [上游核对表](smart-admin-inventory.md)
 
+## 管理端角色与成员权限收尾（2026-12-27）
+
+[权限矩阵](../server/src/test/resources/security/api-authorization.md) · [六项读取权限](spring-security.md#菜单角色与成员读取) · [存量库升级](../database/README.md#升级已有的-openats-库)
+
+- 12 个原员工共享读取入口中，10 个改为按动作读取，2 个旧管理接口限管理员。增加可委派角色选项和已选成员 ID 两个精简接口，沿用已有的成员添加动作。员工分页依然支持普通员工和消息选人，读取角色字段需另外授权。登录、本人菜单、前端路由仍走个人授权链路。
+- 角色成员日常查询保留停用人员并排除已删除员工。残留关联只展示员工 ID，解除仍受原单移或批移权限控制。拒绝向停用、已删除和不存在的员工新增角色，拒绝后验证关系不变或创建事务回滚。已有关系不自动清理，仍会阻止删除角色。
+- 员工资料保存默认省略角色字段，实际改变角色集时在授权锁内核验读取及增减动作。角色、菜单组件按动作加载，切换选中项或撤权后丢弃过期结果。调整菜单“添加下级”的按钮条件以匹配新增接口。
+- 首次全量回归中，通用分页测试未设置新要求的角色 ID。已修正合法样本，保留缺失、越界等拒绝用例并增加残留成员排序范围测试。
+
+| 验收项目 | 结果 |
+| --- | --- |
+| 权限与构建 | 运行 `pwsh -File scripts/check-regression.ps1 -Python <测试解释器>`。JDK 17 离线 `clean package` 成功，363 项中 362 通过、0 失败、0 错误，Windows 符号链接测试 `LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles` 因环境限制跳过，聚合返回 2。99 个入口、矩阵引用的 107 个方法全部通过。46 个按钮、迁移检查及 Python 初始化 5 项通过 |
+| PostgreSQL 16 | 在隔离实例运行 `database/verify_postgres.py`，22 表、63 菜单项、空账号基线、权限与并发初始化通过。旧版数据升级、遇到残留授权回滚、连续两次执行与保留旧授权通过 |
+| 前端 | 临时副本离线安装，严格类型检查、42 项 Node 测试及 Vite 生产构建通过。208 个输入文件复核一致。仍有超过 500 kB 的分块提示 |
+| 浏览器 | Chromium 145，真实 Vue 组件、Pinia、Ant Design Vue 和模拟 HTTP。两轮共 33 次模拟请求，验证管理员、显式授权、撤权、切换角色、残留视图、已选禁选、停用筛选和员工表单角色选项，无未捕获页面异常 |
+| 边界 | 未连接实际开发库或生产库，未自动分配新的读取权限。浏览器验证未对真实后端写入。后端回归使用隔离 PostgreSQL 与 Redis，未进行并发授权压力测试。未开发招聘业务 |
+
 ## Spring Security 补齐 42 个接口的权限回归（2026-12-27）
 
 [逐接口授权矩阵](../server/src/test/resources/security/api-authorization.md) · [分组核对结果](spring-security.md#共享查询与管理操作的回归范围) · [执行脚本](../scripts/check-regression.ps1)

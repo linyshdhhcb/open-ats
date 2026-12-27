@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.openats.common.annotation.AdministratorOnly;
 import org.openats.common.constant.SystemApiTagConstants;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
@@ -30,16 +31,25 @@ public class RoleEmployeeController {
     @Resource
     private RoleEmployeeService roleEmployeeService;
 
-    @Operation(summary = "查询某个角色下的员工列表  ")
+    @Operation(summary = "分页查询角色的未删除成员，或仅返回残留关联的员工 ID")
     @PostMapping("/role/employee/queryEmployee")
+    @PreAuthorize("@permission.has('system:role:employee:query')")
     public ApiResponse<PageResult<RoleMemberVO>> queryEmployee(@Valid @RequestBody RoleEmployeeQueryDTO roleEmployeeQueryForm) {
         return roleEmployeeService.queryEmployee(roleEmployeeQueryForm);
     }
 
-    @Operation(summary = "获取某个角色下的所有员工列表(无分页)  ")
+    @Operation(summary = "查询角色的未删除成员（含停用账号）")
     @GetMapping("/role/employee/getAllEmployeeByRoleId/{roleId}")
+    @PreAuthorize("@permission.has('system:role:employee:query')")
     public ApiResponse<List<RoleMemberVO>> listAllEmployeeRoleId(@PathVariable Long roleId) {
         return ApiResponse.ok(roleEmployeeService.getAllEmployeeByRoleId(roleId));
+    }
+
+    @Operation(summary = "添加角色成员时回显已选员工 ID")
+    @GetMapping("/role/employee/selectedIds/{roleId}")
+    @PreAuthorize("@permission.has('system:role:employee:add')")
+    public ApiResponse<List<Long>> selectedIds(@PathVariable Long roleId) {
+        return ApiResponse.ok(roleEmployeeService.selectedIds(roleId));
     }
 
     @Operation(summary = "从角色成员列表中移除员工 ")
@@ -65,6 +75,7 @@ public class RoleEmployeeController {
 
     @Operation(summary = "获取员工所有选中的角色和所有角色 ")
     @GetMapping("/role/employee/getRoles/{employeeId}")
+    @AdministratorOnly
     public ApiResponse<List<RoleSelectedVO>> getRoleByEmployeeId(@PathVariable Long employeeId) {
         return ApiResponse.ok(roleEmployeeService.getRoleInfoListByEmployeeId(employeeId));
     }

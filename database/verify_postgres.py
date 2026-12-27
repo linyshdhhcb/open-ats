@@ -79,6 +79,35 @@ def temporary_database():
             subprocess.run([*control, "-m", "fast", "stop"], env=env, check=True, stdout=subprocess.DEVNULL)
 
 
+def verify_read_permission_upgrade(db):
+    """Exercise both an old baseline and a conflicting local customization in the disposable cluster."""
+    upgrade = (HERE / "migrations/001_management_read_permissions.sql").read_text(encoding="utf-8")
+    definitions = """
+        SELECT menu_id, parent_id, menu_name, menu_type, perms_type, api_perms, web_perms,
+               context_menu_id, visible_flag, disabled_flag, deleted_flag
+        FROM t_menu WHERE menu_id BETWEEN 270 AND 275 ORDER BY menu_id
+    """
+    baseline = db.execute(definitions).fetchall()
+    assert len(baseline) == 6
+    db.execute("DELETE FROM t_menu WHERE menu_id BETWEEN 270 AND 275")
+    db.execute("INSERT INTO t_role_menu(role_id, menu_id) VALUES (90001, 103), (90001, 275)")
+    try:
+        db.execute(upgrade)
+    except psycopg.errors.RaiseException as conflict:
+        db.execute("ROLLBACK")
+        assert "275" in str(conflict)
+    else:
+        raise AssertionError("Migration accepted a stale assignment")
+    assert db.execute(definitions).fetchall() == []
+    db.execute("DELETE FROM t_role_menu WHERE role_id=90001 AND menu_id=275")
+    for _ in range(2):
+        db.execute(upgrade)
+        assert db.execute(definitions).fetchall() == baseline
+        assert db.execute("SELECT role_id, menu_id FROM t_role_menu").fetchall() == [(90001, 103)]
+    db.execute("DELETE FROM t_role_menu WHERE role_id=90001")
+    print("Read permission upgrade, conflict rollback, repeat and grant preservation passed.")
+
+
 def verify(params):
     with psycopg.connect(**params) as db:
         def scalar(statement):
@@ -87,7 +116,7 @@ def verify(params):
         assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 22
         assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 198
         assert scalar("SELECT count(*) FROM t_employee") == 0
-        assert scalar("SELECT count(*) FROM t_menu") == 57
+        assert scalar("SELECT count(*) FROM t_menu") == 63
         assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 13
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
@@ -112,6 +141,7 @@ def verify(params):
             else:
                 raise AssertionError("Case-insensitive unique constraint missing")
         assert scalar("SELECT count(*) FROM t_dict") == 0
+        verify_read_permission_upgrade(db)
 
     def bootstrap():
         with psycopg.connect(**params) as db:

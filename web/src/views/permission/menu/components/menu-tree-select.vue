@@ -8,7 +8,7 @@
 <template>
   <a-tree-select
     :value="props.value"
-    :treeData="treeData"
+    :treeData="props.treeData"
     :fieldNames="{ label: 'menuName', key: 'menuId', value: 'menuId' }"
     show-search
     style="width: 100%"
@@ -22,27 +22,9 @@
 </template>
 <script setup lang="ts">
   import type { MenuEntry } from '/@/types/permission/menu-types';
-  import { onMounted, ref } from 'vue';
-  import { menuApi } from '/@/api/permission/menu-api';
-
-  const props = defineProps({
-    value: Number,
-  });
-
-  let treeData = ref<MenuEntry[]>([]);
-  async function queryMenuTree() {
-    let res = await menuApi.getTree(true);
-    treeData.value = res.data;
-  }
-
-  onMounted(queryMenuTree);
-
-  const emit = defineEmits(['update:value']);
+  const props = defineProps<{ value?: number; treeData: MenuEntry[] }>();
+  const emit = defineEmits<{ 'update:value': [value?: number] }>();
   function treeSelectChange(e?: number) {
     emit('update:value', e);
   }
-
-  defineExpose({
-    queryMenuTree,
-  });
 </script>

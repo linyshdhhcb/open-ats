@@ -1,5 +1,6 @@
 package org.openats.modules.organization.employee.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,10 +48,12 @@ public class EmployeeVO {
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 
-    @Schema(description = "角色列表")
+    @Schema(description = "角色 ID 列表，具有员工角色查询权限时返回")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<Long> roleIdList;
 
-    @Schema(description = "角色名称列表")
+    @Schema(description = "角色名称列表，具有员工角色查询权限时返回")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<String> roleNameList;
 
     @Schema(description = "职务ID")

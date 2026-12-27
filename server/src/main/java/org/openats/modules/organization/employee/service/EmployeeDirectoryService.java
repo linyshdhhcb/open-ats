@@ -1,7 +1,9 @@
 package org.openats.modules.organization.employee.service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openats.modules.organization.api.EmployeeDirectory;
@@ -11,6 +13,8 @@ import org.openats.modules.organization.department.mapper.DepartmentMapper;
 import org.openats.modules.organization.department.service.DepartmentService;
 import org.openats.modules.organization.employee.mapper.EmployeeMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -52,5 +56,12 @@ public class EmployeeDirectoryService implements EmployeeDirectory {
         if (ids.isEmpty()) return List.of();
         return ids.size() == 1 ? employees.getEmployeeIdByDepartmentId(ids.get(0), false)
                 : employees.getEmployeeIdByDepartmentIdList(ids, false);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Set<Long> lockActiveEmployeeIds(Collection<Long> ids) {
+        if (ids.isEmpty()) return Set.of();
+        return employees.lockActiveEmployeeIds(ids);
     }
 }

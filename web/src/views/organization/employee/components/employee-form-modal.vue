@@ -46,10 +46,18 @@
         <PositionSelect v-model:value="form.positionId" placeholder="请选择职务" />
       </a-form-item>
 
-      <a-form-item label="角色" name="roleIdList">
-        <a-select mode="multiple" v-model:value="form.roleIdList" optionFilterProp="title" placeholder="请选择角色">
-          <a-select-option v-for="item in roleList" :key="item.roleId" :title="item.roleName">{{ item.roleName }}</a-select-option>
-        </a-select>
+      <a-form-item v-if="showRoles" label="角色">
+        <a-select
+          v-model:value="selectedRoleIds"
+          mode="multiple"
+          :options="roleOptions"
+          optionFilterProp="label"
+          :loading="loadingRoles"
+          :disabled="!canAddRole && !canRemoveRole"
+          placeholder="暂不分配角色"
+        />
+        <span v-if="roleLoadFailed">可分配角色加载失败，仍可保存员工资料。</span>
+        <span v-else-if="form.disabledFlag || initiallyDisabled">禁用员工不能新增角色，请先启用并保存。</span>
       </a-form-item>
     </a-form>
     <div class="footer">
@@ -61,14 +69,13 @@
 </template>
 <script setup lang="ts">
   import type { FormInstance } from 'ant-design-vue';
-  import type { EmployeeForm } from '/@/types/organization/employee-types';
-  import type { Role } from '/@/types/permission/role-types';
+  import type { Employee, EmployeeForm, EmployeeRoleOption } from '/@/types/organization/employee-types';
   import { message } from 'ant-design-vue';
-  import cloneDeep from 'lodash/cloneDeep.js';
-  import isEmpty from 'lodash/isEmpty.js';
-  import { nextTick, reactive, ref } from 'vue';
+  import { computed, reactive, ref, shallowRef, watch } from 'vue';
   import { employeeApi } from '/@/api/organization/employee-api';
-  import { roleApi } from '/@/api/permission/role-api';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import { useUserStore } from '/@/store/auth/user-store';
+  import { employeeRoles, roleChanges } from './employee-role-selection';
   import DepartmentTreeSelect from '/@/components/organization/department-tree-select.vue';
   import EnumSelect from '/@/components/common/enum-select.vue';
   import PositionSelect from '/@/components/organization/position-select.vue';
@@ -87,28 +94,25 @@
   const visible = ref(false); // 是否展示抽屉
   // 隐藏
   function onClose() {
-    reset();
     visible.value = false;
+    reset();
   }
   // 显示
-  async function showDrawer(rowData?: Partial<EmployeeForm>) {
+  function showDrawer(row?: Employee, departmentId?: number) {
     Object.assign(form, formDefault);
-    if (rowData && !isEmpty(rowData)) {
-      Object.assign(form, rowData);
+    if (row) {
+      const { employeeId, actualName, departmentId, gender, loginName, phone, positionId, email, remark } = row;
+      Object.assign(form, { employeeId, actualName, departmentId, gender, loginName, phone, positionId, email, remark, disabledFlag: Number(row.disabledFlag) });
+    } else {
+      form.departmentId = departmentId;
     }
+    initiallyDisabled.value = !!row?.disabledFlag;
+    initialRoles.value = employeeRoles(row, canReadRoles.value);
+    selectedRoleIds.value = initialRoles.value?.map((role) => role.roleId) ?? [];
     visible.value = true;
-    nextTick(() => {
-      queryAllRole();
-    });
   }
 
   // ----------------------- 表单显示 ---------------------
-
-  const roleList = ref<Role[]>([]); //角色列表
-  async function queryAllRole() {
-    let res = await roleApi.getList();
-    roleList.value = res.data;
-  }
 
   const formRef = ref<FormInstance>(); // 组件ref
   const formDefault = {
@@ -120,15 +124,77 @@
     gender: GENDER_ENUM.MAN.value,
     loginName: undefined,
     phone: undefined,
-    roleIdList: undefined,
+    remark: undefined,
     positionId: undefined,
     email: undefined,
   };
 
-  const form = reactive<Partial<EmployeeForm>>(cloneDeep(formDefault));
+  const form = reactive<Partial<EmployeeForm>>({ ...formDefault });
+  const user = useUserStore();
+  const initiallyDisabled = shallowRef(false);
+  const initialRoles = shallowRef<EmployeeRoleOption[]>();
+  const assignable = shallowRef<EmployeeRoleOption[]>([]);
+  const selectedRoleIds = ref<number[]>([]);
+  const canReadRoles = computed(() => hasWebPermission('system:employee:role:query'));
+  const showRoles = computed(() => form.employeeId
+    ? canReadRoles.value && initialRoles.value !== undefined
+    : hasWebPermission('system:role:employee:add'));
+  const canAddRole = computed(() => showRoles.value && !form.disabledFlag && !initiallyDisabled.value
+    && form.employeeId !== user.employeeId && hasWebPermission('system:role:employee:add'));
+  const canRemoveRole = computed(() => !!form.employeeId && showRoles.value && hasWebPermission('system:role:employee:delete'));
+  const roleOptions = computed(() => {
+    const current = initialRoles.value ?? [];
+    const assigned = new Set(current.map((role) => role.roleId));
+    const additions = canAddRole.value ? assignable.value.filter((role) => !assigned.has(role.roleId)) : [];
+    return [
+      ...current.map((role) => ({ value: role.roleId, label: role.roleName || '未命名角色', disabled: !canRemoveRole.value || !role.roleName })),
+      ...additions.map((role) => ({ value: role.roleId, label: role.roleName })),
+    ];
+  });
+  const loadingRoles = shallowRef(false);
+  const roleLoadFailed = shallowRef(false);
+  watch([visible, canAddRole, () => form.employeeId], async ([open, allowed], _, onCleanup) => {
+    assignable.value = [];
+    roleLoadFailed.value = false;
+    loadingRoles.value = false;
+    if (!open) return;
+    if (!allowed) {
+      const current = new Set(initialRoles.value?.map((role) => role.roleId));
+      selectedRoleIds.value = selectedRoleIds.value.filter((id) => current.has(id));
+      return;
+    }
+    let active = true;
+    onCleanup(() => { active = false; });
+    loadingRoles.value = true;
+    try {
+      const result = await employeeApi.getAssignableRoles();
+      if (active) assignable.value = result.data;
+    } catch (error) {
+      if (active) {
+        roleLoadFailed.value = true;
+        errorReporter.captureError(error);
+      }
+    } finally {
+      if (active) loadingRoles.value = false;
+    }
+  });
+
   function reset() {
-    Object.assign(form, formDefault);
     formRef.value?.resetFields();
+    Object.assign(form, formDefault);
+    selectedRoleIds.value = [];
+    initialRoles.value = [];
+    initiallyDisabled.value = false;
+  }
+
+  function employeePayload() {
+    return { ...form, ...roleChanges({
+      initial: initialRoles.value,
+      assignable: assignable.value,
+      selected: selectedRoleIds.value,
+      canAdd: canAddRole.value,
+      canRemove: canRemoveRole.value,
+    }) };
   }
 
   // ----------------------- 表单提交 ---------------------
@@ -185,7 +251,7 @@
 
   async function addEmployee(keepAdding: boolean) {
     try {
-      let { data } = await employeeApi.create(form);
+      let { data } = await employeeApi.create(employeePayload());
       message.success('添加成功');
       emit('show-account', form.loginName, data);
       if (keepAdding) {
@@ -202,7 +268,7 @@
   }
   async function updateEmployee(keepAdding: boolean) {
     try {
-      await employeeApi.update(form);
+      await employeeApi.update(employeePayload());
       message.success('更新成功');
       if (keepAdding) {
         reset();

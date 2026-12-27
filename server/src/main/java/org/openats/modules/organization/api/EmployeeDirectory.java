@@ -1,7 +1,9 @@
 package org.openats.modules.organization.api;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public interface EmployeeDirectory {
     EmployeeProfile findById(Long employeeId);
@@ -10,4 +12,7 @@ public interface EmployeeDirectory {
     Map<Long, String> departmentNames(List<Long> departmentIds);
     List<Long> departmentTree(Long departmentId);
     List<Long> employeeIds(List<Long> departmentIds);
+
+    /** 在角色写入事务中锁定可新增授权的员工，返回启用且未删除的 ID。 */
+    Set<Long> lockActiveEmployeeIds(Collection<Long> employeeIds);
 }

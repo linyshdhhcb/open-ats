@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.openats.modules.organization.api.EmployeeProfile;
@@ -24,6 +25,8 @@ public interface EmployeeMapper extends BaseMapper<EmployeeEntity> {
     EmployeeProfile selectProfileById(@Param("employeeId") Long employeeId);
 
     EmployeeProfile selectProfileByLoginName(@Param("loginName") String loginName);
+
+    Set<Long> lockActiveEmployeeIds(@Param("employeeIds") Collection<Long> employeeIds);
 
     /**
      * 查询员工列表

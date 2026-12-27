@@ -29,6 +29,7 @@ public class RoleDataScopeController {
 
     @Operation(summary = "获取某角色所设置的数据范围 ")
     @GetMapping("/role/dataScope/getRoleDataScopeList/{roleId}")
+    @PreAuthorize("@permission.has('system:role:dataScope:query')")
     public ApiResponse<List<RoleDataScopeVO>> dataScopeListByRole(@PathVariable Long roleId) {
         return roleDataScopeService.getRoleDataScopeList(roleId);
     }

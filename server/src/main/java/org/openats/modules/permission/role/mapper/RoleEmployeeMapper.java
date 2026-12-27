@@ -60,6 +60,10 @@ public interface RoleEmployeeMapper extends BaseMapper<RoleEmployeeEntity> {
      *
      */
     List<RoleMemberVO> selectEmployeeByRoleId(@Param("roleId") Long roleId);
+
+    /** 仅用于添加成员的已选 ID 回显。写入去重仍须核对全部关联。 */
+    List<Long> selectVisibleEmployeeIds(@Param("roleId") Long roleId);
+
     /**
      * 根据员工信息删除
      */

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.openats.common.enums.LoginDeviceEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.infrastructure.security.session.StaffSessions;
+import org.openats.modules.permission.role.controller.RoleController;
 import org.openats.modules.permission.role.controller.RoleEmployeeController;
 import org.openats.modules.permission.role.dto.RoleEmployeeUpdateDTO;
 import org.springframework.http.MediaType;
@@ -25,8 +26,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Read the shared configuration as an ordinary employee. Recheck all membership writes after commit. */
+/** Exercise read grants through live sessions and verify committed membership changes independently. */
 class PermissionAccessPostgresTest extends ManagementPostgresFixture {
+    private static final int ADMIN_ONLY = 0;
     private static final long READER = 31000, DELEGATE = 31001, ADMIN = 31002;
     private static final long TARGET = 32002, OTHER = 32003;
     private static final String ADD = "system:role:employee:add";
@@ -79,10 +81,17 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
                 "DELETE FROM t_employee WHERE employee_id BETWEEN 31000 AND 31006");
     }
 
-    private JsonNode read(MockHttpServletRequestBuilder request) throws Exception {
+    private JsonNode read(int action, MockHttpServletRequestBuilder request) throws Exception {
         mvc.perform(request).andExpect(jsonPath("$.code").value(30007)).andExpect(jsonPath("$.data").doesNotExist());
-        if (token == null) token = bean(StaffSessions.class).issue(READER, LoginDeviceEnum.PC);
-        var result = mvc.perform(request.header("Authorization", "Bearer " + token))
+        boolean first = token == null;
+        if (first) token = bean(StaffSessions.class).issue(DELEGATE, LoginDeviceEnum.PC);
+        request.header("Authorization", "Bearer " + token);
+        if (first) {
+            mvc.perform(request).andExpect(jsonPath("$.code").value(30005)).andExpect(jsonPath("$.data").doesNotExist());
+            if (action == ADMIN_ONLY) db.update("UPDATE t_employee SET administrator_flag=true WHERE employee_id=?", DELEGATE);
+            else grant(action);
+        }
+        var result = mvc.perform(request)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0)).andReturn();
         return json.readTree(result.getResponse().getContentAsByteArray()).required("data");
     }
@@ -96,11 +105,11 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
     }
 
     @Test void menuListRequiresConnectedNonDeletedRows() throws Exception {
-        assertEquals(List.of(33001L, 33002L, 33003L, 33004L), fixtureMenus(read(get("/menu/query"))));
+        assertEquals(List.of(33001L, 33002L, 33003L, 33004L), fixtureMenus(read(270, get("/menu/query"))));
     }
 
     @Test void menuDetailUsesRequestedId() throws Exception {
-        var page = read(get("/menu/detail/33002"));
+        var page = read(270, get("/menu/detail/33002"));
         assertEquals(33002, page.required("menuId").asLong());
         assertEquals("Page", page.required("menuName").asText());
         for (long missing : List.of(33005L, 33999L)) {
@@ -110,23 +119,23 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
     }
 
     @Test void menuTreeHonorsOnlyMenu() throws Exception {
-        var tree = read(get("/menu/tree").param("onlyMenu", "false"));
+        var tree = read(270, get("/menu/tree").param("onlyMenu", "false"));
         assertEquals(List.of(33001L, 33002L, 33003L, 33004L), fixtureMenus(tree));
         var root = tree.findParents("menuId").stream().filter(n -> n.path("menuId").asLong() == 33001).findFirst().orElseThrow();
         assertEquals(List.of(33002L, 33003L, 33004L), fixtureMenus(root.required("children")));
-        var pages = read(get("/menu/tree").param("onlyMenu", "true"));
+        var pages = read(270, get("/menu/tree").param("onlyMenu", "true"));
         assertEquals(List.of(33001L, 33002L, 33004L), fixtureMenus(pages));
     }
 
     @Test void urlCatalogExcludesPublicEndpoints() throws Exception {
-        var urls = read(get("/menu/auth/url")).findValuesAsText("url");
+        var urls = read(ADMIN_ONLY, get("/menu/auth/url")).findValuesAsText("url");
         for (var route : ApiAuthorization.readMatrix().values()) {
             assertEquals(!route.rule().equals("PUBLIC"), urls.contains(route.path()), route.route());
         }
     }
 
     @Test void roleDetailUsesRequestedId() throws Exception {
-        var role = read(get("/role/get/{id}", TARGET));
+        var role = read(271, get("/role/get/{id}", TARGET));
         assertEquals(TARGET, role.required("roleId").asLong());
         assertEquals("target", role.required("roleCode").asText());
         mvc.perform(get("/role/get/32999").header("Authorization", "Bearer " + token))
@@ -134,21 +143,21 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
     }
 
     @Test void roleCatalogIsShared() throws Exception {
-        assertEquals(List.of(32001L, TARGET, OTHER), ids(read(get("/role/getAll")), "roleId"));
+        assertEquals(List.of(32001L, TARGET, OTHER), ids(read(271, get("/role/getAll")), "roleId"));
     }
 
     @Test void selectedMenusBelongToRequestedRole() throws Exception {
-        var target = read(get("/role/menu/getRoleSelectedMenu/{id}", TARGET));
+        var target = read(272, get("/role/menu/getRoleSelectedMenu/{id}", TARGET));
         assertEquals(TARGET, target.required("roleId").asLong());
         assertArrayEquals(new long[]{33002}, json.convertValue(target.required("selectedMenuId"), long[].class));
         // Disabled items retain their assignment but are excluded from the selectable tree.
-        var other = read(get("/role/menu/getRoleSelectedMenu/{id}", OTHER));
+        var other = read(272, get("/role/menu/getRoleSelectedMenu/{id}", OTHER));
         assertEquals(List.of(33001L, 33002L, 33003L), fixtureMenus(other.required("menuTreeList")));
         assertEquals(Set.of(33001L, 33004L), Set.of(json.convertValue(other.required("selectedMenuId"), Long[].class)));
     }
 
     @Test void scopeOptionsAreOrdered() throws Exception {
-        var scopes = read(get("/dataScope/list"));
+        var scopes = read(273, get("/dataScope/list"));
         assertEquals(1, scopes.size());
         assertEquals(1, scopes.get(0).required("dataScopeType").asInt());
         var options = scopes.get(0).required("viewTypeList");
@@ -158,11 +167,11 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
 
     @Test void scopesBelongToRequestedRole() throws Exception {
         String route = "/role/dataScope/getRoleDataScopeList/{id}";
-        var target = read(get(route, TARGET));
+        var target = read(273, get(route, TARGET));
         assertEquals(List.of(1L), ids(target, "dataScopeType"));
         assertEquals(List.of(0L), ids(target, "viewType"));
-        assertEquals(List.of(10L), ids(read(get(route, OTHER)), "viewType"));
-        assertTrue(read(get(route, 32999)).isEmpty());
+        assertEquals(List.of(10L), ids(read(273, get(route, OTHER)), "viewType"));
+        assertTrue(read(273, get(route, 32999)).isEmpty());
     }
 
     @Test void memberPageCombinesRoleAndKeyword() throws Exception {
@@ -170,42 +179,106 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
                 {"roleId":"32002","keywords":"cEdAr","pageNum":2,"pageSize":1,
                  "sortItemList":[{"column":"t_employee.employee_id","isAsc":true}]}
                 """;
-        var page = read(post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content(query));
+        var page = read(274, post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content(query));
         assertEquals(2, page.required("total").asLong());
         assertEquals(List.of(31004L), ids(page.required("list"), "employeeId"));
         assertEquals("OpenATS", page.path("list").get(0).required("departmentName").asText());
+        for (String invalid : List.of("null", "0", "-1", "\"abc\"", "\"9223372036854775808\"")) {
+            mvc.perform(post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON)
+                            .header("Authorization", "Bearer " + token)
+                            .content("{\"pageNum\":1,\"pageSize\":10,\"roleId\":" + invalid + "}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").isNumber())
+                    .andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not(0)))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
     }
 
     @Test void memberListIsRoleSpecific() throws Exception {
         String route = "/role/employee/getAllEmployeeByRoleId/{id}";
-        assertEquals(List.of(31003L, 31004L, 31005L), ids(read(get(route, TARGET)), "employeeId"));
-        assertEquals(List.of(31003L, 31006L), ids(read(get(route, OTHER)), "employeeId"));
+        assertEquals(List.of(31003L, 31004L, 31005L), ids(read(274, get(route, TARGET)), "employeeId"));
+        assertEquals(List.of(31003L, 31006L), ids(read(274, get(route, OTHER)), "employeeId"));
     }
 
-    @Test void membershipReadsFollowExistingAssignmentsRegardlessOfAccountStatus() throws Exception {
+    @Test void membershipSeparatesDisabledAndResidualAccounts() throws Exception {
         db.update("UPDATE t_employee SET disabled_flag=true WHERE employee_id=31004");
         db.update("UPDATE t_employee SET deleted_flag=true WHERE employee_id=31005");
+        db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES (32002,31999)");
         var before = assignments();
-        var page = read(post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content("""
+        var page = read(274, post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content("""
                 {"roleId":32002,"pageNum":1,"pageSize":10}
                 """));
-        var list = read(get("/role/employee/getAllEmployeeByRoleId/{id}", TARGET));
+        var list = read(274, get("/role/employee/getAllEmployeeByRoleId/{id}", TARGET));
         for (var rows : List.of(page.required("list"), list)) {
-            assertEquals(List.of(31003L, 31004L, 31005L), ids(rows, "employeeId"));
+            assertEquals(List.of(31003L, 31004L), ids(rows, "employeeId"));
+            assertTrue(rows.findParents("employeeId").stream().anyMatch(row ->
+                    row.get("employeeId").asLong() == 31004 && row.required("disabledFlag").asBoolean()));
             assertTrue(rows.findValues("loginPwd").isEmpty());
             assertTrue(rows.findValues("employeeUid").isEmpty());
         }
+        assertEquals(2, page.required("total").asLong());
+        var residual = read(274, post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content("""
+                {"roleId":32002,"pageNum":1,"pageSize":10,"residual":true}
+                """));
+        assertEquals(2, residual.required("total").asLong());
+        assertEquals(List.of(31005L, 31999L), ids(residual.required("list"), "employeeId"));
+        for (var row : residual.required("list")) assertEquals(1, row.size());
         assertEquals(before, assignments());
+    }
+
+    @Test void selectedIdsExcludeDeletedAndCarryNoProfiles() throws Exception {
+        db.update("UPDATE t_employee SET disabled_flag=true WHERE employee_id=31004");
+        db.update("UPDATE t_employee SET deleted_flag=true WHERE employee_id=31005");
+        var ids = read(103, get("/role/employee/selectedIds/{id}", TARGET));
+        assertEquals(2, ids.size());
+        assertEquals(Set.of(31003L, 31004L), Set.of(ids.get(0).asLong(), ids.get(1).asLong()));
+        mvc.perform(get("/role/employee/getAllEmployeeByRoleId/{id}", TARGET).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.code").value(30005)).andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test void assignableRolesRespectBothDelegationLimits() throws Exception {
+        var options = read(103, get("/role/assignable"));
+        assertEquals(List.of(32001L, TARGET), ids(options, "roleId"));
+        for (var role : options) {
+            assertTrue(role.hasNonNull("roleName"));
+            assertEquals(2, role.size());
+        }
+        db.update("UPDATE t_role_data_scope SET view_type=10 WHERE role_id=32002");
+        assertEquals(List.of(32001L), ids(read(103, get("/role/assignable")), "roleId"));
+        mvc.perform(get("/role/getAll").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.code").value(30005)).andExpect(jsonPath("$.data").doesNotExist());
+        db.update("UPDATE t_employee SET administrator_flag=true WHERE employee_id=?", DELEGATE);
+        assertEquals(List.of(32001L, TARGET, OTHER), ids(read(ADMIN_ONLY, get("/role/assignable")), "roleId"));
+    }
+
+    @Test void newAssignmentsRequireActiveTargets() {
+        db.update("UPDATE t_employee SET disabled_flag=true WHERE employee_id=31004");
+        db.update("UPDATE t_employee SET deleted_flag=true WHERE employee_id=31005");
+        login(ADMIN, true);
+        for (long invalid : List.of(31004L, 31005L, 31999L)) {
+            denied(() -> members.addEmployeeList(batch(OTHER, invalid, READER)));
+        }
+        checkChange(() -> members.addEmployeeList(batch(TARGET, 31004L, READER)), TARGET, true, READER);
+    }
+
+    @Test void residualAssignmentsStillBlockRoleDeletion() {
+        db.update("UPDATE t_employee SET deleted_flag=true WHERE employee_id IN (31003,31006)");
+        login(ADMIN, true);
+        var roles = bean(RoleController.class);
+        var before = assignments();
+        assertFalse(roles.deleteRole(OTHER).getOk());
+        assertEquals(before, assignments());
+        checkChange(() -> members.batchRemoveEmployee(batch(OTHER, 31003L, 31006L)), OTHER, false, 31003L, 31006L);
+        assertTrue(roles.deleteRole(OTHER).getOk());
     }
 
     @Test void selectedRolesBelongToRequestedEmployee() throws Exception {
         String route = "/role/employee/getRoles/{id}";
-        var rows = read(get(route, 31003));
+        var rows = read(ADMIN_ONLY, get(route, 31003));
         assertEquals(List.of(32001L, TARGET, OTHER), ids(rows, "roleId"));
         for (var row : rows) {
             assertEquals(row.required("roleId").asLong() != 32001, row.required("selected").asBoolean());
         }
-        var none = read(get(route, READER));
+        var none = read(ADMIN_ONLY, get(route, READER));
         assertEquals(List.of("false", "false", "false"), none.findValuesAsText("selected"));
     }
 

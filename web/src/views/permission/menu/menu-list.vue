@@ -6,7 +6,8 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <div>
+  <a-result v-if="!canRead" status="403" title="无权查看菜单配置" />
+  <div v-else-if="active">
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
         <a-form-item label="关键字" class="ats-query-form-item">
@@ -64,14 +65,14 @@
     <a-card size="small" :bordered="false" :hoverable="true">
       <a-row class="ats-table-btn-block">
         <div class="ats-table-operate-block">
-          <a-button v-privilege="'system:menu:add'" type="primary" @click="showDrawer()">
+          <a-button v-if="canAdd" :disabled="!ready" type="primary" @click="showDrawer()">
             <template #icon>
               <PlusOutlined />
             </template>
             添加菜单
           </a-button>
 
-          <a-button v-privilege="'system:menu:batchDelete'" type="primary" danger @click="batchDelete" :disabled="!hasSelected">
+          <a-button v-if="canDelete" type="primary" danger @click="batchDelete" :disabled="!hasSelected">
             <template #icon>
               <DeleteOutlined />
             </template>
@@ -84,11 +85,11 @@
       </a-row>
 
       <a-table
-        :row-selection="{ selectedRowKeys: selectedRowKeys, onChange: onSelectChange }"
+        :row-selection="canDelete ? { selectedRowKeys, onChange: onSelectChange } : undefined"
         size="small"
         :scroll="{ y: 800 }"
         :defaultExpandAllRows="true"
-        :dataSource="tableData"
+        :dataSource="tableData ?? []"
         bordered
         :columns="columns"
         :loading="tableLoading"
@@ -131,16 +132,15 @@
           <template v-if="column.dataIndex === 'operate'">
             <div class="ats-table-operate">
               <a-button
-                v-if="record.menuType !== MENU_TYPE_ENUM.POINTS.value"
-                v-privilege="'system:menu:update'"
+                v-if="canAdd && record.menuType !== MENU_TYPE_ENUM.POINTS.value"
                 type="link"
                 size="small"
                 @click="showAddSub(record)"
               >
                 添加下级
               </a-button>
-              <a-button v-privilege="'system:menu:update'" type="link" size="small" @click="showDrawer(record)">编辑</a-button>
-              <a-button v-privilege="'system:menu:batchDelete'" danger type="link" @click="singleDelete(record)">删除</a-button>
+              <a-button v-if="canUpdate" type="link" size="small" @click="showDrawer(record)">编辑</a-button>
+              <a-button v-if="canDelete" danger type="link" @click="singleDelete(record)">删除</a-button>
             </div>
           </template>
         </template>
@@ -155,7 +155,9 @@
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
   import { message, Modal } from 'ant-design-vue';
   import join from 'lodash/join.js';
-  import { computed, createVNode, onMounted, reactive, ref } from 'vue';
+  import { computed, createVNode, onActivated, onDeactivated, reactive, ref, shallowRef, watch } from 'vue';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import MenuOperateModal from './components/menu-operate-modal.vue';
   import { buildMenuTableTree, filterMenuByQueryForm, type MenuFilter } from './menu-utils';
   import { columns } from './menu-columns';
@@ -187,35 +189,34 @@
 
   // ------------------------ table表格数据和查询方法 ------------------------
 
-  const tableLoading = ref(false);
-  const tableData = ref<MenuEntry[]>([]);
+  const active = shallowRef(true);
+  onActivated(() => { active.value = true; });
+  onDeactivated(() => { active.value = false; });
+  const canRead = computed(() => hasWebPermission('system:menu:query'));
+  const canAdd = computed(() => hasWebPermission('system:menu:add'));
+  const canUpdate = computed(() => hasWebPermission('system:menu:update'));
+  const canDelete = computed(() => hasWebPermission('system:menu:batchDelete'));
+  const { data: tableData, loading: tableLoading, ready, refresh: query, capture } = useAuthorizedQuery(
+    () => active.value && canRead.value ? true : null,
+    async () => {
+      const { data } = await menuApi.getList();
+      return buildMenuTableTree(filterMenuByQueryForm(data, queryForm));
+    }
+  );
 
   function resetQuery() {
     Object.assign(queryForm, queryFormState);
     query();
   }
 
-  onMounted(query);
-
-  async function query() {
-    try {
-      tableLoading.value = true;
-      let responseModel = await menuApi.getList();
-      // 过滤搜索条件
-      const filtedMenuList = filterMenuByQueryForm(responseModel.data, queryForm);
-      // 递归构造树形结构，并付给 TableTree组件
-      tableData.value = buildMenuTableTree(filtedMenuList);
-    } catch (e) {
-      errorReporter.captureError(e);
-    } finally {
-      tableLoading.value = false;
-    }
-  }
-
   // -------------- 多选操作 --------------
   const selectedRowKeys = ref<number[]>([]);
   let selectedRows: MenuEntry[] = [];
-  const hasSelected = computed(() => selectedRowKeys.value.length > 0);
+  const hasSelected = computed(() => ready.value && selectedRowKeys.value.length > 0);
+  watch([tableData, canDelete], () => {
+    selectedRowKeys.value = [];
+    selectedRows = [];
+  }, { flush: 'sync' });
 
   function onSelectChange(keyArray: number[], selectRows: MenuEntry[]) {
     selectedRowKeys.value = keyArray;
@@ -231,6 +232,8 @@
   }
 
   function confirmBatchDelete(menuArray: MenuEntry[]) {
+    if (!canDelete.value || !ready.value || !menuArray.length) return;
+    const current = capture();
     const menuNameArray = menuArray.map((e) => e.menuName);
     Modal.confirm({
       title: '确定要删除如下菜单吗?',
@@ -239,7 +242,7 @@
       okText: '删除',
       okType: 'danger',
       onOk() {
-        console.log('OK');
+        if (!current() || !canDelete.value) return;
         const menuIdList = menuArray.map((e) => e.menuId);
         requestBatchDelete(menuIdList);
         selectedRows = [];
@@ -252,6 +255,7 @@
       pageLoading.show();
       try {
         await menuApi.batchRemove(menuIdList);
+        if (!current()) return;
         message.success('删除成功!');
         query();
       } catch (e) {
@@ -265,10 +269,11 @@
   // -------------- 添加、修改 右侧抽屉 --------------
   const menuOperateModal = ref<InstanceType<typeof MenuOperateModal>>();
   function showDrawer(rowData?: MenuEntry) {
-    menuOperateModal.value?.showDrawer(rowData);
+    if (ready.value && (rowData ? canUpdate.value : canAdd.value)) menuOperateModal.value?.showDrawer(rowData);
   }
 
   function showAddSub(rowData: MenuEntry) {
+    if (!ready.value || !canAdd.value) return;
     const subData = {
       parentId: rowData.menuId,
       menuType: rowData.menuType === MENU_TYPE_ENUM.CATALOG.value ? MENU_TYPE_ENUM.MENU.value : MENU_TYPE_ENUM.POINTS.value,

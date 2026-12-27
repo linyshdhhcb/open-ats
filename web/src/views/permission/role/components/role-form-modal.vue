@@ -22,7 +22,7 @@
 
     <div class="footer">
       <a-button style="margin-right: 8px" @click="onClose">取消</a-button>
-      <a-button type="primary" @click="submitForm">提交</a-button>
+      <a-button type="primary" :disabled="!canSubmit" @click="submitForm">提交</a-button>
     </div>
   </a-modal>
 </template>
@@ -31,7 +31,8 @@
   import type { FormInstance } from 'ant-design-vue';
   import type { Role } from '/@/types/permission/role-types';
   import { message } from 'ant-design-vue';
-  import { reactive, ref } from 'vue';
+  import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import { roleApi } from '/@/api/permission/role-api';
   import { errorReporter } from '/@/utils/error-reporting-utils';
   import { useLoading } from '/@/composables/use-loading';
@@ -71,7 +72,11 @@
     roleName: undefined,
   };
 
-  let form = reactive({ ...formDefault });
+  const form = reactive({ ...formDefault });
+  const canSubmit = computed(() => modalVisible.value && hasWebPermission('system:role:query') &&
+    hasWebPermission(form.roleId ? 'system:role:update' : 'system:role:add'));
+  watch(canSubmit, (allowed) => { if (!allowed) onClose(); });
+  onScopeDispose(() => { modalVisible.value = false; });
 
   // 表单规则
   const rules = {
@@ -81,9 +86,11 @@
 
   // 提交表单
   async function submitForm() {
+    if (!canSubmit.value) return;
     formRef.value
       ?.validate()
       .then(async () => {
+        if (!canSubmit.value) return;
         pageLoading.show();
         try {
           if (form.roleId) {
