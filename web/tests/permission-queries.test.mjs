@@ -29,7 +29,7 @@ test.beforeEach(() => {
   };
 });
 
-function fixture(t) {
+function fixture(t, onDenied) {
   const role = ref(1);
   const allowed = ref(false);
   const pending = [];
@@ -38,6 +38,7 @@ function fixture(t) {
   const query = scope.run(() => useAuthorizedQuery(
     () => allowed.value ? role.value : null,
     (id) => new Promise((resolve, reject) => pending.push({ id, resolve, reject })),
+    onDenied,
   ));
   return { role, allowed, pending, scope, query };
 }
@@ -114,4 +115,45 @@ test('role API separates regular members, residual IDs and ID-only preselection'
     { path: '/role/employee/queryEmployee', data: { ...params, residual: true } },
     { path: '/role/employee/selectedIds/5' },
   ]);
+});
+
+test('detail failures allow retry while a current denial clears the enclosing scope', async (t) => {
+  let denied = 0;
+  const { role, allowed, pending, query } = fixture(t, () => { denied++; });
+  allowed.value = true;
+  pending[0].reject(new Error('offline'));
+  await flush();
+  assert.equal(denied, 0);
+  assert.equal(query.loading.value, false);
+  const retry = query.refresh();
+  pending[1].resolve(['allowed']);
+  await retry;
+  assert.equal(query.ready.value, true);
+  role.value = 2;
+  pending[2].reject({ data: { code: 30005 } });
+  await flush();
+  assert.equal(query.data.value, undefined);
+  assert.equal(denied, 1);
+  const again = query.refresh();
+  pending[3].reject({ response: { status: 403 } });
+  await again;
+  assert.equal(denied, 2);
+});
+
+test('A to B to A and account changes ignore late denials as well as late data', async (t) => {
+  let denied = 0;
+  const { role, allowed, pending, query } = fixture(t, () => { denied++; });
+  allowed.value = true;
+  role.value = 2;
+  role.value = 1;
+  globalThis.permissionTest.user.token = 'new';
+  pending[3].resolve(['current']);
+  await flush();
+  pending[0].resolve(['old']);
+  pending[1].reject({ data: { code: 30005 } });
+  pending[2].reject({ response: { status: 403 } });
+  await flush();
+  assert.equal(denied, 0);
+  assert.deepEqual(query.data.value, ['current']);
+  assert.deepEqual(globalThis.permissionTest.errors, []);
 });

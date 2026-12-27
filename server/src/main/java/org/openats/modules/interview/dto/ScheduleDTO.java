@@ -1,0 +1,20 @@
+package org.openats.modules.interview.dto;
+
+import jakarta.validation.constraints.*;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class ScheduleDTO extends InterviewInput {
+    @NotNull @Positive private Long applicationId;
+    @NotNull @Positive private Long expectedVersion;
+    @NotNull @Positive private Long interviewerEmployeeId;
+    @NotBlank @Size(max = 19) private String startLocal;
+    @NotBlank @Size(max = 19) private String endLocal;
+    @NotBlank @Size(max = 80) private String zoneId;
+    @Pattern(regexp = "[+-][0-9]{2}:[0-9]{2}") private String startOffset;
+    @Pattern(regexp = "[+-][0-9]{2}:[0-9]{2}") private String endOffset;
+    @NotBlank @Size(max = 120) private String location;
+    @NotBlank @Size(max = 64) private String requestId;
+}

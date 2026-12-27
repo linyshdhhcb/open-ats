@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.ApplicationMapper">
+    <select id="opening" resultType="long">
+        SELECT opening_id FROM t_application WHERE application_id=#{id}
+    </select>
+    <select id="interviewVersion" resultType="long">
+        SELECT version FROM t_application WHERE application_id=#{id} AND company_id=#{company}
+          AND opening_id=#{opening} AND stage='INTERVIEW' FOR UPDATE
+    </select>
+    <sql id="scope">
+        WHERE a.company_id=#{scope.companyId} AND a.opening_id=#{opening}
+        <if test="scope.restricted">
+            AND EXISTS (SELECT 1 FROM t_application_reader r
+                        WHERE r.company_id=a.company_id AND r.application_id=a.application_id
+                          AND r.owner_assignment_id=#{scope.assignmentId} AND r.assignment_id IN
+                          <foreach collection="scope.readerIds" item="reader" open="(" separator="," close=")">#{reader}</foreach>)
+        </if>
+    </sql>
+    <sql id="summary">
+        a.application_id,a.opening_id,a.resume_id,a.source_code,a.source_name,a.applied_date,a.precision,a.stage,a.version
+    </sql>
+    <select id="detail" resultType="org.openats.modules.application.entity.ApplicationEntity">
+        SELECT <include refid="summary"/>,candidate_id,entry_mode,applied_at,accepted_at,created_at
+        FROM t_application a <include refid="scope"/> AND a.application_id=#{id}
+    </select>
+    <sql id="pageScope">
+        FROM t_application a
+        <if test="stage != null">
+            JOIN t_stage_visit v ON v.application_id=a.application_id AND v.company_id=a.company_id
+                AND v.stage=a.stage AND v.exited_at IS NULL
+        </if>
+        <include refid="scope"/>
+        <if test="stage != null">AND a.stage=#{stage}</if>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) <include refid="pageScope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.application.entity.ApplicationEntity">
+        SELECT <include refid="summary"/> <if test="stage != null">,v.entered_at</if>
+        <include refid="pageScope"/>
+        ORDER BY <if test="stage != null">v.entered_at DESC,</if> a.application_id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="history" resultType="org.openats.modules.application.vo.StageVisitVO">
+        SELECT visit_id,stage,previous_stage,next_stage,entered_at,exited_at,flow_version,
+               CAST(floor(extract(epoch FROM (coalesce(exited_at,statement_timestamp())-entered_at))) AS bigint) AS duration_seconds
+               <if test="scope.contact">,reason</if>
+        FROM t_stage_visit WHERE company_id=#{scope.companyId} AND application_id=#{id}
+        ORDER BY entered_at,visit_id
+    </select>
+    <select id="advanceReceipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
+        SELECT application_id,assignment_id,content_digest,version,stage FROM t_advance_receipt
+        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND request_id=#{requestId}
+    </select>
+    <update id="advance">
+        UPDATE t_application SET stage='INTERVIEW',version=version+1
+        WHERE company_id=#{key.companyId} AND application_id=#{key.applicationId} AND opening_id=#{opening}
+          AND version=#{expected} AND stage='SCREENING' AND flow_version=1
+    </update>
+    <update id="finishScreening">
+        UPDATE t_stage_visit SET exited_at=statement_timestamp(),next_stage='INTERVIEW'
+        WHERE company_id=#{companyId} AND application_id=#{applicationId}
+          AND exited_at IS NULL AND stage='SCREENING' AND flow_version=1
+    </update>
+    <insert id="startInterview">
+        INSERT INTO t_stage_visit(company_id,application_id,flow_version,stage,previous_stage,entered_at,entered_by,reason)
+        SELECT company_id,application_id,flow_version,next_stage,stage,exited_at,#{key.actorId},#{reason}
+        FROM t_stage_visit WHERE company_id=#{key.companyId} AND application_id=#{key.applicationId}
+          AND stage='SCREENING' AND next_stage='INTERVIEW' AND exited_at IS NOT NULL
+        ORDER BY visit_id DESC LIMIT 1
+    </insert>
+    <insert id="rememberAdvance">
+        INSERT INTO t_advance_receipt(company_id,actor_id,request_id,content_digest,application_id,assignment_id,version,stage)
+        SELECT company_id,#{actorId},#{requestId},#{contentDigest},application_id,#{assignmentId},version,stage
+        FROM t_application WHERE company_id=#{companyId} AND application_id=#{applicationId}
+    </insert>
+    <select id="receipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
+        SELECT assignment_id,content_digest,application_id,version,stage FROM t_application_receipt
+        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND request_id=#{requestId}
+    </select>
+    <insert id="register" useGeneratedKeys="true" keyProperty="key.applicationId" keyColumn="application_id">
+        INSERT INTO t_application(company_id,opening_id,candidate_id,resume_id,source_code,source_name,
+            applied_date,precision,applied_at,evidence_ref,created_by,assignment_id)
+        SELECT #{key.companyId},#{input.openingId},#{candidate},#{resume},source_code,source_name,
+            #{input.appliedDate},#{input.precision},#{input.appliedAt},#{input.evidenceRef},#{key.actorId},#{key.assignmentId}
+        FROM t_application_source WHERE source_code=#{input.sourceCode}
+    </insert>
+    <insert id="startVisit">
+        INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by)
+        SELECT company_id,application_id,stage,accepted_at,created_by FROM t_application
+        WHERE company_id=#{companyId} AND application_id=#{applicationId}
+    </insert>
+    <insert id="remember">
+        INSERT INTO t_application_receipt(company_id,actor_id,request_id,content_digest,assignment_id,application_id,version,stage)
+        SELECT company_id,created_by,#{requestId},#{contentDigest},assignment_id,application_id,version,stage
+        FROM t_application WHERE company_id=#{companyId} AND application_id=#{applicationId}
+    </insert>
+    <update id="waitForResponse">
+        UPDATE t_application SET stage='WAIT_RESPONSE',version=version+1
+        WHERE company_id=#{s.companyId} AND opening_id=#{s.openingId} AND application_id=#{id}
+          AND stage='INTERVIEW' AND version=#{s.version} AND flow_version=1
+    </update>
+    <update id="finishInterview">
+        UPDATE t_stage_visit SET exited_at=#{at},next_stage='WAIT_RESPONSE'
+        WHERE company_id=#{s.companyId} AND application_id=#{id} AND stage='INTERVIEW'
+          AND flow_version=1 AND exited_at IS NULL
+    </update>
+    <insert id="startResponse">
+        INSERT INTO t_stage_visit(company_id,application_id,stage,previous_stage,entered_at,entered_by,reason)
+        VALUES(#{s.companyId},#{id},'WAIT_RESPONSE','INTERVIEW',#{at},#{s.actorId},'录用单已发放')
+    </insert>
+    <update id="transition">
+        UPDATE t_application SET stage=#{after},version=version+1
+        WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND flow_version=1
+    </update>
+    <update id="exitVisit">
+        UPDATE t_stage_visit SET exited_at=#{at},next_stage=#{after}
+        WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND exited_at IS NULL
+    </update>
+    <insert id="enterVisit">
+        INSERT INTO t_stage_visit(company_id,application_id,entered_at,entered_by,stage,previous_stage,reason)
+        VALUES(#{company},#{application},#{at},#{actor},#{after},#{before},'本人已接受录用')
+    </insert>
+</mapper>

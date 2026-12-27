@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import { advanceBody, boardGrants, canAdvance, ownerBoard, sharedBoard } from '../src/views/application/board-policy.ts';
+import { stageLabels, displayDuration } from '../src/utils/application-stage-utils.ts';
+
+const grant = {
+  employeeId: 11, companyId: 4, assignmentId: 32, roleCode: 'R04', departmentId: 5, status: 'ACTIVE',
+  actions: ['OPENING_READ', 'APPLICATION_READ', 'APPLICATION_ADVANCE', 'RESUME_READ'], fields: ['CONTACT'],
+};
+const opening = { openingId: 20, ownerEmployeeId: 11, ownerAssignmentId: 32, departmentId: 5, companyId: 4 };
+const row = { openingId: 20, applicationId: 52, stage: 'SCREENING', version: 4, canAdvance: true };
+const company = (...assignments) => ({ companyId: 4, departmentIds: [5, 6], assignments });
+const access = ownerBoard(company(grant), 11, opening, true, true);
+const readonly = { openingId: 20, detail: false, contact: false, advance: false };
+
+test('board access requires current owner assignment and both read actions on that grant', () => {
+  assert.deepEqual(access, { openingId: 20, detail: true, contact: true, advance: true });
+  assert.deepEqual(ownerBoard(company(grant), 11, opening, false, false), readonly);
+  const minimal = { ...grant, actions: ['OPENING_READ', 'APPLICATION_READ'] };
+  assert.deepEqual(ownerBoard(company(minimal, { ...grant, assignmentId: 35 }), 11, opening, true, true), readonly);
+  for (const change of [
+    { companyId: 9 }, { employeeId: 9 }, { roleCode: 'R03' }, { departmentId: 6 }, { assignmentId: 35 },
+    { status: 'EXPIRED' }, { status: 'REVOKED' }, { actions: ['OPENING_READ'] }, { actions: ['APPLICATION_READ'] },
+  ]) assert.equal(ownerBoard(company({ ...grant, ...change }), 11, opening, true, true), undefined);
+});
+
+test('shared board never exposes contact or transitions even with full grants and a positive server flag', () => {
+  const grants = boardGrants(company(grant), 11);
+  assert.equal(sharedBoard(20, [], true), undefined);
+  assert.equal(sharedBoard(-1, grants, true), undefined);
+  assert.deepEqual(sharedBoard(20, grants, false), readonly);
+  assert.deepEqual(sharedBoard(20, grants, true), { ...readonly, detail: true });
+  assert.equal(canAdvance(sharedBoard(20, grants, true), row), false);
+});
+
+test('advance command uses a fixed destination, captured version and trimmed optional reason', () => {
+  const base = { applicationId: 52, targetStage: 'INTERVIEW', expectedVersion: 4, requestId: 'req' };
+  assert.deepEqual(advanceBody(access, row, ' ', 'req'), base);
+  assert.deepEqual(advanceBody(access, row, ' 初筛通过 ', 'req'), { ...base, reason: '初筛通过' });
+  assert.equal(advanceBody(access, row, 'x'.repeat(201), 'req'), undefined);
+  for (const change of [{ stage: 'INTERVIEW' }, { stage: 'WAIT_RESPONSE' }, { openingId: 22 }, { canAdvance: false }]) {
+    assert.equal(advanceBody(access, { ...row, ...change }, '', 'req'), undefined);
+  }
+});
+
+test('detail stage and duration labels cover closed and newly opened visits', () => {
+  assert.equal(stageLabels.WAIT_RESPONSE, '待回应');
+  assert.equal(stageLabels.INTERVIEW, '面试');
+  assert.equal(stageLabels.SCREENING, '初筛');
+  assert.equal(displayDuration(0), '0秒');
+  assert.equal(displayDuration(90065), '1天1小时1分5秒');
+});
+
+test('board uses separate stage queries and the agreed advance endpoint', async t => {
+  const stub = 'export const getRequest = url => [url]; export const postRequest = (url, data) => [url, data];';
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      return name === '/@/api/http-client'
+        ? { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(stub) }
+        : next(name, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { applicationApi } = await import('../src/api/application/application-api.ts');
+  for (const stage of ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE']) {
+    const body = { openingId: 20, stage, pageNum: stage === 'SCREENING' ? 2 : 1, pageSize: 8 };
+    assert.deepEqual(applicationApi.queryPage(body), ['/application/queryPage', body]);
+  }
+  const input = advanceBody(access, row, '', 'req');
+  assert.deepEqual(applicationApi.advance(input), ['/application/advance', input]);
+});

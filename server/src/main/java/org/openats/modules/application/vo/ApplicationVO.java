@@ -1,0 +1,38 @@
+package org.openats.modules.application.vo;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Instant;
+import java.time.LocalDate;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ApplicationVO {
+    private Long applicationId;
+    private Long openingId;
+    private String name;
+    private Integer resumeVersion;
+    private String sourceCode;
+    private String sourceName;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate appliedDate;
+    private String precision;
+    private String stage;
+    private Long version;
+    private String phone;
+    private String email;
+    private String resumeText;
+    private String bodyFormat;
+    private Boolean attached;
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private Instant appliedAt;
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private Instant acceptedAt;
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private Instant createdAt;
+    private String entryMode;
+    private java.util.List<StageVisitVO> history;
+}

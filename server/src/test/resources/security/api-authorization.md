@@ -146,6 +146,60 @@
 | POST | /support/tableColumn/update | STAFF | - | TableColumnController.updateTableColumn | 保存当前员工所选表的列偏好 | 数据库 | PersonalAccessTest#columnPreferencesAreBoundToActorAndTable, PersonalDataPostgresTest#columnPreferencesAreScopedToEmployeeAndTable |
 | GET | /support/tableColumn/delete/{tableId} | STAFF | - | TableColumnController.deleteTableColumn | 恢复当前员工所选表的默认列 | 数据库 | PersonalAccessTest#columnPreferencesAreBoundToActorAndTable, PersonalDataPostgresTest#columnPreferencesAreScopedToEmployeeAndTable |
 
+## 招聘主体与分工
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /recruiting/initialize | ADMIN | - | RecruitingController.initialize | 依据核准名单初始化主体和首任招聘管理员，禁止自授与重复初始化 | 数据库 | RecruitingAccessPostgresTest#initializeOnce |
+| GET | /recruiting/choices | STAFF | - | RecruitingController.choices | 按角色、公司与操作复核有效分工，初始化仅管理员 | 数据库 | RecruitingAccessPostgresTest#purposeBoundChoices |
+| GET | /recruiting/context | STAFF | - | RecruitingController.context | 仅本人有效分工，管理员和通配授权不能自动取得招聘权限 | 数据库 | RecruitingAccessPostgresTest#contextAndScopedQueries, RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#expirationRemovesAccessOnCurrentSession, RecruitingAccessPostgresTest#transferDoesNotCarryOldDepartmentGrant |
+| POST | /recruiting/assignments | recruiting:assignment:query | 311 | RecruitingController.assignments | 仅本公司有效招聘管理员可查看分工，分页和计数保持同一范围 | 数据库 | RecruitingAccessPostgresTest#contextAndScopedQueries, RecruitingAccessPostgresTest#departmentFilterAppliesBeforePaginationAndCount |
+| POST | /recruiting/grant | recruiting:assignment:grant | 312 | RecruitingController.grant | 限本主体已核准成员、有效部门、动作和字段，排除本人 | 数据库 | RecruitingAccessPostgresTest#grantChecksApproval, RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#grantReplayCannotChangeTarget, RecruitingAccessPostgresTest#managerRevokedBeforeGrantCannotIssueNewCommand |
+| POST | /recruiting/revoke | recruiting:assignment:revoke | 313 | RecruitingController.revoke | 按实际主体、原分工版本和角色核对撤销资格，不能自撤 | 数据库 | RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#revokeChecksBothCompanyAndTargetRole, RecruitingAccessPostgresTest#competingManagerRevocationAndGrantLeaveOnlyCommittedResults |
+
+## 招聘职位与名额
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /opening/queryPage | opening:query | 321 | OpeningController.queryPage | R03 限获权部门，R04 仅本人负责职位，分页和计数使用相同范围 | 数据库 | OpeningAccessPostgresTest#visibleRowsAndTotals |
+| GET | /opening/detail/{id} | opening:query | 321 | OpeningController.detail | 仅返回有权读取的职位与名额，改派后原负责人失权 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats, OpeningAccessPostgresTest#visibleRowsAndTotals |
+| POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人的读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
+| POST | /opening/reassign | opening:reassign | 323 | OpeningController.reassign | 仅同范围有读取和改派权的 R03，校验原分工和职位版本，禁止改派给自己 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats |
+
+## 线下面试
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /interview/schedule | interview:schedule | 352 | InterviewController.schedule | 当前职位获权负责人仅为面试中应聘安排同范围有效面试官，重复提交不新增参面 | 数据库 | InterviewAccessPostgresTest#scheduleAcrossOffsetChange, InterviewAccessPostgresTest#scheduleReplayAndConflicts, InterviewAccessPostgresTest#receiptFailureRollsBack |
+| POST | /interview/queryPage | interview:query | 351 | InterviewController.queryPage | 当前排期权限或本人获派范围内按开始时间筛选，仅获派本人可查自己的评价正文 | 数据库 | InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation, InterviewAccessPostgresTest#dualRoleNeedsSeparateAssignment |
+| POST | /interview/result | interview:result | 353 | InterviewController.result | 出席与评价分别授权，禁止混写，仅实际到场的面试官本人可提交一次评价 | 数据库 | InterviewAccessPostgresTest#pendingAndAbsentAreNotEvaluations, InterviewAccessPostgresTest#mixedCommandsAreAtomic, InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation |
+
+## 应聘管理
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /application/queryPage | application:board | 341 | ApplicationController.queryPage | 按当前负责人或单条协助授权筛选后分列计数、排序和分页，看板不含简历正文和联系方式 | 数据库 | ApplicationAccessPostgresTest#boardFiltersAndOrdersBeforePaging, ApplicationAccessPostgresTest#readerSeesOnlyOneSubmission, ApplicationAccessPostgresTest#readerWithoutResumeAccessLosesBoardAfterOwnerRevocation |
+| POST | /application/advance | application:advance | 342 | ApplicationController.advance | 仅有效负责人按当前版本推进初筛到面试，重试时复核原分工，阶段访问与回执一同提交 | 数据库 | ApplicationAccessPostgresTest#simultaneousAdvances, ApplicationAccessPostgresTest#retryRequiresCurrentAssignment, ApplicationAccessPostgresTest#invalidAdvanceAndVisitFailure, ApplicationAccessPostgresTest#historyUsesVisitTimes |
+| POST | /application/upload | application:register | 332 | ApplicationController.upload | 本岗代录及联系方式权限，仅暂存合法 PDF | 数据库 | ApplicationAccessPostgresTest#privateOriginal |
+| GET | /application/preview/{id} | application:preview | 333 | ApplicationController.preview | 逐应聘校验联系方式及预览权限，返回文本 | 数据库 | ApplicationAccessPostgresTest#privateOriginal |
+| GET | /application/download/{id} | application:download | 334 | ApplicationController.download | 核对材料读取和下载权限 | 数据库 | ApplicationAccessPostgresTest#privateOriginal |
+| POST | /application/register | application:register | 332 | ApplicationController.register | 当前职位负责人核实意向后代录，复用须有同岗材料授权，禁止指定初始阶段 | 数据库 | ApplicationAccessPostgresTest#concurrentRegistration, ApplicationAccessPostgresTest#invalidInputLeavesNothing, ApplicationAccessPostgresTest#reuseAndIndependentSubmissions, ApplicationAccessPostgresTest#stageFailureRollsBack |
+| POST | /application/resumes | application:query | 331 | ApplicationController.resumes | 仅本岗获权应聘摘要，列表与计数保持相同范围，摘要不含联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#oneCandidateTwoOpenings, ApplicationAccessPostgresTest#handoffRechecksReadAndReplay |
+| GET | /application/detail/{id} | application:query | 331 | ApplicationController.detail | 按应聘号核验当前分工与材料读取权，只有获准 CONTACT 才返回当次联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#handoffRechecksReadAndReplay, ApplicationAccessPostgresTest#sourceAndDatePrecision, ApplicationAccessPostgresTest#oneCandidateTwoOpenings |
+
+## 录用草稿
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /offer/queryPage | offer:query | 361 | OfferController.queryPage | 本岗录用单、获派单据及管理范围内待释放事项，按状态和权限计数，薪资单独授权 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay, OfferAccessPostgresTest#issueRetriesAndHistory, OfferAccessPostgresTest#refusalReassignmentIsScoped, OfferAccessPostgresTest#plannedAndActualDatesRemainIndependent |
+| GET | /offer/detail/{id} | offer:detail | 362 | OfferController.detail | 核验职位与单据分工及薪资字段，已发单保留快照，处置和待入职摘要按范围返回 | 数据库 | OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#previewUsesCurrentRulesAndOriginalTerms, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay, OfferAccessPostgresTest#issueRetriesAndHistory, OfferAccessPostgresTest#refusalReassignmentIsScoped, OfferAccessPostgresTest#plannedAndActualDatesRemainIndependent |
+| POST | /offer/create | offer:create | 363 | OfferController.create | 当前负责人有创建及报价写权，面试阶段同岗应聘和名额，原币及约定日期独立保存，草稿不占席 | 数据库 | OfferAccessPostgresTest#originalQuoteAndIndependentDates, OfferAccessPostgresTest#scopeAndWriteRights, OfferAccessPostgresTest#invalidInputsLeaveNoDraft, OfferAccessPostgresTest#concurrentRetriesKeepOneVersion, OfferAccessPostgresTest#contentFailureRollsBack, OfferAccessPostgresTest#fieldRemovalRechecksReadsAndReplay |
+| POST | /offer/issue | offer:issue | 364 | OfferController.issue | 当前负责人有发放和读取权，复核条款、版本、已启用的唯一免审规则，按应聘和名额互斥占用，事务回滚与撤权后重放 | 数据库 | OfferAccessPostgresTest#issueCompetingApplications, OfferAccessPostgresTest#issueCompetingSeats, OfferAccessPostgresTest#issueIndependentOpenings, OfferAccessPostgresTest#issueRetriesAndHistory, OfferAccessPostgresTest#issueRequiresCurrentAuthority, OfferAccessPostgresTest#issueRechecksRulesAndTerms, OfferAccessPostgresTest#issueRejectsControlledFields, OfferAccessPostgresTest#issueFailureRollsBack |
+| POST | /offer/respondOffline | offer:respondOffline | 365 | OfferController.respondOffline | 当前经办人另有答复权，核对发放版本、本人时间与凭据，接受与拒绝互斥，重试只生成一次待入职 | 数据库 | OfferAccessPostgresTest#offlineAuthorityAndVersion, OfferAccessPostgresTest#oppositeDecisionsRace, OfferAccessPostgresTest#refusalReassignmentIsScoped |
+| POST | /offer/reassign | offer:reassign | 366 | OfferController.reassign | 仅管辖范围内的 R03 有改派权，核对旧分工与接手人，原答复不变，旧经办人失去处置权 | 数据库 | OfferAccessPostgresTest#refusalReassignmentIsScoped |
+| POST | /offer/confirmRelease | offer:confirmRelease | 367 | OfferController.confirmRelease | 仅当前处置人可核实拒绝后释放，绑定原答复和占用轮次，旧轮重放不影响新占用 | 数据库 | OfferAccessPostgresTest#refusalReassignmentIsScoped, OfferAccessPostgresTest#oldReleaseProtectsLaterOccupation |
+| POST | /offer/confirmArrival | offer:confirmArrival | 368 | OfferController.confirmArrival | 获授权 HR 核实已接受的待入职与实际日期，独立保存计划日，失败不得部分填补 | 数据库 | OfferAccessPostgresTest#arrivalRequiresAcceptedVersionAndAuthority, OfferAccessPostgresTest#plannedAndActualDatesRemainIndependent, OfferAccessPostgresTest#arrivalRollbackAndMissingPlan |
+
 ## 维护与验收
 
 在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/spring-security.md)。

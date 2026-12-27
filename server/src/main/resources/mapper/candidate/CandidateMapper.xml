@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.candidate.mapper.CandidateMapper">
+    <insert id="stage">
+        INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text)
+        VALUES(#{assetId},#{company},#{opening},#{assignment},#{actor},#{name},#{pdf},#{extracted})
+    </insert>
+    <select id="available" resultType="string">
+        SELECT asset_id FROM t_resume_asset a WHERE a.company_id=#{company} AND a.opening_id=#{opening}
+          AND a.asset_id=#{asset} AND a.assignment_id=#{assignment} AND a.uploader_id=#{actor}
+          AND expires_at > statement_timestamp() AND NOT EXISTS (SELECT FROM t_resume r WHERE r.asset_id=a.asset_id)
+        FOR UPDATE
+    </select>
+    <select id="original" resultType="string">
+        SELECT <choose><when test="download">replace(encode(a.pdf,'base64'),chr(10),'')</when>
+            <otherwise>a.extracted_text</otherwise></choose>
+        FROM t_resume r JOIN t_resume_asset a USING(company_id,asset_id)
+        WHERE r.company_id=#{company} AND r.resume_id=#{resume}
+    </select>
+    <delete id="expire">
+        DELETE FROM t_resume_asset WHERE asset_id IN (
+            SELECT a.asset_id FROM t_resume_asset a WHERE expires_at &lt;= statement_timestamp()
+              AND NOT EXISTS (SELECT FROM t_resume r WHERE r.asset_id=a.asset_id)
+            LIMIT 100 FOR UPDATE SKIP LOCKED)
+    </delete>
+    <insert id="insertCandidate" useGeneratedKeys="true" keyProperty="row.candidateId" keyColumn="candidate_id">
+        INSERT INTO t_candidate(company_id,name,phone,email,created_by)
+        VALUES(#{company},#{input.name},#{input.phone},#{input.email},#{actor})
+    </insert>
+    <select id="lockName" resultType="string">
+        SELECT name FROM t_candidate WHERE company_id=#{company} AND candidate_id=#{candidate} FOR UPDATE
+    </select>
+    <insert id="insertResume" useGeneratedKeys="true" keyProperty="row.resumeId" keyColumn="resume_id">
+        INSERT INTO t_resume(company_id,candidate_id,resume_version,name,phone,email,resume_text,body_format,asset_id,created_by)
+        VALUES(#{company},#{row.candidateId},
+            (SELECT coalesce(max(resume_version),0)+1 FROM t_resume WHERE candidate_id=#{row.candidateId}),
+            #{input.name},#{input.phone},#{input.email},#{input.resumeText},#{input.format},#{input.assetId},#{actor})
+    </insert>
+    <select id="snapshots" resultType="org.openats.modules.candidate.entity.ResumeEntity">
+        SELECT resume_id,resume_version,name
+        <if test="contact">,phone,email,resume_text,body_format,asset_id IS NOT NULL AS attached</if>
+        FROM t_resume WHERE company_id=#{company} AND resume_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

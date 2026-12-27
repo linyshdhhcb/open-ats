@@ -1,6 +1,6 @@
 # OpenATS
 
-单工程模块化管理后台。当前版本用于本地开发和迁移验证。尚未交付招聘业务、企业级数据隔离和候选人门户。请使用虚构数据，勿直接公网部署。
+单工程模块化管理后台。v0.1 支持本机演示招聘分工至到岗流程，不含企业级租户隔离和候选人门户。参阅[预览部署与回退](docs/preview-deployment.md)。请使用虚构数据，勿直接公网部署。
 
 [基础工程结构与依赖](docs/foundation-normalization.md) · [迁移清单](docs/migration.md) · [裁剪与命名规范](docs/smart-admin-review.md) · [迁移结果](docs/migration-result.md) · [认证与权限](docs/spring-security.md) · [产品定义](docs/product-definition.md)
 

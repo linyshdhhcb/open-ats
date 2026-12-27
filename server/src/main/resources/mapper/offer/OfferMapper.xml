@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.offer.mapper.OfferMapper">
+    <insert id="create" useGeneratedKeys="true" keyProperty="r.offerId" keyColumn="offer_id">
+        INSERT INTO t_offer(company_id,opening_id,application_id,application_version,seat_id,assignment_id,created_by,request_id)
+        VALUES(#{r.companyId},#{r.openingId},#{r.applicationId},#{r.applicationVersion},#{r.seatId},
+               #{r.assignmentId},#{r.createdBy},#{request})
+    </insert>
+    <insert id="content">
+        INSERT INTO t_offer_content(offer_id,title,department_id,department_name,location,seat_location,seat_no,
+                                    amount,currency,period,agreed_date)
+        VALUES(#{r.offerId},#{r.title},#{r.departmentId},#{r.departmentName},#{r.location},#{r.seatLocation},
+               #{r.seatNo},#{r.amount},#{r.currency},#{r.period},#{r.agreedDate})
+    </insert>
+    <sql id="work">
+        CASE WHEN r.decision='REJECT' THEN CASE WHEN r.released_at IS NULL THEN 'PENDING_RELEASE' ELSE 'RELEASED' END
+             WHEN r.decision='ACCEPT' THEN CASE WHEN n.actual_date IS NULL THEN 'PENDING_ARRIVAL' ELSE 'ARRIVED' END END
+    </sql>
+    <sql id="sources">
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+        LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
+        LEFT JOIN t_offer_response r ON r.offer_id=o.offer_id
+        LEFT JOIN t_onboarding n ON n.offer_id=o.offer_id
+    </sql>
+    <sql id="draft">
+        SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.seat_id,
+               o.assignment_id,o.created_by,o.version,o.status,c.content_version,c.title,c.department_id,
+               c.department_name,c.location,c.seat_location,c.seat_no,c.amount,c.currency,c.period,c.agreed_date,
+               i.occupation_id,i.issued_at,i.rule_version,r.response_id,r.responded_at,
+               r.handler_assignment_id,r.handler_employee_id,n.onboarding_id,n.planned_date,n.actual_date,n.verified_at,
+               <include refid="work"/> AS work_status,
+               EXISTS(SELECT 1 FROM t_offer_issue x WHERE x.company_id=o.company_id
+                      AND x.application_id=o.application_id) AS application_issued
+        <include refid="sources"/>
+    </sql>
+    <select id="prior" resultType="org.openats.modules.offer.entity.OfferEntity">
+        <include refid="draft"/>
+        WHERE o.company_id=#{company} AND o.created_by=#{actor} AND o.request_id=#{request}
+    </select>
+    <select id="find" resultType="org.openats.modules.offer.entity.OfferEntity">
+        <include refid="draft"/> WHERE o.offer_id=#{id}
+    </select>
+    <sql id="scope">
+        WHERE o.company_id=#{s.company}
+        <if test="s.opening != null">AND o.opening_id=#{s.opening}</if>
+        <if test="s.workStatus != null">AND (<include refid="work"/>)=#{s.workStatus}</if>
+        AND (FALSE
+        <if test="!s.ids.isEmpty()">
+            OR (o.opening_id IN
+            <foreach collection="s.ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND o.status!='REJECTED')
+        </if>
+        <if test="!s.handlers.isEmpty()">
+            OR (o.status='REJECTED' AND r.handler_assignment_id IN
+            <foreach collection="s.handlers" item="id" open="(" separator="," close=")">#{id}</foreach>)
+        </if>
+        <if test="s.allDepartments or !s.departments.isEmpty()">
+            OR (o.status='REJECTED' AND r.released_at IS NULL
+            <if test="!s.allDepartments">AND c.department_id IN
+                <foreach collection="s.departments" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </if>)
+        </if>
+        )
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) <include refid="sources"/> <include refid="scope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.offer.entity.OfferEntity">
+        <include refid="draft"/> <include refid="scope"/>
+        ORDER BY o.offer_id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="lock" resultType="org.openats.modules.offer.entity.OfferEntity" flushCache="true" useCache="false">
+        SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.seat_id,
+               o.assignment_id,o.version,o.status,c.content_version,c.title,c.department_id,
+               c.department_name,c.location,c.seat_location,c.seat_no
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+        WHERE o.offer_id=#{id} FOR UPDATE
+    </select>
+    <select id="replay" resultType="org.openats.modules.offer.entity.OfferEntity">
+        SELECT offer_id,expected_version AS version,assignment_id,occupation_id,content_version,issued_at,rule_version
+        FROM t_offer_issue WHERE company_id=#{company} AND issued_by=#{actor} AND request_id=#{request}
+    </select>
+    <update id="markIssued">
+        UPDATE t_offer SET status='ISSUED',version=version+1
+        WHERE offer_id=#{r.offerId} AND company_id=#{r.companyId} AND version=#{r.version} AND status='DRAFT'
+    </update>
+    <insert id="recordIssue">
+        INSERT INTO t_offer_issue(offer_id,occupation_id,company_id,application_id,content_version,expected_version,
+            assignment_id,issued_by,issued_at,rule_version,rule_department_id,request_id)
+        VALUES(#{r.offerId},#{r.occupationId},#{r.companyId},#{r.applicationId},#{r.contentVersion},#{r.version},
+            #{r.assignmentId},#{r.createdBy},#{r.issuedAt},#{r.ruleVersion},#{r.departmentId},#{request})
+    </insert>
+</mapper>

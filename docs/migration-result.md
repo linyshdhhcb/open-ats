@@ -471,3 +471,177 @@
 同一后端、4 倍 CPU 降速下，Chrome DevTools 各 10 轮交错冷加载，最终版登录页 LCP 中位数由 1,109.5 ms 降至 959 ms，验证码请求开始时间由 1,033 ms 提前至 520 ms，最长主线程任务由 433 ms 降至 320 ms。首屏 JS 压缩后由 504,917 B 减至 279,841 B。内置浏览器每版 8 次，LCP 中位数为 622 → 514 ms。
 
 前端生产构建、类型检查、迁移检查及 29 项 Node 回归通过。真实浏览器验证了验证码只加载一次、手动刷新、空表单拒绝、错误提示与已登录首页加载。本轮未使用真实密码提交登录。
+
+## v0.1 T01 三会话工程基线（2026-12-27）
+
+代码基线 30a4c62。A 集成、B 前端、C 独立验证分别使用独立工作树。未接入既有数据库、共享 Redis、真实账号或外发渠道。未修改业务实现与表结构。
+
+| 检查 | 结果 |
+| --- | --- |
+| 根目录 pwsh -NoProfile -File scripts/check-regression.ps1 | 完整重跑退出 2。Maven 离线 clean package 打包成功，363 项中 362 通过、0 失败、0 错误、1 跳过。权限入口 99/99，引用方法 107/107。Web、Migration、Bootstrap 通过 |
+| A 与 B 的 web 构建 | Node 24.16.0，npm 11.13.0。npm ci --ignore-scripts、npm run typecheck、Node 测试 42/42、npm run build 通过。依赖弃用及部分分块超过 500 kB 的提示仍在 |
+| C 的隔离数据库与迁移 | python -B database/verify_postgres.py 通过。临时 PostgreSQL 16 校验基线、升级、并发初始化和冲突回滚。python -I -B -m unittest discover -s database -v 通过 5/5。python -I -B -X utf8 scripts/check_migration.py 通过，99 条矩阵、22 个历史路由别名 |
+| 生产构建的登录页检查 | 根目录 python -I -B -X utf8 scripts/verify_login_page.py 通过。浏览器经临时回环代理连接打包后的真实后端，验证登录验证码图片、双因子开关、匿名访问受限深链回到登录页及刷新。没有提交真实密码或验证实际登录后的页面 |
+
+复验登录页需先构建 server/target/openats-server.jar 与 web/dist，准备 database/requirements.txt 中的 Python 依赖、Playwright（本次 1.58.0）、Chrome、Java、PostgreSQL 和 redis-server。脚本使用随机回环端口及独立临时库，结束后停止实例。只验证匿名登录页，不纳入原有聚合脚本。
+
+首轮集成工作树未安装前端依赖，Web 失败。安装锁定依赖后完整重跑已通过 Web。临时静态服务最初缺 JS 与 CSS 类型标识，补齐后浏览器复验通过。Druid 统计过滤器对 PostgreSQL 的角色成员锁表语句记录 31 次合并解析错误，相关组织及权限测试均通过，统计日志兼容问题仍存在。
+
+**未完全验证**　LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 创建符号链接时因 Windows 缺少特权中止，与历史基线一致。保留原断言及退出码，需在具备权限的测试环境补跑。T01 不涉及文件变更。招聘用例 A01–A30 未执行，T02 未启用。
+
+## 2026-12-27 T02 公司与招聘分工
+
+开发分支 ats/v0.1/integration，基线 f256ecc，页面 2083427，验收 84da8f2，集成 b92b556。用户确认开发分支和隔离测试库范围。未在共享库执行、未合并 main。名单默认空，启用与回退见 database/README.md。R02 撤销后不能通过首次初始化进行换任。后续需要单独确定换任流程。
+
+- database/verify_postgres.py 在临时 PostgreSQL 上验证新建、模拟旧库升级、重复执行、残留授权冲突回滚及原角色权限保留。check_migration.py 核对 14 个页面、49 个动作和 104 条矩阵。
+- scripts/check-regression.ps1 退出 2。JUnit 共 380 项，379 通过，0 失败或错误，Windows 符号链接限制同 T01。权限入口 104/104、证据方法 118/118。Web、Migration、Bootstrap 通过。旧 Druid 锁表统计问题仍在。
+- 聚合取样时招聘专项有 12 项。首次专项执行时 MockMvc 未加载本地 IP 库，已在夹具初始化，随后增加审计成功与拒绝的最小记录断言，单独重跑 RecruitingAccessPostgresTest 并打包，13/13 通过。覆盖 A01、A13、A14、A15 分工部分，含真实临时库事务、会话、撤权竞争、重试、调岗与失效。职位及发放断言留待 T03、T08。
+- Web 类型检查、46 项 Node 测试与生产构建通过，保留大包警告。B 用模拟响应在 Edge 验证分工交互，HMR 连接受限。集成包 scripts/verify_login_page.py 验证匿名深链、双因素设置与验证码渲染。未使用真人账号或完成登录态分工页面端到端联调。
+
+### T02 业务验收通过（e88c552）
+
+临时 PostgreSQL、Redis 和 Chrome 三个独立浏览器会话。使用 web/dist 和解包的 JAR，仅临时目录内的图形出题使用每次运行随机生成的测试题，验证码校验、口令验证、会话、菜单与业务服务均走实际实现。三次登录、深链刷新、初始化、分工分页、授权、撤销后原会话刷新为空、重新授权后新分工编号均通过。匿名随机验证码渲染另由 verify_login_page.py 验证。未自动识别真实验证码。此前 Windows 符号链接限制独立保留。
+
+## 2026-12-27 T03 职位、逐席名额与负责人改派
+
+基线 8d55223，前端 cdf4092、测试 d3f28cf、集成 6b7eefe。仅在开发分支和临时实例验证，未合并 main。权限设计与升级步骤见 database/README.md。
+
+- python -B -X utf8 database/verify_postgres.py 通过。全新库 31 表、274 列。T01 至 T02 至 T03 逐步迁移、重复执行、残留授权阻断及原角色关系保留通过。scripts/check_migration.py 核对 15 页、52 动作。
+- Maven 离线定向打包共 136 项通过，含架构 6、管理权限 111、分工 13、职位 6。第二席注入故障触发预期的完整性异常，事务回滚后同号重试成功。首次测试发现 LocalDate 未输出 ISO 日期，已显式指定日期和首次开放时间的 JSON 格式。已调整新增 SQL 使定向测试不再产生 Druid 统计解析错误。
+- scripts/check-regression.ps1 退出 2，JUnit 391 项，390 通过、0 失败、0 错误。与 T01 相同，Windows 无符号链接权限导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过。权限入口 108/108、证据 123/123。Web、Migration、Bootstrap 通过。既有角色锁表统计日志问题保留。
+- Web 类型检查、50 项 Node 测试、Vite 构建通过，仍有大分块提示。匿名登录页、双因素配置和随机验证码渲染由未改动的 JAR 复验通过。Edge 模拟响应另验同号重试、禁止自改派和 R03 授予。
+- Chrome 隔离联调沿用 T02 仅替换图形出题的临时夹具。五个浏览器上下文分别登录，执行首任授权、撤权与重授、两席建岗、查看详情、R03 改派、旧人刷新无记录、新人查看两席。初次登录表单等待超时，延长等待后通过。一次快速刷新使临时代理写回连接中断，后续改为等待请求结束再刷新。未使用任何真实员工或共享数据库。
+- A29 名额部分通过。初次断言同时命中详情和名额两张表，限定名额表后完整复跑通过。上海时区创建、洛杉矶时区接手，两席均显示 2035-03-10。约定、实际到岗仍留 T07 和 T09。
+
+## 2026-12-27 T04 候选人档案与手录应聘
+
+基线 4a1ce77，前端 e13034c、独立测试 e8cad94、集成 bb7108c。仅在开发分支和临时数据库操作，不外发通知，不导入真实档案。菜单与授权步骤见 database/README.md。
+
+- python -B -X utf8 database/verify_postgres.py 通过。全新库 37 张表、330 列、74 个菜单节点。从早期基线逐次升级至 T04，重复执行、残留授权冲突回滚和既有角色关系均通过。python -I -B -X utf8 scripts/check_migration.py 核对 16 个页面、54 个动作、111 条接口权限。
+- Maven 离线定向打包 127 项通过，ArchitectureTest 6、ManagementAccessTest 114、ApplicationAccessPostgresTest 7。覆盖 A03、A04、A16、A25、A26、A30 的手录部分。初筛访问写入故障为隔离库主动构造，断言档案、简历、应聘、访问与回执一起回滚，解除故障后原号重试成功。A03 的同人异岗材料通过隔离样本验证。跨岗引用未开放。
+- Web 类型检查、生产构建和 55 项 Node 测试通过。仍有 Vite 分块大小提示。Edge 模拟验证超时同号重试、姓名锁定、敏感字段隐藏和图标明暗预览。模拟环境 HMR 连接受限。原始 JAR 的 scripts/verify_login_page.py 登录页、验证码渲染、双因素设置和匿名跳转均通过。
+
+### 真实联调复验步骤
+
+使用本机回环地址、临时 PostgreSQL 与 Redis、web/dist 和 Chrome 五个独立上下文。沿用 T02 临时出题夹具，仅在解包副本内为本次运行生成图形测试题。实际验证码校验、登录会话、权限、职位、应聘和存储均走应用实现，仓库应用不含测试出题开关。若用原始包人工复验，由操作人填写每个账号的图形验证码。
+
+1. R01 任命 R02，R02 为首位 R04 授权、撤权后重新授权，另授予 R03 和一名拥有材料读取但不含 CONTACT、代录或复用权限的接手人。首位 R04 可读写、复用并查看联系方式。
+2. 首位 R04 建岗两席，在候选人档案页先选员工推荐登记，再用原应聘复用档案，以线下活动和新正文重新登记。两次返回不同应聘编号、初筛阶段、版本 1。分别打开两条应聘，简历 v1 和 v2 的原文各自保留。
+3. R03 改派。原账号刷新后不再见到该职位的应聘，接手账号可读两席与当次应聘。检查详情响应中没有电话、邮箱或正文，页面不提供复用按钮。上海录入的仅日期信息在洛杉矶时区仍是原日期。上述联调均通过。后续阶段耗时留 T05，面试及发放字段校验留 T06 和 T08。
+
+### 聚合结果
+
+scripts/check-regression.ps1 返回 2。JUnit 401 项，400 通过，0 失败，0 错误。Windows 权限限制导致既有 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，保留 INCOMPLETE 标记。接口 111/111、权限证据 130/130。Web、Migration、Bootstrap 通过。T04 业务验收通过，整体回归仍有上述环境例外。
+
+## 2026-12-27 T05 招聘看板与阶段推进
+
+共同基线 4168ba7，页面 36e2532，独立测试 47d7b1a，集成 1b51cd0。开发分支 ats/v0.1/integration。只在临时 PostgreSQL、Redis 与浏览器上下文内使用虚构数据。权限配置和回退见 database/README.md。
+
+- 数据库新增单条协助、推进回执两张表及阶段历史字段。首轮静态检查发现全新库包含升级语句，已改为建表时直接定义字段。python -B -X utf8 database/verify_postgres.py 验证新库 39 表、349 列、77 个菜单节点、逐次升级、重复执行、冲突回滚和原角色权限保留。在 T04 隔离样本上保留原有初筛记录及进入时间。python -I -B -X utf8 scripts/check_migration.py 核对 17 页、56 动作和 113 条映射。
+- Maven 离线定向打包通过 136 项，其中 ArchitectureTest 6、ManagementAccessTest 116、ApplicationAccessPostgresTest 14。主动构造初筛及面试访问失败，验证事务回滚与原请求重试。A05 同号并发、不同编号竞争、旧版本及撤权重试均已覆盖。A17 覆盖单条协助、无权记录不参与总数、空页、材料权限及双方撤权。A26 真实推进两段访问共用时间边界，另用已知日期夹具验证 4 日至 5 日初筛为 86400 秒，未把 2 日至 4 日的等待计入。
+- Web 类型检查、构建与 Edge 模拟测试通过。模拟覆盖超时原号重试、冲突刷新、只读协助、阶段历史和亮暗主题图标。首次模拟响应共享对象造成弹窗等待超时，分离模拟响应后通过。模拟服务的热更新连接被浏览器阻断，构建仍有分块提示。
+
+### T05 真实联调与收尾验收
+
+使用临时 PostgreSQL、Redis、Chrome 五个独立账号上下文和负责人两个标签页。沿用 T02 临时图形出题方式，仅在解包副本内生成测试题，登录校验和业务调用均通过实际服务。另以未改动的 JAR 运行 scripts/verify_login_page.py，通过登录页、双因素配置、随机验证码渲染与匿名跳转验证。首轮临时站点登录表单等待超时，扩大请求队列后复验；第二轮 Playwright 单页上下文无法创建第二个标签，改为显式创建独立上下文后全程重跑通过。
+
+1. 建岗两席、同一档案登记两次。隔离库给协助者预置第一条应聘的只读关系，按职位编号查询，初筛只见一条且无推进按钮。
+2. 当前负责人同时打开两个标签，确认同一应聘。第一次成功，版本变为 2，初筛、面试各一条。旧页面提交被拒并重新加载两列。详情显示两段访问和推进原因。独立数据库查询确认两条应聘共三条阶段访问、一条推进回执。
+3. 改派后原负责人刷新失权，接手人可见获准应聘，无 CONTACT 时不返回电话、邮箱和正文。T02 至 T04 既有业务路径复验通过。
+4. scripts/check-regression.ps1 返回 2。JUnit 410 项，409 通过、0 失败、0 错误。Windows 缺少创建符号链接权限，既有 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，保留 Maven INCOMPLETE。权限入口 113/113，证据方法 137/137，Node 60/60，Web、Migration、Bootstrap 均通过。T05 业务验收通过，保留上述环境例外。
+
+### 2026-12-27 T06 线下面试 R1
+
+基线 ece029d，A e85b985，B 4367c10，C dc3d1c8。仅在开发工作树和临时隔离实例使用虚构数据。未部署或外发。
+
+- database/verify_postgres.py 验证空库基线、逐级升级至 006、重复执行、旧授权保留及菜单冲突回滚。基线 43 表、387 列、81 菜单。scripts/check_migration.py 通过。
+- Maven 定向 132 项通过，含 InterviewAccessPostgresTest 7 项。覆盖夏令时缺口和重叠、未知与缺席、并发重试、代评和混传字段拒绝、兼任撤权、回执故障事务回滚。
+- 临时浏览器脚本 .runtime/flow6.py 使用 Chrome、回环代理、临时 PostgreSQL 和 Redis，六账号真实登录。仅临时解包副本使用测试验证码，保留服务端校验。首次文本断言误匹配，改查可操作按钮后全程通过。R04 排期并登记，纯 R09 未请求职位和看板即可提交并查看本人结论，安排人仅见已评，撤权刷新后不可见。库内 1 条参面、1 条本人评价、3 条回执，版本 1 至 3，应聘仍为 INTERVIEW。原包另跑 scripts/verify_login_page.py 通过匿名深链、登录刷新、二次验证设置和验证码渲染。
+- scripts/check-regression.ps1 退出 2。JUnit 420 项中 419 通过、0 失败、0 错误，沿用 T01 Windows 符号链接权限限制，LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判为 INCOMPLETE。授权入口 116/116、证据方法 144/144，Web、Migration、Bootstrap 通过。前端类型检查及构建通过，保留大分包提示。
+- 本轮仅验单场单人线下面试，未验 Offer 发放、生产部署或完整安全审查。A30 发放部分留至 T08。
+
+### 2026-12-27 T07 录用草稿 R1
+
+共同基线 fb15b33，A 5ac1fe7，B e1e67f6，C e180647。开发分支、临时 PostgreSQL 和 Redis、回环访问、虚构数据，未部署、外发或占用名额。
+
+- database/verify_postgres.py 验证全新基线和逐级升级至 007、重复执行、旧授权冲突回滚及授权保持。45 表、411 列、85 菜单、32 个标识列。scripts/check_migration.py 验证 19 页、62 动作、119 条接口映射。
+- 使用项目空 settings 离线执行 Maven 定向 package，ArchitectureTest、ManagementAccessTest、OfferAccessPostgresTest 共 135 项通过。7 项专项覆盖原币周期、独立日期、撤销字段后的重放、跨范围拒绝、部分授权、规则多重匹配、条款变化、非法输入、并发重试和内容写入失败整单回滚。故障注入对应预期数据库异常。初次离线镜像不匹配，改用回归脚本同款配置。已修正 Java 17 兼容性及基线 ALTER 检查。聚合回归启动后将名额查询的 FOR UPDATE OF s 改为 FOR UPDATE，避免 Druid 统计解析错误，职位已在同一事务锁定。最终 SQL 已重跑上述 135 项和真实浏览器。
+- 前端类型和构建通过，有大分包提示。Edge 模拟接口检查超时重试、抽屉背景金额隐藏和深浅主题图标。热更新 WebSocket 受限，HTTP 验证正常。
+- 临时 .runtime/flow7.py 通过 Chrome 六账号联调。临时解包副本只替换验证码出题，使用实际登录校验、会话和业务服务。原包另跑 scripts/verify_login_page.py 通过登录页、验证码、二次验证设置、匿名深链和刷新。面试后新建草稿，收到单号和两个版本。核对原币月薪、唯一匹配的预览版本和约定 12 日。数据库两席保持 OPEN，目标仍为 10 日，应聘保持 INTERVIEW。隔离夹具撤销薪资读字段后重新加载，列表、详情和页面均无金额。职位改派后原负责人不再看到草稿。T02 至 T06 相关路径通过。
+- A07、A19、A28、A29 只完成拟稿部分。未验证实际发放、跨席冲突、已发快照、接受及入职，未作生产环境或全面安全审查。
+- scripts/check-regression.ps1 退出 2。JUnit 共 430 项，429 通过，0 失败，0 错误，T01 已记录的 Windows 符号链接权限限制导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判定 INCOMPLETE。授权入口 119/119，证据方法 151/151，前端 71/71，Web、Migration、Bootstrap 通过。
+
+### 2026-12-27 T08 录用发放与并发控制
+
+基线 ae8ce41，A 6315a68，B e95e934，C 97338fc。仅开发分支、临时隔离数据库、回环端口和虚构账号。未发送通知，未登记交付或本人接受。
+
+- database/verify_postgres.py 验证全新基线、逐步升级至 008、重复执行、旧授权冲突回滚和权限保持。47 表、432 列、86 菜单、33 标识列。scripts/check_migration.py 通过，19 页、63 动作、120 项接口映射。
+- Maven 离线定向 clean package 共 144 项通过，含 ArchitectureTest 6 项、ManagementAccessTest 123 项、OfferAccessPostgresTest 15 项。新增 8 项分别验证两应聘争同席、同应聘跨席、同人跨岗独立、同号并发重放及历史条款、撤权前后、规则复核、夹带字段拒绝和占用后回滚。故障注入触发预期数据库异常。竞争失败方保留草稿。跨岗样本在隔离库准备，不改变 T04 的复用范围。
+- Chrome 使用 .runtime/flow8.py、临时 PostgreSQL、Redis、六账号和两个标签。临时解包副本仅替换验证码出题，实际执行登录校验和业务接口。撤去薪资读权后仍可凭独立授权发放，旧标签提交被拒并刷新。库内一份发放凭据、一个有效占用、一个 OCCUPIED 名额，应聘版本 3 进入 WAIT_RESPONSE。页面核对待回应列、原轮次和发放时间，无金额。原包 scripts/verify_login_page.py 另验登录页、验证码、二次验证设置、匿名深链和刷新通过。
+- 前端类型检查及构建通过。Edge 模拟接口核验不确定结果按原请求重试、冲突刷新和深浅主题图标。预览首次 Vite 缓存过期，更新临时脚本后通过，热更新 WebSocket 受限，HTTP 正常。
+- 同一隔离库保留数据，停止并重新启动后端，改派后的接手人重新登录，核验同一发放事实和唯一原占用轮次，仍无薪资金额。T02 至 T07 相关路径通过。A07、A08、A09、A15、A19、A20、A28、A30 覆盖发放部分。未验证实际线下交付、答复和到岗，不作为正式企业免审规则或上线安全审查。
+- scripts/check-regression.ps1 退出 2。JUnit 439 项中 438 通过、0 失败、0 错误。T01 Windows 符号链接权限限制导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判为 INCOMPLETE。授权入口 120/120，证据方法 159/159。Web 74/74，Migration 和 Bootstrap 均通过。
+
+### 2026-12-27 T09 线下答复、拒绝释放、异常改派与到岗
+
+共同基线 90b9ea9，A 66cd39b，B 8348985，C 6231e29。仅开发分支、隔离临时实例、虚构数据和回环访问。未对外发送或记录真实本人答复。
+
+- database/verify_postgres.py 验证全新基线、逐级升级到 009、重复执行、旧授权冲突回滚和授权保持。50 表、462 列、90 菜单、35 标识列。scripts/check_migration.py 验证 19 页、67 动作和 124 条授权路径。
+- 首轮定向及聚合测试的应用上下文无法注入 ObjectMapper，已改为不可变的专用 ObjectWriter 生成重试核对摘要。重新执行 Maven 离线定向 package，ArchitectureTest 6 项、ManagementAccessTest 127 项、OfferAccessPostgresTest 22 项均通过。新增 7 项覆盖 A10、A11、A21、A22、A23、A29，包括并发相反答复、未核实继续占用、接手范围、旧轮重放、空计划、日期与失败回滚。注入数据库故障时的预期异常不计成功办理。
+- A29 隔离夹具将发放与占用时刻回溯，分别验证 2025 年 3 月 10 日目标、12 日计划、15 日实际到岗，核实记录取实际执行时刻，未将系统时钟固定在 16 日。未约定时计划保持空值。
+- 前端类型检查和构建通过，保留大分包提示。Edge 模拟接口验证超时原请求核实、释放前必须确认撤销、深浅主题图标。首次预览 Vite 缓存过期，更新临时脚本并先点击日期控件后通过。热更新 WebSocket 受限，HTTP 正常。原始安装包 scripts/verify_login_page.py 验证登录页、验证码、二次验证设置、匿名深链和刷新通过。
+- Chrome 六个虚构账号、两个标签、真实服务和临时 PostgreSQL、Redis 完成 .runtime/flow9.py。仅在临时解包副本替换验证码出题，保留登录校验与实际会话。第一份应聘发放后接受并核实到岗，库中一条待入职保留计划日与独立实际日，席位转 FILLED。第二份应聘拒绝后保持 OCCUPIED，R03 只改派释放事项，原经办人旧窗口提交被拒，新经办人核实撤销后释放。最终一席填补、一席可用，应聘分别以 ARRIVED、REJECTED 办结，四类操作共五份回执。
+- 同一临时库重启后端，以洛杉矶时区浏览器登录职位接手账号，复核计划日与实际日未偏移，已接受事实保留，金额省略。T02 至 T08 相关回归通过。切换页面时回环代理曾记录连接中止，附加调试监听器无法再读取个别已导航响应体。关键操作均独立等待响应或读取数据库断言，脚本退出 0。未做完整安全审查、线上交付、实际外发或真实个人数据处理。
+- 修复后 scripts/check-regression.ps1 退出 2。JUnit 450 项中通过 449 项、0 失败、0 错误。T01 延续的 Windows 符号链接权限限制导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判定 INCOMPLETE。授权入口 124/124，证据方法 166/166。Web 79/79，Migration 和 Bootstrap 通过。
+
+### 2026-12-27 T10 全流程集成验收
+
+集成候选 bac3e15，基线 3a957ea。B 36c5536 修复五入口范围重载及详情拒绝分流，C a007958 增补跨模块审计回归。主控补齐方法权限拒绝、参数绑定失败和业务操作的审计关联。未增加业务路由、数据库结构或正式授权。
+
+#### A12 界面与跨模块流程
+
+- 职位、候选人、看板、面试、录用五入口在真实 Chrome 逐项通过菜单进入、深链刷新、空态和重新加载。每项单独给招聘范围接口一次本地 HTTP 503，随后确认点击按钮重新请求真实后端并恢复。不以模拟业务成功响应推进流程。
+- Edge 隔离模拟覆盖公司 A→B→A 乱序、短暂失败后保留详情抽屉原位重试、明确 30005 清除旧列表、五入口首次失败后一次重试恢复。浅深主题图标对齐。首次预览 Vite 缓存过期，重新执行通过。热更新 WebSocket 受限，HTTP 正常。前端类型检查和构建通过，保留大分包提示。
+- 使用未改动的原始打包文件另跑 scripts/verify_login_page.py，登录页、二次验证设置、验证码、匿名深链及刷新通过。database/verify_postgres.py 从新库到逐级升级、授权冲突回滚和重复执行通过，测试仅使用临时库。
+
+#### A24 权限、异常与审计
+
+- 操作日志原先难以区分同路径多次重试，方法级拒绝与参数绑定错误可能缺少审计。新增 X-Audit-Id，每次调用对应独立 traceId。正常返回只记录结果码，异常只记类别。入参及返回值只取明确允许的 Long 标识和版本，不记录请求原文及原始 User-Agent。异步日志不替代事务回执。
+- Maven 离线定向 clean package 共 36 项通过，含架构 6 项、员工身份 5 项、Offer 25 项。实际数据库测试按关联标识检查唯一审计行，核对成功、跨范围拒绝、菜单拒绝、撤权重试、异常回滚、非法报价及未知字段。覆盖简历、联系方式、评价、薪资、核验依据及会话信息不落审计。权限拒绝与不存在对象的响应按用例比对。
+
+#### 回归证据及边界
+
+| 层次 | 结果和复验方法 |
+| --- | --- |
+| 聚合回归 | scripts/check-regression.ps1 退出 2。JUnit 455 项，454 通过，0 失败、0 错误，T01 的 Windows 符号链接权限限制仍令 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过。Maven 标记 INCOMPLETE，Web 81/81，Migration、Bootstrap 通过 |
+| 授权证据 | 124/124 入口与 166/166 证据方法。独立 PostgreSQL 测试含招聘分工 13、职位 6、应聘 15、面试 8、录用 25，合计 67 项均已计入 JUnit 总数 |
+| 业务环境 | 仅开发工作树、临时 PostgreSQL、Redis、回环代理与虚构数据。Chrome 只允许访问本次本地站点。临时解包副本仅替换验证码出题，正常验证、登录、授权和业务写入。准备菜单、核定名单和单条只读协助关系，不预置最终状态。未使用真实简历，未对外发送或发布 |
+| 对照办法 | 在另一个经办人名下先新建对照职位，保存职位和名额原始行。主职位两席，手录同人两个版本。双标签核对旧阶段和旧发放确认都被拒绝。首条应聘接受并核实到岗，另一条拒绝后由 R03 改派释放任务，旧页被拒，新经办人凭依据释放。最终主职位一席填补、一席可用，另一职位与名额逐列不变 |
+| 审计核验 | 首轮浏览器核对 209 条招聘操作记录，关联标识无重复，参数列为空，成功到岗日志包含单据号和结果版本，旧处理人释放失败可追踪。对照虚构简历、联系方式、金额、评价、核验说明均未发现原文。自动化用例另核对完整记录和响应。审计条数随查询时序变化，不作为固定总量门槛 |
+
+首轮临时浏览器脚本尝试退出时，应聘详情抽屉尚未关闭，遮住头像。修正脚本先关闭抽屉，.runtime/flow10b.py 从空库全程重跑退出 0，未捕获页面异常。再次核对 209 条审计记录和不变的对照职位。同浏览器由接手人退出后改用面试官登录，直接访问录用路由没有旧账号业务内容及菜单。重启后接手人按洛杉矶时区重新核对业务日期、占用及金额裁剪通过。临时浏览器夹具不随代码发布，持久化测试在 server/src/test 和 web/tests。未做生产部署、修改主分支数据库或以本轮替代 T11 交付判定。
+
+## T11 本机预览交付验收 · 2026-12-27
+
+基线 6b6788c，集成候选 6bf2fca。B 完成同源预览构建和演示手册，C 逐组核对并补充数据库断言，A 复验安装、恢复、业务流程、运行包及总回归。仅使用本机回环端口、独立临时实例和虚构数据。
+
+**结论**　允许内部本机预览。按[验收证据表](preview-acceptance.md) A01–A30 完整通过 30 组，部分验证和未覆盖均为 0。A08 不扩大单负责人权限，A12 补充模拟乱序，A29 用历史样本核对固定时刻。无生产部署、外发、推送或主分支合并。请先读[部署与回退](preview-deployment.md)，再按[双路径演示](preview-demo.md)操作。
+
+| 验证 | 实际结果 |
+| --- | --- |
+| Windows、Java 21、Maven 3.9、Python 3.12、PostgreSQL 16、Redis、Chrome | pwsh -NoProfile -File scripts/check-regression.ps1 在临时目录离线执行 mvn clean package。最终 JUnit 460 项，459 通过，0 失败或错误，1 跳过。授权矩阵 124/124、证据方法 166/166，迁移检查和管理员初始化 5 项通过。聚合退出 2，保留符号链接跳过。 |
+| 文件存储补验 | 本机 Docker Desktop，禁用网络和镜像拉取，Temurin 25 Linux，临时目录只读挂载，JUnit Platform 1.12.2 执行同版编译类 LocalFileStorageTest。4/4 通过，含 deniesSymbolicLinksInFoldersAndFiles。临时运行器首次编译使用错误计数方法，改为 getTestsFoundCount 等计数方法后通过。断网时日志组件有主机名解析告警。不改变 Windows 权限，不将重复测试累加。 |
+| 定向回归 | 面试与录用 38/38，组织与招聘分工 25/25。A13 增加核准名单变化，A15、A21 强制两个事务分别先提交。修复 Druid 对固定角色锁语句的统计解析误报，保留数据库锁及其他 SQL 归并。约束故障注入按预期回滚。 |
+| 前端 | Node 24.16，npm ci --ignore-scripts --offline、npm run typecheck、node --test 'tests/*.test.mjs' 81/81、常规构建和 npm run build:preview 通过。强制同源 /api，无源码映射，保留浏览器缩放。存在依赖弃用及分块超过 500 KiB 提示。 |
+| 安装、升级和回退 | python -B -X utf8 database/verify_postgres.py 通过。新库基线、001 和 002–009、重复升级、菜单冲突回滚、旧授权保留。T08 有数据快照 pg_dump -Fc，T09 后另建空库单事务恢复。行摘要、列、约束、索引、序列及角色权限一致。首次比较发现恢复工具改变 varchar 转 text 的位置，规范化两种等价写法后通过。恢复后再升级、重新授权并用普通角色读新表，禁止建表。未演练历史前后端流量切换。 |
+| 联调 | 六身份、两职位，五入口空态、刷新、503 恢复、撤权、跨岗隔离、双路径、旧页拒绝、退出换号和服务重启。核对 209 条审计记录，无重复追踪号，对照岗未改变。修复本机代理在浏览器断开后重复写入错误响应，复跑通过。业务自动化仅在临时解包副本替换验证码随机值，服务和数据库真实运行。原始 JAR 另跑 scripts/verify_login_page.py，未替换验证码。 |
+| 制品 | scripts/package_preview.py 从明确文件清单生成本地压缩包，解压逐文件校验并执行 scripts/preview.py --check，验证原版验证码、前端、六个身份与退出清理。SHA-256 随包另存。无默认演示密码，虚构公司及业务记录按手册在页面创建，测试登录夹具和运行日志未打包。 |
+
+## T12 首批体验优化 · 2026-12-27
+
+基线 9e09de6，开发分支 ats/v0.1/integration。仅使用临时回环 PostgreSQL、Redis 和虚构材料，T11 运行实例与原压缩包保留。授权范围为 PDF 单份 10 MiB、暂存 24 小时、已绑定随简历保留、正文与原件至少一项，预览和下载分别授权。
+
+- 补充 010 迁移、51 表 473 列、菜单 333 和 334。python -B -X utf8 database/verify_postgres.py 复验新库、历史版本、失效菜单冲突回滚、重复升级、升级前备份恢复与再升级通过。空库基线直接定义新结构，旧库使用迁移，详见 database/README.md。
+- Windows Java 21，pwsh -NoProfile -File scripts/check-regression.ps1 离线构建。JUnit 466 项，465 通过、0 失败、1 跳过，授权矩阵 128/128，证据方法 168/168。Windows 文件符号链接权限限制保留，退出 2，本轮未在 Linux 重跑。后补的 ApplicationAccessPostgresTest 与 ArchitectureTest 23/23，包括预览与下载分别撤权、过期清理、历史格式与重试，不与全量累计。
+- 前端修复初次测试发现的 AutoComplete 注册遗漏。npm run typecheck、node --test 'tests/*.test.mjs' 82/82、同源预览构建通过，构建使用单独输出目录以避免覆盖运行实例。保留大分块告警。Chrome 使用模拟请求运行真实人员选择器、简历弹窗，检查 PDF 校对、Markdown 标题和加粗及 HTML 按文字显示。PDFBox 3.0.5 对虚构样本提取到姓名和技能。原始 JAR 临时环境登录页与验证码接口可用。未在登录后的新版界面重演 T11 全链路。
+- 预览仅供授权的本机虚构资料。当前未提供恶意文件扫描、隔离解析进程、OCR、原版式在线预览和多附件。PDF 解析与应用同进程，限制文件大小、页数及提取结果，未验证极端解压资源消耗。禁止上传生产资料。不得将本次检查视为生产发布验收。

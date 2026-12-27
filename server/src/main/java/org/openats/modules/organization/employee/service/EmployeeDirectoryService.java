@@ -24,6 +24,13 @@ public class EmployeeDirectoryService implements EmployeeDirectory {
     private final DepartmentMapper departmentMapper;
 
     @Override
+    public Map<Long, EmployeeProfile> membershipProfiles(Collection<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return employees.membershipProfiles(ids).stream()
+                .collect(Collectors.toMap(EmployeeProfile::getEmployeeId, employee -> employee));
+    }
+
+    @Override
     public EmployeeProfile findById(Long id) {
         return employees.selectProfileById(id);
     }
@@ -63,5 +70,10 @@ public class EmployeeDirectoryService implements EmployeeDirectory {
     public Set<Long> lockActiveEmployeeIds(Collection<Long> ids) {
         if (ids.isEmpty()) return Set.of();
         return employees.lockActiveEmployeeIds(ids);
+    }
+
+    @Override
+    public String lockDepartmentName(Long id) {
+        return departmentMapper.lockName(id);
     }
 }

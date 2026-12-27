@@ -1,0 +1,236 @@
+<template>
+  <a-modal :open="true" :width="520" :title="titles[mode]" :mask-closable="false" :closable="!saving"
+    :keyboard="!saving" :confirm-loading="saving" :cancel-button-props="{ disabled: saving }"
+    :ok-button-props="{ danger: revoke }" :ok-text="unknown ? '按原请求重试' : revoke ? '确认撤销' : titles[mode]"
+    @cancel="!saving && emit('close')" @ok="save">
+    <a-form layout="vertical" :disabled="saving || unknown" class="form" @submit.prevent>
+      <a-alert v-if="mode === 'initialize'" type="info" show-icon message="请按企业核准名单填写。任命生效后请保留回执。" />
+      <a-alert v-else-if="mode === 'receipt'" type="warning" show-icon message="仅用于撤销首位招聘管理员任命，请逐项核对初始化回执。" />
+      <a-alert v-else-if="target" type="warning" show-icon
+        :message="'确认撤销 ' + target.employeeName + ' 的招聘分工？'"
+        :description="company?.companyName + ' · ' + (target.departmentId == null ? '全公司' : '部门 ' + target.departmentId) + ' · 分工编号 ' + target.assignmentId" />
+      <a-alert v-else type="info" show-icon :message="company?.companyName + ' · 新增分工'" description="按核准范围授权。操作权限与敏感字段分别设置。" />
+
+      <template v-if="mode === 'initialize'">
+        <a-form-item label="公司名称" required>
+          <a-input :value="name" readonly placeholder="先填写下方核准引用并加载名单" />
+        </a-form-item>
+        <a-form-item label="核准部门" required>
+          <a-select mode="multiple" disabled :value="approvedNames" />
+        </a-form-item>
+      </template>
+      <template v-if="!revoke">
+        <a-form-item v-if="mode === 'grant'" label="招聘角色" required>
+          <a-radio-group v-model:value="roleCode">
+            <a-radio value="R04">招聘 HR</a-radio>
+            <a-radio value="R09">面试官</a-radio>
+            <a-radio value="R03">招聘负责人</a-radio>
+          </a-radio-group>
+          <div v-if="roleCode === 'R09'" class="role-tip">仅可指定核准的面试官。兼任招聘 HR 时需单独授予此分工。</div>
+          <div v-if="roleCode === 'R03'" class="role-tip">仅可指定核准的负责人。授予查看职位后，可查看范围内全部职位。</div>
+        </a-form-item>
+        <a-form-item :label="mode === 'initialize' ? '招聘管理员' : '员工'" required>
+          <StaffPicker v-if="mode === 'grant'" v-model:value="employee" :purpose="roleCode" :company-id="company?.companyId" />
+          <a-input v-else readonly :value="adminName" />
+        </a-form-item>
+        <a-form-item label="核准引用编号" required>
+          <a-input v-model:value="reference" :maxlength="64" placeholder="企业核准名单的引用编号" />
+          <a-button v-if="mode === 'initialize'" :loading="lookup" @click="loadApproval">加载核准名单</a-button>
+        </a-form-item>
+      </template>
+
+      <template v-if="mode === 'grant'">
+        <a-form-item label="授权范围" required>
+          <a-select v-model:value="department" placeholder="选择全公司或指定部门">
+            <a-select-option value="all">全公司</a-select-option>
+            <a-select-option v-for="id in company?.departmentIds" :key="id" :value="id">{{ company?.departmentNames?.[id] || "部门 " + id }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="操作权限" required>
+          <a-checkbox-group v-model:value="actions" :options="actionOptions" />
+        </a-form-item>
+        <a-form-item v-if="roleCode !== 'R09'" label="敏感字段">
+          <a-checkbox-group v-model:value="fields" :options="fieldOptions" />
+        </a-form-item>
+        <a-form-item label="截止时间（本地时间）">
+          <a-date-picker v-model:value="expiry" show-time style="width: 100%" placeholder="留空表示不设截止时间" />
+        </a-form-item>
+      </template>
+
+      <template v-if="mode === 'receipt'">
+        <a-form-item label="公司编号" required><a-input v-model:value="companyNumber" inputmode="numeric" /></a-form-item>
+        <a-form-item label="分工编号" required><a-input v-model:value="assignmentNumber" inputmode="numeric" /></a-form-item>
+        <a-form-item label="分工版本" required><a-input v-model:value="version" inputmode="numeric" /></a-form-item>
+      </template>
+      <a-form-item v-if="revoke" label="撤销原因" required>
+        <a-textarea v-model:value="reason" :maxlength="200" :rows="3" show-count placeholder="填写核准的撤销原因" />
+      </a-form-item>
+    </a-form>
+    <a-alert v-if="problem" type="error" show-icon :message="problem" role="alert" />
+  </a-modal>
+</template>
+
+<script setup lang="ts">
+  import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
+  import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+  import type { Dayjs } from 'dayjs';
+  import type { Assignment, AssignmentReceipt, RecruitingAction, RecruitingCompany, RecruitingField } from '/@/types/recruiting/assignment-types';
+  import { useUserStore } from '/@/store/auth/user-store';
+  import { assignmentApi } from '/@/api/recruiting/assignment-api';
+  import { positiveId, requestId, departmentIds } from '/@/utils/recruiting-id-utils';
+  import { actionLabels, fieldLabels } from '../assignment-policy';
+
+  const titles = { initialize: '初始化公司', grant: '新增分工', receipt: '撤销管理员任命', revoke: '撤销招聘分工' };
+  const props = defineProps<{
+    mode: keyof typeof titles;
+    company?: RecruitingCompany;
+    target?: Assignment;
+    receipt: AssignmentReceipt | null;
+    canSubmit: () => boolean;
+  }>();
+  const emit = defineEmits<{ close: []; saved: [result: AssignmentReceipt]; denied: [] }>();
+  const user = useUserStore();
+  const revoke = props.mode === 'receipt' || props.mode === 'revoke';
+  const roleCode = shallowRef<'R03' | 'R04' | 'R09'>('R04');
+  const actionOptions = computed(() => {
+    if (roleCode.value === 'R09') {
+      return ['INTERVIEW_RESULT', 'INTERVIEW_ATTENDANCE'].map(value =>
+        ({ label: actionLabels[value], value, disabled: value === 'INTERVIEW_RESULT' }));
+    }
+    const codes = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'];
+    if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN', 'OFFER_REASSIGN');
+    else codes.push('APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE', 'INTERVIEW_SCHEDULE', 'INTERVIEW_ATTENDANCE',
+      'OFFER_READ', 'OFFER_ISSUE', 'OFFER_CREATE', 'SALARY_WRITE', 'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL');
+    return codes.map(value => ({ label: actionLabels[value], value }));
+  });
+  const fieldOptions = Object.entries(fieldLabels).map(([value, label]) => ({ value, label }));
+  const name = ref('');
+  const departments = ref('');
+  const employee = ref('');
+  const reference = ref('');
+  const approvedNames = ref<string[]>([]);
+  const adminName = ref('');
+  const lookup = ref(false);
+  watch(reference, () => {
+    if (props.mode !== 'initialize') return;
+    employee.value = name.value = departments.value = adminName.value = '';
+    approvedNames.value = [];
+  });
+  async function loadApproval() {
+    const approvalRef = reference.value.trim();
+    if (!approvalRef || lookup.value) return;
+    employee.value = name.value = departments.value = adminName.value = '';
+    approvedNames.value = [];
+    lookup.value = true;
+    problem.value = '';
+    try {
+      const { data } = await assignmentApi.choices({ purpose: 'initialize', approvalRef });
+      if (reference.value.trim() !== approvalRef) return;
+      if (!data.people.length || !data.companyName) throw new Error();
+      name.value = data.companyName;
+      departments.value = Object.keys(data.departments).join(',');
+      approvedNames.value = Object.values(data.departments);
+      employee.value = String(data.people[0].id);
+      adminName.value = data.people[0].name;
+    } catch {
+      problem.value = '核准名单不可用，请核对引用编号';
+    } finally {
+      lookup.value = false;
+    }
+  }
+  const actions = ref<RecruitingAction[]>([]);
+  const fields = ref<RecruitingField[]>([]);
+  watch(roleCode, () => {
+    actions.value = roleCode.value === 'R09' ? ['INTERVIEW_RESULT'] : [];
+    fields.value = [];
+  }, { flush: 'sync' });
+  const department = ref<number | 'all'>();
+  const expiry = ref<Dayjs>();
+  const companyNumber = ref(String(props.receipt?.companyId ?? ''));
+  const assignmentNumber = ref(String(props.receipt?.assignmentId ?? ''));
+  const version = ref(String(props.receipt?.version ?? ''));
+  const reason = ref('');
+  const saving = ref(false);
+  const unknown = ref(false);
+  const problem = ref('');
+  let disposed = false;
+  onScopeDispose(() => { disposed = true; });
+
+  // Keep an immutable snapshot while delivery is uncertain. A retry cannot pick up edited form values.
+  let send: (() => ReturnType<typeof assignmentApi.grant>) | undefined;
+  function prepare() {
+    const id = requestId();
+    if (revoke) {
+      const companyId = props.target?.companyId ?? positiveId(companyNumber.value);
+      const assignmentId = props.target?.assignmentId ?? positiveId(assignmentNumber.value);
+      const expectedVersion = props.target?.version ?? positiveId(version.value);
+      if (!companyId || !assignmentId || !expectedVersion) return '请核对公司编号、分工编号和版本，均须为正整数';
+      if (!reason.value.trim()) return '请填写撤销原因';
+      const data = { requestId: id, companyId, assignmentId, expectedVersion, reason: reason.value.trim() };
+      return () => assignmentApi.revoke(data);
+    }
+    const employeeId = positiveId(employee.value);
+    const approvalRef = reference.value.trim();
+    if (!employeeId) return '请填写有效的员工编号';
+    if (employeeId === user.employeeId) return '不能给自己追加招聘权限';
+    if (!approvalRef) return '请填写核准引用编号';
+    if (props.mode === 'initialize') {
+      const companyName = name.value.trim();
+      const ids = departmentIds(departments.value);
+      if (!companyName || !ids.length) return '请核对公司名称和部门编号';
+      if (ids.length > 500) return '最多可绑定 500 个部门';
+      const data = { requestId: id, approvalRef, companyName, departmentIds: ids, adminEmployeeId: employeeId };
+      return () => assignmentApi.initialize(data);
+    }
+    if (!props.company || department.value == null) return '请选择授权范围';
+    if (!actions.value.length) return '请至少选择一项操作权限';
+    if (expiry.value && (!expiry.value.isValid() || expiry.value.valueOf() <= Date.now())) return '截止时间须晚于当前时间';
+    const data = {
+      requestId: id, approvalRef, employeeId, roleCode: roleCode.value, companyId: props.company.companyId,
+      departmentId: department.value === 'all' ? null : department.value,
+      actions: [...actions.value], fields: [...fields.value], validUntil: expiry.value?.toISOString() ?? null,
+    };
+    return () => assignmentApi.grant(data);
+  }
+
+  async function save() {
+    if (disposed || saving.value || !props.canSubmit()) return;
+    const operation = send ?? prepare();
+    if (typeof operation === 'string') {
+      problem.value = operation;
+      return;
+    }
+    saving.value = true;
+    problem.value = '';
+    try {
+      const result = await operation();
+      if (!disposed && props.canSubmit()) emit('saved', result.data);
+    } catch (error) {
+      if (disposed || !props.canSubmit()) return;
+      // The shared HTTP client rejects known business errors with the response object.
+      if (error && typeof error === 'object' && 'data' in error && error.data &&
+          typeof error.data === 'object' && 'code' in error.data && typeof error.data.code === 'number') {
+        if (error.data.code === 30005) {
+          emit('denied');
+          return;
+        }
+        send = undefined;
+        unknown.value = false;
+        problem.value = '操作未完成。请核对核准信息，或关闭弹窗后刷新分工。';
+      } else {
+        send = operation;
+        unknown.value = true;
+        problem.value = '结果尚未确认。请使用原请求重试，关闭后请先核实结果再操作。';
+      }
+    } finally {
+      if (!disposed) saving.value = false;
+    }
+  }
+</script>
+
+<style scoped lang="less">
+  .role-tip { margin-top: 6px; font-size: 12px; opacity: .75; }
+  .form { margin: 16px 0; }
+  .form :deep(.ant-alert) { margin-bottom: 18px; }
+  .form :deep(.ant-form-item) { margin-bottom: 16px; }
+</style>

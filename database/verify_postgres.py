@@ -1,5 +1,7 @@
 """Run against a disposable local PostgreSQL cluster, never a configured database."""
+import hashlib
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -18,7 +20,7 @@ LOOPBACK = "127.0.0.1"
 
 
 @contextmanager
-def temporary_database():
+def temporary_database(*, check_upgrade=False):
     runtime = HERE.parent / ".runtime"
     runtime.mkdir(exist_ok=True)
     # Do not inherit database selection, login, or service settings.
@@ -74,6 +76,10 @@ def temporary_database():
                 admin.execute("GRANT USAGE ON SCHEMA public TO fixture_app")
                 admin.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fixture_app")
                 admin.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO fixture_app")
+            if check_upgrade:
+                with psycopg.connect(**params, dbname="postgres") as owner_db:
+                    owner_db.execute("CREATE DATABASE upgrade_test")
+                verify_recruiting_upgrade(params)
             yield dict(params, dbname="openats", user="fixture_app", password=secret)
         finally:
             subprocess.run([*control, "-m", "fast", "stop"], env=env, check=True, stdout=subprocess.DEVNULL)
@@ -108,21 +114,287 @@ def verify_read_permission_upgrade(db):
     print("Read permission upgrade, conflict rollback, repeat and grant preservation passed.")
 
 
+def snapshot(db):
+    """Fingerprint every table, not just row counts. Include identity state and application privileges."""
+    tables = db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1").fetchall()
+    result = {}
+    for (table,) in tables:
+        rows = db.execute(sql.SQL("SELECT to_jsonb(t)::text FROM public.{} t ORDER BY 1")
+                          .format(sql.Identifier(table))).fetchall()
+        result[table] = hashlib.sha256(repr(rows).encode()).digest()
+    result["sequences"] = db.execute("""
+        SELECT sequencename, last_value, start_value, increment_by,
+               has_sequence_privilege('fixture_app',format('public.%I',sequencename),'USAGE')
+        FROM pg_sequences WHERE schemaname='public' ORDER BY 1
+    """).fetchall()
+    result["grants"] = db.execute("""
+        SELECT table_name, privilege_type FROM information_schema.role_table_grants
+        WHERE table_schema='public' AND grantee='fixture_app' ORDER BY 1,2
+    """).fetchall()
+    result["columns"] = db.execute("""
+        SELECT table_name,column_name,data_type,is_nullable,column_default,is_identity
+        FROM information_schema.columns WHERE table_schema='public' ORDER BY 1,2
+    """).fetchall()
+    result["constraints"] = db.execute("""
+        SELECT conrelid::regclass::text,conname,pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE connamespace='public'::regnamespace ORDER BY 1,2
+    """).fetchall()
+    # pg_restore may move the varchar-to-text cast from each string literal to the whole array.
+    # Compare the identical ordered literals, column, operator and destination type.
+    def canonical(definition):
+        literal = r"'(?:[^']|'')*'::character varying"
+        definition = re.sub(r"\((" + literal + r")\)::text", r"\1", definition)
+        return re.sub(r"\((ARRAY\[" + literal + r"(?:, " + literal + r")*\])\)::text\[\]", r"\1", definition)
+    result["constraints"] = [(table, name, canonical(definition))
+                             for table, name, definition in result["constraints"]]
+    result["indexes"] = db.execute("SELECT indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY 1").fetchall()
+    return result
+
+
+def recovery_tool(owner, tool, *arguments):
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PG")}
+    subprocess.run([tool, "-w", "-h", LOOPBACK, "-p", str(owner["port"]), "-U", owner["user"], *arguments],
+                   env={**env, "PGPASSWORD": owner["password"], "PGCLIENTENCODING": "UTF8"}, check=True)
+
+
+def verify_recruiting_upgrade(owner):
+    """Only in the disposable cluster, against the previous menu sequence and schema."""
+    with psycopg.connect(**owner, dbname="upgrade_test") as db:
+        current = (HERE / "baseline.sql").read_text(encoding="utf-8")
+        previous, marker, _ = current.partition("CREATE TABLE t_recruiting_company")
+        assert marker and "START WITH 369" in previous
+        db.execute(previous.replace("START WITH 369", "START WITH 304") + "COMMIT;")
+        upgrade = (HERE / "migrations/002_recruiting.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,103),(9100,311)")
+        try:
+            db.execute(upgrade)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("Upgrade adopted a stale grant")
+        assert db.execute("SELECT to_regclass('t_recruiting_company')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=311")
+        for _ in range(2):
+            db.execute(upgrade)
+            assert db.execute("SELECT count(*) FROM t_recruiting_member").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 310 AND 313").fetchone()[0] == 4
+            assert db.execute("SELECT role_id, menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 313
+        opening = (HERE / "migrations/003_opening.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,322)")
+        try:
+            db.execute(opening)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T03 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_opening')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=322")
+        for _ in range(2):
+            db.execute(opening)
+            assert db.execute("SELECT count(*) FROM t_opening_seat").fetchone()[0] == 0
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 323
+        application = (HERE / "migrations/004_application.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,332)")
+        try:
+            db.execute(application)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T04 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_candidate')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=332")
+        for _ in range(2):
+            db.execute(application)
+            assert db.execute("SELECT count(*) FROM t_application").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_application_source").fetchone()[0] == 3
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 332
+        board = (HERE / "migrations/005_board.sql").read_text(encoding="utf-8")
+        # Exercise the upgrade against an existing T04 screening visit, not just an empty schema.
+        db.execute("""
+            INSERT INTO t_recruiting_company(company_id,approval_ref,company_name,created_by)
+                VALUES(1,'fixture','Example',1);
+            INSERT INTO t_recruiting_department VALUES(1,1);
+            INSERT INTO t_recruiting_member VALUES(1,2,1);
+            INSERT INTO t_recruiting_assignment(assignment_id,company_id,employee_id,role_code,actions,fields,granted_by)
+                VALUES(1,1,2,'R04','OPENING_READ,APPLICATION_READ','',1);
+            INSERT INTO t_opening(opening_id,company_id,department_id,title,location,owner_employee_id,
+                                  owner_assignment_id,seat_count,created_by)
+                VALUES(1,1,1,'Sample','Test',2,1,1,2);
+            INSERT INTO t_candidate(candidate_id,company_id,name,email,created_by)
+                VALUES(1,1,'Sample','sample@example.invalid',2);
+            INSERT INTO t_resume(resume_id,company_id,candidate_id,resume_version,name,resume_text,created_by)
+                VALUES(1,1,1,1,'Sample','Fixture',2);
+            INSERT INTO t_application(application_id,company_id,opening_id,candidate_id,resume_id,source_code,
+                                      source_name,applied_date,precision,evidence_ref,created_by,assignment_id)
+                VALUES(1,1,1,1,1,'UNKNOWN','Unknown','2025-01-02','DATE','Fixture',2,1);
+            INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by)
+                VALUES(1,1,'SCREENING','2025-01-04 10:00:00+08',2);
+        """)
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,342)")
+        try:
+            db.execute(board)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T05 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_application_reader')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=342")
+        for _ in range(2):
+            db.execute(board)
+            assert db.execute("""
+                SELECT flow_version,recorded_at=entered_at,exited_at IS NULL,entered_at='2025-01-04 10:00:00+08'
+                FROM t_stage_visit WHERE application_id=1 AND stage='SCREENING'
+            """).fetchall() == [(1, True, True, True)]
+            assert db.execute("SELECT count(*) FROM t_advance_receipt").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 340 AND 342").fetchone()[0] == 3
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 342
+        interview = (HERE / "migrations/006_interview.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,353)")
+        try:
+            db.execute(interview)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T06 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_interview')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=353")
+        for _ in range(2):
+            db.execute(interview)
+            assert db.execute("SELECT count(*) FROM t_interview").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 350 AND 353").fetchone()[0] == 4
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+            assert db.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+        offer = (HERE / "migrations/007_offer.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,363)")
+        try:
+            db.execute(offer)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T07 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_offer')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=363")
+        for _ in range(2):
+            db.execute(offer)
+            assert db.execute("SELECT count(*) FROM t_offer").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 360 AND 363").fetchone()[0] == 4
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+            assert db.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+        issue = (HERE / "migrations/008_issue.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,364)")
+        try:
+            db.execute(issue)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T08 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_offer_issue')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=364")
+        for _ in range(2):
+            db.execute(issue)
+            assert db.execute("SELECT count(*) FROM t_offer_issue").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id  = 364").fetchone()[0] == 1
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+            assert db.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+        # Save the previous working state before T09. The archive is removed with this disposable cluster.
+        db.execute("GRANT USAGE ON SCHEMA public TO fixture_app")
+        db.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fixture_app")
+        db.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO fixture_app")
+        before = snapshot(db)
+        archive = Path(db.execute("SHOW data_directory").fetchone()[0]).parent / "before-t09.dump"
+        recovery_tool(owner, "pg_dump", "-Fc", "-d", "upgrade_test", "-f", archive)
+        response = (HERE / "migrations/009_response.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,368)")
+        try:
+            db.execute(response)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T09 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_offer_response')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=368")
+        for _ in range(2):
+            db.execute(response)
+            assert db.execute("SELECT count(*) FROM t_offer_response").fetchone()[0] == 0
+            assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 365 AND 368").fetchone()[0] == 4
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+            assert db.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 368
+        db.execute("CREATE DATABASE restored_test TEMPLATE template0")
+        recovery_tool(owner, "pg_restore", "--exit-on-error", "--single-transaction", "-d", "restored_test", archive)
+        with psycopg.connect(**owner, dbname="restored_test") as restored:
+            assert restored.execute("SELECT to_regclass('t_offer_response')").fetchone()[0] is None
+            after = snapshot(restored)
+            assert before == after, [k for k in before.keys() | after.keys() if before.get(k) != after.get(k)]
+            restored.execute("SET ROLE fixture_app")
+            assert restored.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+            assert not restored.execute("SELECT has_schema_privilege(current_user,'public','CREATE')").fetchone()[0]
+            restored.execute("RESET ROLE")
+            restored.execute(response)
+            restored.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fixture_app")
+            restored.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO fixture_app")
+            restored.execute("SET ROLE fixture_app")
+            assert restored.execute("""
+                SELECT bool_and(has_sequence_privilege(current_user, oid, 'USAGE'))
+                FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='S'
+            """).fetchone() == (True,)
+            assert not restored.execute("SELECT has_schema_privilege(current_user,'public','CREATE')").fetchone()[0]
+            assert restored.execute("SELECT count(*) FROM t_offer_response").fetchone()[0] == 0
+        upgrade = (HERE / "migrations/010_resume_assets.sql").read_text(encoding="utf-8")
+        before_assets = snapshot(db)
+        old = archive.with_name("before-assets.dump")
+        recovery_tool(owner, "pg_dump", "-Fc", "-d", "upgrade_test", "-f", old)
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES (9100,334)")
+        try:
+            db.execute(upgrade)
+        except psycopg.errors.RaiseException:
+            db.execute("ROLLBACK")
+        else:
+            raise AssertionError("Stale resume permission accepted")
+        assert db.execute("SELECT to_regclass('t_resume_asset')").fetchone() == (None,)
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=334")
+        db.execute(upgrade)
+        db.execute(upgrade)
+        db.execute("CREATE DATABASE restored_assets TEMPLATE template0")
+        recovery_tool(owner, "pg_restore", "--exit-on-error", "--single-transaction", "-d", "restored_assets", old)
+        with psycopg.connect(**owner, dbname="restored_assets") as rolled_back:
+            assert snapshot(rolled_back) == before_assets
+            assert rolled_back.execute("SELECT to_regclass('t_resume_asset')").fetchone() == (None,)
+            rolled_back.execute(upgrade)
+            assert snapshot(rolled_back)["columns"] == snapshot(db)["columns"]
+        print("T12 permission conflict, full pre-010 recovery and repeat upgrade passed.")
+        assert db.execute("SELECT body_format, asset_id FROM t_resume LIMIT 1").fetchone() == ("PLAIN", None)
+        print("T08 archive restored into a separate empty database, snapshot matched and T09 reapplied.")
+    print("T02 through T09 isolated upgrade, stale authorization rollback and repeat passed.")
+
+
 def verify(params):
     with psycopg.connect(**params) as db:
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 22
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 198
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 51
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 473
         assert scalar("SELECT count(*) FROM t_employee") == 0
-        assert scalar("SELECT count(*) FROM t_menu") == 63
-        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 13
+        assert scalar("SELECT count(*) FROM t_menu") == 92
+        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 19
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 19
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 35
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):
@@ -162,5 +434,5 @@ def verify(params):
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without Python -O to enable test assertions")
-    with temporary_database() as options:
+    with temporary_database(check_upgrade=True) as options:
         verify(options)

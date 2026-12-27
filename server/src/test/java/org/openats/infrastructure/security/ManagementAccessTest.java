@@ -22,6 +22,10 @@ import org.openats.common.annotation.AdministratorOnly;
 import org.openats.common.annotation.NoNeedLogin;
 import org.openats.infrastructure.security.session.StaffSessions;
 import org.openats.infrastructure.web.ApiOperationCustomizer;
+import org.openats.modules.application.service.ApplicationService;
+import org.openats.modules.interview.service.InterviewService;
+import org.openats.modules.offer.service.OfferActionService;
+import org.openats.modules.offer.service.OfferService;
 import org.openats.modules.audit.operation.service.OperateLogService;
 import org.openats.modules.auth.captcha.service.CaptchaService;
 import org.openats.modules.auth.history.service.LoginLogService;
@@ -29,6 +33,7 @@ import org.openats.modules.auth.login.service.LoginService;
 import org.openats.modules.auth.security.service.LoginAttemptService;
 import org.openats.modules.file.service.FileService;
 import org.openats.modules.notification.message.service.MessageService;
+import org.openats.modules.opening.service.OpeningService;
 import org.openats.modules.organization.api.EmployeeDirectory;
 import org.openats.modules.organization.api.EmployeeProfile;
 import org.openats.modules.organization.department.service.DepartmentService;
@@ -41,6 +46,7 @@ import org.openats.modules.permission.role.service.RoleEmployeeService;
 import org.openats.modules.permission.role.service.RoleMenuService;
 import org.openats.modules.permission.role.service.RoleService;
 import org.openats.modules.permission.scope.service.DataScopeService;
+import org.openats.modules.recruiting.service.RecruitingService;
 import org.openats.modules.system.api.SecurityPolicy;
 import org.openats.modules.system.config.service.ConfigService;
 import org.openats.modules.system.dictionary.service.DictionaryService;
@@ -73,7 +79,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmployeeService.class, PositionService.class, MenuService.class, RoleDataScopeService.class,
         RoleEmployeeService.class, RoleMenuService.class, RoleService.class, DataScopeService.class,
         SecurityPolicy.class, ConfigService.class, DictionaryService.class, HeartbeatService.class,
-        TableColumnService.class
+        TableColumnService.class, RecruitingService.class, OpeningService.class, ApplicationService.class,
+        InterviewService.class, OfferService.class, OfferActionService.class
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ManagementAccessTest {
@@ -110,8 +117,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(99, matrix.size());
-        assertEquals(46, actions.size());
+        assertEquals(128, matrix.size());
+        assertEquals(69, actions.size());
     }
 
     @Test

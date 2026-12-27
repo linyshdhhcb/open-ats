@@ -1,0 +1,31 @@
+package org.openats.modules.interview.entity;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class InterviewEntity {
+    private Long companyId;
+    private Long interviewId;
+    private Long participationId;
+    private Long openingId;
+    private Long departmentId;
+    private Long applicationId;
+    private Long scheduledBy;
+    private Long schedulerAssignmentId;
+    private Long interviewerEmployeeId;
+    private Long interviewerAssignmentId;
+    private Instant startsAt;
+    private Instant endsAt;
+    private String zoneId;
+    private LocalDate localDate;
+    private String location;
+    private String attendance;
+    private Instant actualAt;
+    private Instant evaluatedAt;
+    private String conclusion;
+    private Long version;
+}

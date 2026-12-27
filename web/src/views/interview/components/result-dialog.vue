@@ -1,0 +1,43 @@
+<script setup lang="ts">
+  import { shallowRef } from 'vue';
+  import { interviewApi } from '/@/api/interview/interview-api';
+  import type { Interview } from '/@/types/interview/interview-types';
+  import { requestId } from '/@/utils/recruiting-id-utils';
+  import { canAttend, canEvaluate, resultBody, type InterviewAccess } from '../interview-policy';
+  import { useInterviewSubmit, type SubmitEvents } from '../use-interview-submit';
+
+  const props = defineProps<{ access: InterviewAccess; row: Interview }>();
+  const emit = defineEmits<SubmitEvents>();
+  const evaluation = props.row.attendance === 'PRESENT';
+  const choice = shallowRef<'PRESENT' | 'ABSENT'>('PRESENT');
+  const input = shallowRef('');
+  const { locked, sending, retry, problem, save } = useInterviewSubmit(() => {
+    const body = resultBody(props.access, props.row, evaluation ? 'EVALUATION' : choice.value, input.value, requestId());
+    return typeof body === 'string' ? body : () => interviewApi.result(body);
+  }, () => evaluation ? canEvaluate(props.access, props.row) : canAttend(props.access, props.row), emit);
+</script>
+
+<template>
+  <a-modal open :title="evaluation ? '填写评价' : '登记出席'" :mask-closable="false" :closable="!sending" :keyboard="!sending"
+    :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
+    :ok-text="retry ? '按原请求重试' : evaluation ? '提交评价' : '确认登记'" @cancel="emit('close')" @ok="save">
+    <p>面试 #{{ row.interviewId }} · 应聘 #{{ row.applicationId }} · {{ row.localDate }}</p>
+    <a-form layout="vertical" :disabled="locked" @submit.prevent>
+      <a-form-item v-if="evaluation" label="本人评价" required>
+        <a-textarea v-model:value="input" :rows="5" :maxlength="1000" show-count placeholder="填写面试结论，不要包含联系方式等敏感信息" />
+      </a-form-item>
+      <template v-else>
+        <a-form-item label="出席情况" required>
+          <a-radio-group v-model:value="choice">
+            <a-radio value="PRESENT">已出席</a-radio>
+            <a-radio value="ABSENT">缺席</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item v-if="choice === 'PRESENT'" label="实际出席时间（北京时间）" required extra="格式示例：2026-03-20 09:30:00">
+          <a-input v-model:value="input" placeholder="实际出席时间" :maxlength="19" />
+        </a-form-item>
+      </template>
+    </a-form>
+    <a-alert type="warning" show-icon :message="problem || (evaluation ? '评价只能提交一次，请核对后提交。' : '出席情况登记后无法修改，请确认本人实际到场情况。')" />
+  </a-modal>
+</template>

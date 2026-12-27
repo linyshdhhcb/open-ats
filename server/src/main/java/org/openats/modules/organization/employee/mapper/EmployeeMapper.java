@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 @Mapper
 public interface EmployeeMapper extends BaseMapper<EmployeeEntity> {
     EmployeeProfile selectProfileById(@Param("employeeId") Long employeeId);
+    List<EmployeeProfile> membershipProfiles(@Param("ids") Collection<Long> ids);
 
     EmployeeProfile selectProfileByLoginName(@Param("loginName") String loginName);
 

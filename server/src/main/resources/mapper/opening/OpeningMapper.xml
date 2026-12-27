@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.opening.mapper.OpeningMapper">
+    <select id="scheduledOpenings" resultType="long">
+        SELECT opening_id FROM t_opening
+        WHERE company_id=#{company} AND owner_employee_id=#{actor} AND owner_assignment_id IN
+        <foreach collection="assignments" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <sql id="projection">
+        SELECT o.opening_id,o.company_id,o.department_id,o.title,o.location,o.owner_employee_id,
+               o.owner_assignment_id,o.seat_count,o.version,o.opened_at,o.target_date,
+               (SELECT count(*) FROM t_opening_seat s WHERE s.opening_id=o.opening_id AND s.status='OPEN') AS available_count
+        FROM t_opening o
+    </sql>
+    <sql id="filter">
+        WHERE o.company_id=#{q.companyId}
+        <if test="q.departmentId != null">AND o.department_id=#{q.departmentId}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND strpos(lower(o.title), lower(#{q.keyword})) > 0
+        </if>
+        AND (FALSE
+        <foreach collection="scope" item="grant">
+            OR (TRUE
+            <if test="grant.department != null">AND o.department_id=#{grant.department}</if>
+            <if test="!grant.manager">AND o.owner_assignment_id=#{grant.id}</if>)
+        </foreach>)
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) FROM t_opening o <include refid="filter"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.opening.vo.OpeningVO">
+        <include refid="projection"/> <include refid="filter"/>
+        ORDER BY o.opening_id DESC LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <select id="find" resultType="org.openats.modules.opening.vo.OpeningVO">
+        <include refid="projection"/> WHERE o.opening_id=#{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="seats" resultType="org.openats.modules.opening.vo.SeatVO">
+        SELECT seat_id,seat_no,status,seat_type,owner_employee_id,opened_at,target_date
+        FROM t_opening_seat WHERE opening_id=#{id} ORDER BY seat_no
+    </select>
+    <insert id="create" useGeneratedKeys="true" keyProperty="row.openingId" keyColumn="opening_id">
+        INSERT INTO t_opening(company_id,department_id,title,location,owner_employee_id,owner_assignment_id,
+                              seat_count,target_date,created_by)
+        VALUES(#{row.companyId},#{row.departmentId},#{row.title},#{row.location},#{row.ownerEmployeeId},
+               #{row.ownerAssignmentId},#{row.seatCount},#{row.targetDate},#{actor})
+    </insert>
+    <insert id="addSeats">
+        INSERT INTO t_opening_seat(company_id,opening_id,department_id,seat_no,location,owner_employee_id,
+                                   owner_assignment_id,opened_at,target_date)
+        SELECT company_id,opening_id,department_id,generate_series(1,seat_count),location,owner_employee_id,
+               owner_assignment_id,opened_at,target_date
+        FROM t_opening WHERE opening_id=#{id}
+    </insert>
+    <insert id="handoff">
+        INSERT INTO t_opening_handoff(company_id,opening_id,previous_employee_id,previous_assignment_id,
+                                      new_employee_id,new_assignment_id,reason,changed_by,version)
+        SELECT company_id,opening_id,owner_employee_id,owner_assignment_id,#{input.ownerEmployeeId},
+               #{next},#{input.reason},#{actor},version+1 FROM t_opening WHERE opening_id=#{input.openingId}
+    </insert>
+    <update id="changeOwner">
+        UPDATE t_opening SET owner_employee_id=#{input.ownerEmployeeId},owner_assignment_id=#{next},version=version+1
+        WHERE opening_id=#{input.openingId} AND version=#{input.expectedVersion}
+            AND owner_assignment_id=#{input.previousAssignmentId}
+    </update>
+    <update id="changeSeats">
+        UPDATE t_opening_seat s SET owner_employee_id=o.owner_employee_id,owner_assignment_id=o.owner_assignment_id
+        FROM t_opening o WHERE s.opening_id=o.opening_id AND o.opening_id=#{id}
+    </update>
+    <select id="receipt" resultType="org.openats.modules.opening.entity.OpeningReceiptEntity">
+        SELECT content_digest,opening_id,version FROM t_opening_receipt
+        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND command=#{command} AND request_id=#{requestId}
+    </select>
+    <insert id="remember">
+        INSERT INTO t_opening_receipt(company_id,actor_id,command,request_id,content_digest,opening_id,version)
+        VALUES (#{companyId},#{actorId},#{command},#{requestId},#{contentDigest},#{openingId},#{version})
+    </insert>
+    <select id="terms" resultType="org.openats.modules.opening.api.OfferTerms$Terms">
+        SELECT o.company_id,o.opening_id,o.department_id,o.owner_assignment_id AS assignment_id,
+               o.owner_employee_id AS owner_id,s.seat_id,s.seat_no,o.title,o.location,s.location AS seat_location,s.status
+        FROM t_opening o JOIN t_opening_seat s USING(company_id,opening_id,department_id)
+        WHERE s.seat_id IN
+        <foreach collection="seats" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <update id="occupy">
+        UPDATE t_opening_seat SET status='OCCUPIED'
+        WHERE company_id=#{seat.companyId} AND opening_id=#{seat.openingId} AND seat_id=#{seat.seatId}
+          AND owner_assignment_id=#{seat.assignmentId} AND status='OPEN'
+    </update>
+    <select id="reserve" affectData="true" flushCache="true" useCache="false"
+            resultType="org.openats.modules.opening.api.OfferTerms$Reservation">
+        INSERT INTO t_seat_occupation(company_id,opening_id,seat_id,offer_id,content_version,occupied_by)
+        VALUES(#{seat.companyId},#{seat.openingId},#{seat.seatId},#{offer},#{version},#{seat.ownerId})
+        RETURNING occupation_id,occupied_at
+    </select>
+    <sql id="currentClaim">
+        company_id=#{company} AND seat_id=#{seat} AND offer_id=#{offer} AND occupation_id=#{occupation}
+        AND content_version=#{content} AND released_at IS NULL
+    </sql>
+    <select id="active" resultType="long">
+        SELECT occupation_id FROM t_seat_occupation WHERE <include refid="currentClaim"/> FOR UPDATE
+    </select>
+    <update id="release">
+        UPDATE t_seat_occupation SET released_at=#{at} WHERE <include refid="currentClaim"/>
+    </update>
+    <update id="settle">
+        UPDATE t_opening_seat SET status=#{status}
+        WHERE company_id=#{c.company} AND seat_id=#{c.seat} AND status='OCCUPIED'
+          AND EXISTS (SELECT 1 FROM t_seat_occupation WHERE occupation_id=#{c.occupation}
+            AND company_id=#{c.company} AND seat_id=#{c.seat} AND offer_id=#{c.offer}
+            AND content_version=#{c.content} AND released_at IS NULL)
+    </update>
+</mapper>
