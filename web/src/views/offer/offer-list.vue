@@ -1,0 +1,57 @@
+<script setup lang="ts">
+  import { computed, onActivated, onDeactivated, shallowRef, watch } from 'vue';
+  import { assignmentApi } from '/@/api/recruiting/assignment-api';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import { useUserStore } from '/@/store/auth/user-store';
+  import { offerAccess } from './offer-policy';
+  import OfferWorkspace from './components/offer-workspace.vue';
+
+  const user = useUserStore();
+  const active = shallowRef(true);
+  onActivated(() => { active.value = true; });
+  onDeactivated(() => { active.value = false; });
+  const read = computed(() => hasWebPermission('offer:query'));
+  const create = computed(() => hasWebPermission('offer:create') &&
+    hasWebPermission('opening:query') && hasWebPermission('application:board'));
+  const detail = computed(() => hasWebPermission('offer:detail'));
+  const companyId = shallowRef<number>();
+  const { data, loading, ready, refresh } = useAuthorizedQuery(
+    () => active.value && (read.value || create.value) ? user.employeeId : null,
+    async () => (await assignmentApi.context()).data
+  );
+  const companies = computed(() => (data.value?.companies ?? []).map(company => ({
+    value: company.companyId, label: company.companyName, access: offerAccess(company, user.employeeId),
+  })).filter(item => (create.value && item.access.create) || (item.access.read && read.value)));
+  const selected = computed(() => companies.value.find(c => c.value === companyId.value) ?? companies.value[0]);
+  watch(() => user.token, () => { companyId.value = undefined; }, { flush: 'sync' });
+</script>
+
+<template>
+  <a-card v-if="active">
+    <header>
+      <div>
+        <h2>录用草稿</h2>
+        <span>草稿不会占用名额。免审规则仅供预览，发放前需再次核对。</span>
+      </div>
+      <a-space wrap>
+        <a-select v-if="selected" class="company" aria-label="选择公司" :options="companies" :value="selected.value"
+          @change="(id: number) => companyId = id" />
+        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+      </a-space>
+    </header>
+    <a-result v-if="!read && !create" status="403" title="无权管理录用草稿" />
+    <a-spin v-else-if="loading" />
+    <a-result v-else-if="!ready" status="warning" title="录用分工加载失败，请刷新" />
+    <OfferWorkspace v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
+      :read="read" :create="create && selected.access.create" :detail="detail" @denied="refresh" />
+    <a-empty v-else description="暂无有效的录用分工" />
+  </a-card>
+</template>
+
+<style scoped lang="less">
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h2 { margin: 0 0 4px; font-size: 20px; color: inherit; font-weight: 600; }
+  header span { opacity: .7; }
+  .company { width: 210px; }
+</style>
