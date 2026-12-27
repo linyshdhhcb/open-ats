@@ -165,6 +165,14 @@
 | POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人的读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
 | POST | /opening/reassign | opening:reassign | 323 | OpeningController.reassign | 仅同范围有读取和改派权的 R03，校验原分工和职位版本，禁止改派给自己 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats |
 
+## 线下面试
+
+| 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /interview/schedule | interview:schedule | 352 | InterviewController.schedule | 当前职位获权负责人仅为面试中应聘安排同范围有效面试官，重复提交不新增参面 | 数据库 | InterviewAccessPostgresTest#scheduleAcrossOffsetChange, InterviewAccessPostgresTest#scheduleReplayAndConflicts, InterviewAccessPostgresTest#receiptFailureRollsBack |
+| POST | /interview/queryPage | interview:query | 351 | InterviewController.queryPage | 当前排期权限或本人获派范围内按开始时间筛选，仅获派本人可查自己的评价正文 | 数据库 | InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation, InterviewAccessPostgresTest#dualRoleNeedsSeparateAssignment |
+| POST | /interview/result | interview:result | 353 | InterviewController.result | 出席与评价分别授权，禁止混写，仅实际到场的面试官本人可提交一次评价 | 数据库 | InterviewAccessPostgresTest#pendingAndAbsentAreNotEvaluations, InterviewAccessPostgresTest#mixedCommandsAreAtomic, InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation |
+
 ## 应聘管理
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
