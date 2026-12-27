@@ -63,9 +63,9 @@ class EmployeePasswordChangeTest {
     @Test void statusChangeNotifiesOnlyTheUpdatedEmployee() {
         var target = new EmployeeEntity();
         target.setDisabledFlag(false);
-        when(mapper.selectById(7L)).thenReturn(target);
         assertFalse(service.updateDisableFlag(42L).getOk());
         verifyNoInteractions(events);
+        when(mapper.selectById(7L)).thenReturn(target);
         assertTrue(service.updateDisableFlag(7L).getOk());
         var order = inOrder(mapper, events);
         order.verify(mapper).updateDisableFlag(7L, true);
