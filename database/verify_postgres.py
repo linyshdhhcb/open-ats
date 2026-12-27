@@ -1,5 +1,7 @@
 """Run against a disposable local PostgreSQL cluster, never a configured database."""
+import hashlib
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -110,6 +112,49 @@ def verify_read_permission_upgrade(db):
         assert db.execute("SELECT role_id, menu_id FROM t_role_menu").fetchall() == [(90001, 103)]
     db.execute("DELETE FROM t_role_menu WHERE role_id=90001")
     print("Read permission upgrade, conflict rollback, repeat and grant preservation passed.")
+
+
+def snapshot(db):
+    """Fingerprint every table, not just row counts. Include identity state and application privileges."""
+    tables = db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1").fetchall()
+    result = {}
+    for (table,) in tables:
+        rows = db.execute(sql.SQL("SELECT to_jsonb(t)::text FROM public.{} t ORDER BY 1")
+                          .format(sql.Identifier(table))).fetchall()
+        result[table] = hashlib.sha256(repr(rows).encode()).digest()
+    result["sequences"] = db.execute("""
+        SELECT sequencename, last_value, start_value, increment_by,
+               has_sequence_privilege('fixture_app',format('public.%I',sequencename),'USAGE')
+        FROM pg_sequences WHERE schemaname='public' ORDER BY 1
+    """).fetchall()
+    result["grants"] = db.execute("""
+        SELECT table_name, privilege_type FROM information_schema.role_table_grants
+        WHERE table_schema='public' AND grantee='fixture_app' ORDER BY 1,2
+    """).fetchall()
+    result["columns"] = db.execute("""
+        SELECT table_name,column_name,data_type,is_nullable,column_default,is_identity
+        FROM information_schema.columns WHERE table_schema='public' ORDER BY 1,2
+    """).fetchall()
+    result["constraints"] = db.execute("""
+        SELECT conrelid::regclass::text,conname,pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE connamespace='public'::regnamespace ORDER BY 1,2
+    """).fetchall()
+    # pg_restore may move the varchar-to-text cast from each string literal to the whole array.
+    # Compare the identical ordered literals, column, operator and destination type.
+    def canonical(definition):
+        literal = r"'(?:[^']|'')*'::character varying"
+        definition = re.sub(r"\((" + literal + r")\)::text", r"\1", definition)
+        return re.sub(r"\((ARRAY\[" + literal + r"(?:, " + literal + r")*\])\)::text\[\]", r"\1", definition)
+    result["constraints"] = [(table, name, canonical(definition))
+                             for table, name, definition in result["constraints"]]
+    result["indexes"] = db.execute("SELECT indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY 1").fetchall()
+    return result
+
+
+def recovery_tool(owner, tool, *arguments):
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PG")}
+    subprocess.run([tool, "-w", "-h", LOOPBACK, "-p", str(owner["port"]), "-U", owner["user"], *arguments],
+                   env={**env, "PGPASSWORD": owner["password"], "PGCLIENTENCODING": "UTF8"}, check=True)
 
 
 def verify_recruiting_upgrade(owner):
@@ -262,6 +307,13 @@ def verify_recruiting_upgrade(owner):
             assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id  = 364").fetchone()[0] == 1
             assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
             assert db.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+        # Save the previous working state before T09. The archive is removed with this disposable cluster.
+        db.execute("GRANT USAGE ON SCHEMA public TO fixture_app")
+        db.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fixture_app")
+        db.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO fixture_app")
+        before = snapshot(db)
+        archive = Path(db.execute("SHOW data_directory").fetchone()[0]).parent / "before-t09.dump"
+        recovery_tool(owner, "pg_dump", "-Fc", "-d", "upgrade_test", "-f", archive)
         response = (HERE / "migrations/009_response.sql").read_text(encoding="utf-8")
         db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,368)")
         try:
@@ -280,6 +332,27 @@ def verify_recruiting_upgrade(owner):
             assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
             assert db.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
         assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 368
+        db.execute("CREATE DATABASE restored_test TEMPLATE template0")
+        recovery_tool(owner, "pg_restore", "--exit-on-error", "--single-transaction", "-d", "restored_test", archive)
+        with psycopg.connect(**owner, dbname="restored_test") as restored:
+            assert restored.execute("SELECT to_regclass('t_offer_response')").fetchone()[0] is None
+            after = snapshot(restored)
+            assert before == after, [k for k in before.keys() | after.keys() if before.get(k) != after.get(k)]
+            restored.execute("SET ROLE fixture_app")
+            assert restored.execute("SELECT stage FROM t_application WHERE application_id=1").fetchone() == ("SCREENING",)
+            assert not restored.execute("SELECT has_schema_privilege(current_user,'public','CREATE')").fetchone()[0]
+            restored.execute("RESET ROLE")
+            restored.execute(response)
+            restored.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fixture_app")
+            restored.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO fixture_app")
+            restored.execute("SET ROLE fixture_app")
+            assert restored.execute("""
+                SELECT bool_and(has_sequence_privilege(current_user, oid, 'USAGE'))
+                FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='S'
+            """).fetchone() == (True,)
+            assert not restored.execute("SELECT has_schema_privilege(current_user,'public','CREATE')").fetchone()[0]
+            assert restored.execute("SELECT count(*) FROM t_offer_response").fetchone()[0] == 0
+        print("T08 archive restored into a separate empty database, snapshot matched and T09 reapplied.")
     print("T02 through T09 isolated upgrade, stale authorization rollback and repeat passed.")
 
 

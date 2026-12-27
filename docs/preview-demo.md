@@ -4,7 +4,7 @@
 
 ## 启动与分工
 
-在开发分支、隔离测试环境完成部署准备。前端在 web 目录执行 `npm run build:preview`，使用同源 `/api`。回到仓库根目录启动预览。
+在开发分支、隔离测试环境完成部署准备。仅源码复建时在 web 目录执行 `npm run build:preview`，使用同源 `/api`。回到仓库根目录启动预览。
 
 ```powershell
 python -I -B -X utf8 scripts/preview.py

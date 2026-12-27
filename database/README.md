@@ -2,6 +2,8 @@
 
 以 PostgreSQL 16 为例，从 OpenATS 根目录运行 PowerShell。`baseline.sql` 只用于**全新的独立 UTF-8 开发库**，仅执行一次。不要在已有库执行或叠加旧脚本。应用启动时不会自动建表，也不会读取或迁移已有 MySQL 数据。
 
+只做 T11 一次性本机演示时使用[预览启动器](../docs/preview-deployment.md)，不必手动建库。旧隔离库新增表和序列后需要重新执行下方授权，已存在的对象授权不会自动覆盖新对象。
+
 ## 建库与授权
 
 确认当前端口指向自己的开发实例。示例使用数据库管理员 `postgres` 建库，用普通账号 `openats_app` 运行应用。请将 PostgreSQL 的 `bin` 目录加入 PATH。`createuser` 会要求输入新账号的密码，后续连接提示输入的是管理员密码。

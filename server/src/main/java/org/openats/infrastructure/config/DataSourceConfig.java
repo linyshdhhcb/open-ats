@@ -98,7 +98,16 @@ public class DataSourceConfig {
         try {
             druidDataSource.setFilters(filters);
             ArrayList<Filter> arrayList = new ArrayList<>();
-            StatFilter statFilter = new StatFilter();
+            StatFilter statFilter = new StatFilter() {
+                @Override
+                public String mergeSql(String sql, com.alibaba.druid.DbType type) {
+                    // Druid cannot normalize PostgreSQL LOCK TABLE. This constant has no values to merge.
+                    if ("LOCK TABLE t_role_employee IN SHARE ROW EXCLUSIVE MODE".equals(sql)) {
+                        return sql;
+                    }
+                    return super.mergeSql(sql, type);
+                }
+            };
             statFilter.setMergeSql(true);
             statFilter.setSlowSqlMillis(1000);
             statFilter.setLogSlowSql(false);
