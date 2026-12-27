@@ -9,7 +9,7 @@
 
   const props = defineProps<{ access: BoardAccess }>();
   const emit = defineEmits<{ denied: [] }>();
-  const stages: ApplicationStage[] = ['SCREENING', 'INTERVIEW'];
+  const stages: ApplicationStage[] = ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE'];
   const generation = shallowRef(0);
   const detail = shallowRef<number>();
   const target = shallowRef<BoardCard>();
@@ -29,7 +29,7 @@
 
 <template>
   <a-alert v-if="conflict" type="warning" show-icon closable class="conflict" @close="conflict = false"
-    message="推进未完成，已重新加载两个阶段。请核对最新阶段和填写内容。" />
+    message="推进未完成，已重新加载看板。请核对最新阶段和填写内容。" />
   <div :key="generation" class="columns">
     <StageColumn v-for="stage in stages" :key="stage" :stage="stage" :access="access"
       @detail="id => detail = id" @advance="row => target = row" />
@@ -42,6 +42,6 @@
 
 <style scoped lang="less">
   .conflict { margin-bottom: 16px; }
-  .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-  @media (max-width: 940px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+  .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 1180px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 </style>

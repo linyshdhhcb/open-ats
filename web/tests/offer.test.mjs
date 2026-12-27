@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { offerAccess, quote, draftBody } from '../src/views/offer/offer-policy.ts';
+import { offerAccess, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
 
 const actions = ['OFFER_READ', 'OPENING_READ', 'APPLICATION_READ', 'OFFER_CREATE', 'SALARY_WRITE'];
 const owner = { companyId: 9, departmentId: 5, assignmentId: 20, employeeId: 11, roleCode: 'R04', status: 'ACTIVE',
@@ -54,7 +54,34 @@ test('draft rejects cross-opening, non-interview, non-open seats and invalid ter
   }
 });
 
-test('draft routes use detail GET, list and create POST only', async t => {
+const issuer = { ...owner, actions: ['OFFER_READ', 'OFFER_ISSUE'], fields: [] };
+const draft = { ...terms, offerId: 18, status: 'DRAFT', canIssue: true, version: 3, contentVersion: 2,
+  ruleMatched: true, termsChanged: false, ruleVersion: 'r4' };
+
+test('issue permission requires an active company grant with both actions and server eligibility', () => {
+  for (const change of [{ roleCode: 'R03' }, { companyId: 1 }, { departmentId: 3 }, { employeeId: 8 },
+    { status: 'REVOKED' }, { actions: ['OFFER_READ'] }, { actions: ['OFFER_ISSUE'] }]) {
+    assert.equal(issueBody(access({ ...issuer, ...change }), draft, 'x'), undefined);
+  }
+  assert.equal(canIssue(access(owner, { ...issuer, actions: ['OFFER_ISSUE'] }), draft), false);
+  assert.equal(canIssue(access(owner), draft), false);
+});
+
+test('issued or unavailable drafts and stale previews cannot be submitted', () => {
+  for (const change of [{ status: 'ISSUED' }, { canIssue: false }, { canIssue: undefined }, { termsChanged: true },
+    { ruleMatched: false }, { ruleVersion: ' ' }, { ruleVersion: null }]) {
+    assert.equal(issueBody(access(issuer), { ...draft, ...change }, 'retry'), undefined);
+  }
+});
+
+test('issue does not require salary access and only sends confirmed versions and request identity', () => {
+  assert.equal(quote(access(issuer), draft), '金额不可见');
+  const payload = issueBody(access(issuer), { ...draft, occupationId: 99, approved: true }, 'req');
+  assert.deepEqual(payload, { offerId: 18, expectedVersion: 3, contentVersion: 2, ruleVersion: 'r4', requestId: 'req' });
+  assert.deepEqual(issueBody(access(issuer), draft, 'req'), payload);
+});
+
+test('offer routes use detail GET and list, create and issue POST', async t => {
   const stub = 'export const postRequest = (url, data) => [url, data]; export const getRequest = url => url;';
   const hooks = registerHooks({
     resolve(name, context, next) {
@@ -68,5 +95,7 @@ test('draft routes use detail GET, list and create POST only', async t => {
   const query = { companyId: 9, pageNum: 1, pageSize: 10 };
   assert.deepEqual(offerApi.queryPage(query), ['/offer/queryPage', query]);
   assert.deepEqual(offerApi.create(create()), ['/offer/create', create()]);
+  const body = issueBody(access(issuer), draft, 'a');
+  assert.deepEqual(offerApi.issue(body), ['/offer/issue', body]);
   assert.equal(offerApi.detail(17), '/offer/detail/17');
 });

@@ -31,8 +31,8 @@
   <a-card v-if="active">
     <header>
       <div>
-        <h2>录用草稿</h2>
-        <span>草稿不会占用名额。免审规则仅供预览，发放前需再次核对。</span>
+        <h2>录用单</h2>
+        <span>草稿不占名额。确认发放并核实占用后，再线下交付。</span>
       </div>
       <a-space wrap>
         <a-select v-if="selected" class="company" aria-label="选择公司" :options="companies" :value="selected.value"
@@ -40,7 +40,7 @@
         <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
       </a-space>
     </header>
-    <a-result v-if="!read && !create" status="403" title="无权管理录用草稿" />
+    <a-result v-if="!read && !create" status="403" title="无权管理录用单" />
     <a-spin v-else-if="loading" />
     <a-result v-else-if="!ready" status="warning" title="录用分工加载失败，请刷新" />
     <OfferWorkspace v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"

@@ -3,6 +3,7 @@ import type { ApplicationStage } from '/@/types/application/application-types';
 export const stageLabels: Record<ApplicationStage, string> = {
   SCREENING: '初筛',
   INTERVIEW: '面试',
+  WAIT_RESPONSE: '待回应',
 };
 
 export function displayTime(value: string) {
