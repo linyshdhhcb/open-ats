@@ -14,6 +14,14 @@ OpenATS 管理端只注册一条 Spring Security 过滤链。IDEA 和 JAR 使用
 
 [登录资料组装](../server/src/main/java/org/openats/modules/auth/login/service/LoginResultAssembler.java) 负责部门、头像、菜单、上次登录信息和改密提示。首次登录通过凭据验证后，按 ID 独立读取当前授权依据。资料组装失败时不清除失败记录、不替换原会话。刷新时复用同次请求的资料和菜单，校验主体后回传原令牌。登录服务继续决定何时签发、撤销会话和记录登录结果。
 
+首次登录复读时必须仍为同一员工，停用和删除标志均须明确为假。账号缺失、ID 不符、失效或状态未知时返回原通用错误 30001，不签发会话。有效无角色员工仍可登录。资料、部门、管理员标志、菜单和成功日志均使用复核后的账号。复核之后的并发变更仍依赖后续请求的账号核验及会话撤销。
+
+### 会话撤销失败时
+
+- 提交后或无事务事件触发撤销，回滚不执行。批量删除的事件逐一发布，个别撤销异常时继续通知其余员工，最后抛出第一个异常。数据库已经提交的变更不会因事件失败自动回滚。
+- [会话存储](../server/src/main/java/org/openats/infrastructure/security/session/RedisStaffSessions.java) 在进程内只保留需撤销的员工 ID。Redis 写入失败时保留标记。下一次能识别该员工的会话校验或重新签发前，同一员工串行重试。失败时不能授权或签发，成功后拒绝旧会话，允许重新登录。没有定时重放，避免过期补偿再次清掉新会话。
+- 运维应关注“员工会话撤销待重试”和“员工会话补偿撤销成功”日志。故障期间保留受影响的员工 ID，确认 Redis 已恢复，核对每名员工的撤销结果。若实例已重启或有多实例，需按运维授权单独核对并撤销受影响员工的全部旧会话，禁止清空共享 Redis。进程内标记无法覆盖重启、多实例或无人再次请求的情形。持久化补偿、告警接收人和恢复时限需另行确定。
+
 ## 异常响应与前端处理
 
 过滤链通过 [StaffSecurityErrors](../server/src/main/java/org/openats/infrastructure/security/handler/StaffSecurityErrors.java) 处理认证失败和权限拒绝。进入 MVC 后由 [GlobalExceptionHandler](../server/src/main/java/org/openats/infrastructure/handler/GlobalExceptionHandler.java) 统一接收方法或服务抛出的认证与权限异常，并调用相同的业务码映射和响应写入方法。已有的参数校验及服务直接返回的业务错误仍保留自己的处理规则。
@@ -27,6 +35,10 @@ OpenATS 管理端只注册一条 Spring Security 过滤链。IDEA 和 JAR 使用
 | 认证服务异常、其他未专门处理的异常 | 10001 | 返回通用错误提示，保留当前登录 |
 
 可写响应沿用 HTTP 200 和 `ApiResponse` JSON。权限拒绝不返回业务数据或原异常详情，不跳转登录页。下载成功返回文件流，下载失败时按 JSON 解析 Blob，不生成文件。响应已提交后不再追加错误 JSON。文件归属和权限检查必须在写出字节前完成。旧请求的延迟响应、确认框和定时器只能结束发起该请求时的登录。
+
+同源窗口沿用共享登录。每个窗口将当前资料与启动时或本窗口登录取得的令牌绑定。请求发出前核对共享存储，登录切换期间取消旧窗口请求，迟到的成功响应不能写回新资料。主动退出只清理由本次操作发起的登录。其他窗口检测到登录切换后重新加载首页及路由。下载返回可等待的 Promise，业务错误在客户端提示一次。带匹配附件名的 JSON 文件按文件下载。
+
+部门查询和重置仅筛选已加载的部门树，不发起请求。新建、编辑、删除仍需对应动作。字典、字典项分别检查查询和启停按钮编码，无启停权限时显示文字。开关在后端确认后更新，拒绝后保持原状态。服务端继续执行原有动作授权。
 
 ## 当前员工与异步请求
 
@@ -74,9 +86,51 @@ Spring MVC 的 `RequestContextHolder` 仍用于读取审计和防重复提交所
 3. [MVC 测试配置](../server/src/test/java/org/openats/infrastructure/security/AuthorizationMvc.java) 使用实际过滤链、员工身份加载和方法授权，用虚构接口参数隔离 DTO 校验，在授权完成后、控制器方法体执行前停止。允许时必须到达指定处理方法且无拒绝响应。拒绝时必须未到达该方法且无业务数据，分别断言 30007（无效会话）、30005（无权限）、30008（账号不可用）。
 4. [个人身份测试](../server/src/test/java/org/openats/infrastructure/security/PersonalAccessTest.java) 实际调用 11 个个人接口的控制器，检查传给服务的操作人、接收人、员工或表格标识。资源规则变更应另补服务测试，可参照[角色委派](../server/src/test/java/org/openats/modules/permission/role/service/RoleGrantTest.java)、[文件归属](../server/src/test/java/org/openats/modules/file/service/FileAccessTest.java)和[配置访问](../server/src/test/java/org/openats/modules/system/config/service/ConfigAccessTest.java)。
 
+矩阵最后两列标记验证层次和代表用例。每行都要有可执行的用例引用。Java 校验引用及 97 个接口生成的权限说明，Python 比对矩阵与种子菜单，聚合脚本再用本次 Surefire 报告核对入口执行数和每个引用方法的通过记录。测试使用替身时只证明调用范围和参数，其他验证以用例中的实际断言为准。
+
+### 共享查询与管理操作的回归范围
+
+原先只验证入口的 35 项中，2 项公开、22 项要求员工会话、4 项限管理员、7 项要求具体动作。现有规则没有为这些接口另设逐对象授权。只测入口仍无法判断返回范围是否正确，或请求被拒后是否有写入。下表按每项实际行为分组，逐条路由及用例见[授权矩阵](../server/src/test/resources/security/api-authorization.md)。
+
+| 原只测入口的功能 | 数量 | 进入控制器之后还需核对的行为 |
+| --- | ---: | --- |
+| 登录验证码、员工验证码 | 2 | 公开和员工入口分别发码。只返回图片、标识、有效期，Redis 中两个不同的键都有正的剩余有效期。匿名访问员工入口不产生新记录 |
+| 登录二次验证、密码复杂度、接口清单、数据范围选项 | 4 | 两个开关的四种组合分别返回对应布尔值，完整策略仍限管理员。接口清单排除公开路由，范围选项核对类型和顺序 |
+| 部门树及列表、员工分页及两种列表、职务选项 | 6 | 部门层级和负责人、子部门与直属成员、停用筛选、逻辑删除、响应字段 |
+| 菜单列表、详情及树，角色详情及列表，角色勾选菜单、范围、成员分页、成员列表、员工勾选角色 | 10 | 无角色员工依旧能查看共享目录。按目标 ID 核对结果、选中项和层级，区分停用菜单与可选菜单 |
+| 共享字典目录及字典项 | 2 | 目录只返回启用字典。字典项保留字典和条目各自的停用标志 |
+| 登录失败记录、完整安全策略、职务分页、心跳 | 4 | 普通员工拒绝，管理员读取。分别核对锁定及日期、策略内容、职务过滤、心跳日期与关键字 |
+| 登录日志、操作日志分页及详情 | 3 | 管理查询可按指定用户筛选，个人查询仍绑定本人和用户类型。列表与详情动作分开，缺失详情按原约定返回 |
+| 文件、消息管理分页 | 2 | 文件可跨所有者搜索，列表不签发下载地址。消息按接收人、类型及已读状态筛选，查询不改变已读状态 |
+| 字典分页、指定字典的字典项 | 2 | 两个动作分别授权，状态、关键字和字典 ID 决定查询结果 |
+
+**保留的共享范围。** 员工目录排除已逻辑删除的员工。角色成员分页及列表按角色关联读取，仍有关联的停用或已逻辑删除账号会出现在结果中。测试使用同一组不同状态的员工验证这两个成员接口。若将来需要调整可见范围，先确认业务规则和前端使用方。
+
+原先只验证局部分支的 7 项写入均使用[隔离测试环境](../server/src/test/java/org/openats/infrastructure/security/ManagementPostgresFixture.java)。测试通过 Spring 方法授权代理调用控制器，使用实际服务、事务和 MyBatis 映射，再通过独立 JDBC 连接核对提交结果及受影响的行。入口测试另行验证 HTTP 授权。
+
+| 写入 | 允许、拒绝与副作用 |
+| --- | --- |
+| [新增员工、启停、批量逻辑删除](../server/src/test/java/org/openats/infrastructure/security/OrganizationAccessPostgresTest.java) | 新增可不分配角色，分配时核对成员新增动作及委派上限，混合非法分配整体回滚。启停、批删后验证目标账号的 Redis 会话撤销及其他员工会话保留 |
+| [批量新增、单条移除、批量移除角色成员](../server/src/test/java/org/openats/infrastructure/security/PermissionAccessPostgresTest.java) | 锁内复核当前授权，禁止新增本人，校验委派菜单与范围，区分单移和批移，重复操作不改写保留关系 |
+| [新增配置](../server/src/test/java/org/openats/infrastructure/security/SupportAccessPostgresTest.java) | 普通键新增及缓存刷新、大小写重复键、保留键缺失与已存在两种情况，非管理员拒绝后数据不变 |
+
+## 招聘数据授权边界
+
+按[产品定义](product-definition.md)第 1 节和第 5 节，以下是后续招聘接口的设计与验收约束。本轮没有创建招聘模块、表、菜单或角色。
+
+| 场景 | 允许 | 拒绝 |
+| --- | --- | --- |
+| R01 系统管理员、R02 招聘管理员 | 按各自授权维护系统或业务配置 | 单凭管理员标志读取候选人、查看薪资、导出明细或给自己追加业务权限 |
+| 同一员工兼任两个职位的协作者 | 同一有效授权同时覆盖目标、动作、组织和任务时执行 | 将职位甲的编辑动作与职位乙的只读范围拼接 |
+| 查询、文件和批量处理 | 列表与详情沿用相同对象范围，逐项核对允许字段及动作 | 用页面可见性替代附件下载或导出授权，批量操作跳过单条校验 |
+
+管理端 `PermissionChecker.has` 的管理员规则维持原状。今后的招聘服务需独立核对对象和字段，拒绝不应产生写入或导出副作用。
+
 ## 本地复测
 
-从项目根目录运行。完整会话测试需要 PATH 中有 `redis-server`。测试会使用回环地址、随机端口、独立密码和临时目录，不需要现有开发库的凭据。前端测试使用 Node.js 24。
+从项目根目录运行。完整测试需要 PATH 中有 `redis-server`、PostgreSQL 16 的 `initdb` 和 `pg_ctl`。测试使用回环地址、随机端口、独立密码和临时目录。只在临时实例中导入同级 `database/baseline.sql`，不使用现有开发库。前端测试使用 Node.js 24。
+
+具备 Maven 离线缓存、已安装 web 依赖及[数据库测试虚拟环境](../database/README.md)时，可以在 PowerShell 7 运行 `pwsh -File scripts/check-regression.ps1 -Python (Resolve-Path .runtime/venv/Scripts/python.exe).Path`。脚本聚合临时后端构建、全部 Node 测试、迁移检查和 Python 初始化测试。返回码 1 表示失败，2 表示存在跳过或缺少预期套件。前端类型检查和生产构建单独执行。
 
 ```powershell
 python -X utf8 -B scripts/check_migration.py
@@ -98,4 +152,5 @@ Pop-Location
 - [登录流程测试](../server/src/test/java/org/openats/modules/auth/login/controller/LoginFlowTest.java) 贯通登录、获取资料、注销与失效。
 - [异常响应测试](../server/src/test/java/org/openats/infrastructure/security/StaffSecurityErrorsTest.java) 对照过滤链、MVC、服务拒绝与已提交的文件流。[前端回归](../web/tests/private-images.test.mjs) 覆盖 JSON、Blob、延迟响应和重登。
 - 在 server 目录单独运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可复测全部入口与个人身份绑定。
+- 在 server 目录运行 `mvn "-Dtest=ManagementAccessTest,*AccessPostgresTest" test` 可复测入口及本轮 42 个接口的新增用例。需要隔离 PostgreSQL 和 Redis，完整引用核对仍使用聚合脚本。
 - [迁移记录](migration-result.md) 记录实际构建、隔离浏览器联调和未覆盖范围。

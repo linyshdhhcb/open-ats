@@ -11,7 +11,6 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -35,7 +34,7 @@ final class IsolatedPostgres implements AutoCloseable {
         data = root.resolve("data");
     }
 
-    DataSource start() throws Exception {
+    DriverManagerDataSource start() throws Exception {
         Path baseline = Path.of("database/baseline.sql");
         String schema = Files.readString(Files.exists(baseline) ? baseline : Path.of("..").resolve(baseline));
         String password = UUID.randomUUID().toString();

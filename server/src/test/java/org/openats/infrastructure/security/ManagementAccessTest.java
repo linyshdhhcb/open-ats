@@ -143,7 +143,10 @@ class ManagementAccessTest {
                 .collect(Collectors.groupingBy(method -> method.getDeclaringClass().getSimpleName() + "#" + method.getName()));
 
         for (var endpoint : matrix.values()) {
-            assertThat(endpoint.tests()).as(endpoint.route()).doesNotHaveDuplicates();
+            assertThat(endpoint.tests()).as(endpoint.route()).isNotEmpty().doesNotHaveDuplicates();
+            if (endpoint.coverage().equals("数据库")) {
+                assertThat(endpoint.tests()).as(endpoint.route()).anyMatch(test -> test.contains("PostgresTest#"));
+            }
             for (String test : endpoint.tests()) {
                 assertThat(references.get(test)).as("%s → %s", endpoint.route(), test).hasSize(1);
             }

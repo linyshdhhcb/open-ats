@@ -2,6 +2,45 @@
 
 [快速迁移](migration.md) · [功能取舍与规范](smart-admin-review.md) · [上游核对表](smart-admin-inventory.md)
 
+## Spring Security 补齐 42 个接口的权限回归（2026-12-27）
+
+[逐接口授权矩阵](../server/src/test/resources/security/api-authorization.md) · [分组核对结果](spring-security.md#共享查询与管理操作的回归范围) · [执行脚本](../scripts/check-regression.ps1)
+
+**范围与结论。** 对照 `c7b3ea1`，97 行的 HTTP 方法、路径、入口要求、菜单 ID、处理方法和资源说明逐项相同。只改测试、验证脚本和文档。7 个写接口补齐允许、拒绝、写入范围和相应的回滚、缓存或会话验证。其余 35 个接口沿用原有入口授权，其中 2 个生成验证码、4 个返回开关或元数据、29 个查询数据库，均增加了入口后的验证。原用例引用全部保留。
+
+**现有行为。** 普通员工可查共享菜单、角色和成员。角色成员查询保留仍有关联的停用、已逻辑删除账号，员工目录过滤已逻辑删除的账号。共享字典目录排除停用字典，字典项保留两种停用标志。这些行为已通过合成数据复核，本轮未调整可见范围。
+
+| 核对项 | 结果 |
+| --- | --- |
+| 矩阵 | 97 个入口全部执行。6 行身份、14 行流程、25 行对象、52 行数据库。133 次引用涉及 22 个类的 101 个不同方法，全部有通过记录。缺失和跳过两组模拟报告均被聚合脚本识别为未完整执行 |
+| 专项 | [认证与日志](../server/src/test/java/org/openats/infrastructure/security/AuthenticationAccessPostgresTest.java) 7 项、[组织](../server/src/test/java/org/openats/infrastructure/security/OrganizationAccessPostgresTest.java) 11 项、[菜单与角色](../server/src/test/java/org/openats/infrastructure/security/PermissionAccessPostgresTest.java) 16 项、[配置与支持服务](../server/src/test/java/org/openats/infrastructure/security/SupportAccessPostgresTest.java) 7 项，合计新增 41 个测试方法。部分方法对照两个关联接口。加上入口与矩阵检查共 141 项通过 |
+| 环境与构建 | JDK 17.0.9、临时 PostgreSQL 16.13 及 Redis 3.2.100。运行 `pwsh -File scripts/check-regression.ps1 -Python <测试解释器>`，离线 `mvn clean package` 成功。43 份 Surefire 报告共 354 项，353 通过、0 失败、0 错误、1 跳过。迁移核对、40 个菜单动作和 5 项 Python 初始化测试通过 |
+| 前端 | Node 24.16.0 在临时副本离线执行 `npm ci --ignore-scripts`、`npm run typecheck`、33 项 Node 测试及 `npm run build` 均通过，保留 Vite 超过 500 kB 的分块提示 |
+
+**限制。** Windows 未能创建符号链接，`LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles` 跳过，聚合脚本返回 2。此项不在矩阵引用中。[测试环境](../server/src/test/java/org/openats/infrastructure/security/ManagementPostgresFixture.java)使用 Spring MVC、安全过滤链与方法授权代理，隔离数据库与缓存，模拟邮件。验证码检查独立键与剩余有效期，未等待实际过期。交叉复核了认证与日志用例映射及临时存储隔离。此次未运行浏览器端到端联调、并发锁压力测试或真实外部服务，未改动开发库、生产代码和招聘功能。
+
+## Spring Security 四阶段复查后的修正与验收（2026-12-27）
+
+[权限和恢复约定](spring-security.md) · [接口授权矩阵](../server/src/test/resources/security/api-authorization.md) · [聚合回归脚本](../scripts/check-regression.ps1)
+
+**改动范围。** 首次登录在原有第二次账号读取时复核状态，使用同一条资料组装菜单和响应。登录复读失败不清理失败记录、不替换会话。浏览器按原共享登录方式处理账号切换、主动退出、迟到的资料和下载结果。部门筛选使用已加载的树，字典与字典项按现有编码显示查询、启停功能。调整审计线程池的初始化顺序，删除未消费的匿名地址清单。保留管理端原授权规则、接口和存储结构，招聘授权只记录了设计边界。
+
+**回归基准。** 变更前先复现账号复读为空仍能登录、展示过期资料、撤销失败后旧会话仍被接受、审计队列未按声明生效，以及前端旧成功响应、下载完成时机问题。独立复核覆盖接口、对象、登录与会话、前端状态及异步执行。修正后核对 97 个入口的请求方法、路径、规则、菜单 ID、处理方法和资源说明。前六列保持一致，另加验证层次及用例引用。
+
+| 项目 | 实测结果 |
+| --- | --- |
+| 入口与对象 | 97 条入口执行 751 次 MockMvc 请求。35 条标记仅入口，6 条身份、8 条流程、7 条局部、25 条对象、16 条数据库。末列共 86 次引用，涉及 18 个类的 60 个不同测试方法，逐个核对 Surefire 报告均有通过记录。另核对全部入口的 OpenAPI 权限说明及 8 组文档配置与环境条件 |
+| PostgreSQL 16 | [个人数据](../server/src/test/java/org/openats/infrastructure/security/PersonalDataPostgresTest.java)和[字典写入](../server/src/test/java/org/openats/infrastructure/security/DictionaryWritePostgresTest.java)两套测试均运行。真实 MyBatis 映射与独立 JDBC 读回核对行内容和版本，覆盖 6 个本人入口、10 个字典及字典项写入口。部门、职务、角色等其他写入用例使用存储替身 |
+| 登录与撤销 | [登录复核](../server/src/test/java/org/openats/modules/auth/login/service/LoginVerificationTest.java)覆盖复读为空、ID 不一致、停用、删除、标志未知、零角色与资料变更。[会话验证](../server/src/test/java/org/openats/modules/auth/login/service/PasswordSessionRevocationTest.java)覆盖无事务、回滚、提交、独立 Redis 配合撤销命令异常、恢复重登及延迟返回。批量撤销单项失败后继续通知后续员工 |
+| 审计 | [审计测试](../server/src/test/java/org/openats/infrastructure/security/StaffIdentityConsumersTest.java)验证 Spring AOP 实际拦截、身份隔离、延迟写入及满载回退。生产配置为核心线程 1、最大线程 2、队列 10,000，满载时调用线程执行，关闭时最多等待 5 秒 |
+| 干净构建 | JDK 17.0.9、Spring Security 6.5.11、Maven 3.9.6 离线 `clean package` 成功。39 份报告，313 项中 312 通过、0 失败、0 错误、1 跳过。联调 JAR 和最终构建的 581 个 BOOT-INF 文件逐项比对一致。Node 24.16.0 离线 `npm ci --ignore-scripts`、`npm run typecheck`、33 项 Node 测试和 `npm run build` 通过，204 个前端输入复核无变化，产出 171 个文件，仍有 Vite 分块超过 500 kB 的提示 |
+| 浏览器联调 | Chromium 145、隔离 PostgreSQL 和 Redis，使用虚构员工、测试验证码生成器及真实会话。访客深链、管理员和普通员工的菜单与部门筛选、撤权恢复、字典只读及启停拒绝后查库、菜单移除后刷新 404、账号跨窗口切换、重登、退出、停用和 62 秒空闲均通过。95 条响应观测、3 次成功下载，拒绝时未生成文件，0 次未捕获页面异常 |
+| 聚合命令 | 运行 `pwsh -File scripts/check-regression.ps1 -Python <虚拟环境中的解释器>`。Python 初始化 5 项、前端 33 项、迁移及菜单核对通过。本机 Windows 不能创建测试所需的符号链接，`LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles` 跳过。聚合脚本据此返回 2，保留未完整执行标记 |
+
+**复测过程。** 默认 Maven 镜像与已有离线缓存来源不匹配，采用临时空 settings。系统 Python 缺少 psycopg，新建离线环境又缺可安装的 tzdata，改用已有项目测试虚拟环境。新增员工状态测试的 Mockito 配置顺序已修正。前端类型检查发现两个默认参数里的 this 类型错误，修正后严格检查通过。首次扩展联调在字典菜单撤销后仍等待页头，调整为断言 404 后全程复跑。
+
+**边界。** 会话补偿标记仅在当前进程内生效，依赖后续访问或登录。重启、多实例、真实网络中断和数据库与 Redis 跨存储原子性未验收。部分入口仅验证准入或局部分支。未连接现有开发库、生产环境，未发送真实邮件，未进行外部扫描、压力测试或重新测量 SQL 返回行数。旧 GET 写接口的兼容迁移、持久化补偿及招聘业务另行评审。
+
 ## Spring Security 优化第四阶段 · 异常响应与前后端联调（2026-12-27）
 
 [响应约定](spring-security.md#异常响应与前端处理) · [后端异常测试](../server/src/test/java/org/openats/infrastructure/security/StaffSecurityErrorsTest.java) · [前端 JSON 与 Blob 测试](../web/tests/private-images.test.mjs)

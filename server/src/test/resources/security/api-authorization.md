@@ -12,9 +12,9 @@
 
 所有行都由 `ManagementAccessTest#enforceEndpointContract` 按方法和路径逐条执行。此处在实际方法授权后截断，未进入业务方法体。后两列说明这一共同检查以外的证据。
 
-- **入口** 表示本行为全局操作或共享查询，当前未定义额外对象授权。**待补** 表示仍要验证给定对象、状态或写入结果。两类均只计入口，末列说明原因或待验证范围。
-- **身份** 检查控制器传给服务的当前员工或操作人。**流程** 检查登录、发码、策略生效条件或通过授权后的写入参数。**局部** 表示仅覆盖部分分支，例如添加成员的拒绝、单个移除的拒绝或批量移除的允许。
-- **对象** 检查允许和拒绝路径中的操作范围或目标选择，包含下游服务，可使用存储替身。**数据库** 使用隔离 PostgreSQL 实例，分别检查个人数据或字典写入的范围与结果。只将实际执行成功的数据库用例计入当次验收。
+- **身份** 检查控制器传给服务的当前员工或操作人。**流程** 检查登录、验证码、策略开关、接口与范围选项或通过授权后的写入参数。
+- **对象** 检查允许和拒绝路径中的操作范围或目标选择，包含下游服务，可使用存储替身。**数据库** 通过隔离 PostgreSQL 验证查询结果或写入范围。写入类用例还会独立读回提交后的记录。
+- 共享目录和全局查询沿用原授权范围。按 ID、状态或层级筛选是返回结果的约束，不额外授予或限制员工权限。验证码还要检查 Redis 写入与过期时间。
 - 每行只列代表性用例。类名和方法名以 `#` 分隔，多项以英文逗号分隔。Java 检查引用能唯一定位到非禁用的 JUnit 测试方法。运行入口专项只会检查引用，完整验证还需运行被引用的测试并检查跳过项。测试与资源说明是否语义一致仍需评审。
 
 ## 登录、会话与安全策略
@@ -22,51 +22,51 @@
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /login | PUBLIC | - | LoginController.login | 按登录策略校验账号、验证码、凭据及二次验证，成功后签发会话 | 流程 | LoginFlowTest#onlyVerifiedLoginsCreateASessionAndLogoutInvalidatesIt |
-| GET | /login/getCaptcha | PUBLIC | - | LoginController.getCaptcha | 登录验证码 | 入口 | 验证码生成无员工归属筛选 |
-| GET | /login/getTwoFactorLoginFlag | PUBLIC | - | LoginController.getTwoFactorLoginFlag | 只读取登录二次验证开关 | 入口 | 全局开关 |
+| GET | /login/getCaptcha | PUBLIC | - | LoginController.getCaptcha | 登录验证码 | 流程 | AuthenticationAccessPostgresTest#publicAndStaffCaptchasHaveSeparateExpiringKeys |
+| GET | /login/getTwoFactorLoginFlag | PUBLIC | - | LoginController.getTwoFactorLoginFlag | 只读取登录二次验证开关 | 流程 | AuthenticationAccessPostgresTest#policyFlagsUseIndependentSettings |
 | GET | /login/sendEmailCode/{loginName} | PUBLIC | - | LoginController.sendEmailCode | 按二次验证开关、账号状态、邮箱及发送窗口处理 | 流程 | LoginVerificationTest#unavailableAccountsDoNotRevealStateOrSend, LoginVerificationTest#simultaneousSendsOnlyDeliverOnce |
 | GET | /login/getLoginInfo | STAFF | - | LoginController.getLoginInfo | 当前员工资料、菜单和当前会话 | 对象 | LoginServiceTest#refreshUsesCurrentProfileDepartmentAndGrantsWithoutMutatingTheSource, LoginServiceTest#unavailableAccountsCannotRefreshOrReadDetails |
 | GET | /login/logout | STAFF | - | LoginController.logout | 注销当前会话 | 对象 | LoginServiceTest#logoutRevokesOnlyCurrentTokenAndAuditsThePrincipal, LoginServiceTest#missingUserOrCredentialCannotRefreshOrLogout |
-| GET | /support/captcha | STAFF | - | CaptchaController.generateCaptcha | 会话内验证码 | 入口 | 验证码生成无员工归属筛选 |
-| POST | /support/protect/loginFail/queryPage | ADMIN | - | SecurityPolicyController.queryPage | 登录失败记录分页 | 入口 | 管理员全局读取 |
+| GET | /support/captcha | STAFF | - | CaptchaController.generateCaptcha | 会话内验证码 | 流程 | AuthenticationAccessPostgresTest#publicAndStaffCaptchasHaveSeparateExpiringKeys |
+| POST | /support/protect/loginFail/queryPage | ADMIN | - | SecurityPolicyController.queryPage | 登录失败记录分页 | 数据库 | AuthenticationAccessPostgresTest#administratorFiltersLoginFailures |
 | POST | /support/protect/loginFail/batchDelete | ADMIN | - | SecurityPolicyController.batchDelete | 按所选记录批量清理 | 对象 | ManagementWritesTest#onlyAdminClearsSelectedFailures |
-| GET | /support/protect/level3protect/getConfig | ADMIN | - | SecurityPolicyController.getConfig | 读取系统安全策略 | 入口 | 管理员全局读取 |
+| GET | /support/protect/level3protect/getConfig | ADMIN | - | SecurityPolicyController.getConfig | 读取系统安全策略 | 数据库 | AuthenticationAccessPostgresTest#onlyAdministratorReadsFullPolicy |
 | POST | /support/protect/level3protect/updateConfig | ADMIN | - | SecurityPolicyController.updateConfig | 修改系统安全策略 | 流程 | SecurityPolicyServiceTest#onlyApplyPolicyAfterSuccessfulPersistence |
 
 ## 登录与操作日志
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | /support/loginLog/page/query | support:loginLog:query | 203 | LoginLogController.queryByPage | 管理查询登录记录 | 入口 | 管理查询按动作授权 |
+| POST | /support/loginLog/page/query | support:loginLog:query | 203 | LoginLogController.queryByPage | 管理查询登录记录 | 数据库 | AuthenticationAccessPostgresTest#loginQueryUsesActionAndKeepsPersonalScopeSeparate |
 | POST | /support/loginLog/page/query/login | STAFF | - | LoginLogController.queryByPageLogin | 仅本人，会话覆盖用户 ID 和类型 | 身份 | PersonalAccessTest#personalHistoryOverridesBothUserFields |
-| POST | /support/operateLog/page/query | support:operateLog:query | 204 | AuditLogController.queryByPage | 管理查询操作记录 | 入口 | 管理查询按动作授权 |
-| GET | /support/operateLog/detail/{operateLogId} | support:operateLog:detail | 205 | AuditLogController.detail | 指定操作记录详情，独立于列表权限 | 入口 | 管理查询按动作授权 |
+| POST | /support/operateLog/page/query | support:operateLog:query | 204 | AuditLogController.queryByPage | 管理查询操作记录 | 数据库 | AuthenticationAccessPostgresTest#operationQueryDoesNotGrantDetailOrChangePersonalScope |
+| GET | /support/operateLog/detail/{operateLogId} | support:operateLog:detail | 205 | AuditLogController.detail | 指定操作记录详情，独立于列表权限 | 数据库 | AuthenticationAccessPostgresTest#detailIsIndependentAndUsesRequestedId |
 | POST | /support/operateLog/page/query/login | STAFF | - | AuditLogController.queryByPageLogin | 仅本人，会话覆盖操作人 ID 和类型 | 身份 | PersonalAccessTest#personalHistoryOverridesBothUserFields |
 
 ## 部门、员工与内部职务
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | /department/treeList | STAFF | - | DepartmentController.departmentTree | 部门树 | 入口 | 员工共享目录或配置 |
-| GET | /department/listAll | STAFF | - | DepartmentController.listAll | 部门目录 | 入口 | 员工共享目录或配置 |
+| GET | /department/treeList | STAFF | - | DepartmentController.departmentTree | 部门树 | 数据库 | OrganizationAccessPostgresTest#departmentDirectoryPreservesHierarchy |
+| GET | /department/listAll | STAFF | - | DepartmentController.listAll | 部门目录 | 数据库 | OrganizationAccessPostgresTest#departmentDirectoryPreservesHierarchy |
 | POST | /department/add | system:department:add | 86 | DepartmentController.addDepartment | 在指定层级新增部门 | 流程 | OrganizationWriteTest#departmentCreationUsesRequestedParent |
 | POST | /department/update | system:department:update | 87 | DepartmentController.updateDepartment | 修改指定部门 | 对象 | OrganizationWriteTest#departmentUpdateRequiresParentAndExistingTarget |
 | GET | /department/delete/{departmentId} | system:department:delete | 88 | DepartmentController.deleteDepartment | 有员工或子部门时不可删除 | 对象 | OrganizationWriteTest#departmentDeletionRequiresEmptyTarget |
-| POST | /employee/query | STAFF | - | EmployeeController.query | 员工目录分页 | 入口 | 员工共享目录或配置 |
-| GET | /employee/queryAll | STAFF | - | EmployeeController.queryAllEmployee | 员工目录，支持状态筛选 | 入口 | 员工共享目录或配置 |
-| GET | /employee/getAllEmployeeByDepartmentId/{departmentId} | STAFF | - | EmployeeController.getAllEmployeeByDepartmentId | 按部门查询员工 | 入口 | 员工共享目录或配置 |
-| POST | /employee/add | system:employee:add | 91 | EmployeeController.addEmployee | 新增员工，分配角色需另行复核成员新增权限和委派上限 | 局部 | RoleGrantTest#employeeMaintenanceAloneCannotAssignRolesOnCreateOrEdit |
+| POST | /employee/query | STAFF | - | EmployeeController.query | 员工目录分页 | 数据库 | OrganizationAccessPostgresTest#employeePageIncludesChildrenAndExcludesDeleted |
+| GET | /employee/queryAll | STAFF | - | EmployeeController.queryAllEmployee | 员工目录，支持状态筛选 | 数据库 | OrganizationAccessPostgresTest#employeeDirectoryFiltersStatus |
+| GET | /employee/getAllEmployeeByDepartmentId/{departmentId} | STAFF | - | EmployeeController.getAllEmployeeByDepartmentId | 按部门查询员工 | 数据库 | OrganizationAccessPostgresTest#employeeDepartmentListsOnlyDirectMembers |
+| POST | /employee/add | system:employee:add | 91 | EmployeeController.addEmployee | 新增员工，分配角色需另行复核成员新增权限和委派上限 | 数据库 | OrganizationAccessPostgresTest#creationRollsBackRejectedAssignments, OrganizationAccessPostgresTest#creationHonorsIdentityAndRoleBoundaries, RoleGrantTest#employeeMaintenanceAloneCannotAssignRolesOnCreateOrEdit |
 | POST | /employee/update | system:employee:update | 92 | EmployeeController.updateEmployee | 变更角色按增减分别复核成员权限，不得自授，省略角色列表保持原值 | 对象 | RoleGrantTest#editingOwnMembershipCannotAddEvenForAdministrator, RoleGrantTest#grantedEditorMayAssignWithinAuthority |
-| GET | /employee/update/disabled/{employeeId} | system:employee:disabled | 93 | EmployeeController.updateDisableFlag | 变更指定账号状态并触发会话撤销 | 局部 | EmployeePasswordChangeTest#statusChangeNotifiesOnlyTheUpdatedEmployee, PasswordSessionRevocationTest#changesOutsideTransactionsRevokeOnlyTheAffectedEmployeesImmediately |
+| GET | /employee/update/disabled/{employeeId} | system:employee:disabled | 93 | EmployeeController.updateDisableFlag | 变更指定账号状态并触发会话撤销 | 数据库 | OrganizationAccessPostgresTest#statusChangeRevokesOnlyTargetDevices, EmployeePasswordChangeTest#statusChangeNotifiesOnlyTheUpdatedEmployee, PasswordSessionRevocationTest#changesOutsideTransactionsRevokeOnlyTheAffectedEmployeesImmediately |
 | POST | /employee/update/batch/department | system:employee:department:update | 94 | EmployeeController.batchUpdateDepartment | 指定员工批量调部门，核对员工集合 | 对象 | OrganizationWriteTest#employeeTransferRequiresCompleteBatch |
-| POST | /employee/update/batch/delete | system:employee:delete | 96 | EmployeeController.batchUpdateDeleteFlag | 批量逻辑删除并触发会话撤销 | 局部 | EmployeePasswordChangeTest#batchDeletionStillNotifiesEveryEmployeeWhenRevocationFails, PasswordSessionRevocationTest#changesOutsideTransactionsRevokeOnlyTheAffectedEmployeesImmediately |
+| POST | /employee/update/batch/delete | system:employee:delete | 96 | EmployeeController.batchUpdateDeleteFlag | 批量逻辑删除并触发会话撤销 | 数据库 | OrganizationAccessPostgresTest#batchDeletionRevokesOnlySelectedEmployees, EmployeePasswordChangeTest#batchDeletionStillNotifiesEveryEmployeeWhenRevocationFails, PasswordSessionRevocationTest#changesOutsideTransactionsRevokeOnlyTheAffectedEmployeesImmediately |
 | GET | /employee/update/password/reset/{employeeId} | system:employee:password:reset | 95 | EmployeeController.resetPassword | 非管理员不得重置管理员密码，成功后撤销目标会话 | 对象 | EmployeePasswordChangeTest#delegatedResetRejectsPrivilegedAndUnclassifiedTargetsBeforeGeneratingACredential, EmployeePasswordChangeTest#delegatedResetOfEmployeeAndAdministratorResetOfAdministratorRevokeOnlyTheTarget |
 | POST | /employee/update/center | STAFF | - | EmployeeController.updateCenter | 个人资料绑定当前员工 | 身份 | PersonalAccessTest#personalChangesOverrideTheSubmittedEmployeeId |
 | POST | /employee/update/avatar | STAFF | - | EmployeeController.updateAvatar | 当前员工及本人所有的合规头像 | 对象 | PersonalAccessTest#personalChangesOverrideTheSubmittedEmployeeId, EmployeeAvatarTest#onlyCurrentEmployeeCanBindTheirOwnImage |
 | POST | /employee/update/password | STAFF | - | EmployeeController.updatePassword | 当前员工，核对原密码，成功后撤销会话 | 对象 | PersonalAccessTest#personalChangesOverrideTheSubmittedEmployeeId, EmployeePasswordChangeTest#selfChangeRejectsAnotherTargetAndWrongOldPasswordWithoutWrites, EmployeePasswordChangeTest#successfulSelfChangeSavesHistoryAndRevokesOwnSessions |
-| GET | /employee/getPasswordComplexityEnabled | STAFF | - | EmployeeController.getPasswordComplexityEnabled | 只读取密码复杂度开关 | 入口 | 全局开关 |
-| GET | /position/queryList | STAFF | - | PositionController.queryList | 员工选用的内部职务列表 | 入口 | 员工共享目录或配置 |
-| POST | /position/queryPage | ADMIN | - | PositionController.queryPage | 内部职务管理分页 | 入口 | 管理员全局读取 |
+| GET | /employee/getPasswordComplexityEnabled | STAFF | - | EmployeeController.getPasswordComplexityEnabled | 只读取密码复杂度开关 | 流程 | OrganizationAccessPostgresTest#passwordComplexityReturnsOnlyTheFlag, AuthenticationAccessPostgresTest#policyFlagsUseIndependentSettings |
+| GET | /position/queryList | STAFF | - | PositionController.queryList | 员工选用的内部职务列表 | 数据库 | OrganizationAccessPostgresTest#positionOptionsExcludeDeleted |
+| POST | /position/queryPage | ADMIN | - | PositionController.queryPage | 内部职务管理分页 | 数据库 | OrganizationAccessPostgresTest#positionPageRequiresAdministrator |
 | POST | /position/add | ADMIN | - | PositionController.add | 新增内部职务 | 流程 | OrganizationWriteTest#positionCreationUsesSubmittedFields |
 | POST | /position/update | ADMIN | - | PositionController.update | 修改指定内部职务 | 流程 | OrganizationWriteTest#positionUpdateUsesRequestedId |
 | POST | /position/batchDelete | ADMIN | - | PositionController.batchDelete(ValidateList) | 批量删除内部职务 | 流程 | OrganizationWriteTest#positionBatchDeletionUsesSelectedIds |
@@ -76,41 +76,41 @@
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | /menu/query | STAFF | - | MenuController.queryMenuList | 菜单目录 | 入口 | 员工共享目录或配置 |
-| GET | /menu/detail/{menuId} | STAFF | - | MenuController.getMenuDetail | 指定菜单详情 | 入口 | 员工共享目录或配置 |
-| GET | /menu/tree | STAFF | - | MenuController.queryMenuTree | 菜单树 | 入口 | 员工共享目录或配置 |
-| GET | /menu/auth/url | STAFF | - | MenuController.getAuthUrl | 读取系统接口地址清单 | 入口 | 员工共享目录或配置 |
+| GET | /menu/query | STAFF | - | MenuController.queryMenuList | 菜单目录 | 数据库 | PermissionAccessPostgresTest#menuListRequiresConnectedNonDeletedRows |
+| GET | /menu/detail/{menuId} | STAFF | - | MenuController.getMenuDetail | 指定菜单详情 | 数据库 | PermissionAccessPostgresTest#menuDetailUsesRequestedId |
+| GET | /menu/tree | STAFF | - | MenuController.queryMenuTree | 菜单树 | 数据库 | PermissionAccessPostgresTest#menuTreeHonorsOnlyMenu |
+| GET | /menu/auth/url | STAFF | - | MenuController.getAuthUrl | 读取系统接口地址清单 | 流程 | PermissionAccessPostgresTest#urlCatalogExcludesPublicEndpoints |
 | POST | /menu/add | system:menu:add | 105 | MenuController.addMenu | 新增菜单定义 | 身份 | StaffIdentityConsumersTest#menuWritesUseTheCurrentActorInsteadOfSubmittedIds |
 | POST | /menu/update | system:menu:update | 106 | MenuController.updateMenu | 锁内复核，已分配菜单新增或恢复动作须校验本人持有关系、委派权限及新增动作 | 对象 | PermissionDefinitionTest#cannotDelegateAnUnownedActionToAnotherAssignedMenu, PermissionDefinitionTest#mayDelegateAnOwnedActionToAnotherAssignedMenu |
 | GET | /menu/batchDelete | system:menu:batchDelete | 40 | MenuController.batchDeleteMenu | 逻辑删除选中菜单及其下级菜单 | 身份 | StaffIdentityConsumersTest#menuWritesUseTheCurrentActorInsteadOfSubmittedIds |
-| GET | /role/get/{roleId} | STAFF | - | RoleController.getRole | 指定角色详情 | 入口 | 员工共享目录或配置 |
-| GET | /role/getAll | STAFF | - | RoleController.getAllRole | 角色目录 | 入口 | 员工共享目录或配置 |
+| GET | /role/get/{roleId} | STAFF | - | RoleController.getRole | 指定角色详情 | 数据库 | PermissionAccessPostgresTest#roleDetailUsesRequestedId |
+| GET | /role/getAll | STAFF | - | RoleController.getAllRole | 角色目录 | 数据库 | PermissionAccessPostgresTest#roleCatalogIsShared |
 | POST | /role/add | system:role:add | 97 | RoleController.addRole | 新增角色定义 | 对象 | ManagementWritesTest#createRoleChecksUniqueness |
 | POST | /role/update | system:role:update | 99 | RoleController.updateRole | 锁内复核，不可改变本人持有角色的编码 | 对象 | PermissionDefinitionTest#cannotRenameOwnGrantedRoleCode, PermissionDefinitionTest#mayEditOwnRoleLabelWithUnchangedCode |
 | GET | /role/delete/{roleId} | system:role:delete | 98 | RoleController.deleteRole | 锁内复核，存在成员时不可删除 | 对象 | ManagementWritesTest#deleteRoleRequiresFreshGrantsAndNoMembers |
-| GET | /role/menu/getRoleSelectedMenu/{roleId} | STAFF | - | RoleMenuController.getRoleSelectedMenu | 指定角色的菜单勾选情况 | 入口 | 员工共享目录或配置 |
+| GET | /role/menu/getRoleSelectedMenu/{roleId} | STAFF | - | RoleMenuController.getRoleSelectedMenu | 指定角色的菜单勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedMenusBelongToRequestedRole |
 | POST | /role/menu/updateRoleMenu | system:role:menu:update | 104 | RoleMenuController.updateRoleMenu | 锁内复核新增菜单，禁止给本人角色增权，非管理员受可委派菜单限制 | 对象 | RoleGrantTest#mixedMenuEditsCheckSelfAndDelegationBeforeReplacement |
-| GET | /dataScope/list | STAFF | - | DataScopeController.dataScopeList | 数据范围选项 | 入口 | 员工共享目录或配置 |
-| GET | /role/dataScope/getRoleDataScopeList/{roleId} | STAFF | - | RoleDataScopeController.dataScopeListByRole | 指定角色的数据范围 | 入口 | 员工共享目录或配置 |
+| GET | /dataScope/list | STAFF | - | DataScopeController.dataScopeList | 数据范围选项 | 流程 | PermissionAccessPostgresTest#scopeOptionsAreOrdered |
+| GET | /role/dataScope/getRoleDataScopeList/{roleId} | STAFF | - | RoleDataScopeController.dataScopeListByRole | 指定角色的数据范围 | 数据库 | PermissionAccessPostgresTest#scopesBelongToRequestedRole |
 | POST | /role/dataScope/updateRoleDataScopeList | system:role:dataScope:update | 100 | RoleDataScopeController.updateRoleDataScopeList | 锁内复核范围提升，禁止扩大本人角色范围，非管理员受可委派范围限制 | 对象 | RoleGrantTest#dataScopeChangesCheckSelfAndDelegationBeforeWrite |
-| POST | /role/employee/queryEmployee | STAFF | - | RoleEmployeeController.queryEmployee | 角色成员分页 | 入口 | 员工共享目录或配置 |
-| GET | /role/employee/getAllEmployeeByRoleId/{roleId} | STAFF | - | RoleEmployeeController.listAllEmployeeRoleId | 指定角色成员 | 入口 | 员工共享目录或配置 |
-| GET | /role/employee/getRoles/{employeeId} | STAFF | - | RoleEmployeeController.getRoleByEmployeeId | 指定员工的角色勾选情况 | 入口 | 员工共享目录或配置 |
-| POST | /role/employee/batchAddRoleEmployee | system:role:employee:add | 103 | RoleEmployeeController.addEmployeeList | 锁内复核动作，新增成员不得包含本人，非管理员受菜单和范围上限约束 | 局部 | RoleGrantTest#administratorCannotAddSelfInMixedBatch, RoleGrantTest#delegatedRoleCannotExceedActorMenuOrScope |
-| GET | /role/employee/removeEmployee | system:role:employee:delete | 102 | RoleEmployeeController.removeEmployee | 锁内复核单个成员移除动作 | 局部 | RoleGrantTest#removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite |
-| POST | /role/employee/batchRemoveRoleEmployee | system:role:employee:batch:delete | 101 | RoleEmployeeController.batchRemoveEmployee | 锁内复核批量移除动作，与单个移除分开授权 | 局部 | RoleGrantTest#removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite |
+| POST | /role/employee/queryEmployee | STAFF | - | RoleEmployeeController.queryEmployee | 角色成员分页 | 数据库 | PermissionAccessPostgresTest#memberPageCombinesRoleAndKeyword, PermissionAccessPostgresTest#membershipReadsFollowExistingAssignmentsRegardlessOfAccountStatus |
+| GET | /role/employee/getAllEmployeeByRoleId/{roleId} | STAFF | - | RoleEmployeeController.listAllEmployeeRoleId | 指定角色成员 | 数据库 | PermissionAccessPostgresTest#memberListIsRoleSpecific, PermissionAccessPostgresTest#membershipReadsFollowExistingAssignmentsRegardlessOfAccountStatus |
+| GET | /role/employee/getRoles/{employeeId} | STAFF | - | RoleEmployeeController.getRoleByEmployeeId | 指定员工的角色勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedRolesBelongToRequestedEmployee |
+| POST | /role/employee/batchAddRoleEmployee | system:role:employee:add | 103 | RoleEmployeeController.addEmployeeList | 锁内复核动作，新增成员不得包含本人，非管理员受菜单和范围上限约束 | 数据库 | PermissionAccessPostgresTest#addMembersChecksDelegationAndRejectsSelf, RoleGrantTest#administratorCannotAddSelfInMixedBatch, RoleGrantTest#delegatedRoleCannotExceedActorMenuOrScope |
+| GET | /role/employee/removeEmployee | system:role:employee:delete | 102 | RoleEmployeeController.removeEmployee | 锁内复核单个成员移除动作 | 数据库 | PermissionAccessPostgresTest#singleRemovalNeedsItsOwnAction, RoleGrantTest#removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite |
+| POST | /role/employee/batchRemoveRoleEmployee | system:role:employee:batch:delete | 101 | RoleEmployeeController.batchRemoveEmployee | 锁内复核批量移除动作，与单个移除分开授权 | 数据库 | PermissionAccessPostgresTest#batchRemovalNeedsItsOwnAction, RoleGrantTest#removalNeedsCorrespondingPermissionBeforeAnyMembershipWrite |
 
 ## 文件与消息
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | /support/file/queryPage | support:file:query | 200 | FileAdminController.queryPage | 文件管理分页，可跨所有者查询 | 入口 | 管理查询按动作授权 |
+| POST | /support/file/queryPage | support:file:query | 200 | FileAdminController.queryPage | 文件管理分页，可跨所有者查询 | 数据库 | SupportAccessPostgresTest#fileSearchCrossesOwnersWithoutIssuingUrls |
 | POST | /support/file/upload | STAFF | - | FileController.upload | 当前员工为所有者，校验目录，按安全策略检查类型与大小 | 身份 | PrivateFileControllerTest#uploadPassesOnlyTheAuthenticatedActorToTheService |
 | GET | /support/file/getFileUrl | STAFF | - | FileController.getUrl | 所有者 ID 和类型匹配或具备文件查询权限，整批检查后签发 | 对象 | FileAccessTest#mixedBatchDeniesEverythingBeforeIssuingAnyUrl, FileAccessTest#ownerUrlsPreserveOrderAndDuplicates |
 | GET | /support/file/downLoad | STAFF | - | FileController.downLoad | 所有者 ID 和类型匹配或具备文件查询权限 | 对象 | PrivateFileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
 | GET | /upload/{*path} | STAFF | - | PrivateFileController.download | 旧路径下载，沿用文件归属或文件查询权限检查 | 对象 | PrivateFileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
 | GET | /support/file/avatar | STAFF | - | FileController.avatar | 仅当前员工本人拥有的合规头像，管理员也受此限制 | 对象 | FileAccessTest#evenAdministratorsCanOnlyBindAndLoadOwnAvatar |
-| POST | /message/query | system:message:query | 301 | MessageAdminController.query | 消息管理查询 | 入口 | 管理查询按动作授权 |
+| POST | /message/query | system:message:query | 301 | MessageAdminController.query | 消息管理查询 | 数据库 | SupportAccessPostgresTest#messageSearchFiltersRecipientsWithoutMarkingRead |
 | POST | /message/sendMessages | system:message:send | 302 | MessageAdminController.sendMessages | 向指定员工发送消息 | 对象 | ManagementWritesTest#sendOnlyToSelectedRecipients |
 | GET | /message/delete/{messageId} | system:message:delete | 303 | MessageAdminController.delete | 删除指定消息 | 对象 | ManagementWritesTest#deleteOnlySelectedMessage |
 | POST | /support/message/queryMyMessage | STAFF | - | MessageController.query | 接收人 ID 和类型来自当前身份 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType |
@@ -123,23 +123,23 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GET | /support/config/queryByKey | support:config:query | 199 | ConfigController.queryByKey | 按键查询，非管理员不得读取安全策略键 | 对象 | ConfigAccessTest#policyVisibilityAlsoAppliesToGenericConfigQueries |
 | POST | /support/config/query | support:config:query | 199 | SettingsAdminController.queryConfigPage | 配置分页，非管理员排除安全策略键 | 对象 | ConfigAccessTest#policyVisibilityAlsoAppliesToGenericConfigQueries, ConfigAccessTest#mapperBindsExclusionBeforePaginationAndOmitsItForAdministrator |
-| POST | /support/config/add | support:config:add | 163 | SettingsAdminController.addConfig | 新增配置，安全策略键另受管理员限制 | 局部 | ConfigAccessTest#reservedKeyCannotBeCreatedOverwrittenOrRenamedByNonAdministrator |
+| POST | /support/config/add | support:config:add | 163 | SettingsAdminController.addConfig | 新增配置，安全策略键另受管理员限制 | 数据库 | SupportAccessPostgresTest#configCreationProtectsReservedKeysAndRefreshesCache, SupportAccessPostgresTest#onlyAdministratorCanCreateMissingPolicy, ConfigAccessTest#reservedKeyCannotBeCreatedOverwrittenOrRenamedByNonAdministrator |
 | POST | /support/config/update | support:config:update | 164 | SettingsAdminController.updateConfig | 修改配置，新旧键均受安全策略键限制 | 对象 | ConfigAccessTest#reservedKeyCannotBeCreatedOverwrittenOrRenamedByNonAdministrator, ConfigAccessTest#ordinaryConfigUpdateRemainsAvailableAndChecksWriteCount |
-| GET | /support/dict/getAllDict | STAFF | - | DictionaryController.getAllDict | 共享字典目录 | 入口 | 员工共享目录或配置 |
-| GET | /support/dict/getAllDictData | STAFF | - | DictionaryController.getAll | 共享字典值 | 入口 | 员工共享目录或配置 |
-| POST | /support/dict/queryPage | support:dict:query | 159 | DictionaryController.queryPage | 字典管理分页 | 入口 | 管理查询按动作授权 |
+| GET | /support/dict/getAllDict | STAFF | - | DictionaryController.getAllDict | 共享字典目录 | 数据库 | SupportAccessPostgresTest#sharedDictionaryCatalogDistinguishesDisabledEntries |
+| GET | /support/dict/getAllDictData | STAFF | - | DictionaryController.getAll | 共享字典值 | 数据库 | SupportAccessPostgresTest#sharedDictionaryCatalogDistinguishesDisabledEntries |
+| POST | /support/dict/queryPage | support:dict:query | 159 | DictionaryController.queryPage | 字典管理分页 | 数据库 | SupportAccessPostgresTest#dictionaryQueriesRequireSeparateActions |
 | POST | /support/dict/add | support:dict:add | 160 | DictionaryController.add | 新增字典 | 数据库 | DictionaryWritePostgresTest#dictionaryWritesAffectOnlySelectedRows |
 | POST | /support/dict/update | support:dict:update | 161 | DictionaryController.update | 修改指定字典 | 数据库 | DictionaryWritePostgresTest#dictionaryWritesAffectOnlySelectedRows |
 | GET | /support/dict/updateDisabled/{dictId} | support:dict:updateDisabled | 252 | DictionaryController.updateDisabled | 切换指定字典状态 | 数据库 | DictionaryWritePostgresTest#dictionaryWritesAffectOnlySelectedRows |
 | GET | /support/dict/delete/{dictId} | support:dict:delete | 162 | DictionaryController.delete | 删除指定字典 | 数据库 | DictionaryWritePostgresTest#dictionaryWritesAffectOnlySelectedRows |
 | POST | /support/dict/batchDelete | support:dict:delete | 162 | DictionaryController.batchDelete | 批量删除字典，与单条共用动作 | 数据库 | DictionaryWritePostgresTest#dictionaryWritesAffectOnlySelectedRows |
-| GET | /support/dict/dictData/queryDictData/{dictId} | support:dictData:query | 253 | DictionaryController.queryDictData | 查询指定字典的字典项 | 入口 | 管理查询按动作授权 |
+| GET | /support/dict/dictData/queryDictData/{dictId} | support:dictData:query | 253 | DictionaryController.queryDictData | 查询指定字典的字典项 | 数据库 | SupportAccessPostgresTest#dictionaryQueriesRequireSeparateActions |
 | POST | /support/dict/dictData/add | support:dictData:add | 254 | DictionaryController.addDictData | 新增字典项 | 数据库 | DictionaryWritePostgresTest#itemWritesAffectOnlySelectedRows |
 | POST | /support/dict/dictData/update | support:dictData:update | 255 | DictionaryController.updateDictData | 修改指定字典项 | 数据库 | DictionaryWritePostgresTest#itemWritesAffectOnlySelectedRows |
 | GET | /support/dict/dictData/updateDisabled/{dictDataId} | support:dictData:updateDisabled | 257 | DictionaryController.updateDictDataDisabled | 切换指定字典项状态 | 数据库 | DictionaryWritePostgresTest#itemWritesAffectOnlySelectedRows |
 | GET | /support/dict/dictData/delete/{dictDataId} | support:dictData:delete | 256 | DictionaryController.deleteDictData | 删除指定字典项 | 数据库 | DictionaryWritePostgresTest#itemWritesAffectOnlySelectedRows |
 | POST | /support/dict/dictData/batchDelete | support:dictData:delete | 256 | DictionaryController.batchDeleteDictData | 批量删除字典项，与单条共用动作 | 数据库 | DictionaryWritePostgresTest#itemWritesAffectOnlySelectedRows |
-| POST | /support/heartBeat/query | ADMIN | - | HeartbeatController.query | 系统心跳记录 | 入口 | 管理员全局读取 |
+| POST | /support/heartBeat/query | ADMIN | - | HeartbeatController.query | 系统心跳记录 | 数据库 | SupportAccessPostgresTest#heartbeatSearchRequiresAdministrator |
 | GET | /support/tableColumn/getColumns/{tableId} | STAFF | - | TableColumnController.getColumns | 当前员工 ID 与表 ID 对应的列偏好 | 数据库 | PersonalAccessTest#columnPreferencesAreBoundToActorAndTable, PersonalDataPostgresTest#columnPreferencesAreScopedToEmployeeAndTable |
 | POST | /support/tableColumn/update | STAFF | - | TableColumnController.updateTableColumn | 保存当前员工所选表的列偏好 | 数据库 | PersonalAccessTest#columnPreferencesAreBoundToActorAndTable, PersonalDataPostgresTest#columnPreferencesAreScopedToEmployeeAndTable |
 | GET | /support/tableColumn/delete/{tableId} | STAFF | - | TableColumnController.deleteTableColumn | 恢复当前员工所选表的默认列 | 数据库 | PersonalAccessTest#columnPreferencesAreBoundToActorAndTable, PersonalDataPostgresTest#columnPreferencesAreScopedToEmployeeAndTable |

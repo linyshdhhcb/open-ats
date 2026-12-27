@@ -50,10 +50,7 @@ record ApiAuthorization(String method, String path, String rule, String handler,
     }
 
     private static List<String> testReferences(String coverage, String evidence) {
-        if (Set.of("入口", "待补").contains(coverage) && !evidence.contains("#")) {
-            return List.of();
-        }
-        if (!Set.of("身份", "流程", "局部", "对象", "数据库").contains(coverage)
+        if (!Set.of("身份", "流程", "对象", "数据库").contains(coverage)
                 || !evidence.matches("\\w+Test#\\w+(,\\s*\\w+Test#\\w+)*")) {
             throw new IllegalArgumentException("Invalid evidence: " + coverage + " / " + evidence);
         }

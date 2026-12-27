@@ -6,7 +6,7 @@
 
 | 变更 | 目录和命令 | 能证明什么 |
 | --- | --- | --- |
-| 迁移、菜单、权限串、基线 | 根目录运行 python -X utf8 scripts/check_migration.py | [脚本](../../scripts/check_migration.py)检查单 POM、部分 SQL、菜单、页面与简单权限注解；有同级上游时比对快照 |
+| 迁移、菜单、权限串、基线 | 根目录运行 `pwsh -File scripts/check-regression.ps1 -Python (Resolve-Path .runtime/venv/Scripts/python.exe).Path` | [Python](../../scripts/check_migration.py)检查矩阵格式、菜单与页面映射，有同级上游时比对快照。[Java](../../server/src/test/java/org/openats/infrastructure/security/ManagementAccessTest.java)检查 MVC 实际声明、文档、用例引用和准入。脚本需要本地 Maven 缓存、前端依赖及[测试环境](../spring-security.md#本地复测) |
 | 包边界与 Mapper | server 运行 mvn "-Dtest=ArchitectureTest" test | 编译类型依赖、环、XML 归属和白名单禁用；不涵盖 SQL 语义 |
 | 身份、员工及角色 | server 运行 mvn "-Dtest=EmployeeAccessServiceTest,LoginServiceTest" test | [权限测试](../../server/src/test/java/org/openats/modules/permission/role/service/EmployeeAccessServiceTest.java)与[会话标识测试](../../server/src/test/java/org/openats/modules/auth/login/service/LoginServiceTest.java)覆盖部分逻辑；不证明真实请求、Redis 撤权和事务回滚 |
 | 后端交付 | server 运行 mvn clean package | 运行现有测试并打包。新增行为须补相应用例，不能只看构建成功 |
