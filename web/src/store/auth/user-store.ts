@@ -8,7 +8,8 @@
 import type { LocationQuery, RouteLocationNormalized } from 'vue-router';
 import type { SessionInfo } from '/@/types/auth/login-types';
 import type { MenuEntry } from '/@/types/permission/menu-types';
-import _ from 'lodash';
+import cloneDeep from 'lodash/cloneDeep.js';
+import isEmpty from 'lodash/isEmpty.js';
 import { defineStore } from 'pinia';
 import localKey from '/@/constants/storage-key-constants';
 import { HOME_PAGE_NAME } from '/@/constants/home-constants';
@@ -41,11 +42,13 @@ function storedTags(): NavTag[] {
 export const useUserStore = defineStore({
   id: 'userStore',
   state: () => ({
-    token: '',
+    // 窗口只使用自己加载资料时的登录。其他窗口换号后需要重新初始化路由。
+    token: localRead(localKey.USER_TOKEN),
     //员工id
     employeeId: 0,
     // 头像
     avatar: '',
+    avatarVersion: 0,
     //登录名
     loginName: '',
     //姓名
@@ -85,10 +88,7 @@ export const useUserStore = defineStore({
   }),
   getters: {
     getToken(state) {
-      if (state.token) {
-        return state.token;
-      }
-      return localRead(localKey.USER_TOKEN);
+      return state.token;
     },
     //菜单树
     getMenuTree(state) {
@@ -108,7 +108,7 @@ export const useUserStore = defineStore({
     },
     //标签页
     getTagNav(state) {
-      let tagNavList = _.cloneDeep(state.tagNav) || [];
+      let tagNavList = cloneDeep(state.tagNav) || [];
       tagNavList.unshift({
         menuName: HOME_PAGE_NAME,
         menuTitle: '首页',
@@ -118,14 +118,23 @@ export const useUserStore = defineStore({
   },
 
   actions: {
-    logout() {
-      this.$reset();
-      this.tagNav = [];
-      this.unreadMessageCount = 0;
+    isCurrentSession(expected?: string) {
+      return (expected === undefined || expected === this.token) && this.token === localRead(localKey.USER_TOKEN);
+    },
+    logout(expected: string) {
+      if (!this.isCurrentSession(expected)) return false;
       localRemove(localKey.USER_TOKEN);
       localRemove(localKey.USER_POINTS);
       localRemove(localKey.USER_TAG_NAV);
       localRemove(localKey.APP_CONFIG);
+      this.$reset();
+      return true;
+    },
+    startSession(data: SessionInfo) {
+      if (!data.token || !this.isCurrentSession('')) return false;
+      localSave(localKey.USER_TOKEN, data.token);
+      this.token = data.token;
+      return this.setUserLoginInfo(data);
     },
     // 查询未读消息数量
     async queryUnreadMessageCount() {
@@ -138,8 +147,8 @@ export const useUserStore = defineStore({
     },
     //设置登录信息
     setUserLoginInfo(data: SessionInfo) {
+      if (!data.token || !this.isCurrentSession(data.token)) return false;
       // 用户基本信息
-      this.token = data.token;
       this.employeeId = data.employeeId;
       this.avatar = data.avatar;
       this.loginName = data.loginName;
@@ -168,10 +177,12 @@ export const useUserStore = defineStore({
 
       // 获取用户未读消息
       this.queryUnreadMessageCount();
+      return true;
     },
 
     //设置标签页
     setTagNav(route: RouteLocationNormalized, from: RouteLocationNormalized) {
+      if (!this.isCurrentSession()) return;
       // name唯一标识
       let name = route.name;
       if (typeof name !== 'string' || !name || name === HOME_PAGE_NAME || name === '403' || name === '404') {
@@ -196,7 +207,8 @@ export const useUserStore = defineStore({
     },
     //关闭标签页
     closeTagNav(menuName: string | null, closeAll = false) {
-      if (_.isEmpty(this.getTagNav)) return;
+      if (!this.isCurrentSession()) return;
+      if (isEmpty(this.getTagNav)) return;
       if (closeAll && !menuName) {
         this.tagNav = [];
         this.clearKeepAliveIncludes();
@@ -270,7 +282,7 @@ function recursiveBuildMenuParentIdListMap(menuList: MenuEntry[], parentMenuList
       parentMenuList = [];
     }
     let menuIdStr = e.menuId.toString();
-    let cloneParentMenuList = _.cloneDeep(parentMenuList);
+    let cloneParentMenuList = cloneDeep(parentMenuList);
     if (e.children?.length && e.menuName) {
       // 递归
       cloneParentMenuList.push({ name: menuIdStr, title: e.menuName });

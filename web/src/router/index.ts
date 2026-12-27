@@ -15,8 +15,6 @@ import { PAGE_PATH_404, PAGE_PATH_LOGIN, HOME_PAGE_PATH } from '/@/constants/com
 import type { MenuEntry } from '/@/types/permission/menu-types';
 import { loadAppLayout } from './routes/home-routes';
 import { useUserStore } from '/@/store/auth/user-store';
-import { localRead } from '/@/utils/local-storage-utils';
-import LocalStorageKeyConst from '/@/constants/storage-key-constants';
 
 export const router = createRouter({
   history: createWebHashHistory(),
@@ -37,9 +35,13 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // 验证登录
-  const token = localRead(LocalStorageKeyConst.USER_TOKEN);
-  if (!token) {
-    useUserStore().logout();
+  const user = useUserStore();
+  if (!user.isCurrentSession()) {
+    next(false);
+    return;
+  }
+  if (!user.token) {
+    user.logout(user.token);
     if (to.path === PAGE_PATH_LOGIN) {
       next();
     } else {

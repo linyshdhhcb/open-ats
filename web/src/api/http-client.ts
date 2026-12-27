@@ -10,9 +10,9 @@ import type { ApiResponse } from '/@/types/api-types';
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios';
 import { localRead } from '/@/utils/local-storage-utils';
 import { useUserStore } from '/@/store/auth/user-store';
+import { store } from '/@/store/index';
 import { decryptData, encryptData } from '/@/utils/encryption-utils';
 import { DATA_TYPE_ENUM } from '/@/constants/common-constants';
-import _ from 'lodash';
 import LocalStorageKeyConst from '/@/constants/storage-key-constants';
 
 // token的消息头
@@ -23,20 +23,21 @@ const httpClient = axios.create({
   baseURL: import.meta.env.VITE_APP_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:1024' : '/api'),
 });
 
-// 退出系统
-function logout() {
-  useUserStore().logout();
-  location.href = '/';
-}
-
 // ================================= 请求拦截器 =================================
+
+function currentAuthorization() {
+  const token = localRead(LocalStorageKeyConst.USER_TOKEN);
+  return token ? 'Bearer ' + token : undefined;
+}
 
 httpClient.interceptors.request.use(
   (config) => {
-    // 在发送请求之前消息头加入token token
-    const token = localRead(LocalStorageKeyConst.USER_TOKEN);
-    if (token) {
-      config.headers[TOKEN_HEADER] = 'Bearer ' + token;
+    const user = useUserStore(store);
+    if (!user.isCurrentSession()) {
+      throw new axios.CanceledError('登录已切换');
+    }
+    if (user.token) {
+      config.headers[TOKEN_HEADER] = 'Bearer ' + user.token;
     } else {
       delete config.headers[TOKEN_HEADER];
     }
@@ -50,19 +51,76 @@ httpClient.interceptors.request.use(
 
 // ================================= 响应拦截器 =================================
 
+type ErrorBody = Partial<Pick<ApiResponse<unknown>, 'code' | 'msg'>>;
+const blobErrors = new WeakMap<Blob, ErrorBody>();
+
+function attachmentName(response: AxiosResponse) {
+  const disposition = response.headers['content-disposition'] ?? response.headers['Content-Disposition'];
+  if (typeof disposition !== 'string' || !/^attachment\s*;/i.test(disposition)) return;
+  const encoded = /;\s*filename="?([^";]+)"?/i.exec(disposition)?.[1];
+  if (encoded) return decodeURIComponent(encoded);
+}
+
+async function readBlobError(blob: Blob): Promise<ErrorBody> {
+  try {
+    const body: unknown = JSON.parse(await blob.text());
+    if (body && typeof body === 'object') {
+      return {
+        code: 'code' in body && typeof body.code === 'number' ? body.code : undefined,
+        msg: 'msg' in body && typeof body.msg === 'string' ? body.msg : undefined,
+      };
+    }
+  } catch {
+    // 保留原始 Blob，由下载或预览调用方提供失败提示。
+  }
+  return {};
+}
+
+function isSessionError(code: number | undefined) {
+  return code === 30007 || code === 30008 || code === 30012;
+}
+
+function handleSessionError({ code, msg }: ErrorBody, authorization: unknown) {
+  // 响应返回和确认退出之间，用户可能已经在当前或另一标签页重新登录。
+  if (authorization !== currentAuthorization()) return;
+  const logout = () => {
+    if (authorization !== currentAuthorization()) return;
+    const user = useUserStore(store);
+    if (user.logout(user.token)) location.href = '/';
+  };
+  if (code === 30012) {
+    Modal.error({ title: '重要提醒', content: msg, onOk: logout });
+    setTimeout(logout, 3000);
+  } else {
+    message.destroy();
+    message.error('您没有登录，请重新登录');
+    setTimeout(logout, 300);
+  }
+}
+
 // 添加响应拦截器
 httpClient.interceptors.response.use(
-  (response) => {
+  async (response) => {
+    const authorization = response.config.headers.get(TOKEN_HEADER);
+    const stale = () => authorization !== currentAuthorization();
     // 根据content-type ，判断是否为 json 数据
     const contentType = response.headers['content-type'] ?? response.headers['Content-Type'];
-    if (typeof contentType !== 'string' || !contentType.includes('application/json')) {
+    // 文件服务也支持 JSON 附件。只有带匹配附件名的文件流才能按文件处理。
+    const jsonAttachment = response.data instanceof Blob && attachmentName(response)?.toLowerCase().endsWith('.json');
+    if (typeof contentType !== 'string' || !contentType.includes('application/json') || jsonAttachment) {
+      if (stale()) throw new axios.CanceledError('登录已切换');
       return Promise.resolve(response);
     }
 
-    // 如果是json数据
-    if (response.data && response.data instanceof Blob) {
-      return Promise.reject(response.data);
+    // 下载和预览收到的业务错误也是 JSON，调用方仍按原来的 Blob 处理。
+    const body: ErrorBody = response.data instanceof Blob ? await readBlobError(response.data) : response.data;
+    if (response.data instanceof Blob) blobErrors.set(response.data, body);
+    if (isSessionError(body.code)) {
+      handleSessionError(body, authorization);
+      return Promise.reject(response.data instanceof Blob ? response.data : response);
     }
+    if (stale()) throw new axios.CanceledError('登录已切换');
+    if (response.data instanceof Blob) return Promise.reject(response.data);
 
     // 如果是加密数据
     if (response.data.dataType === DATA_TYPE_ENUM.ENCRYPT.value) {
@@ -75,14 +133,6 @@ httpClient.interceptors.response.use(
 
     const res = response.data;
     if (res.code && res.code !== 1) {
-      // `token` 过期或者账号已在别处登录
-      if (res.code === 30007 || res.code === 30008) {
-        message.destroy();
-        message.error('您没有登录，请重新登录');
-        setTimeout(logout, 300);
-        return Promise.reject(response);
-      }
-
       // 等保安全的登录提醒
       if (res.code === 30010 || res.code === 30011) {
         Modal.error({
@@ -92,16 +142,6 @@ httpClient.interceptors.response.use(
         return Promise.reject(response);
       }
 
-      // 长时间未操作系统，需要重新登录
-      if (res.code === 30012) {
-        Modal.error({
-          title: '重要提醒',
-          content: res.msg,
-          onOk: logout,
-        });
-        setTimeout(logout, 3000);
-        return Promise.reject(response);
-      }
       message.destroy();
       message.error(res.msg);
       return Promise.reject(response);
@@ -169,77 +209,45 @@ export const postEncryptRequest = <T = string>(url: string, data: unknown) => {
 
 // ================================= 下载 =================================
 
+export async function getImageBlob(url: '/support/file/avatar' | '/support/file/downLoad', signal: AbortSignal, params?: { fileKey: string }) {
+  const { data } = await httpClient.get<Blob>(url, { params, signal, responseType: 'blob' });
+  if (!(data instanceof Blob) || !data.size || !/^image\/(jpeg|png|gif|bmp)(;|$)/i.test(data.type)) {
+    throw new Error('图片格式无效');
+  }
+  return data;
+}
+
 /**
  * 文件下载
  */
-export const getDownload = function (url: string, params?: unknown) {
-  httpClient
-    .request<Blob>({
-      method: 'get',
-      url,
-      params,
-      responseType: 'blob',
-    })
-    .then((data) => {
-      handleDownloadData(data);
-    })
-    .catch((error) => {
-      handleDownloadError(error);
-    });
-};
-
-function handleDownloadError(error: unknown) {
-  if (error instanceof Blob) {
-    const fileReader = new FileReader();
-    fileReader.readAsText(error);
-    fileReader.onload = () => {
-      const msg = fileReader.result;
-      if (typeof msg !== 'string') return;
-      message.destroy();
-      try {
-        const body: unknown = JSON.parse(msg);
-        if (body && typeof body === 'object' && 'msg' in body && typeof body.msg === 'string') {
-          message.error(body.msg);
-          return;
-        }
-      } catch {
-        // 非 JSON 的下载错误使用统一提示。
-      }
-      message.error('下载失败');
-    };
-  } else {
+export async function getDownload(url: string, params?: unknown) {
+  try {
+    const response = await httpClient.get<Blob>(url, { params, responseType: 'blob' });
+    handleDownloadData(response);
+  } catch (error) {
+    if (axios.isCancel(error)) return;
+    const body = error instanceof Blob ? blobErrors.get(error) : undefined;
+    if (isSessionError(body?.code)) return;
     message.destroy();
-    message.error('网络发生错误');
+    message.error(body?.msg ?? (error instanceof Blob ? '下载失败' : '网络发生错误'));
   }
 }
 
 function handleDownloadData(response: AxiosResponse<Blob>) {
-  if (!response) {
-    return;
-  }
-
-  // 获取返回类型
-  let contentType = _.isUndefined(response.headers['content-type']) ? response.headers['Content-Type'] : response.headers['content-type'];
-
-  // 构建下载数据
-  let url = window.URL.createObjectURL(new Blob([response.data], { type: contentType }));
-  let link = document.createElement('a');
+  const filename = attachmentName(response) ?? 'download';
+  const link = document.createElement('a');
   link.style.display = 'none';
-  link.href = url;
-
-  // 从消息头获取文件名
-  let str = _.isUndefined(response.headers['content-disposition'])
-    ? response.headers['Content-Disposition'].split(';')[1]
-    : response.headers['content-disposition'].split(';')[1];
-
-  let filename = _.isUndefined(str.split('fileName=')[1]) ? str.split('filename=')[1] : str.split('fileName=')[1];
-  link.setAttribute('download', decodeURIComponent(filename));
-
-  // 触发点击下载
-  document.body.appendChild(link);
-  link.click();
-
-  // 下载完释放
-  document.body.removeChild(link); // 下载完成移除元素
-  window.URL.revokeObjectURL(url); // 释放掉blob对象
+  link.setAttribute('download', filename);
+  const url = window.URL.createObjectURL(response.data);
+  try {
+    link.href = url;
+    document.body.appendChild(link);
+    try {
+      link.click();
+    } finally {
+      document.body.removeChild(link);
+    }
+  } finally {
+    window.URL.revokeObjectURL(url);
+  }
 }

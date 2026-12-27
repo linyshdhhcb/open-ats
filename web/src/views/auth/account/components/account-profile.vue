@@ -87,6 +87,7 @@
   import { errorReporter } from '/@/utils/error-reporting-utils';
   import { employeeApi } from '/@/api/organization/employee-api';
   import { useLoading } from '/@/composables/use-loading';
+  import { useAvatar } from '/@/composables/use-private-image';
   import { fileApi } from '/@/api/file/file-api';
   import { FILE_FOLDER_TYPE_ENUM } from '/@/constants/file/file-enums';
 
@@ -133,7 +134,7 @@
     email: [{ required: true, message: '请输入邮箱' }],
   };
   // 头像地址
-  let avatarUrl = ref<string>();
+  const avatarUrl = useAvatar();
 
   // 查询登录信息
   async function getLoginInfo() {
@@ -142,7 +143,7 @@
       const res = await loginApi.getLoginInfo();
       let data = res.data;
       //更新用户信息到pinia
-      useUserStore().setUserLoginInfo(data);
+      if (!useUserStore().setUserLoginInfo(data)) return;
       // 当前form展示
       form.employeeId = data.employeeId;
       form.loginName = data.loginName;
@@ -154,8 +155,6 @@
       form.positionId = data.positionId;
       form.remark = data.remark;
       form.disabledFlag = data.disabledFlag;
-      // 头像展示
-      avatarUrl.value = data.avatar;
     } catch (e) {
       errorReporter.captureError(e);
     }
@@ -189,10 +188,10 @@
       formData.append('file', options.file);
       let res = await fileApi.upload(formData, folder.value);
       let file = res.data;
-      avatarUrl.value = file.fileUrl;
       // 更新头像
       let updateAvatarForm = { avatar: file.fileKey };
       await employeeApi.updateAvatar(updateAvatarForm);
+      useUserStore().avatarVersion++;
       message.success('更新成功');
       // 重新获取详情，刷新整体缓存
       await getLoginInfo();

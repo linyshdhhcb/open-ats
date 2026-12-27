@@ -13,11 +13,11 @@
       :accept="props.accept"
       :before-upload="beforeUpload"
       :customRequest="customRequest"
-      :file-list="fileList"
+      :file-list="uploadItems"
       :headers="{ Authorization: 'Bearer ' + useUserStore().getToken }"
       :list-type="listType"
       @change="handleChange"
-      @preview="handlePreview"
+      @preview="showPreview"
       
     >
       <div v-if="fileList.length < props.maxUploadSize">
@@ -35,8 +35,8 @@
         </template>
       </div>
     </a-upload>
-    <a-modal :footer="null" :open="previewVisible" @cancel="handleCancel">
-      <img :src="previewUrl" alt="example" style="width: 100%" />
+    <a-modal :footer="null" :open="!!previewUrl" @cancel="closePreview">
+      <img v-if="previewUrl" :src="previewUrl" alt="文件预览" style="width: 100%" />
     </a-modal>
   </div>
 </template>
@@ -47,6 +47,7 @@
   import { fileApi } from '/@/api/file/file-api';
   import { useUserStore } from '/@/store/auth/user-store';
   import { useLoading } from '/@/composables/use-loading';
+  import { useFilePreview, useFileThumbnails } from '/@/composables/use-private-image';
   import { FILE_FOLDER_TYPE_ENUM } from '/@/constants/file/file-enums';
   import { errorReporter } from '/@/utils/error-reporting-utils';
 
@@ -90,23 +91,19 @@
     },
   });
 
-  // 图片类型的后缀名
-  const imgFileType = ['jpg', 'jpeg', 'png', 'gif'];
-
-  // 重新修改图片展示字段
-  type UploadItem = UploadedFile & { uid: string; name: string; url: string };
-  function toUploadItem(file: UploadedFile): UploadItem {
-    return { ...file, uid: String(file.fileId), name: file.fileName, url: file.fileUrl };
-  }
-  const files = computed(() => props.defaultFileList.map(toUploadItem));
-
-  const previewVisible = ref(false);
-  const fileList = ref<UploadItem[]>([]);
-  const previewUrl = ref('');
+  const { previewUrl, showPreview, closePreview } = useFilePreview();
+  const fileList = ref<UploadedFile[]>([]);
+  const thumbnails = useFileThumbnails(() => props.listType === 'text' ? [] : fileList.value);
+  const uploadItems = computed(() =>
+    fileList.value.map(({ fileId, fileKey, fileName, fileType }) => ({
+      uid: String(fileId), name: fileName, fileId, fileKey, fileType, thumbUrl: thumbnails.value.get(fileKey),
+    }))
+  );
 
   watch(
-    files,
+    () => props.defaultFileList.slice(),
     (value) => {
+      closePreview();
       fileList.value = value;
     },
     {
@@ -120,8 +117,7 @@
       const formData = new FormData();
       formData.append('file', options.file);
       let res = await fileApi.upload(formData, props.folder);
-      const file = toUploadItem(res.data);
-      fileList.value.push(file);
+      fileList.value.push(res.data);
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
@@ -135,6 +131,7 @@
     if (fileStatus === 'removed') {
       let index = fileList.value.findIndex((e) => e.fileId === file.fileId);
       if (index !== -1) {
+        closePreview();
         fileList.value.splice(index, 1);
       }
     }
@@ -178,18 +175,6 @@
     }
   };
 
-  function handleCancel() {
-    previewVisible.value = false;
-  }
-
-  const handlePreview = async (file: UploadItem) => {
-    if (imgFileType.some((e) => e === file.fileType)) {
-      previewUrl.value = file.url;
-      previewVisible.value = true;
-    } else {
-      fileApi.download(file.fileKey);
-    }
-  };
 </script>
 <style lang="less" scoped>
   :deep(.ant-upload-picture-card-wrapper) {

@@ -9,10 +9,11 @@
 <template>
   <div class="container">
     <a-image
+      v-if="previewUrl"
       class="img-prev"
       :style="{ display: 'none' }"
       :preview="{
-        visible,
+        visible: true,
         onVisibleChange: setVisible,
       }"
       :src="previewUrl"
@@ -21,54 +22,12 @@
 </template>
 
 <script setup lang="ts">
-  import type { UploadedFile } from '/@/types/file/file-types';
-  import { ref } from 'vue';
-  import { fileApi } from '/@/api/file/file-api';
-  import { errorReporter } from '/@/utils/error-reporting-utils';
-  import { useLoading } from '/@/composables/use-loading';
+  import { useFilePreview } from '/@/composables/use-private-image';
 
-  const pageLoading = useLoading();
-
-  const imgFileType = ['jpg', 'jpeg', 'png', 'gif'];
-  const previewUrl = ref<string>();
-
-  function showPreview(fileItem: UploadedFile) {
-    if (!fileItem.fileUrl) {
-      (async () => {
-        pageLoading.show();
-        try {
-          let res = await fileApi.getUrl(fileItem.fileKey);
-          fileItem.fileUrl = res.data;
-          showFile(fileItem);
-        } catch (e) {
-          errorReporter.captureError(e);
-        } finally {
-          pageLoading.hide();
-        }
-      })();
-    } else {
-      showFile(fileItem);
-    }
-  }
-
-  const visible = ref(false);
+  const { previewUrl, showPreview, closePreview } = useFilePreview();
   const setVisible = (value: boolean) => {
-    visible.value = value;
+    if (!value) closePreview();
   };
-
-  function showFile(fileItem: UploadedFile) {
-    if (isImg(fileItem.fileType)) {
-      previewUrl.value = fileItem.fileUrl;
-      setVisible(true);
-      return;
-    }
-    fileApi.download(fileItem.fileKey);
-  }
-
-  // 判断图片类型
-  function isImg(fileType: string) {
-    return imgFileType.includes(fileType);
-  }
 
   defineExpose({
     showPreview,

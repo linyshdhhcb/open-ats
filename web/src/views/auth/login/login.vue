@@ -63,8 +63,6 @@
   import { buildRoutes } from '/@/router/index';
   import { errorReporter } from '/@/utils/error-reporting-utils';
   import { encryptData } from '/@/utils/encryption-utils';
-  import { localSave } from '/@/utils/local-storage-utils';
-  import LocalStorageKeyConst from '/@/constants/storage-key-constants';
 
   const pageLoading = useLoading();
   const { captcha, captchaFailed, emailCodeShowFlag, refreshCaptcha, stop } = useLoginChallenges(useRoute().meta);
@@ -122,11 +120,9 @@
         password: encryptData(loginForm.password) ?? '',
       });
       const res = await loginApi.login(encryptPasswordForm);
+      if (!useUserStore().startSession(res.data)) return;
       stop();
-      localSave(LocalStorageKeyConst.USER_TOKEN, res.data.token ? res.data.token : '');
       message.success('登录成功');
-      //更新用户信息到pinia
-      useUserStore().setUserLoginInfo(res.data);
       //构建系统的路由
       buildRoutes();
       router.push('/home');

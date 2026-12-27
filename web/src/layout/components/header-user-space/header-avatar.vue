@@ -34,6 +34,7 @@
   import { computed, ref, onMounted } from 'vue';
   import { loginApi } from '/@/api/auth/login-api';
   import { useUserStore } from '/@/store/auth/user-store';
+  import { useAvatar } from '/@/composables/use-private-image';
   import { errorReporter } from '/@/utils/error-reporting-utils';
   import { useRouter } from 'vue-router';
   import { ACCOUNT_MENU } from '/@/config/account-menu-config';
@@ -43,13 +44,15 @@
 
   //监听退出登录方法
   async function onLogout() {
+    const user = useUserStore();
+    const token = user.token;
+    if (!token || !user.isCurrentSession(token)) return;
     try {
       await loginApi.logout();
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
-      useUserStore().logout();
-      location.reload();
+      if (user.logout(token)) location.reload();
     }
   }
 
@@ -69,7 +72,7 @@
   // ------------------------ 以下是 头像和姓名 相关 ------------------------
 
   const avatarName = ref('');
-  const avatar = computed(() => useUserStore().avatar);
+  const avatar = useAvatar();
   const actualName = computed(() => useUserStore().actualName);
 
   // 更新头像信息

@@ -7,7 +7,7 @@
  */
 import type { PageQuery, Page } from '/@/types/api-types';
 import type { UploadedFile, StoredFile } from '/@/types/file/file-types';
-import { postRequest, getRequest, getDownload } from '/@/api/http-client';
+import { postRequest, getImageBlob, getDownload } from '/@/api/http-client';
 
 export const fileApi = {
   // 文件上传
@@ -31,12 +31,8 @@ export const fileApi = {
   ) => {
     return postRequest<Page<StoredFile>>('/support/file/queryPage', param);
   },
-  /**
-   * 获取文件URL：根据fileKey
-   */
-  getUrl: (fileKey: string) => {
-    return getRequest(`/support/file/getFileUrl?fileKey=${fileKey}`);
-  },
+  avatar: (signal: AbortSignal) => getImageBlob('/support/file/avatar', signal),
+  preview: (fileKey: string, signal: AbortSignal) => getImageBlob('/support/file/downLoad', signal, { fileKey }),
 
   /**
    * 下载文件流（根据fileKey）
