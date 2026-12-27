@@ -93,13 +93,39 @@ for r in menus.values():
     check(r[3] == "0" or r[3] in menus, "Missing parent for " + r[0])
     if r[2] == "2":
         check(r[12].upper() == "FALSE" and aliases.get(r[6], r[6]) in views, "Broken menu " + r[0])
-permissions = {r[8] for r in menus.values() if r[2] == "3"}
-for file in (server / "src/main/java").rglob("*.java"):
-    for key in re.findall(r'@SaCheckPermission\("([^"]+)"\)', read(file)):
-        check(key in permissions, "Missing permission " + key)
+# Pin each action to its reviewed button ID, including actions shared by multiple routes.
+# check-regression.ps1 also runs ManagementAccessTest against the actual MVC declarations.
+matrix = read(server / "src/test/resources/security/api-authorization.md")
+expected_buttons = {}
+routes = set()
+for row in matrix.splitlines():
+    if not row.startswith("|") or row.startswith(("| 方法 ", "| --- ")):
+        continue
+    fields = [cell.strip() for cell in row.split("|")]
+    check(len(fields) == 10 and not fields[-1] and all(fields[1:-1]), f"Invalid authorization matrix row: {row}")
+    _, method, path, rule, button, handler, scope, coverage, evidence, _ = fields
+    check(method in {"GET", "POST"} and path.startswith("/") and (method, path) not in routes,
+          f"Invalid or duplicate route: {method} {path}")
+    routes.add((method, path))
+    if rule in {"PUBLIC", "STAFF", "ADMIN"}:
+        check(button == "-", f"Unexpected button for {method} {path}")
+        continue
+    check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
+          f"Missing or conflicting button for {method} {path}")
+check(len(routes) == 97, f"Expected 97 API routes, found {len(routes)}")
+check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
+seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
+check(seed_buttons.keys() == expected_buttons.keys(),
+      f"Unexpected or missing button IDs: {sorted(seed_buttons.keys() ^ expected_buttons.keys())}")
+for button, rule in expected_buttons.items():
+    seed = seed_buttons[button]
+    check(seed[7:10] == ["1", rule, rule] and seed[16:18] == ["FALSE", "FALSE"],
+          f"Expected active button {button} with permission type 1 and API/Web action {rule}")
+
 counts = [sum(r[2] == k for r in menus.values()) for k in ("1", "2", "3")]
 check(all(counts), "Missing menu seeds")
 print("Verified one POM, %d groups, %d pages, %d actions" % tuple(counts))
+print(f"Verified {len(routes)} matrix rows against menu seeds. Run ManagementAccessTest for MVC declarations and test links.")
 
 
 # Compare exact POSIX strings even when run on Windows. Filesystem lookups alone miss case errors.
