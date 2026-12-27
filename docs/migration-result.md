@@ -549,3 +549,13 @@ scripts/check-regression.ps1 返回 2。JUnit 401 项，400 通过，0 失败，
 2. 当前负责人同时打开两个标签，确认同一应聘。第一次成功，版本变为 2，初筛、面试各一条。旧页面提交被拒并重新加载两列。详情显示两段访问和推进原因。独立数据库查询确认两条应聘共三条阶段访问、一条推进回执。
 3. 改派后原负责人刷新失权，接手人可见获准应聘，无 CONTACT 时不返回电话、邮箱和正文。T02 至 T04 既有业务路径复验通过。
 4. scripts/check-regression.ps1 返回 2。JUnit 410 项，409 通过、0 失败、0 错误。Windows 缺少创建符号链接权限，既有 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，保留 Maven INCOMPLETE。权限入口 113/113，证据方法 137/137，Node 60/60，Web、Migration、Bootstrap 均通过。T05 业务验收通过，保留上述环境例外。
+
+### 2026-12-27 T06 线下面试 R1
+
+基线 ece029d，A e85b985，B 4367c10，C dc3d1c8。仅在开发工作树和临时隔离实例使用虚构数据。未部署或外发。
+
+- database/verify_postgres.py 验证空库基线、逐级升级至 006、重复执行、旧授权保留及菜单冲突回滚。基线 43 表、387 列、81 菜单。scripts/check_migration.py 通过。
+- Maven 定向 132 项通过，含 InterviewAccessPostgresTest 7 项。覆盖夏令时缺口和重叠、未知与缺席、并发重试、代评和混传字段拒绝、兼任撤权、回执故障事务回滚。
+- 临时浏览器脚本 .runtime/flow6.py 使用 Chrome、回环代理、临时 PostgreSQL 和 Redis，六账号真实登录。仅临时解包副本使用测试验证码，保留服务端校验。首次文本断言误匹配，改查可操作按钮后全程通过。R04 排期并登记，纯 R09 未请求职位和看板即可提交并查看本人结论，安排人仅见已评，撤权刷新后不可见。库内 1 条参面、1 条本人评价、3 条回执，版本 1 至 3，应聘仍为 INTERVIEW。原包另跑 scripts/verify_login_page.py 通过匿名深链、登录刷新、二次验证设置和验证码渲染。
+- scripts/check-regression.ps1 退出 2。JUnit 420 项中 419 通过、0 失败、0 错误，沿用 T01 Windows 符号链接权限限制，LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判为 INCOMPLETE。授权入口 116/116、证据方法 144/144，Web、Migration、Bootstrap 通过。前端类型检查及构建通过，保留大分包提示。
+- 本轮仅验单场单人线下面试，未验 Offer 发放、生产部署或完整安全审查。A30 发放部分留至 T08。
