@@ -12,6 +12,7 @@ import org.openats.modules.opening.api.ApplicationAccess.Scope;
 @Mapper
 public interface ApplicationMapper {
     Long opening(@Param("id") long id);
+    Long interviewVersion(@Param("company") Long company, @Param("opening") Long opening, @Param("id") Long id);
     ApplicationEntity detail(@Param("scope") Scope scope, @Param("opening") long opening, @Param("id") long id);
     long count(@Param("scope") Scope scope, @Param("opening") long opening, @Param("stage") String stage);
     List<ApplicationEntity> page(@Param("scope") Scope scope, @Param("opening") long opening, @Param("stage") String stage,

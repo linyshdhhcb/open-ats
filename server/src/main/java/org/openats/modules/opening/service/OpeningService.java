@@ -68,7 +68,7 @@ public class OpeningService implements ApplicationAccess {
         if (row == null) return null;
         Long company = row.getCompanyId();
         Long department = row.getDepartmentId();
-        boolean writing = operation == Operation.REGISTER || operation == Operation.ADVANCE;
+        boolean writing = operation == Operation.REGISTER || operation == Operation.ADVANCE || operation == Operation.SCHEDULE;
         if (writing) {
             if (!access.lockForWrite(company, department, actor, actor)) return null;
             row = mapper.find(openingId, true);
@@ -86,11 +86,12 @@ public class OpeningService implements ApplicationAccess {
                 case MATERIAL -> read;
                 case BOARD -> board;
                 case ADVANCE -> advance;
+                case SCHEDULE -> board && grant.actions().contains("INTERVIEW_SCHEDULE");
             };
             if (!permitted) continue;
             if (actor.equals(row.getOwnerEmployeeId()) && grant.id().equals(row.getOwnerAssignmentId())) {
                 return new Scope(company, actor, grant.id(), read && grant.fields().contains("CONTACT"),
-                        read && grant.actions().contains("RESUME_REUSE"), advance, false, List.of());
+                        read && grant.actions().contains("RESUME_REUSE"), advance, false, List.of(), department);
             }
             if (!writing) readers.add(grant.id());
         }
@@ -99,7 +100,13 @@ public class OpeningService implements ApplicationAccess {
         boolean activeOwner = access.grants(company, row.getOwnerEmployeeId()).stream()
                 .anyMatch(g -> g.id().equals(owner) && !g.manager() && g.permits(department, "OPENING_READ")
                         && g.actions().contains("APPLICATION_READ"));
-        return activeOwner ? new Scope(company, actor, owner, false, false, false, true, List.copyOf(readers)) : null;
+        return activeOwner ? new Scope(company, actor, owner, false, false, false, true, List.copyOf(readers), department) : null;
+    }
+
+    @Override
+    public List<Long> scheduledOpenings(Long company, Long actor, List<Long> assignments) {
+        return assignments.isEmpty() || !actor.equals(identity.currentStaffId())
+                ? List.of() : mapper.scheduledOpenings(company, actor, assignments);
     }
 
     private static boolean canRead(OpeningVO row, List<Grant> grants) {

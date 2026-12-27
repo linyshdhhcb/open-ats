@@ -20,6 +20,7 @@ public class RecruitingApprovalProperties {
         private List<Long> departmentIds = List.of();
         private List<Long> memberEmployeeIds = List.of();
         private List<Long> managerEmployeeIds = List.of();
+        private List<Long> interviewerEmployeeIds = List.of();
         private List<String> actions = List.of();
         private List<String> fields = List.of();
     }

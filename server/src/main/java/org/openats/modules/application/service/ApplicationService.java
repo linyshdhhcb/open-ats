@@ -13,6 +13,7 @@ import org.openats.common.enums.UserErrorCodeEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.modules.application.dto.RegisterDTO;
+import org.openats.modules.application.api.InterviewAccess;
 import org.openats.modules.application.dto.BoardQueryDTO;
 import org.openats.modules.application.dto.AdvanceDTO;
 import org.openats.modules.application.vo.BoardCardVO;
@@ -32,11 +33,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class ApplicationService {
+public class ApplicationService implements InterviewAccess {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final ApplicationAccess openings;
     private final CandidateMaterials materials;
     private final ApplicationMapper mapper;
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public InterviewSubject lockForSchedule(Long id) {
+        Long opening = mapper.opening(id);
+        var scope = openings.applicationScope(opening, Operation.SCHEDULE);
+        if (scope == null || scope.restricted()) return null;
+        Long version = mapper.interviewVersion(scope.companyId(), opening, id);
+        return new InterviewSubject(scope.companyId(), opening, scope.departmentId(), scope.actorId(),
+                scope.assignmentId(), version);
+    }
 
     @Transactional
     public ApiResponse<RegistrationVO> register(RegisterDTO input) {

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.interview.mapper.InterviewMapper">
+    <sql id="assigned">
+        <choose>
+            <when test="!v.interviewers.isEmpty()">
+                p.interviewer_employee_id=#{v.actor} AND p.interviewer_assignment_id IN
+                <foreach collection="v.interviewers" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>FALSE</otherwise>
+        </choose>
+    </sql>
+    <sql id="scope">
+        FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
+        LEFT JOIN t_interview_evaluation e ON e.company_id=p.company_id AND e.participation_id=p.participation_id
+        WHERE i.company_id=#{q.companyId}
+        <if test="q.from != null">AND i.starts_at >= #{q.from}</if>
+        <if test="q.to != null">AND i.starts_at &lt; #{q.to}</if>
+        AND ((<include refid="assigned"/>)
+        <if test="!v.openings.isEmpty() and !v.schedulers.isEmpty()">
+            OR (i.scheduled_by=#{v.actor} AND i.scheduler_assignment_id IN
+            <foreach collection="v.schedulers" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND i.opening_id IN
+            <foreach collection="v.openings" item="id" open="(" separator="," close=")">#{id}</foreach>)
+        </if>)
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) <include refid="scope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.interview.entity.InterviewEntity">
+        SELECT i.interview_id,i.application_id,i.opening_id,i.department_id,i.location,i.zone_id,i.local_date,
+               i.scheduled_by,i.scheduler_assignment_id,i.starts_at,i.ends_at,p.participation_id,
+               p.interviewer_employee_id,p.interviewer_assignment_id,p.attendance,p.actual_at,p.version,
+               e.submitted_at AS evaluated_at,CASE WHEN <include refid="assigned"/> THEN e.conclusion END AS conclusion
+        <include refid="scope"/>
+        ORDER BY i.starts_at,i.interview_id LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <sql id="participant">
+        SELECT i.company_id,i.department_id,i.opening_id,i.interview_id,i.application_id,i.starts_at,
+               i.scheduled_by,i.scheduler_assignment_id,p.interviewer_employee_id,p.interviewer_assignment_id,
+               p.participation_id,p.version,p.attendance
+        FROM t_interview_participation p JOIN t_interview i USING(company_id,interview_id)
+        WHERE p.participation_id=#{id}
+    </sql>
+    <select id="subject" resultType="org.openats.modules.interview.entity.InterviewEntity">
+        <include refid="participant"/>
+    </select>
+    <select id="lock" resultType="org.openats.modules.interview.entity.InterviewEntity" flushCache="true">
+        <include refid="participant"/> FOR UPDATE
+    </select>
+    <insert id="schedule" useGeneratedKeys="true" keyColumn="interview_id" keyProperty="interviewId">
+        INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,
+            local_date,location,scheduled_by,scheduler_assignment_id)
+        VALUES(#{companyId},#{openingId},#{departmentId},#{applicationId},#{startsAt},#{endsAt},#{zoneId},
+            #{localDate},#{location},#{scheduledBy},#{schedulerAssignmentId})
+        ON CONFLICT (application_id) DO NOTHING
+    </insert>
+    <insert id="participate" useGeneratedKeys="true" keyColumn="participation_id" keyProperty="participationId">
+        INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id)
+        VALUES(#{companyId},#{interviewId},#{interviewerEmployeeId},#{interviewerAssignmentId})
+    </insert>
+    <update id="attend">
+        UPDATE t_interview_participation SET attendance=#{input.attendance},actual_at=#{input.actualAt},
+               recorded_by=#{actor},recorded_at=statement_timestamp(),version=version+1
+        WHERE participation_id=#{input.participationId} AND version=#{input.expectedVersion} AND attendance='PENDING'
+    </update>
+    <update id="markEvaluated">
+        UPDATE t_interview_participation SET version=version+1
+        WHERE participation_id=#{input.participationId} AND interviewer_employee_id=#{actor}
+          AND attendance='PRESENT' AND version=#{input.expectedVersion}
+          AND NOT EXISTS (SELECT 1 FROM t_interview_evaluation WHERE participation_id=#{input.participationId})
+    </update>
+    <insert id="evaluate">
+        INSERT INTO t_interview_evaluation(company_id,participation_id,submitted_by,conclusion)
+        SELECT company_id,participation_id,#{actor},#{input.conclusion} FROM t_interview_participation
+        WHERE participation_id=#{input.participationId} AND interviewer_employee_id=#{actor} AND attendance='PRESENT'
+    </insert>
+    <select id="receipt" resultType="org.openats.modules.interview.entity.InterviewReceiptEntity">
+        SELECT assignment_id,content_digest,interview_id,participation_id,version FROM t_interview_receipt
+        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND command=#{command} AND request_id=#{requestId}
+    </select>
+    <insert id="remember">
+        INSERT INTO t_interview_receipt(company_id,actor_id,command,request_id,content_digest,assignment_id,
+                                        interview_id,participation_id,version)
+        VALUES(#{companyId},#{actorId},#{command},#{requestId},#{contentDigest},#{assignmentId},
+               #{interviewId},#{participationId},#{version})
+    </insert>
+</mapper>

@@ -12,6 +12,8 @@ import org.openats.modules.recruiting.api.OpeningAccess.Grant;
 
 @Mapper
 public interface OpeningMapper {
+    List<Long> scheduledOpenings(@Param("company") Long company, @Param("actor") Long actor,
+                                 @Param("assignments") List<Long> assignments);
     OpeningVO find(@Param("id") Long id, @Param("lock") boolean lock);
     List<SeatVO> seats(@Param("id") Long id);
     long count(@Param("q") OpeningQueryDTO query, @Param("scope") List<Grant> scope);

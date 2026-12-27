@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.opening.mapper.OpeningMapper">
+    <select id="scheduledOpenings" resultType="long">
+        SELECT opening_id FROM t_opening
+        WHERE company_id=#{company} AND owner_employee_id=#{actor} AND owner_assignment_id IN
+        <foreach collection="assignments" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
     <sql id="projection">
         SELECT o.opening_id,o.company_id,o.department_id,o.title,o.location,o.owner_employee_id,
                o.owner_assignment_id,o.seat_count,o.version,o.opened_at,o.target_date,

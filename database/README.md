@@ -104,3 +104,8 @@ openats:
 - 看板按当前 R04 负责人分工的 OPENING_READ 与 APPLICATION_READ 核权。推进还需在核准名单允许 APPLICATION_ADVANCE 并将该动作授予同一分工。详情要求 RESUME_READ，联系方式、正文和推进原因仍受 CONTACT 控制。新增分工不会自动接管已有职位。
 - 单条只读协助仅在隔离样本中配置。t_application_reader 的 company_id、application_id、assignment_id、owner_assignment_id 分别绑定公司、应聘、协助者分工与当前负责人分工。协助者须在有效范围内有看板读取动作，负责人分工也必须仍然有效。只显示获准记录，不开放联系人、正文、原因、推进或整岗查询。通过只读协助入口输入获准的职位编号，本轮不提供分配协助权的管理接口。
 - 仅允许初筛到面试。推进成功关闭原访问并以同一时刻开启新访问，写入版本和独立回执。办结、淘汰、恢复与面试排期不在本轮开放。
+
+### T06 线下面试
+
+仅在开发分支的隔离测试库执行。新库使用 baseline.sql。已有 T05 库先快照，再以库所有者执行 psql -v ON_ERROR_STOP=1 -f database/migrations/006_interview.sql。失败时检查事务回滚，需要撤销已提交升级时恢复至隔离快照并配套回退应用。
+菜单 350–353 按职责单独授权，安排页还需要 321、341。迁移不会自动给旧角色授权。配置 openats.recruiting.approvals[].interviewer-employee-ids 时只指定授权成员，actions 按职责开放 INTERVIEW_SCHEDULE、INTERVIEW_ATTENDANCE、INTERVIEW_RESULT。由 R02 分配授权，安排人须匹配职位当前 ownerAssignmentId 对应的 R04，兼任面试官需独立的 R09 授权且不授予档案字段。

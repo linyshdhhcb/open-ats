@@ -4,6 +4,10 @@
     <select id="opening" resultType="long">
         SELECT opening_id FROM t_application WHERE application_id=#{id}
     </select>
+    <select id="interviewVersion" resultType="long">
+        SELECT version FROM t_application WHERE application_id=#{id} AND company_id=#{company}
+          AND opening_id=#{opening} AND stage='INTERVIEW' FOR UPDATE
+    </select>
     <sql id="scope">
         WHERE a.company_id=#{scope.companyId} AND a.opening_id=#{opening}
         <if test="scope.restricted">

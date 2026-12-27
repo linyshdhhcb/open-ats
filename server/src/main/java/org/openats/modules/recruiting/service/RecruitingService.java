@@ -28,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RecruitingService implements OpeningAccess {
     private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
-            "OPENING_REASSIGN", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE");
+            "OPENING_REASSIGN", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
+            "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "INTERVIEW_RESULT");
     private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
     private final CurrentStaff identity;
     private final EmployeeDirectory directory;
@@ -150,12 +151,13 @@ public class RecruitingService implements OpeningAccess {
         if (department == null || !active(employee) || !department.equals(employee.getDepartmentId())
                 || (input.getDepartmentId() != null && !department.equals(input.getDepartmentId()))
                 || !allowed(input.getActions(), input.getFields(), approved)
+                || ("R09".equals(input.getRoleCode()) && !input.getFields().isEmpty())
                 || !eligibleRole(input.getRoleCode(), target, input.getActions(), approved)) return denied();
 
         String actions = String.join(",", sorted(input.getActions()));
         String fields = String.join(",", sorted(input.getFields()));
         // Preserve digests of T02 grants on upgrade.
-        Object subject = "R03".equals(input.getRoleCode()) ? "R03/" + target : target;
+        Object subject = "R04".equals(input.getRoleCode()) ? target : input.getRoleCode() + "/" + target;
         var key = command(company, actor, "GRANT", input.getRequestId(), subject, input.getDepartmentId(),
                 actions, fields, input.getValidUntil(), input.getApprovalRef());
         var prior = mapper.receipt(key);
@@ -243,7 +245,8 @@ public class RecruitingService implements OpeningAccess {
                 || !approved.getMemberEmployeeIds().contains(row.getEmployeeId())) return "INACTIVE";
         boolean valid = switch (row.getRoleCode()) {
             case "R02" -> row.getEmployeeId().equals(approved.getAdminEmployeeId());
-            case "R03", "R04" -> eligibleRole(row.getRoleCode(), row.getEmployeeId(), values(row.getActions()), approved)
+            case "R03", "R04", "R09" -> eligibleRole(row.getRoleCode(), row.getEmployeeId(), values(row.getActions()), approved)
+                    && (!"R09".equals(row.getRoleCode()) || row.getFields().isEmpty())
                     && allowed(values(row.getActions()), values(row.getFields()), approved);
             default -> false;
         };
@@ -251,8 +254,13 @@ public class RecruitingService implements OpeningAccess {
     }
 
     private static boolean eligibleRole(String role, Long target, List<String> actions, Approval approved) {
+        if ("R09".equals(role)) return approved.getInterviewerEmployeeIds().contains(target)
+                && actions.contains("INTERVIEW_RESULT")
+                && Set.of("INTERVIEW_RESULT", "INTERVIEW_ATTENDANCE").containsAll(actions);
+        if (actions.contains("INTERVIEW_RESULT")) return false;
         if ("R03".equals(role)) return approved.getManagerEmployeeIds().contains(target)
-                && Collections.disjoint(actions, List.of("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE"));
+                && Collections.disjoint(actions, List.of("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE",
+                    "APPLICATION_ADVANCE", "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE"));
         return "R04".equals(role) && !actions.contains("OPENING_REASSIGN");
     }
 
