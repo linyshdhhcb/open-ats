@@ -559,3 +559,14 @@ scripts/check-regression.ps1 返回 2。JUnit 401 项，400 通过，0 失败，
 - 临时浏览器脚本 .runtime/flow6.py 使用 Chrome、回环代理、临时 PostgreSQL 和 Redis，六账号真实登录。仅临时解包副本使用测试验证码，保留服务端校验。首次文本断言误匹配，改查可操作按钮后全程通过。R04 排期并登记，纯 R09 未请求职位和看板即可提交并查看本人结论，安排人仅见已评，撤权刷新后不可见。库内 1 条参面、1 条本人评价、3 条回执，版本 1 至 3，应聘仍为 INTERVIEW。原包另跑 scripts/verify_login_page.py 通过匿名深链、登录刷新、二次验证设置和验证码渲染。
 - scripts/check-regression.ps1 退出 2。JUnit 420 项中 419 通过、0 失败、0 错误，沿用 T01 Windows 符号链接权限限制，LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判为 INCOMPLETE。授权入口 116/116、证据方法 144/144，Web、Migration、Bootstrap 通过。前端类型检查及构建通过，保留大分包提示。
 - 本轮仅验单场单人线下面试，未验 Offer 发放、生产部署或完整安全审查。A30 发放部分留至 T08。
+
+### 2026-12-27 T07 录用草稿 R1
+
+共同基线 fb15b33，A 5ac1fe7，B e1e67f6，C e180647。开发分支、临时 PostgreSQL 和 Redis、回环访问、虚构数据，未部署、外发或占用名额。
+
+- database/verify_postgres.py 验证全新基线和逐级升级至 007、重复执行、旧授权冲突回滚及授权保持。45 表、411 列、85 菜单、32 个标识列。scripts/check_migration.py 验证 19 页、62 动作、119 条接口映射。
+- 使用项目空 settings 离线执行 Maven 定向 package，ArchitectureTest、ManagementAccessTest、OfferAccessPostgresTest 共 135 项通过。7 项专项覆盖原币周期、独立日期、撤销字段后的重放、跨范围拒绝、部分授权、规则多重匹配、条款变化、非法输入、并发重试和内容写入失败整单回滚。故障注入对应预期数据库异常。初次离线镜像不匹配，改用回归脚本同款配置。已修正 Java 17 兼容性及基线 ALTER 检查。聚合回归启动后将名额查询的 FOR UPDATE OF s 改为 FOR UPDATE，避免 Druid 统计解析错误，职位已在同一事务锁定。最终 SQL 已重跑上述 135 项和真实浏览器。
+- 前端类型和构建通过，有大分包提示。Edge 模拟接口检查超时重试、抽屉背景金额隐藏和深浅主题图标。热更新 WebSocket 受限，HTTP 验证正常。
+- 临时 .runtime/flow7.py 通过 Chrome 六账号联调。临时解包副本只替换验证码出题，使用实际登录校验、会话和业务服务。原包另跑 scripts/verify_login_page.py 通过登录页、验证码、二次验证设置、匿名深链和刷新。面试后新建草稿，收到单号和两个版本。核对原币月薪、唯一匹配的预览版本和约定 12 日。数据库两席保持 OPEN，目标仍为 10 日，应聘保持 INTERVIEW。隔离夹具撤销薪资读字段后重新加载，列表、详情和页面均无金额。职位改派后原负责人不再看到草稿。T02 至 T06 相关路径通过。
+- A07、A19、A28、A29 只完成拟稿部分。未验证实际发放、跨席冲突、已发快照、接受及入职，未作生产环境或全面安全审查。
+- scripts/check-regression.ps1 退出 2。JUnit 共 430 项，429 通过，0 失败，0 错误，T01 已记录的 Windows 符号链接权限限制导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判定 INCOMPLETE。授权入口 119/119，证据方法 151/151，前端 71/71，Web、Migration、Bootstrap 通过。
