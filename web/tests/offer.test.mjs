@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { workCommand, permitted, beijing } from '../src/views/offer/work-policy.ts';
 import test from 'node:test';
 import { offerAccess, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
 
@@ -97,5 +98,77 @@ test('offer routes use detail GET and list, create and issue POST', async t => {
   assert.deepEqual(offerApi.create(create()), ['/offer/create', create()]);
   const body = issueBody(access(issuer), draft, 'a');
   assert.deepEqual(offerApi.issue(body), ['/offer/issue', body]);
+  for (const action of ['respondOffline', 'reassign', 'confirmRelease', 'confirmArrival']) {
+    assert.deepEqual(offerApi[action](body), ['/offer/' + action, body]);
+  }
   assert.equal(offerApi.detail(17), '/offer/detail/17');
+});
+
+const hr = access({ ...owner, actions: ['OFFER_READ', 'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL'], fields: [] });
+const manager = access({ ...owner, roleCode: 'R03', actions: ['OFFER_REASSIGN'] });
+const issued = { offerId: 4, version: 2, contentVersion: 1, occupationId: 35, status: 'ISSUED', canRespond: true,
+  issuedAt: '2026-06-01T15:00:00Z', amount: '3500.00' };
+const rejected = { ...issued, status: 'REJECTED', workStatus: 'PENDING_RELEASE', version: 3, responseId: 12,
+  canReassign: true, canRelease: true, handlerEmployeeId: 112, handlerAssignmentId: 29 };
+const accepted = { ...issued, status: 'ACCEPTED', workStatus: 'PENDING_ARRIVAL', version: 3, responseId: 12,
+  canConfirmArrival: true, onboardingId: 66, plannedDate: '2026-06-05' };
+const form = { evidence: '  fixture  ', respondedAt: '2026-06-02 00:30:00', decision: 'ACCEPT', revoked: true,
+  employee: '123', actualDate: '2026-06-02', approval: true, amount: '300.00' };
+const now = Date.parse('2026-06-01T17:00:00Z');
+const command = (action, row, fields = {}, who = hr) => workCommand(action, who, row, { ...form, ...fields }, 'request', now);
+const base = { offerId: 4, expectedVersion: 3, contentVersion: 1, occupationId: 35, requestId: 'request', evidence: 'fixture' };
+
+test('only explicitly assigned managers can reassign pending release, with no salary access', () => {
+  assert.ok(manager.read && manager.reassign && !manager.salary && !manager.create && !manager.issue);
+  assert.deepEqual(command('reassign', rejected, {}, manager).body, { ...base, previousAssignmentId: 29, responseId: 12, newEmployeeId: 123 });
+  for (const employee of ['112', '-3', '1e2', '0', '9007199254740992']) {
+    assert.equal(typeof command('reassign', rejected, { employee }, manager), 'string');
+  }
+  assert.equal(permitted('reassign', hr, rejected), false);
+  assert.equal(permitted('reassign', manager, { ...rejected, canReassign: false }), false);
+  assert.equal(permitted('confirmRelease', manager, rejected), false);
+  assert.equal(access({ ...owner, roleCode: 'R04', actions: ['OFFER_REASSIGN'] }).read, false);
+});
+
+test('offline response binds the issued round and local wall time and discards unrelated fields', () => {
+  assert.equal(beijing(now), '2026-06-02 01:00:00');
+  for (const decision of ['ACCEPT', 'REJECT']) {
+    assert.deepEqual(command('respondOffline', issued, { decision }).body,
+      { ...base, expectedVersion: 2, respondedAt: '2026-06-01T16:30:00.000Z', decision });
+  }
+  for (const respondedAt of ['2026-06-01 22:59:59', '2026-06-02 01:00:01', '2026-02-30 00:00:00', '']) {
+    assert.equal(typeof command('respondOffline', issued, { respondedAt }), 'string');
+  }
+  assert.equal(typeof command('respondOffline', issued, { decision: undefined }), 'string');
+  assert.equal(permitted('respondOffline', hr, rejected), false);
+  assert.equal(permitted('respondOffline', hr, accepted), false);
+});
+
+test('release requires the refusal, original occupation and explicit revocation verification', () => {
+  assert.deepEqual(command('confirmRelease', rejected).body, { ...base, responseId: 12, revoked: true });
+  assert.equal(typeof command('confirmRelease', rejected, { revoked: false }), 'string');
+  for (const change of [{ workStatus: 'RELEASED' }, { occupationId: undefined }, { responseId: undefined }, { canRelease: false }]) {
+    assert.equal(typeof command('confirmRelease', { ...rejected, ...change }), 'string');
+  }
+});
+
+test('arrival is calendar based, never defaults to plan and only pending HR actions can fill', () => {
+  assert.deepEqual(command('confirmArrival', accepted).body, { ...base, onboardingId: 66, actualDate: '2026-06-02' });
+  for (const actualDate of [undefined, '', '2026-02-30', '2026-06-03']) {
+    assert.equal(typeof command('confirmArrival', accepted, { actualDate }), 'string');
+  }
+  assert.equal(permitted('confirmArrival', hr, { ...accepted, workStatus: 'ARRIVED' }), false);
+  assert.equal(permitted('confirmArrival', hr, rejected), false);
+});
+
+test('separate actions require a live grant with read on the same assignment and evidence', () => {
+  for (const [action, row, grant] of [['respondOffline', issued, 'OFFER_RESPOND'], ['confirmRelease', rejected, 'OFFER_RELEASE'],
+    ['confirmArrival', accepted, 'OFFER_ARRIVAL']]) {
+    assert.equal(permitted(action, access(issuer), row), false);
+    assert.equal(permitted(action, access(owner, { ...owner, assignmentId: 42, actions: [grant] }), row), false);
+    for (const change of [{ roleCode: 'R03' }, { status: 'REVOKED' }, { departmentId: 7 }, { companyId: 7 }]) {
+      assert.equal(permitted(action, access({ ...owner, ...change, actions: ['OFFER_READ', grant] }), row), false);
+    }
+    for (const evidence of ['  ', 'a'.repeat(201)]) assert.equal(typeof command(action, row, { evidence }), 'string');
+  }
 });

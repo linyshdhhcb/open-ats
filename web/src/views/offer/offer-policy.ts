@@ -4,13 +4,19 @@ import type { BoardCard } from '/@/types/application/application-types';
 import type { Offer, OfferCreate, OfferTerms, OfferIssue } from '/@/types/offer/offer-types';
 
 export function offerAccess(company: RecruitingCompany, employeeId: number) {
-  const readers = company.assignments.filter(item => item.companyId === company.companyId &&
-    item.employeeId === employeeId && item.status === 'ACTIVE' && item.roleCode === 'R04' &&
-    (item.departmentId == null || company.departmentIds.includes(item.departmentId)) && item.actions.includes('OFFER_READ'));
+  const active = company.assignments.filter(item => item.companyId === company.companyId &&
+    item.employeeId === employeeId && item.status === 'ACTIVE' &&
+    (item.departmentId == null || company.departmentIds.includes(item.departmentId)));
+  const readers = active.filter(item => item.roleCode === 'R04' && item.actions.includes('OFFER_READ'));
+  const reassign = active.some(item => item.roleCode === 'R03' && item.actions.includes('OFFER_REASSIGN'));
   const creators = readers.filter(item =>
     ['OPENING_READ', 'APPLICATION_READ', 'OFFER_CREATE', 'SALARY_WRITE'].every(action => item.actions.includes(action)));
   return {
-    read: readers.length > 0,
+    read: readers.length > 0 || reassign,
+    reassign,
+    respondOffline: readers.some(item => item.actions.includes('OFFER_RESPOND')),
+    confirmRelease: readers.some(item => item.actions.includes('OFFER_RELEASE')),
+    confirmArrival: readers.some(item => item.actions.includes('OFFER_ARRIVAL')),
     salary: readers.some(item => item.fields.includes('SALARY')),
     issue: readers.some(item => item.actions.includes('OFFER_ISSUE')),
     create: creators.length > 0,

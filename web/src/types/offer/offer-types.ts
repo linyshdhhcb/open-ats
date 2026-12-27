@@ -40,7 +40,20 @@ export interface Offer extends OfferReceipt, OfferTerms {
   departmentName: string;
   location: string;
   amount?: string;
-  status: 'DRAFT' | 'ISSUED';
+  status: 'DRAFT' | 'ISSUED' | 'ACCEPTED' | 'REJECTED';
+  workStatus?: WorkStatus;
+  responseId?: number;
+  respondedAt?: string;
+  handlerAssignmentId?: number;
+  handlerEmployeeId?: number;
+  onboardingId?: number;
+  plannedDate?: string;
+  actualDate?: string;
+  verifiedAt?: string;
+  canRespond: boolean;
+  canReassign: boolean;
+  canRelease: boolean;
+  canConfirmArrival: boolean;
   canIssue: boolean;
   occupationId?: number;
   issuedAt?: string;
@@ -48,3 +61,29 @@ export interface Offer extends OfferReceipt, OfferTerms {
   ruleMatched: boolean;
   ruleVersion?: string;
 }
+
+export type WorkStatus = 'PENDING_RELEASE' | 'RELEASED' | 'PENDING_ARRIVAL' | 'ARRIVED';
+
+export interface WorkReceipt {
+  offerId: number;
+  version: number;
+  occupationId: number;
+}
+
+interface WorkRequest {
+  offerId: number;
+  expectedVersion: number;
+  contentVersion: number;
+  occupationId: number;
+  requestId: string;
+  evidence: string;
+}
+
+export interface WorkCommands {
+  respondOffline: WorkRequest & { decision: 'ACCEPT' | 'REJECT'; respondedAt: string };
+  reassign: WorkRequest & { responseId: number; previousAssignmentId: number; newEmployeeId: number };
+  confirmRelease: WorkRequest & { responseId: number; revoked: true };
+  confirmArrival: WorkRequest & { onboardingId: number; actualDate: string };
+}
+export type WorkAction = keyof WorkCommands;
+export type WorkCommand = { [K in WorkAction]: { action: K; body: WorkCommands[K] } }[WorkAction];

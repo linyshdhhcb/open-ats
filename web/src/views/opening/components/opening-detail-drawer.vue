@@ -45,6 +45,7 @@
           <template #default="{ record }">
             <a-badge v-if="record.status === 'OPEN'" status="success" text="可用" />
             <a-badge v-else-if="record.status === 'OCCUPIED'" status="processing" text="已占用" />
+            <a-badge v-else-if="record.status === 'FILLED'" status="default" text="已填补" />
             <span v-else>待核实</span>
           </template>
         </a-table-column>

@@ -95,9 +95,9 @@
         ({ label: actionLabels[value], value, disabled: value === 'INTERVIEW_RESULT' }));
     }
     const codes = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'];
-    if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN');
+    if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN', 'OFFER_REASSIGN');
     else codes.push('APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE', 'INTERVIEW_SCHEDULE', 'INTERVIEW_ATTENDANCE',
-      'OFFER_READ', 'OFFER_ISSUE', 'OFFER_CREATE', 'SALARY_WRITE');
+      'OFFER_READ', 'OFFER_ISSUE', 'OFFER_CREATE', 'SALARY_WRITE', 'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL');
     return codes.map(value => ({ label: actionLabels[value], value }));
   });
   const fieldOptions = Object.entries(fieldLabels).map(([value, label]) => ({ value, label }));
