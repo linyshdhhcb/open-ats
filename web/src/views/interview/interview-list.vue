@@ -1,0 +1,57 @@
+<script setup lang="ts">
+  import { computed, onActivated, onDeactivated, shallowRef, watch } from 'vue';
+  import { assignmentApi } from '/@/api/recruiting/assignment-api';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import { useUserStore } from '/@/store/auth/user-store';
+  import { interviewAccess } from './interview-policy';
+  import InterviewAgenda from './components/interview-agenda.vue';
+
+  const user = useUserStore();
+  const active = shallowRef(true);
+  onActivated(() => { active.value = true; });
+  onDeactivated(() => { active.value = false; });
+  const read = computed(() => hasWebPermission('interview:query'));
+  const schedule = computed(() => hasWebPermission('interview:schedule') &&
+    hasWebPermission('opening:query') && hasWebPermission('application:board'));
+  const result = computed(() => hasWebPermission('interview:result'));
+  const companyId = shallowRef<number>();
+  const { data, loading, ready, refresh } = useAuthorizedQuery(
+    () => active.value && (read.value || schedule.value) ? user.employeeId : null,
+    async () => (await assignmentApi.context()).data
+  );
+  const companies = computed(() => (data.value?.companies ?? []).map(company => ({
+    value: company.companyId, label: company.companyName, access: interviewAccess(company, user.employeeId),
+  })).filter(item => item.access.schedule || (item.access.review && read.value)));
+  const selected = computed(() => companies.value.find(c => c.value === companyId.value) ?? companies.value[0]);
+  watch(() => user.token, () => { companyId.value = undefined; }, { flush: 'sync' });
+</script>
+
+<template>
+  <a-card v-if="active">
+    <header>
+      <div>
+        <h2>线下面试</h2>
+        <span>日程按开始时间排序，计划时间以面试地点所在时区为准。</span>
+      </div>
+      <a-space wrap>
+        <a-select v-if="selected" class="company" aria-label="选择公司" :options="companies" :value="selected.value"
+          @change="(id: number) => companyId = id" />
+        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+      </a-space>
+    </header>
+    <a-result v-if="!read && !schedule" status="403" title="无权管理线下面试" />
+    <a-spin v-else-if="loading" />
+    <a-result v-else-if="!ready" status="warning" title="面试分工加载失败，请刷新" />
+    <InterviewAgenda v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
+      :read="read" :schedule="schedule && selected.access.schedule" :result="result" @denied="refresh" />
+    <a-empty v-else description="暂无有效的排期或面试官分工" />
+  </a-card>
+</template>
+
+<style scoped lang="less">
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h2 { margin: 0 0 4px; font-size: 20px; color: inherit; font-weight: 600; }
+  header span { opacity: .7; }
+  .company { width: 210px; }
+</style>

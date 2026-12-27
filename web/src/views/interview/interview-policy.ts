@@ -1,0 +1,56 @@
+import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
+import type { Opening } from '/@/types/opening/opening-types';
+import type { Interview, InterviewResult } from '/@/types/interview/interview-types';
+
+export function interviewAccess(company: RecruitingCompany, employeeId: number) {
+  const grants = company.assignments.filter(item => item.companyId === company.companyId &&
+    item.employeeId === employeeId && item.status === 'ACTIVE' &&
+    (item.departmentId == null || company.departmentIds.includes(item.departmentId)));
+  const owners = grants.filter(item => item.roleCode === 'R04' &&
+    ['OPENING_READ', 'APPLICATION_READ', 'INTERVIEW_SCHEDULE'].every(action => item.actions.includes(action)));
+  const reviewers = grants.filter(item => item.roleCode === 'R09' && item.actions.includes('INTERVIEW_RESULT'));
+  return {
+    employeeId,
+    review: reviewers.length > 0,
+    schedule: owners.length > 0,
+    owns: (job: Opening) => job.companyId === company.companyId && job.ownerEmployeeId === employeeId &&
+      company.departmentIds.includes(job.departmentId) && owners.some(item => item.assignmentId === job.ownerAssignmentId &&
+        (item.departmentId == null || item.departmentId === job.departmentId)),
+    ownerAttendance: owners.some(item => item.actions.includes('INTERVIEW_ATTENDANCE')),
+    reviewerAttendance: reviewers.some(item => item.actions.includes('INTERVIEW_ATTENDANCE')),
+  };
+}
+
+export type InterviewAccess = ReturnType<typeof interviewAccess>;
+
+export function reviewer(access: InterviewAccess, row: Interview) {
+  return access.review && row.interviewerEmployeeId === access.employeeId;
+}
+
+export function canAttend(access: InterviewAccess, row: Interview) {
+  return row.canAttend === true && row.attendance === 'PENDING' &&
+    (access.ownerAttendance || (reviewer(access, row) && access.reviewerAttendance));
+}
+
+export function canEvaluate(access: InterviewAccess, row: Interview) {
+  return reviewer(access, row) && row.canEvaluate === true && row.attendance === 'PRESENT' && !row.evaluated;
+}
+
+export function resultBody(access: InterviewAccess, row: Interview, choice: 'PRESENT' | 'ABSENT' | 'EVALUATION',
+  input: string, requestId: string, now = Date.now()): InterviewResult | string {
+  const base = { participationId: row.participationId, expectedVersion: row.version, requestId };
+  if (choice === 'EVALUATION') {
+    if (!canEvaluate(access, row)) return '当前无法提交评价，请刷新日程';
+    const conclusion = input.trim();
+    if (!conclusion || conclusion.length > 1000) return '请填写 1 至 1000 字的评价';
+    return { ...base, operation: 'EVALUATION', conclusion };
+  }
+  if (!canAttend(access, row)) return '当前无法登记出席，请刷新日程';
+  if (choice === 'ABSENT') return { ...base, operation: 'ATTENDANCE', attendance: 'ABSENT' };
+  const local = input.trim().replace(' ', 'T');
+  const time = Date.parse(local + 'Z');
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 19) !== local) return '请按示例填写有效的实际出席时间';
+  const actual = time - 8 * 3600000;
+  if (actual > now) return '实际出席时间不能在未来';
+  return { ...base, operation: 'ATTENDANCE', attendance: 'PRESENT', actualAt: new Date(actual).toISOString() };
+}

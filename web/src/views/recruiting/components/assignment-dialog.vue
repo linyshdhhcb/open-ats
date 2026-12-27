@@ -23,8 +23,10 @@
         <a-form-item v-if="mode === 'grant'" label="招聘角色" required>
           <a-radio-group v-model:value="roleCode">
             <a-radio value="R04">招聘 HR</a-radio>
+            <a-radio value="R09">面试官</a-radio>
             <a-radio value="R03">招聘负责人</a-radio>
           </a-radio-group>
+          <div v-if="roleCode === 'R09'" class="role-tip">仅可指定核准的面试官。兼任招聘 HR 时需单独授予此分工。</div>
           <div v-if="roleCode === 'R03'" class="role-tip">仅可指定核准的负责人。授予查看职位后，可查看范围内全部职位。</div>
         </a-form-item>
         <a-form-item :label="mode === 'initialize' ? '招聘管理员员工编号' : '员工编号'" required>
@@ -45,7 +47,7 @@
         <a-form-item label="操作权限" required>
           <a-checkbox-group v-model:value="actions" :options="actionOptions" />
         </a-form-item>
-        <a-form-item label="敏感字段">
+        <a-form-item v-if="roleCode !== 'R09'" label="敏感字段">
           <a-checkbox-group v-model:value="fields" :options="fieldOptions" />
         </a-form-item>
         <a-form-item label="截止时间（本地时间）">
@@ -86,11 +88,15 @@
   const emit = defineEmits<{ close: []; saved: [result: AssignmentReceipt]; denied: [] }>();
   const user = useUserStore();
   const revoke = props.mode === 'receipt' || props.mode === 'revoke';
-  const roleCode = shallowRef<'R03' | 'R04'>('R04');
+  const roleCode = shallowRef<'R03' | 'R04' | 'R09'>('R04');
   const actionOptions = computed(() => {
+    if (roleCode.value === 'R09') {
+      return ['INTERVIEW_RESULT', 'INTERVIEW_ATTENDANCE'].map(value =>
+        ({ label: actionLabels[value], value, disabled: value === 'INTERVIEW_RESULT' }));
+    }
     const codes = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'];
     if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN');
-    else codes.push('APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE');
+    else codes.push('APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE', 'INTERVIEW_SCHEDULE', 'INTERVIEW_ATTENDANCE');
     return codes.map(value => ({ label: actionLabels[value], value }));
   });
   const fieldOptions = Object.entries(fieldLabels).map(([value, label]) => ({ value, label }));
@@ -101,7 +107,7 @@
   const actions = ref<RecruitingAction[]>([]);
   const fields = ref<RecruitingField[]>([]);
   watch(roleCode, () => {
-    actions.value = [];
+    actions.value = roleCode.value === 'R09' ? ['INTERVIEW_RESULT'] : [];
     fields.value = [];
   }, { flush: 'sync' });
   const department = ref<number | 'all'>();

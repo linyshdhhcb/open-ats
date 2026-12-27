@@ -5,6 +5,9 @@ export const actionLabels: Record<string, string> = {
   OPENING_CREATE: '创建职位',
   OPENING_REASSIGN: '改派职位负责人',
   OPENING_READ: '查看职位',
+  INTERVIEW_SCHEDULE: '安排面试',
+  INTERVIEW_ATTENDANCE: '登记出席',
+  INTERVIEW_RESULT: '填写评价',
   APPLICATION_ADVANCE: '推进应聘',
   APPLICATION_REGISTER: '手录应聘',
   RESUME_READ: '查看简历',
@@ -23,5 +26,5 @@ export function canManage(company: RecruitingCompany | undefined, employeeId: nu
 
 export function canRevoke(item: Assignment, company: RecruitingCompany | undefined, employeeId: number) {
   return item.companyId === company?.companyId && item.employeeId !== employeeId &&
-    (item.roleCode === 'R04' || item.roleCode === 'R03') && item.status === 'ACTIVE' && canManage(company, employeeId);
+    (item.roleCode === 'R09' || item.roleCode === 'R04' || item.roleCode === 'R03') && item.status === 'ACTIVE' && canManage(company, employeeId);
 }
