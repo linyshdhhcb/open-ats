@@ -151,10 +151,10 @@
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /recruiting/initialize | ADMIN | - | RecruitingController.initialize | 依据核准名单初始化主体和首任招聘管理员，禁止自授与重复初始化 | 数据库 | RecruitingAccessPostgresTest#initializeOnce |
-| GET | /recruiting/context | STAFF | - | RecruitingController.context | 仅本人有效分工，管理员和通配授权不能自动取得招聘权限 | 数据库 | RecruitingAccessPostgresTest#contextAndScopedQueries, RecruitingAccessPostgresTest#revokeAndRegrant |
-| POST | /recruiting/assignments | recruiting:assignment:query | 311 | RecruitingController.assignments | 仅本公司有效招聘管理员可查看分工，分页和计数保持同一范围 | 数据库 | RecruitingAccessPostgresTest#contextAndScopedQueries |
-| POST | /recruiting/grant | recruiting:assignment:grant | 312 | RecruitingController.grant | 限本主体已核准成员、有效部门、动作和字段，排除本人 | 数据库 | RecruitingAccessPostgresTest#grantChecksApproval, RecruitingAccessPostgresTest#revokeAndRegrant |
-| POST | /recruiting/revoke | recruiting:assignment:revoke | 313 | RecruitingController.revoke | 按实际主体、原分工版本和角色核对撤销资格，不能自撤 | 数据库 | RecruitingAccessPostgresTest#revokeAndRegrant |
+| GET | /recruiting/context | STAFF | - | RecruitingController.context | 仅本人有效分工，管理员和通配授权不能自动取得招聘权限 | 数据库 | RecruitingAccessPostgresTest#contextAndScopedQueries, RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#expirationRemovesAccessOnCurrentSession, RecruitingAccessPostgresTest#transferDoesNotCarryOldDepartmentGrant |
+| POST | /recruiting/assignments | recruiting:assignment:query | 311 | RecruitingController.assignments | 仅本公司有效招聘管理员可查看分工，分页和计数保持同一范围 | 数据库 | RecruitingAccessPostgresTest#contextAndScopedQueries, RecruitingAccessPostgresTest#departmentFilterAppliesBeforePaginationAndCount |
+| POST | /recruiting/grant | recruiting:assignment:grant | 312 | RecruitingController.grant | 限本主体已核准成员、有效部门、动作和字段，排除本人 | 数据库 | RecruitingAccessPostgresTest#grantChecksApproval, RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#grantReplayCannotChangeTarget, RecruitingAccessPostgresTest#managerRevokedBeforeGrantCannotIssueNewCommand |
+| POST | /recruiting/revoke | recruiting:assignment:revoke | 313 | RecruitingController.revoke | 按实际主体、原分工版本和角色核对撤销资格，不能自撤 | 数据库 | RecruitingAccessPostgresTest#revokeAndRegrant, RecruitingAccessPostgresTest#revokeChecksBothCompanyAndTargetRole, RecruitingAccessPostgresTest#competingManagerRevocationAndGrantLeaveOnlyCommittedResults |
 
 ## 维护与验收
 

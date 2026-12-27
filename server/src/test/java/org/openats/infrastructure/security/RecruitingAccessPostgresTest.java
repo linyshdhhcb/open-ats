@@ -2,6 +2,7 @@ package org.openats.infrastructure.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** T02. Same employee sessions across grant/revoke; JDBC reads are independent of the application pool. */
 class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
     private static final long ADMIN = 41001, MANAGER = 41002, HR = 41003, OTHER = 41004,
-            WILDCARD = 41005, SECOND_ADMIN = 41006, SECOND_MANAGER = 41007;
+            WILDCARD = 41005, SECOND_ADMIN = 41006, SECOND_MANAGER = 41007, BACKUP = 41008;
     private static final long EAST = 42001, WEST = 42002, NORTH = 42003;
     private final ObjectMapper json = new ObjectMapper();
     private final Map<Long, String> sessions = new HashMap<>();
@@ -43,7 +44,7 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
                                         disabled_flag,deleted_flag,administrator_flag)
                 SELECT id,'staff-'||id,'','Person '||id,dept,false,false,id IN (41001,41006)
                 FROM (VALUES (41001,42001),(41002,42001),(41003,42002),(41004,42002),
-                             (41005,42002),(41006,42003),(41007,42003)) AS staff(id,dept)
+                             (41005,42002),(41006,42003),(41007,42003),(41008,42002)) AS staff(id,dept)
                 """, """
                 INSERT INTO t_role (role_id,role_name,role_code)
                 VALUES (43001,'Hiring','hiring'),(43002,'All actions','all-actions')
@@ -59,7 +60,7 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
                 """);
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(
                 approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER)),
-                approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR))));
+                approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, BACKUP))));
         for (long id : List.of(ADMIN, MANAGER, HR, WILDCARD, SECOND_ADMIN, SECOND_MANAGER)) {
             sessions.put(id, bean(StaffSessions.class).issue(id, LoginDeviceEnum.PC));
         }
@@ -88,7 +89,7 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
                 "DELETE FROM t_recruiting_company", "DELETE FROM t_role_employee WHERE role_id IN (43001,43002)",
                 "DELETE FROM t_role_menu WHERE role_id IN (43001,43002)", "DELETE FROM t_menu WHERE menu_id=44001",
                 "DELETE FROM t_role WHERE role_id IN (43001,43002)",
-                "DELETE FROM t_employee WHERE employee_id BETWEEN 41001 AND 41007",
+                "DELETE FROM t_employee WHERE employee_id BETWEEN 41001 AND 41008",
                 "DELETE FROM t_department WHERE department_id BETWEEN 42001 AND 42003");
     }
 
@@ -167,10 +168,12 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
         changed.put("companyName", "Changed");
         assertNotEquals(0, send(ADMIN, "initialize", changed).required("code").asInt());
         // Another independent request must not create another appointment.
-        send(SECOND_ADMIN, "initialize", initial("new-request"));
+        assertNotEquals(0, send(ADMIN, "initialize", initial("new-request")).required("code").asInt());
+        assertNotEquals(0, send(SECOND_ADMIN, "initialize", initial("another-request")).required("code").asInt());
+        assertEquals(1, count("SELECT count(*) FROM t_recruiting_receipt"));
         assertEquals(1, count("SELECT count(*) FROM t_recruiting_company"));
         assertEquals("Fixture main", db.queryForObject("SELECT company_name FROM t_recruiting_company", String.class));
-        assertEquals(2, count("SELECT count(*) FROM t_recruiting_member"));
+        assertEquals(3, count("SELECT count(*) FROM t_recruiting_member"));
         assertEquals(1, count("SELECT count(*) FROM t_recruiting_assignment"));
         assertEquals(MANAGER, db.queryForObject("SELECT employee_id FROM t_recruiting_assignment WHERE role_code='R02'", Long.class));
         assertEquals(1, count("SELECT count(*) FROM t_recruiting_receipt WHERE request_id='start'"));
@@ -180,12 +183,16 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
         return db.queryForObject(sql, Integer.class);
     }
 
+    private long initializeNorth() throws Exception {
+        return success(send(SECOND_ADMIN, "initialize", Map.of("requestId", "north-start",
+                "approvalRef", "north", "companyName", "Fixture north",
+                "adminEmployeeId", SECOND_MANAGER, "departmentIds", List.of(NORTH)))).required("companyId").asLong();
+    }
+
     @Test
     void contextAndScopedQueries() throws Exception {
         var main = initialize().required("companyId").asLong();
-        var north = success(send(SECOND_ADMIN, "initialize", Map.of("requestId", "north-start",
-                "approvalRef", "north", "companyName", "Fixture north",
-                "adminEmployeeId", SECOND_MANAGER, "departmentIds", List.of(NORTH)))).required("companyId").asLong();
+        var north = initializeNorth();
         var query = Map.of("companyId", main, "pageNum", 1, "pageSize", 10);
         for (long id : List.of(ADMIN, WILDCARD, HR)) {
             assertEquals(0, context(id).size());
@@ -202,6 +209,8 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
         var own = context(HR);
         assertEquals(1, own.size());
         assertEquals(main, own.get(0).required("companyId").asLong());
+        assertEquals(1, own.get(0).required("departmentIds").size());
+        assertEquals(WEST, own.get(0).required("departmentIds").get(0).asLong());
         var assignment = own.get(0).required("assignments").get(0);
         assertEquals("R04", assignment.required("roleCode").asText());
         assertEquals(WEST, assignment.required("departmentId").asLong());
@@ -239,6 +248,99 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
         assertNotEquals(0, send(MANAGER, "grant", command).required("code").asInt());
         assertEquals(1, count("SELECT count(*) FROM t_recruiting_assignment WHERE role_code='R04'"));
         assertEquals(2, count("SELECT count(*) FROM t_recruiting_receipt"));
+    }
+
+    @Test
+    void grantReplayCannotChangeTarget() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        var original = grant(company, "shared-id");
+        var applied = success(send(MANAGER, "grant", original));
+        var replacement = grant(company, "shared-id");
+        replacement.put("employeeId", BACKUP);
+        assertNotEquals(0, send(MANAGER, "grant", replacement).required("code").asInt());
+        assertEquals(applied, success(send(MANAGER, "grant", original)));
+        assertEquals(HR, db.queryForObject(
+                "SELECT employee_id FROM t_recruiting_assignment WHERE role_code='R04'", Long.class));
+        assertEquals(1, count("SELECT count(*) FROM t_recruiting_receipt WHERE request_id='shared-id'"));
+        // Both employees are approved. The changed target succeeds with an independent command.
+        replacement.put("requestId", "backup-grant");
+        success(send(MANAGER, "grant", replacement));
+    }
+
+    @Test
+    void departmentFilterAppliesBeforePaginationAndCount() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        success(send(MANAGER, "grant", grant(company, "hr-page")));
+        var other = grant(company, "backup-page");
+        other.put("employeeId", BACKUP);
+        success(send(MANAGER, "grant", other));
+        var people = new java.util.ArrayList<Long>();
+        for (int page = 1; page <= 3; page++) {
+            var result = success(send(MANAGER, "assignments", Map.of("companyId", company,
+                    "departmentId", WEST, "pageNum", page, "pageSize", 1)));
+            assertEquals(2, result.required("total").asInt());
+            assertEquals(2, result.required("pages").asInt());
+            var list = result.required("list");
+            assertEquals(page == 3 ? 0 : 1, list.size());
+            if (page < 3) {
+                assertEquals(WEST, list.get(0).required("departmentId").asLong());
+                people.add(list.get(0).required("employeeId").asLong());
+            }
+        }
+        assertEquals(List.of(HR, BACKUP), people.stream().sorted().toList());
+    }
+
+    @Test
+    void expirationRemovesAccessOnCurrentSession() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        var expired = grant(company, "expired");
+        expired.put("validUntil", Instant.now().minusSeconds(3600).toString());
+        assertNotEquals(0, send(MANAGER, "grant", expired).required("code").asInt());
+        var future = grant(company, "time-bound");
+        future.put("validUntil", Instant.now().plusSeconds(3600).toString());
+        var id = success(send(MANAGER, "grant", future)).required("assignmentId").asLong();
+        var current = context(HR).get(0).required("assignments").get(0);
+        assertEquals("ACTIVE", current.required("status").asText());
+        assertFalse(current.required("validUntil").isNull());
+        // Move the isolated fixture's deadline instead of sleeping for wall-clock expiry.
+        assertEquals(1, db.update("""
+                UPDATE t_recruiting_assignment SET valid_until=statement_timestamp()-interval '1 minute'
+                WHERE assignment_id=?
+                """, id));
+        assertEquals(0, context(HR).size());
+        var history = success(send(MANAGER, "assignments", Map.of("companyId", company,
+                "departmentId", WEST, "pageNum", 1, "pageSize", 10)));
+        assertEquals(1, history.required("total").asInt());
+        assertEquals("EXPIRED", history.required("list").get(0).required("status").asText());
+    }
+
+    @Test
+    void transferDoesNotCarryOldDepartmentGrant() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        success(send(MANAGER, "grant", grant(company, "west")));
+        assertEquals(1, context(HR).size());
+        assertEquals(1, db.update("UPDATE t_employee SET department_id=? WHERE employee_id=?", EAST, HR));
+        assertEquals(0, context(HR).size());
+        assertNotEquals(0, send(MANAGER, "grant", grant(company, "old-scope")).required("code").asInt());
+        assertEquals(1, count("SELECT count(*) FROM t_recruiting_assignment WHERE role_code='R04'"));
+    }
+
+    @Test
+    void revokeChecksBothCompanyAndTargetRole() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        long north = initializeNorth();
+        var issued = success(send(MANAGER, "grant", grant(company, "hr")));
+        var revoke = revoke(issued, "manager-revoke");
+        denied(send(SECOND_MANAGER, "revoke", revoke));
+        denied(send(ADMIN, "revoke", revoke));
+        var mismatched = revoke(issued, "wrong-company");
+        mismatched.put("companyId", north);
+        assertNotEquals(0, send(SECOND_MANAGER, "revoke", mismatched).required("code").asInt());
+        assertEquals(1, context(HR).size());
+        assertEquals(0, count("SELECT count(*) FROM t_recruiting_assignment WHERE revoked_at IS NOT NULL"));
+        assertEquals(3, count("SELECT count(*) FROM t_recruiting_receipt"));
+        success(send(MANAGER, "revoke", revoke));
+        assertEquals(0, context(HR).size());
     }
 
     @Test
@@ -282,6 +384,18 @@ class RecruitingAccessPostgresTest extends ManagementPostgresFixture {
         denied(send(MANAGER, "grant", command));
         denied(send(MANAGER, "revoke", revoke(replacement, "late")));
         assertEquals(1, context(HR).size());
+    }
+
+    @Test
+    void managerRevokedBeforeGrantCannotIssueNewCommand() throws Exception {
+        var owner = initialize();
+        var pending = grant(owner.required("companyId").asLong(), "delayed-grant");
+        assertEquals(1, context(MANAGER).size());
+        success(send(ADMIN, "revoke", revoke(owner, "revoke-before-grant")));
+        denied(send(MANAGER, "grant", pending));
+        assertEquals(0, context(HR).size());
+        assertEquals(0, count("SELECT count(*) FROM t_recruiting_assignment WHERE role_code='R04'"));
+        assertEquals(0, count("SELECT count(*) FROM t_recruiting_receipt WHERE request_id='delayed-grant'"));
     }
 
     @Test
