@@ -1,7 +1,5 @@
 package org.openats.infrastructure.config;
 
-import java.lang.reflect.Method;
-import java.util.Arrays;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.context.annotation.Bean;
@@ -18,51 +16,25 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  * @Email jingshuihuayue@qq.com
  */
 @Slf4j
-@Configuration
-public class AsyncConfig {
+@Configuration(proxyBeanMethods = false)
+public class AsyncConfig implements AsyncConfigurer {
 
-    /**
-     * 线程池 配置bean名称
-     */
     public static final String ASYNC_EXECUTOR_THREAD_NAME = "openats-async-executor";
 
-    /**
-     * 配置线程池
-     *
-     * @return
-     */
     @Bean(name = ASYNC_EXECUTOR_THREAD_NAME)
     public AsyncTaskExecutor executor() {
-        int processors = Runtime.getRuntime().availableProcessors();
-        int threadCount = Math.max(1, processors - 1);
-        ThreadPoolTaskExecutor taskExecutor = new ThreadPoolTaskExecutor();
-        // 核心线程数量
-        taskExecutor.setCorePoolSize(threadCount);
-        // 最大线程数量
-        taskExecutor.setMaxPoolSize(threadCount);
-        taskExecutor.setThreadNamePrefix(ASYNC_EXECUTOR_THREAD_NAME);
-        taskExecutor.initialize();
-        return taskExecutor;
+        int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+        var executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(threads);
+        executor.setMaxPoolSize(threads);
+        executor.setThreadNamePrefix(ASYNC_EXECUTOR_THREAD_NAME);
+        // Spring initializes and shuts down this bean.
+        return executor;
     }
 
-    /**
-     * spring 异步任务 异常配置
-     */
-    @Configuration
-    public static class AsyncExceptionConfig implements AsyncConfigurer {
-        @Override
-        public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
-            return new AsyncExceptionHandler();
-        }
-    }
-
-    /**
-     * 自定义异常处理
-     */
-    public static class AsyncExceptionHandler implements AsyncUncaughtExceptionHandler {
-        @Override
-        public void handleUncaughtException(Throwable throwable, Method method, Object... objects) {
-            log.error("异步任务发生异常:{}, 参数:{}, ", method.getDeclaringClass().getSimpleName() + "." + method.getName(), Arrays.toString(objects), throwable);
-        }
+    @Override
+    public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
+        return (error, method, arguments) -> log.error("异步任务 {}.{} 失败，异常类型 {}",
+                method.getDeclaringClass().getSimpleName(), method.getName(), error.getClass().getSimpleName());
     }
 }
