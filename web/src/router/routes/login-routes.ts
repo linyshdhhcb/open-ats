@@ -6,11 +6,13 @@
  * @Email jingshuihuayue@qq.com
  */
 
-import { RouteRecordRaw } from 'vue-router';
+import type { RouteRecordRaw } from 'vue-router';
+import { prefetchLoginChallenges } from '/@/views/auth/login/login-challenges';
 export const loginRouters: Array<RouteRecordRaw> = [
   {
     path: '/login',
     name: 'Login',
+    beforeEnter: (to) => prefetchLoginChallenges(to.meta),
     component: () => import('/@/views/auth/login/login.vue'),
     meta: {
       title: '登录',

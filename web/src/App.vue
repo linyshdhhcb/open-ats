@@ -19,16 +19,7 @@
         colorIcon: themeColors[colorIndex].primaryColor,
         borderRadius: borderRadius,
       },
-      components: {
-        Button: {
-          colorLink: themeColors[colorIndex].primaryColor,
-          colorLinkActive: themeColors[colorIndex].activeColor,
-          colorLinkHover: themeColors[colorIndex].hoverColor,
-        },
-        Icon: {
-          colorIcon: themeColors[colorIndex].primaryColor,
-        },
-      },
+      components: componentTheme,
     }"
   >
     <!---全局loading--->
@@ -45,7 +36,7 @@
   import { messages } from './i18n';
   import { useAppConfigStore } from '/@/store/system/app-config-store';
   import { useSpinStore } from '/@/store/ui/spin-store';
-  import { theme } from 'ant-design-vue';
+  import { ConfigProvider as AConfigProvider, Spin as ASpin, theme } from 'ant-design-vue';
   import { themeColors } from '/@/styles/theme-colors';
 
   const antdLocale = computed(() => messages[useAppConfigStore().language].antdLocale);
@@ -58,6 +49,13 @@
   // 主题颜色
   const colorIndex = computed(() => {
     return useAppConfigStore().colorIndex;
+  });
+  const componentTheme = computed(() => {
+    const colors = themeColors[colorIndex.value];
+    return {
+      Button: { colorLink: colors.primaryColor, colorLinkActive: colors.activeColor, colorLinkHover: colors.hoverColor },
+      Icon: { colorIcon: colors.primaryColor },
+    };
   });
   // 主题
   const themeAlgorithm = computed(() => {

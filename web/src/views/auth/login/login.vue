@@ -10,41 +10,51 @@
   <div class="login-container">
     <div class="box-item login">
       <div class="login-title">OpenATS</div>
-      <a-form ref="formRef" class="login-form" :model="loginForm" :rules="rules">
-        <a-form-item name="loginName">
-          <a-input v-model:value.trim="loginForm.loginName" autocomplete="username" placeholder="请输入用户名" />
-        </a-form-item>
-        <a-form-item name="emailCode" v-if="emailCodeShowFlag">
+      <a-form ref="formRef" class="login-form" :model="loginForm" :rules="rules" @validate="onFieldValidate"
+        :style="{ '--login-field-gap': token.marginLG + 'px', '--login-error-color': token.colorError }">
+        <LoginFormField name="loginName" :error="fieldErrors.loginName" v-slot="{ inputAttrs }">
+          <a-input v-bind="inputAttrs" v-model:value.trim="loginForm.loginName" autocomplete="username" placeholder="请输入用户名" />
+        </LoginFormField>
+        <LoginFormField v-if="emailCodeShowFlag" name="emailCode" :error="fieldErrors.emailCode" v-slot="{ inputAttrs }">
           <a-input-group compact>
-            <a-input style="width: calc(100% - 110px)" v-model:value="loginForm.emailCode" autocomplete="on" placeholder="请输入邮箱验证码" />
+            <a-input v-bind="inputAttrs" style="width: calc(100% - 110px)" v-model:value="loginForm.emailCode" autocomplete="on" placeholder="请输入邮箱验证码" />
             <a-button @click="sendSmsCode" class="code-btn" type="primary" :disabled="emailCodeButtonDisabled">
               {{ emailCodeTips }}
             </a-button>
           </a-input-group>
-        </a-form-item>
-        <a-form-item name="password">
+        </LoginFormField>
+        <LoginFormField name="password" :error="fieldErrors.password" v-slot="{ inputAttrs }">
           <a-input-password
+            v-bind="inputAttrs"
             v-model:value="loginForm.password"
             autocomplete="current-password"
             placeholder="请输入密码"
           />
-        </a-form-item>
-        <a-form-item name="captchaCode">
-          <a-input class="captcha-input" v-model:value.trim="loginForm.captchaCode" placeholder="请输入验证码" />
-          <img class="captcha-img" :src="captchaBase64Image" @click="getCaptcha" />
-        </a-form-item>
-        <a-form-item>
+        </LoginFormField>
+        <LoginFormField name="captchaCode" :error="fieldErrors.captchaCode" v-slot="{ inputAttrs }">
+          <a-input v-bind="inputAttrs" class="captcha-input" v-model:value.trim="loginForm.captchaCode" placeholder="请输入验证码" />
+          <button type="button" class="captcha-refresh" aria-label="更换验证码" @click="refreshCaptcha">
+            <img v-if="captcha" class="captcha-img" :src="captcha.captchaBase64Image" width="125" height="43" alt="图形验证码" />
+            <span v-else-if="captchaFailed">重新获取</span>
+          </button>
+        </LoginFormField>
+        <div class="login-submit">
           <a-button type="primary" block size="large" @click="onLogin">登录</a-button>
-        </a-form-item>
+        </div>
       </a-form>
     </div>
   </div>
 </template>
 <script setup lang="ts">
   import type { FormInstance } from 'ant-design-vue';
-  import { message } from 'ant-design-vue';
+  import {
+    Button as AButton, Form as AForm, Input as AInput, InputGroup as AInputGroup,
+    InputPassword as AInputPassword, message, theme,
+  } from 'ant-design-vue';
   import { onMounted, onUnmounted, reactive, ref } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { useRoute, useRouter } from 'vue-router';
+  import { useLoginChallenges } from './login-challenges';
+  import LoginFormField from './login-form-field.vue';
   import { loginApi } from '/@/api/auth/login-api';
   import { useLoading } from '/@/composables/use-loading';
   import { LOGIN_DEVICE_ENUM } from '/@/constants/auth/login-device-enums';
@@ -57,6 +67,7 @@
   import LocalStorageKeyConst from '/@/constants/storage-key-constants';
 
   const pageLoading = useLoading();
+  const { captcha, captchaFailed, emailCodeShowFlag, refreshCaptcha, stop } = useLoginChallenges(useRoute().meta);
 
   //--------------------- 登录表单 ---------------------------------
 
@@ -65,7 +76,6 @@
     password: '',
     emailCode: '',
     captchaCode: '',
-    captchaUuid: '',
     loginDevice: LOGIN_DEVICE_ENUM.PC.value,
   });
   const rules = {
@@ -76,10 +86,15 @@
 
   const router = useRouter();
   const formRef = ref<FormInstance>();
+  const { token } = theme.useToken();
+  const fieldErrors = reactive<Record<string, string | undefined>>({});
+  function onFieldValidate(name: string | number | string[] | number[], valid: boolean, errors: string[] | null) {
+    if (typeof name === 'string') fieldErrors[name] = valid ? undefined : errors?.[0];
+  }
 
   onMounted(() => {
     document.onkeyup = (e) => {
-      if (e.keyCode === 13) {
+      if (e.keyCode === 13 && !(e.target instanceof Element && e.target.closest('.captcha-refresh'))) {
         onLogin();
       }
     };
@@ -87,7 +102,6 @@
 
   onUnmounted(() => {
     document.onkeyup = null;
-    stopRefreshCaptchaInterval();
     clearInterval(countDownTimer);
   });
 
@@ -104,10 +118,11 @@
       pageLoading.show();
       // 密码加密
       let encryptPasswordForm = Object.assign({}, loginForm, {
+        captchaUuid: captcha.value?.captchaUuid ?? '',
         password: encryptData(loginForm.password) ?? '',
       });
       const res = await loginApi.login(encryptPasswordForm);
-      stopRefreshCaptchaInterval();
+      stop();
       localSave(LocalStorageKeyConst.USER_TOKEN, res.data.token ? res.data.token : '');
       message.success('登录成功');
       //更新用户信息到pinia
@@ -118,7 +133,7 @@
     } catch (e) {
       if (e && typeof e === 'object' && 'data' in e && e.data && typeof e.data === 'object' && 'code' in e.data && e.data.code !== 0) {
         loginForm.captchaCode = '';
-        getCaptcha();
+        refreshCaptcha();
       }
       errorReporter.captureError(e);
     } finally {
@@ -126,42 +141,7 @@
     }
   }
 
-  //--------------------- 验证码 ---------------------------------
-
-  const captchaBase64Image = ref('');
-  async function getCaptcha() {
-    try {
-      let captchaResult = await loginApi.getCaptcha();
-      captchaBase64Image.value = captchaResult.data.captchaBase64Image;
-      loginForm.captchaUuid = captchaResult.data.captchaUuid;
-      beginRefreshCaptchaInterval(captchaResult.data.expireSeconds);
-    } catch (e) {
-      errorReporter.captureError(e);
-    }
-  }
-
-  let refreshCaptchaInterval: ReturnType<typeof setInterval> | null = null;
-  function beginRefreshCaptchaInterval(expireSeconds: number) {
-    if (refreshCaptchaInterval === null) {
-      refreshCaptchaInterval = setInterval(getCaptcha, (expireSeconds - 5) * 1000);
-    }
-  }
-
-  function stopRefreshCaptchaInterval() {
-    if (refreshCaptchaInterval != null) {
-      clearInterval(refreshCaptchaInterval);
-      refreshCaptchaInterval = null;
-    }
-  }
-
-  onMounted(() => {
-    getCaptcha();
-    getTwoFactorLoginFlag();
-  });
-
   //--------------------- 邮箱验证码 ---------------------------------
-
-  const emailCodeShowFlag = ref(false);
   let emailCodeTips = ref('获取邮箱验证码');
   let emailCodeButtonDisabled = ref(false);
   // 定时器
@@ -181,16 +161,6 @@
         emailCodeTips.value = '获取验证码';
       }
     }, 1000);
-  }
-
-  // 获取双因子登录标识
-  async function getTwoFactorLoginFlag() {
-    try {
-      let result = await loginApi.getTwoFactorLoginFlag();
-      emailCodeShowFlag.value = result.data;
-    } catch (e) {
-      errorReporter.captureError(e);
-    }
   }
 
   // 发送邮箱验证码

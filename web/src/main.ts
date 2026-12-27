@@ -8,8 +8,7 @@
 
 import { createApp } from 'vue';
 import { message } from 'ant-design-vue';
-import { installAntComponents } from '/@/plugins/ant-components-plugin';
-import { installAntIcons } from '/@/plugins/ant-icons-plugin';
+import { registerWorkspaceUi } from '/@/plugins/workspace-ui-plugin';
 import lodash from 'lodash';
 import App from '/@/App.vue';
 import { errorReporter } from '/@/utils/error-reporting-utils';
@@ -62,14 +61,14 @@ async function getLoginInfo() {
 
 async function initVue() {
   let vueApp = createApp(App);
-  let app = vueApp.use(router).use(store).use(i18n).use(installAntComponents).use(enumPlugin, constantsInfo);
+  registerWorkspaceUi(vueApp, router);
+  let app = vueApp.use(router).use(store).use(i18n).use(enumPlugin, constantsInfo);
   //注入权限
   app.directive('privilege', {
     mounted(el, binding) {
       privilegeDirective(el, binding);
     },
   });
-  installAntIcons(app);
   app.config.globalProperties.$lodash = lodash;
   //挂载
   app.mount('#app');
