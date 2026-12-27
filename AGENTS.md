@@ -1,5 +1,7 @@
 # OpenATS 开发约定
 
+编码前先读 [开发清单](docs/ai-rules/coding-checklist.md)，按任务查阅 [专题索引](docs/ai-rules/README.md) 中的后端、前端、访问控制或招聘规则。涉及接口、数据、文件或身份时同时阅读 [访问控制](docs/ai-rules/access.md)，交付前按 [验证清单](docs/ai-rules/verification.md) 选取受影响的检查。
+
 先读 docs/migration.md、docs/smart-admin-review.md 第 5 节与 docs/product-definition.md。R、P、F 分别标识角色、入口与功能，P0/P1/P2 表示阶段。开发招聘领域之前核对相应产品规则和验收场景。
 
 - 只维护 server/pom.xml。新增 Java 包放 org.openats.modules.<业务域>，跨域只使用公开 api 或其中声明的事件。禁止跨域引用 Mapper、实体、内部服务及新增例外清单。目录与命名见 docs/foundation-normalization.md。

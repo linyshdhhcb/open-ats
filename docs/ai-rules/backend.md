@@ -67,7 +67,7 @@ modules/organization/
 | 转换器、枚举、常量 | `XxxConverter`、`XxxEnum`、`XxxConstants` | `EmployeeConverter`、`LoginDeviceEnum`、`StaffCacheConstants` |
 | 配置、配置属性 | `XxxConfig`、`XxxProperties` | `RedisConfig`、`FileProperties` |
 | 工具、异常 | `XxxUtils`、`XxxException` | `TextUtils`、`BusinessException` |
-| 过滤器、监听器、定时任务 | `XxxFilter`、`XxxListener`、`XxxJob` | `StaffBearerFilter`、`WebServerListener`、`HeartbeatJob` |
+| 过滤器、监听器、定时调度 | `XxxFilter`、`XxxListener`、`XxxScheduler` | `StaffBearerFilter`、`WebServerListener`、`HeartbeatScheduler` |
 | 测试 | `XxxTest` | `EmployeeCredentialServiceTest` |
 
 同类请求统一使用 `DTO`，不混用 `Form`、`Request`。跨域公开 DTO 放在域级 `api`，如 `system.api.SecurityPolicyDTO`。业务响应使用 `VO`，不直接返回实体。测试在 `server/src/test/java` 下镜像被测类的包路径。
@@ -92,11 +92,19 @@ modules/organization/
 [架构测试](../../server/src/test/java/org/openats/ArchitectureTest.java)检查实际类型依赖、模块环和 XML。调用方向与编译依赖可能不同。禁止循环依赖、跨域引用 Mapper、实体或内部服务。跨域只使用公开 API 或其中声明的事件。
 
 - 同步协作示例：[organization.api.EmployeeRoles](../../server/src/main/java/org/openats/modules/organization/api/EmployeeRoles.java) 定义所需能力，[permission 的 EmployeeRoleAdapter](../../server/src/main/java/org/openats/modules/permission/role/adapter/EmployeeRoleAdapter.java) 实现并维护角色关联。组织域无需反向引用权限域的内部类。
-- 事件示例：[EmployeeService](../../server/src/main/java/org/openats/modules/organization/employee/service/EmployeeService.java) 发布 [organization.api.EmployeeChanged](../../server/src/main/java/org/openats/modules/organization/api/EmployeeChanged.java)，[LoginService](../../server/src/main/java/org/openats/modules/auth/login/service/LoginService.java) 消费。跨域可见的类型放在 api 或 api 子包，域内 event 包只留内部实现。公开签名不泄露实体或内部枚举。
+- [EmployeeService](../../server/src/main/java/org/openats/modules/organization/employee/service/EmployeeService.java) 发布 [organization.api.EmployeeChanged](../../server/src/main/java/org/openats/modules/organization/api/EmployeeChanged.java)，[StaffSessionRevocation](../../server/src/main/java/org/openats/modules/auth/login/service/StaffSessionRevocation.java) 仅在 `revokeSessions=true` 时撤销会话。跨域事件放在域级 `api` 或其子包。公开签名不泄露实体或内部枚举。
 - 不用 @Lazy、字符串反射、复制 SQL 或新白名单隐藏依赖。ArchUnit 不证明 SQL 中每张表都归本域，人工检查表名、联表、批量写和缓存键。
+
+## PostgreSQL、分页和查询次数
+
+- [基线](../../database/baseline.sql)只导入新建空库。已有库按[升级说明](../../database/README.md#升级已有的-openats-库)使用增量脚本。例如 [001](../../database/migrations/001_management_read_permissions.sql) 仅增加读取按钮 270–275，不自动给角色授权或清除成员。核对既有通配授权、冲突回滚、重复执行、旧库升级与新库结果一致性。脚本提交与目标库执行分开记录。
+- 用项目的 PostgreSQL 16 验证真实 SQL。核对布尔参数、显式插入 ID 后的序列起点、大小写查询与 `lower` 唯一索引、业务时区和日期结束日全天。保留值绑定，不能直接拼接客户端列名、方向或条件。
+- 分页复用 [PageQueryDTO](../../server/src/main/java/org/openats/common/model/PageQueryDTO.java) 和 [PageQueryUtils](../../server/src/main/java/org/openats/common/util/PageQueryUtils.java)。用 `sortableColumns()` 限定当前查询可排序的列。测空值、页数与偏移上限、非法排序、重复关联、跨页稳定性。记录与总数应用同一组授权和过滤条件。
+- 例如[角色成员查询](../../server/src/main/java/org/openats/modules/permission/role/dto/RoleEmployeeQueryDTO.java)必须给出正整数角色 ID。缺失或格式错误应拒绝，不能退化为全量查询。残留模式仅按员工 ID 排序，不能沿用普通成员的资料列。
+- 列表按页批量加载必要关联，无字段权限或空页时避免额外查询。优化前后使用同一夹具、权限、分页和缓存条件，分别记录 SQL 次数、耗时、返回键及行数。区分逐行重复查询和[必须保留的授权复核](access.md#身份查询与撤权)。
 
 ## 事务失败时验证什么
 
-将需要原子成功的写入放在同一可被代理调用的用例边界。确认异常是否触发回滚，避免写入后捕获异常只返回失败响应。外发、通知和缓存失效明确提交时机及重试行为。现有员工事件监听启用 fallbackExecution，分别检查有事务提交、回滚和无事务路径。不要将普通内存事件描述为可靠消息。
+将需要原子成功的写入放在同一可被代理调用的用例边界。确认异常是否触发回滚，避免写入后捕获异常只返回失败响应。外发、通知和缓存失效明确提交时机及重试行为。现有员工事件监听启用 `fallbackExecution`，事务提交后处理，回滚不执行，无事务时直接处理。监听失败无法回滚已提交的业务数据，验证部分失败及重试行为。
 
-最低验证包含一次成功、一次不允许的操作、一次中途失败；涉及重复提交时增加并发或重放。断言最终状态、记录数和外部调用次数。检查[验证清单](verification.md)。在 `server` 执行 `mvn clean package`，将测试覆盖和未验收项记入[迁移记录](../migration-result.md)。
+最低验证包含一次成功、一次不允许的操作、一次中途失败。涉及重复提交时增加并发或重放。断言最终状态、记录数和外部调用次数。检查[验证清单](verification.md)。在 `server` 执行 `mvn clean package`，将测试覆盖和未验收项记入[迁移记录](../migration-result.md)。

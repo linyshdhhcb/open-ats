@@ -1,4 +1,6 @@
-# OpenATS 开发约定
+# OpenATS 开发约定 · 历史提案
+
+> 仅供回顾。编码时使用[生效的根入口](../../AGENTS.md)和[开发清单](coding-checklist.md)。下文保留原提案，不要复制或覆盖当前规则。
 
 以下路径相对 open-ats/。仅改本项目，旁边的 smart-admin/ 是只读上游。先看现有改动，保留用户文件。不要手改 .runtime、target、dist、node_modules 或通过更新上游快照掩盖差异。
 

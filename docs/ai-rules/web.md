@@ -29,6 +29,7 @@ web/
 │   ├── views/            路由页面及私有代码
 │   ├── App.vue           根组件
 │   └── main.ts           应用入口
+├── tests/                Node 回归测试
 ├── .env.example          环境变量示例，不含密钥
 ├── index.html
 ├── package.json
@@ -65,27 +66,26 @@ web/
 
 ## 三、页面与组件归属
 
-以员工管理为例，列表页面负责组织页面布局和数据流，表格、弹窗等独立交互由私有组件承载。
+以[员工管理目录](../../web/src/views/organization/employee)为例，列表页面负责组织页面布局和数据流，表格、弹窗等独立交互由私有组件承载。下方列出实际文件，后续命名表中的示例仅用于说明写法。
 
 ```text
 views/organization/employee/
 ├── employee-list.vue
-├── employee-detail.vue
-├── employee-columns.ts
-├── components/
-│   ├── employee-table.vue
-│   ├── employee-form-modal.vue
-│   ├── employee-password-modal.vue
-│   └── employee-department-modal.vue
-└── composables/
-    └── use-employee-list.ts
+└── components/
+    ├── department-tree.vue
+    ├── employee-table.vue
+    ├── employee-form-modal.vue
+    ├── employee-role-selection.ts
+    ├── employee-password-modal.vue
+    └── employee-department-modal.vue
 ```
 
 | 使用范围 | 归属 | 示例 |
 | --- | --- | --- |
 | 路由页面 | 业务目录根部 | `views/organization/employee/employee-list.vue` |
 | 页面私有组件 | 当前功能的 `components/` | `components/employee-table.vue` |
-| 页面私有逻辑 | 当前功能的 `composables/` | `composables/use-employee-list.ts` |
+| 页面私有组合式函数 | 当前功能的 `composables/` | [角色选择](../../web/src/views/permission/role/composables/use-selected-role-id.ts) |
+| 组件私有纯函数 | 与使用它的组件就近放置 | `components/employee-role-selection.ts` |
 | 有明确业务归属的复用组件 | `components/<业务域>/` | `components/organization/employee-select.vue` |
 | 无业务依赖的通用组件 | `components/common/` | `components/common/boolean-select.vue` |
 | 布局专属组件 | `layout/components/` | `layout/components/app-footer.vue` |
@@ -121,7 +121,7 @@ views/organization/employee/
 | 配置、路由 | `xxx-config.ts`、`xxx-routes.ts` | `app-config.ts`、`auth-routes.ts` |
 | 指令、插件 | `xxx-directive.ts`、`xxx-plugin.ts` | `permission-directive.ts`、`permission-plugin.ts` |
 | 表格列、校验规则 | `xxx-columns.ts`、`xxx-rules.ts` | `employee-columns.ts`、`employee-rules.ts` |
-| 单元测试 | `xxx.spec.ts` | `employee-api.spec.ts` |
+| Node 回归测试 | `web/tests/xxx.test.mjs` | [employee-role-selection.test.mjs](../../web/tests/employee-role-selection.test.mjs) |
 
 `index.ts` 仅用于模块入口、统一导出和插件注册。工具文件统一使用 `-utils.ts`，不混用 `-util.ts` 或 `-helper.ts`。例如 `store/identity/user.ts` 迁至 `store/auth/user-store.ts`，`constants/authorization/menu-const.ts` 迁至 `constants/permission/menu-constants.ts`。
 
@@ -171,13 +171,33 @@ views/organization/employee/
 4. [迁移检查脚本](../../scripts/check_migration.py) 按后端业务域、新目录格式和旧菜单逐项校验。`api/http-client.ts` 是公共客户端，`workspace` 和 `error` 仅供前端使用。以后移动菜单页面时同步更新脚本中的 `page_history` 及别名表，检查路径存在性、大小写、导入和历史菜单。
 5. 核对菜单动作、[权限指令](../../web/src/directives/permission-directive.ts)与服务端授权。有权用户验证菜单进入、深链、刷新和数据加载。无权用户验证操作不可见，并用隔离请求确认服务端拒绝。撤权后单独验证旧会话。
 
-## 十、交付检查
+## 十、表单、会话与异步请求
+
+### 查询和保存分开控制
+
+- `v-privilege` 会移除无权元素，不能阻止组件初始化、查询和回调。通过响应式 `hasWebPermission` 控制页签、加载条件和提交入口。参照[角色页签](../../web/src/views/permission/role/components/role-setting.vue)，只加载获准的目录和页签，不用写权限推导读权限。
+- [useAuthorizedQuery](../../web/src/composables/use-authorized-query.ts) 的查询键包含当前目标，无权限或未选中时返回 `null`。数据完整且 `ready` 后才允许全量保存。发请求或打开确认框前用 `capture()` 取得校验函数，回调时复核请求代次、目标和会话。写操作还要复核写权限。
+- 验证 A 切到 B、A → B → A、关闭重开弹窗、撤权后刷新、加载失败再重试。旧结果不能覆盖新数据、结束新请求的加载状态或提交给错误对象。菜单树和数据范围不能把未加载的选项当空集合保存。
+
+### 共享字段与员工选择
+
+- 接口字段缺失、`null`、空数组按各自契约处理。先从响应类型、可空性、组件事件参数和模板引用排查类型错误。使用类型收窄或校验，不关严格模式，不用批量 `any`、`@ts-ignore` 或无依据的断言消除报错。
+- 参照[员工角色选择逻辑](../../web/src/views/organization/employee/components/employee-role-selection.ts)和[员工表单](../../web/src/views/organization/employee/components/employee-form-modal.vue)。编辑时角色 ID 或名称缺失、两列不匹配、未改角色时省略 `roleIdList`。显式清空才提交空数组。保留不能移除的已有角色，不按可新增列表重建全部关联。
+- 新增成员动作允许用 `GET /role/assignable` 获取可委派角色，用 `GET /role/employee/selectedIds/{roleId}` 排除已关联成员。不要为选人加载整个管理目录。[选人组件](../../web/src/components/organization/employee-table-select-modal.vue)搜索、重置、翻页均限定 `disabledFlag=false`，已有停用成员在管理列表仍可见。同步验证消息收件人。
+
+### 业务码和跨窗口登录
+
+- 复用 [HTTP 客户端](../../web/src/api/http-client.ts)。`30005` 提示无权并保留会话，`10001` 通用错误也不退出。`30007`、`30008`、`30012` 按现有失效分支处理。旧请求、确认框、定时器只能结束原登录。多窗口换号时检查资料、路由、缓存和未完成的读写。
+- 文件下载要等待请求，识别 Blob 中的 JSON 业务错误，拒绝时不生成下载。区分带附件名的合法 JSON 文件。私有图片和本地预览在替换、卸载或退出时释放对象 URL。切换账号后旧响应不能触发下载或恢复旧预览。参考[会话测试](../../web/tests/login-session.test.mjs)和[私有图片测试](../../web/tests/private-images.test.mjs)。
+
+## 十一、交付检查
 
 代码改动按[验证清单](verification.md)执行。前端交付在 `web` 目录依次运行以下命令。
 
 ```sh
 npm ci --ignore-scripts
 npm run typecheck
+node --test 'tests/*.test.mjs'
 npm run build
 ```
 
