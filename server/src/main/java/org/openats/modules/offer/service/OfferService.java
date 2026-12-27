@@ -160,7 +160,7 @@ public class OfferService {
     private List<Grant> readers(Long company, Long actor) {
         if (actor == null) return List.of();
         return recruiting.grants(company, actor).stream()
-                .filter(g -> !g.manager() && g.actions().contains("OFFER_READ")).toList();
+                .filter(g -> g.actions().contains(g.manager() ? "OFFER_REASSIGN" : "OFFER_READ")).toList();
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -169,14 +169,15 @@ public class OfferService {
         Long actor = identity.currentStaffId();
         var grants = readers(company, actor);
         if (grants.isEmpty()) return denied();
-        var ids = openings.scheduledOpenings(company, actor, grants.stream().map(Grant::id).toList());
-        if (input.getOpeningId() != null) {
-            if (!ids.contains(input.getOpeningId())) return denied();
-            ids = List.of(input.getOpeningId());
-        }
+        var readers = grants.stream().filter(g -> !g.manager()).map(Grant::id).toList();
+        var managers = grants.stream().filter(Grant::manager).toList();
+        var ids = openings.scheduledOpenings(company, actor, readers);
+        var scope = new OfferMapper.Scope(company, ids, readers,
+                managers.stream().map(Grant::department).filter(Objects::nonNull).toList(),
+                managers.stream().anyMatch(g -> g.department() == null), input.getOpeningId(), input.getWorkStatus());
         int size = input.getPageSize();
-        long total = ids.isEmpty() ? 0 : mapper.count(company, ids);
-        List<OfferEntity> rows = total == 0 ? List.of() : mapper.page(company, ids, size, (input.getPageNum()-1L)*size);
+        long total = mapper.count(scope);
+        List<OfferEntity> rows = total == 0 ? List.of() : mapper.page(scope, size, (input.getPageNum()-1L)*size);
         var page = new PageResult<OfferVO>();
         page.setPageNum(input.getPageNum().longValue());
         page.setPageSize((long) size);
@@ -206,23 +207,37 @@ public class OfferService {
         List<OfferVO> result = new ArrayList<>();
         for (var row : rows) {
             var seat = current.get(row.getSeatId());
-            if (seat == null || !actor.equals(seat.ownerId()) || !row.getCompanyId().equals(seat.companyId())
+            if (seat == null || !row.getCompanyId().equals(seat.companyId())
                     || !row.getOpeningId().equals(seat.openingId())) continue;
-            var grant = grants.stream().filter(g -> g.id().equals(seat.assignmentId())
+            boolean rejected = "REJECTED".equals(row.getStatus());
+            boolean pending = "PENDING_RELEASE".equals(row.getWorkStatus());
+            boolean manage = pending && grants.stream().anyMatch(g -> g.manager()
+                    && g.permits(row.getDepartmentId(), "OFFER_REASSIGN"));
+            Long assignment = rejected ? row.getHandlerAssignmentId() : seat.assignmentId();
+            var grant = grants.stream().filter(g -> g.id().equals(assignment)
                     && g.permits(seat.departmentId(), "OFFER_READ")).findFirst();
-            if (grant.isEmpty()) continue;
-            boolean issued = "ISSUED".equals(row.getStatus());
+            if (grant.isEmpty() && !manage) continue;
+            var rights = grant.map(Grant::actions).orElse(List.of());
+            boolean issued = !"DRAFT".equals(row.getStatus());
             boolean changed = !issued && changed(row, seat, names.get(seat.departmentId()));
             var match = issued || changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
             String rule = issued ? row.getRuleVersion() : match == null ? null : match.getVersion();
             boolean canIssue = match != null && match.isIssueEnabled() && !row.isApplicationIssued()
-                    && grant.get().actions().contains("OFFER_ISSUE");
-            String amount = grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
+                    && rights.contains("OFFER_ISSUE");
+            String amount = actor.equals(seat.ownerId()) && grant.isPresent() && seat.assignmentId().equals(assignment)
+                    && grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
             result.add(new OfferVO(row.getOfferId(), row.getOpeningId(), row.getApplicationId(), row.getSeatId(),
                     row.getSeatNo(), row.getTitle(), row.getDepartmentName(), row.getLocation(), amount,
                     row.getCurrency(), row.getPeriod(), Objects.toString(row.getAgreedDate(), null), row.getVersion(),
                     row.getContentVersion(), row.getStatus(), changed, rule != null, rule, canIssue,
-                    row.getOccupationId(), row.getIssuedAt()));
+                    row.getOccupationId(), row.getIssuedAt(), row.getWorkStatus(), row.getResponseId(),
+                    Objects.toString(row.getRespondedAt(), null), rejected ? row.getHandlerAssignmentId() : null,
+                    rejected ? row.getHandlerEmployeeId() : null, row.getOnboardingId(),
+                    Objects.toString(row.getPlannedDate(), null), Objects.toString(row.getActualDate(), null),
+                    Objects.toString(row.getVerifiedAt(), null),
+                    "ISSUED".equals(row.getStatus()) && rights.contains("OFFER_RESPOND"), manage,
+                    pending && rights.contains("OFFER_RELEASE"),
+                    "PENDING_ARRIVAL".equals(row.getWorkStatus()) && rights.contains("OFFER_ARRIVAL")));
         }
         return result;
     }

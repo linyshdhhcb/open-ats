@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class OfferController {
     private final OfferService service;
+    private final org.openats.modules.offer.service.OfferActionService actions;
 
     @PostMapping("/offer/queryPage")
     @PreAuthorize("@permission.has('offer:query')")
@@ -46,5 +47,33 @@ public class OfferController {
     @Operation(summary = "发放录用单")
     public ApiResponse<IssueReceiptVO> issue(@Valid @RequestBody OfferIssueDTO input) {
         return service.issue(input);
+    }
+
+    @PostMapping("/offer/respondOffline")
+    @PreAuthorize("@permission.has('offer:respondOffline')")
+    @Operation(summary = "登记线下答复")
+    public ApiResponse<OfferActionVO> respondOffline(@Valid @RequestBody OfferRespondOfflineDTO input) {
+        return actions.execute(input);
+    }
+
+    @PostMapping("/offer/reassign")
+    @PreAuthorize("@permission.has('offer:reassign')")
+    @Operation(summary = "改派释放事项")
+    public ApiResponse<OfferActionVO> reassign(@Valid @RequestBody OfferReassignDTO input) {
+        return actions.execute(input);
+    }
+
+    @PostMapping("/offer/confirmRelease")
+    @PreAuthorize("@permission.has('offer:confirmRelease')")
+    @Operation(summary = "核实释放名额")
+    public ApiResponse<OfferActionVO> confirmRelease(@Valid @RequestBody OfferConfirmReleaseDTO input) {
+        return actions.execute(input);
+    }
+
+    @PostMapping("/offer/confirmArrival")
+    @PreAuthorize("@permission.has('offer:confirmArrival')")
+    @Operation(summary = "核实到岗")
+    public ApiResponse<OfferActionVO> confirmArrival(@Valid @RequestBody OfferConfirmArrivalDTO input) {
+        return actions.execute(input);
     }
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.offer.mapper.OfferActionMapper">
+    <select id="prior" resultType="org.openats.modules.offer.entity.OfferActionEntity">
+        SELECT assignment_id,content_digest,offer_id,occupation_id,version FROM t_offer_action
+        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND operation=#{operation} AND request_id=#{requestId}
+    </select>
+    <insert id="record">
+        INSERT INTO t_offer_action(company_id,actor_id,assignment_id,operation,request_id,offer_id,version,
+            occupation_id,content_digest,evidence,previous_assignment_id,next_assignment_id,recorded_at)
+        VALUES(#{companyId},#{actorId},#{assignmentId},#{operation},#{requestId},#{offerId},#{version},
+            #{occupationId},#{contentDigest},#{evidence},#{previousAssignmentId},#{nextAssignmentId},#{recordedAt})
+    </insert>
+    <update id="change">
+        UPDATE t_offer SET status=#{status},version=#{k.version} WHERE company_id=#{k.companyId}
+          AND offer_id=#{k.offerId} AND version=#{k.version}-1
+    </update>
+    <insert id="respond">
+        INSERT INTO t_offer_response(offer_id,company_id,decision,responded_at,recorded_at,recorded_by,
+            evidence,handler_assignment_id,handler_employee_id)
+        VALUES(#{k.offerId},#{k.companyId},#{input.decision},#{input.respondedAt},#{k.recordedAt},#{k.actorId},
+            #{k.evidence},#{k.assignmentId},#{k.actorId})
+    </insert>
+    <insert id="onboard">
+        INSERT INTO t_onboarding(offer_id,planned_date) VALUES(#{id},#{planned})
+    </insert>
+    <update id="reassign">
+        UPDATE t_offer_response SET handler_assignment_id=#{k.nextAssignmentId},handler_employee_id=#{employee}
+        WHERE offer_id=#{k.offerId} AND handler_assignment_id=#{k.previousAssignmentId}
+          AND decision='REJECT' AND released_at IS NULL
+    </update>
+    <update id="release">
+        UPDATE t_offer_response SET released_at=#{recordedAt} WHERE offer_id=#{offerId}
+          AND handler_assignment_id=#{assignmentId} AND decision='REJECT' AND released_at IS NULL
+    </update>
+    <update id="arrive">
+        UPDATE t_onboarding SET actual_date=#{date},verified_by=#{k.actorId},verified_at=#{k.recordedAt}
+        WHERE offer_id=#{k.offerId} AND verified_at IS NULL
+    </update>
+</mapper>

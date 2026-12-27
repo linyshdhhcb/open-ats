@@ -15,7 +15,8 @@ public interface OfferMapper {
     int content(@Param("r") OfferEntity row);
     OfferEntity prior(@Param("company") Long company, @Param("actor") Long actor, @Param("request") String request);
     OfferEntity find(@Param("id") Long id);
-    long count(@Param("company") Long company, @Param("ids") List<Long> openings);
-    List<OfferEntity> page(@Param("company") Long company, @Param("ids") List<Long> openings,
-                           @Param("limit") int limit, @Param("offset") long offset);
+    record Scope(Long company, List<Long> ids, List<Long> handlers, List<Long> departments,
+                 boolean allDepartments, Long opening, String workStatus) {}
+    long count(@Param("s") Scope scope);
+    List<OfferEntity> page(@Param("s") Scope scope, @Param("limit") int limit, @Param("offset") long offset);
 }

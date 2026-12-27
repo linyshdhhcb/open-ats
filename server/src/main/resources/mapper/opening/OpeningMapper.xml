@@ -95,4 +95,21 @@
         VALUES(#{seat.companyId},#{seat.openingId},#{seat.seatId},#{offer},#{version},#{seat.ownerId})
         RETURNING occupation_id,occupied_at
     </select>
+    <sql id="currentClaim">
+        company_id=#{company} AND seat_id=#{seat} AND offer_id=#{offer} AND occupation_id=#{occupation}
+        AND content_version=#{content} AND released_at IS NULL
+    </sql>
+    <select id="active" resultType="long">
+        SELECT occupation_id FROM t_seat_occupation WHERE <include refid="currentClaim"/> FOR UPDATE
+    </select>
+    <update id="release">
+        UPDATE t_seat_occupation SET released_at=#{at} WHERE <include refid="currentClaim"/>
+    </update>
+    <update id="settle">
+        UPDATE t_opening_seat SET status=#{status}
+        WHERE company_id=#{c.company} AND seat_id=#{c.seat} AND status='OCCUPIED'
+          AND EXISTS (SELECT 1 FROM t_seat_occupation WHERE occupation_id=#{c.occupation}
+            AND company_id=#{c.company} AND seat_id=#{c.seat} AND offer_id=#{c.offer}
+            AND content_version=#{c.content} AND released_at IS NULL)
+    </update>
 </mapper>

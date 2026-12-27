@@ -30,7 +30,8 @@ public class RecruitingService implements OpeningAccess {
     private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
             "OPENING_REASSIGN", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
             "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "INTERVIEW_RESULT",
-            "OFFER_READ", "OFFER_CREATE", "SALARY_WRITE", "OFFER_ISSUE");
+            "OFFER_READ", "OFFER_CREATE", "SALARY_WRITE", "OFFER_ISSUE",
+            "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL", "OFFER_REASSIGN");
     private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
     private final CurrentStaff identity;
     private final EmployeeDirectory directory;
@@ -262,8 +263,9 @@ public class RecruitingService implements OpeningAccess {
         if ("R03".equals(role)) return approved.getManagerEmployeeIds().contains(target)
                 && Collections.disjoint(actions, List.of("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE",
                     "APPLICATION_ADVANCE", "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE",
-                    "OFFER_READ", "OFFER_CREATE", "SALARY_WRITE", "OFFER_ISSUE"));
-        return "R04".equals(role) && !actions.contains("OPENING_REASSIGN");
+                    "OFFER_READ", "OFFER_CREATE", "SALARY_WRITE", "OFFER_ISSUE",
+                    "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL"));
+        return "R04".equals(role) && !actions.contains("OPENING_REASSIGN") && !actions.contains("OFFER_REASSIGN");
     }
 
     @Override

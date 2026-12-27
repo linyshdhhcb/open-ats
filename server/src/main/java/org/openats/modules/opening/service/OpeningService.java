@@ -246,4 +246,18 @@ public class OpeningService implements ApplicationAccess, org.openats.modules.op
         if (reservation == null) throw new IllegalStateException("名额占用写入失败");
         return reservation;
     }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean active(Claim claim) {
+        return mapper.active(claim) != null;
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void settle(Claim claim, boolean fill) {
+        if (mapper.settle(claim, fill ? "FILLED" : "OPEN") != 1 || (!fill && mapper.release(claim) != 1)) {
+            throw new IllegalStateException("占用轮次已变更");
+        }
+    }
 }

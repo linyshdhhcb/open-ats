@@ -8,4 +8,8 @@ public record OfferVO(Long offerId, Long openingId, Long applicationId, Long sea
                       String period, String agreedDate, Long version, Long contentVersion, String status,
                       boolean termsChanged, boolean ruleMatched, String ruleVersion, boolean canIssue,
                       Long occupationId, @com.fasterxml.jackson.annotation.JsonFormat(shape =
-                      com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) java.time.Instant issuedAt) {}
+                      com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) java.time.Instant issuedAt,
+                      String workStatus, Long responseId, String respondedAt, Long handlerAssignmentId,
+                      Long handlerEmployeeId, Long onboardingId, String plannedDate, String actualDate,
+                      String verifiedAt, boolean canRespond, boolean canReassign, boolean canRelease,
+                      boolean canConfirmArrival) {}

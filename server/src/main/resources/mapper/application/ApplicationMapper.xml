@@ -109,4 +109,16 @@
         INSERT INTO t_stage_visit(company_id,application_id,stage,previous_stage,entered_at,entered_by,reason)
         VALUES(#{s.companyId},#{id},'WAIT_RESPONSE','INTERVIEW',#{at},#{s.actorId},'录用单已发放')
     </insert>
+    <update id="transition">
+        UPDATE t_application SET stage=#{after},version=version+1
+        WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND flow_version=1
+    </update>
+    <update id="exitVisit">
+        UPDATE t_stage_visit SET exited_at=#{at},next_stage=#{after}
+        WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND exited_at IS NULL
+    </update>
+    <insert id="enterVisit">
+        INSERT INTO t_stage_visit(company_id,application_id,entered_at,entered_by,stage,previous_stage,reason)
+        VALUES(#{company},#{application},#{at},#{actor},#{after},#{before},'本人已接受录用')
+    </insert>
 </mapper>

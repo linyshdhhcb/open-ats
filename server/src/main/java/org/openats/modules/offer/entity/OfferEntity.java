@@ -33,4 +33,13 @@ public class OfferEntity {
     private java.time.Instant issuedAt;
     private String ruleVersion;
     private boolean applicationIssued;
+    private String workStatus;
+    private Long responseId;
+    private java.time.Instant respondedAt;
+    private Long handlerAssignmentId;
+    private Long handlerEmployeeId;
+    private Long onboardingId;
+    private LocalDate plannedDate;
+    private LocalDate actualDate;
+    private java.time.Instant verifiedAt;
 }

@@ -267,4 +267,16 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
             throw new IllegalStateException("应聘阶段流转失败");
         }
     }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void transition(Transition change) {
+        boolean pending = "PENDING_ARRIVAL".equals(change.after());
+        boolean valid = "WAIT_RESPONSE".equals(change.before()) && (pending || "REJECTED".equals(change.after()))
+                || "PENDING_ARRIVAL".equals(change.before()) && "ARRIVED".equals(change.after());
+        if (!valid || mapper.transition(change) != 1 || mapper.exitVisit(change) != 1
+                || (pending && mapper.enterVisit(change) != 1)) {
+            throw new IllegalStateException("录用阶段与应聘记录不一致");
+        }
+    }
 }

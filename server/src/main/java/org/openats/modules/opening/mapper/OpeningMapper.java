@@ -33,4 +33,7 @@ public interface OpeningMapper {
     org.openats.modules.opening.api.OfferTerms.Reservation reserve(
             @Param("seat") org.openats.modules.opening.api.OfferTerms.Terms seat,
             @Param("offer") Long offerId, @Param("version") Long version);
+    Long active(org.openats.modules.opening.api.OfferTerms.Claim claim);
+    int release(org.openats.modules.opening.api.OfferTerms.Claim claim);
+    int settle(@Param("c") org.openats.modules.opening.api.OfferTerms.Claim claim, @Param("status") String status);
 }
