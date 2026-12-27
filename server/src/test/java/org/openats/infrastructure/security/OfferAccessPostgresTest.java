@@ -5,6 +5,14 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +35,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     private long application;
     private long seat;
     private JsonNode owner;
+    private long backupAssignment;
 
     @BeforeEach
     void prepare() throws Exception {
@@ -52,7 +61,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
                 approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER))));
         company = initialize().required("companyId").asLong();
         owner = assign(HR);
-        assign(BACKUP);
+        backupAssignment = assign(BACKUP).required("assignmentId").asLong();
         var job = job("opening");
         opening = job.required("openingId").asLong();
         seat = job.required("seatIds").required(0).asLong();
@@ -353,6 +362,26 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void independentOwnerCanIssueSameSeat() throws Exception {
+        allowIssue();
+        // Independent initial state with a different sole owner, preserving the original application.
+        assertEquals(1, db.update("UPDATE t_opening SET owner_employee_id=?,owner_assignment_id=? WHERE opening_id=?",
+                BACKUP, backupAssignment, opening));
+        assertEquals(1, db.update("UPDATE t_opening_seat SET owner_employee_id=?,owner_assignment_id=? WHERE seat_id=?",
+                BACKUP, backupAssignment, seat));
+        var form = draft("alternate");
+        denied(save(form));
+        long id = success(submit(BACKUP, "/offer/create", form)).required("offerId").asLong();
+        var request = Map.of("offerId", id, "expectedVersion", 1, "contentVersion", 1,
+                "ruleVersion", "v1", "requestId", "alternate-issue");
+        denied(issue(request));
+        success(submit(BACKUP, "/offer/issue", request));
+        assertEquals(BACKUP, db.queryForObject("SELECT issued_by FROM t_offer_issue", Long.class).longValue());
+        assertEquals(seat, db.queryForObject("SELECT seat_id FROM t_seat_occupation", Long.class).longValue());
+        assertEquals(0, count("SELECT count(*) FROM t_onboarding"));
+    }
+
+    @Test
     void issueCompetingApplications() throws Exception {
         allowIssue();
         long other = register("competitor");
@@ -604,6 +633,59 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         responseFacts(true);
     }
 
+    // Hold the first transaction open until PostgreSQL observes the other connection waiting.
+    private JsonNode orderedRace(Callable<JsonNode> first, Callable<JsonNode> second) throws Exception {
+        var locked = new CountDownLatch(1);
+        var jdbc = new JdbcTemplate(bean(javax.sql.DataSource.class));
+        var tx = new TransactionTemplate(bean(PlatformTransactionManager.class));
+        var replies = concurrently(() -> tx.execute(status -> {
+            try {
+                var result = first.call();
+                success(result);
+                locked.countDown();
+                for (int i = 0; i < 250; i++) {
+                    if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                            SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted
+                              AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))
+                            """, Boolean.class))) return result;
+                    Thread.sleep(20);
+                }
+                throw new AssertionError("No competing transaction observed");
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        }), () -> {
+            assertTrue(locked.await(10, TimeUnit.SECONDS));
+            return second.call();
+        });
+        return replies.get(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void issueAndRevocationCommitOrder(boolean issueFirst) throws Exception {
+        allowIssue();
+        var form = command("ordered", application, seat);
+        assertTrue(success(detail(HR, (Long) form.get("offerId"))).required("canIssue").asBoolean());
+        Callable<JsonNode> stop = () -> send(MANAGER, "revoke", revoke(owner, "ordered-stop"));
+        if (issueFirst) success(orderedRace(() -> issue(form), stop));
+        else denied(orderedRace(stop, () -> issue(form)));
+        denied(issue(form));
+        facts(issueFirst ? 1 : 0, issueFirst ? 0 : 1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void oppositeDecisionsCommitOrder(boolean acceptFirst) throws Exception {
+        var issued = issued("ordered");
+        var first = reply(issued, acceptFirst ? "ACCEPT" : "REJECT");
+        var second = reply(issued, acceptFirst ? "REJECT" : "ACCEPT");
+        rejected(orderedRace(() -> respond(first), () -> respond(second)));
+        success(respond(first));
+        responseFacts(acceptFirst);
+        assertEquals(1, count("SELECT count(*) FROM t_offer_action"));
+    }
+
     @Test
     void oppositeDecisionsRace() throws Exception {
         var issued = issued("race");
@@ -770,6 +852,15 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         var verified = success(detail(HR, id));
         assertEquals("2025-03-15", verified.required("actualDate").asText());
         assertEquals("2025-03-12", verified.required("plannedDate").asText());
+        assertTrue(verified.hasNonNull("verifiedAt"));
+        // Replay a fixed historical verification near midnight in two display zones.
+        assertEquals(1, db.update("UPDATE t_onboarding SET verified_at=TIMESTAMPTZ '2025-03-16 00:30:00+08'"));
+        var history = success(detail(HR, id));
+        var time = Instant.parse(history.required("verifiedAt").asText());
+        assertEquals("2025-03-16", time.atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate().toString());
+        assertEquals("2025-03-15", time.atZone(java.time.ZoneOffset.UTC).toLocalDate().toString());
+        assertEquals("2025-03-15", history.required("actualDate").asText());
+        assertEquals("2025-03-12", history.required("plannedDate").asText());
         assertTrue(verified.hasNonNull("verifiedAt"));
         assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE target_date=DATE '2025-03-10'"));
         assertEquals(1, count("""
