@@ -1,7 +1,7 @@
 import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
 import type { Opening, OpeningDetail } from '/@/types/opening/opening-types';
 import type { BoardCard } from '/@/types/application/application-types';
-import type { Offer, OfferCreate, OfferTerms } from '/@/types/offer/offer-types';
+import type { Offer, OfferCreate, OfferTerms, OfferIssue } from '/@/types/offer/offer-types';
 
 export function offerAccess(company: RecruitingCompany, employeeId: number) {
   const readers = company.assignments.filter(item => item.companyId === company.companyId &&
@@ -12,6 +12,7 @@ export function offerAccess(company: RecruitingCompany, employeeId: number) {
   return {
     read: readers.length > 0,
     salary: readers.some(item => item.fields.includes('SALARY')),
+    issue: readers.some(item => item.actions.includes('OFFER_ISSUE')),
     create: creators.length > 0,
     owns: (job: Opening) => job.companyId === company.companyId && job.ownerEmployeeId === employeeId &&
       company.departmentIds.includes(job.departmentId) && creators.some(item => item.assignmentId === job.ownerAssignmentId &&
@@ -24,6 +25,17 @@ export type OfferAccess = ReturnType<typeof offerAccess>;
 export function quote(access: OfferAccess, offer: Offer) {
   if (!access.salary || !offer.amount) return '金额不可见';
   return offer.amount + ' ' + offer.currency + (offer.period === 'MONTH' ? ' / 月' : ' / 年');
+}
+
+export function canIssue(access: OfferAccess, offer: Offer) {
+  return access.issue && offer.status === 'DRAFT' && offer.canIssue === true && !offer.termsChanged &&
+    offer.ruleMatched && !!offer.ruleVersion?.trim();
+}
+
+export function issueBody(access: OfferAccess, offer: Offer, requestId: string): OfferIssue | undefined {
+  if (!canIssue(access, offer) || !offer.ruleVersion) return;
+  return { offerId: offer.offerId, expectedVersion: offer.version, contentVersion: offer.contentVersion,
+    ruleVersion: offer.ruleVersion, requestId };
 }
 
 export function draftBody(access: OfferAccess, job: OpeningDetail | undefined, card: BoardCard | undefined,

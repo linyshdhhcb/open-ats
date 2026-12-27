@@ -54,7 +54,7 @@
       <a-table-column title="录用单" key="offerId" :width="115">
         <template #default="{ record }">
           <strong>#{{ record.offerId }}</strong>
-          <div>草稿 v{{ record.contentVersion }}</div>
+          <div>{{ record.status === 'ISSUED' ? '已发放' : '草稿' }} v{{ record.contentVersion }}</div>
         </template>
       </a-table-column>
       <a-table-column title="职位与名额" key="opening">
@@ -70,9 +70,10 @@
       <a-table-column title="约定入职日" key="agreedDate">
         <template #default="{ record }">{{ record.agreedDate || '未约定' }}</template>
       </a-table-column>
-      <a-table-column title="免审预览" key="rule">
+      <a-table-column title="免审规则" key="rule">
         <template #default="{ record }">
-          <a-tag v-if="record.termsChanged" color="warning">条款待核对</a-tag>
+          <a-tag v-if="record.status === 'ISSUED'" color="success">{{ record.ruleVersion }}</a-tag>
+          <a-tag v-else-if="record.termsChanged" color="warning">条款待核对</a-tag>
           <a-tag v-else-if="record.ruleMatched" color="processing">匹配规则</a-tag>
           <a-tag v-else>未匹配</a-tag>
         </template>

@@ -4,6 +4,19 @@ export interface OfferReceipt {
   contentVersion: number;
 }
 
+export interface OfferIssue {
+  offerId: number;
+  expectedVersion: number;
+  contentVersion: number;
+  ruleVersion: string;
+  requestId: string;
+}
+
+export interface IssueReceipt extends OfferReceipt {
+  occupationId: number;
+  issuedAt: string;
+}
+
 export interface OfferTerms {
   currency: string;
   period: 'MONTH' | 'YEAR';
@@ -27,7 +40,10 @@ export interface Offer extends OfferReceipt, OfferTerms {
   departmentName: string;
   location: string;
   amount?: string;
-  status: 'DRAFT';
+  status: 'DRAFT' | 'ISSUED';
+  canIssue: boolean;
+  occupationId?: number;
+  issuedAt?: string;
   termsChanged: boolean;
   ruleMatched: boolean;
   ruleVersion?: string;

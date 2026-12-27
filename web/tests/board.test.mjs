@@ -39,12 +39,13 @@ test('advance command uses a fixed destination, captured version and trimmed opt
   assert.deepEqual(advanceBody(access, row, ' ', 'req'), base);
   assert.deepEqual(advanceBody(access, row, ' 初筛通过 ', 'req'), { ...base, reason: '初筛通过' });
   assert.equal(advanceBody(access, row, 'x'.repeat(201), 'req'), undefined);
-  for (const change of [{ stage: 'INTERVIEW' }, { openingId: 22 }, { canAdvance: false }]) {
+  for (const change of [{ stage: 'INTERVIEW' }, { stage: 'WAIT_RESPONSE' }, { openingId: 22 }, { canAdvance: false }]) {
     assert.equal(advanceBody(access, { ...row, ...change }, '', 'req'), undefined);
   }
 });
 
 test('detail stage and duration labels cover closed and newly opened visits', () => {
+  assert.equal(stageLabels.WAIT_RESPONSE, '待回应');
   assert.equal(stageLabels.INTERVIEW, '面试');
   assert.equal(stageLabels.SCREENING, '初筛');
   assert.equal(displayDuration(0), '0秒');
@@ -62,7 +63,7 @@ test('board uses separate stage queries and the agreed advance endpoint', async 
   });
   t.after(() => hooks.deregister());
   const { applicationApi } = await import('../src/api/application/application-api.ts');
-  for (const stage of ['SCREENING', 'INTERVIEW']) {
+  for (const stage of ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE']) {
     const body = { openingId: 20, stage, pageNum: stage === 'SCREENING' ? 2 : 1, pageSize: 8 };
     assert.deepEqual(applicationApi.queryPage(body), ['/application/queryPage', body]);
   }
