@@ -16,7 +16,7 @@ export interface Opening {
 export interface OpeningSeat {
   seatId: number;
   seatNo: number;
-  status: 'OPEN' | 'OCCUPIED';
+  status: 'OPEN' | 'OCCUPIED' | 'FILLED';
   seatType: 'STANDARD';
   ownerEmployeeId: number;
   openedAt: string;

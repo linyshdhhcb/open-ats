@@ -6,8 +6,10 @@
   import { displayTime } from '/@/utils/application-stage-utils';
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { requestId } from '/@/utils/recruiting-id-utils';
-  import type { OfferIssue } from '/@/types/offer/offer-types';
+  import type { OfferIssue, WorkAction } from '/@/types/offer/offer-types';
   import { canIssue, issueBody, quote, type OfferAccess } from '../offer-policy';
+  import { actionLabels, offerLabels, permitted, statusLabels } from '../work-policy';
+  import WorkDialog from './work-dialog.vue';
 
   const props = defineProps<{ id: number; access: OfferAccess }>();
   const emit = defineEmits<{ close: []; denied: [] }>();
@@ -21,6 +23,18 @@
   const uncertain = shallowRef(false);
   const allowed = computed(() => hasWebPermission('offer:issue') && ready.value &&
     data.value?.offerId === props.id && canIssue(props.access, data.value));
+
+  const action = shallowRef<WorkAction>();
+  const actions = computed(() => {
+    const row = data.value;
+    if (!row || !ready.value || row.offerId !== props.id) return [];
+    return (Object.keys(actionLabels) as WorkAction[]).filter(code =>
+      hasWebPermission('offer:' + code) && permitted(code, props.access, row));
+  });
+  function reload() {
+    action.value = undefined;
+    refresh();
+  }
 
   function cancel() {
     if (sending.value) return;
@@ -77,22 +91,38 @@
         <a-descriptions-item label="报价">{{ quote(access, data) }}</a-descriptions-item>
         <a-descriptions-item label="约定入职日">{{ data.agreedDate || '未约定' }}</a-descriptions-item>
         <a-descriptions-item label="版本">内容 v{{ data.contentVersion }} · 记录 v{{ data.version }}</a-descriptions-item>
-        <a-descriptions-item :label="data.status === 'ISSUED' ? '发放时免审规则' : '免审预览'">
-          {{ data.status === 'ISSUED' || data.ruleMatched ? '匹配规则' : '未匹配' }}
+        <a-descriptions-item :label="data.status !== 'DRAFT' ? '发放时免审规则' : '免审预览'">
+          {{ data.status !== 'DRAFT' || data.ruleMatched ? '匹配规则' : '未匹配' }}
           <span v-if="data.ruleVersion"> · {{ data.ruleVersion }}</span>
         </a-descriptions-item>
-        <template v-if="data.status === 'ISSUED'">
+        <template v-if="data.status !== 'DRAFT'">
           <a-descriptions-item label="占用轮次">#{{ data.occupationId }}</a-descriptions-item>
           <a-descriptions-item v-if="data.issuedAt" label="发放时间">{{ displayTime(data.issuedAt) }}（北京）</a-descriptions-item>
+        </template>
+        <template v-if="data.workStatus">
+          <a-descriptions-item label="办理状态">{{ offerLabels[data.status] }} · {{ statusLabels[data.workStatus] }}</a-descriptions-item>
+          <a-descriptions-item v-if="data.respondedAt" label="本人答复时间">{{ displayTime(data.respondedAt) }}（北京）</a-descriptions-item>
+          <a-descriptions-item v-if="data.handlerEmployeeId" label="经办人">员工 #{{ data.handlerEmployeeId }}</a-descriptions-item>
+          <a-descriptions-item v-if="data.onboardingId" label="计划入职日">{{ data.plannedDate || '未约定' }}</a-descriptions-item>
+          <a-descriptions-item v-if="data.actualDate" label="实际到岗日">{{ data.actualDate }}</a-descriptions-item>
+          <a-descriptions-item v-if="data.verifiedAt" label="核实时间">{{ displayTime(data.verifiedAt) }}（北京）</a-descriptions-item>
         </template>
       </a-descriptions>
       <a-alert v-if="data.status === 'ISSUED'" type="success" show-icon message="已发放"
         description="名额已占用，应聘待回应。线下交付和本人答复需另行核实。" />
-      <template v-else>
+      <a-alert v-else-if="data.workStatus === 'PENDING_RELEASE'" type="warning" show-icon message="已拒绝，名额仍被占用。请核实撤销结果后释放。" />
+      <a-alert v-else-if="data.workStatus === 'PENDING_ARRIVAL'" type="info" show-icon message="待入职。实际到岗后请核实日期，计划日不会自动填补名额。" />
+      <template v-else-if="data.status === 'DRAFT'">
         <p>此草稿尚未发放，不占用名额。</p>
         <a-button v-if="allowed" type="primary" @click="confirming = issueBody(access, data, requestId())">发放录用单</a-button>
         <p v-else-if="access.issue && hasWebPermission('offer:issue')">暂不可发放，请核对名额、应聘阶段及免审条件。</p>
       </template>
+      <a-space v-if="actions.length" wrap>
+        <a-button v-for="code in actions" :key="code" :type="code === 'reassign' ? 'default' : 'primary'"
+          @click="action = code">{{ actionLabels[code] }}</a-button>
+      </a-space>
+      <WorkDialog v-if="action && actions.includes(action)" :row="data" :access="access" :action="action" :current="capture()"
+        @close="action = undefined" @refresh="reload" @list="emit('close')" @denied="emit('denied')" />
       <a-modal v-if="confirming && allowed" open title="确认发放录用单" :mask-closable="false" :keyboard="!sending"
         :closable="!sending" :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
         :ok-text="uncertain ? '按原请求核实' : '确认发放'" :cancel-text="uncertain ? '刷新详情' : '取消'" @ok="issue" @cancel="cancel">

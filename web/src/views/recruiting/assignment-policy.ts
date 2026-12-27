@@ -3,6 +3,10 @@ import type { Assignment, RecruitingCompany } from '/@/types/recruiting/assignme
 export const actionLabels: Record<string, string> = {
   MANAGE_ASSIGNMENTS: '管理分工',
   OFFER_READ: '查看录用单',
+  OFFER_RESPOND: '登记线下答复',
+  OFFER_REASSIGN: '改派释放事项',
+  OFFER_RELEASE: '核实释放名额',
+  OFFER_ARRIVAL: '核实到岗',
   OFFER_ISSUE: '发放录用单',
   OFFER_CREATE: '创建录用草稿',
   SALARY_WRITE: '填写报价',

@@ -1,7 +1,7 @@
 export type SourceCode = 'REFERRAL' | 'EVENT' | 'UNKNOWN';
 export type Precision = 'DATE' | 'INSTANT';
 
-export type ApplicationStage = 'SCREENING' | 'INTERVIEW' | 'WAIT_RESPONSE';
+export type ApplicationStage = 'SCREENING' | 'INTERVIEW' | 'WAIT_RESPONSE' | 'PENDING_ARRIVAL' | 'REJECTED' | 'ARRIVED';
 
 export interface ApplicationReceipt<S extends ApplicationStage = 'SCREENING'> {
   applicationId: number;

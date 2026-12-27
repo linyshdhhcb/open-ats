@@ -4,6 +4,9 @@ export const stageLabels: Record<ApplicationStage, string> = {
   SCREENING: '初筛',
   INTERVIEW: '面试',
   WAIT_RESPONSE: '待回应',
+  PENDING_ARRIVAL: '待入职',
+  REJECTED: '已拒绝',
+  ARRIVED: '已到岗',
 };
 
 export function displayTime(value: string) {

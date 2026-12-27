@@ -9,7 +9,7 @@
 
   const props = defineProps<{ access: BoardAccess }>();
   const emit = defineEmits<{ denied: [] }>();
-  const stages: ApplicationStage[] = ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE'];
+  const stages: ApplicationStage[] = ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE', 'PENDING_ARRIVAL'];
   const generation = shallowRef(0);
   const detail = shallowRef<number>();
   const target = shallowRef<BoardCard>();
@@ -42,6 +42,7 @@
 
 <style scoped lang="less">
   .conflict { margin-bottom: 16px; }
-  .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-  @media (max-width: 1180px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+  .columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 1480px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 920px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 </style>

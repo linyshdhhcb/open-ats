@@ -4,8 +4,9 @@
   import { offerApi } from '/@/api/offer/offer-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { positiveId } from '/@/utils/recruiting-id-utils';
-  import type { OfferReceipt } from '/@/types/offer/offer-types';
+  import type { Offer, OfferReceipt, WorkStatus } from '/@/types/offer/offer-types';
   import { quote, type OfferAccess } from '../offer-policy';
+  import { offerLabels, statusLabels } from '../work-policy';
   import DraftDialog from './draft-dialog.vue';
   import OfferDetail from './offer-detail.vue';
 
@@ -14,10 +15,14 @@
   const page = shallowRef(1);
   const filter = shallowRef('');
   const openingId = shallowRef<number>();
+  const offerLabel = (row: Offer) => offerLabels[row.status];
+  const workLabel = (row: Offer) => row.workStatus && statusLabels[row.workStatus];
+  const workStatus = shallowRef<WorkStatus>();
+  const statuses = Object.entries(statusLabels).map(([value, label]) => ({ value, label }));
   const creating = shallowRef(false);
   const offerId = shallowRef<number>();
   const key = computed(() => props.read && props.access.read
-    ? { companyId: props.companyId, pageNum: page.value, pageSize: 10, openingId: openingId.value } : null);
+    ? { companyId: props.companyId, pageNum: page.value, pageSize: 10, openingId: openingId.value, workStatus: workStatus.value } : null);
   const { data, loading, ready, refresh } = useAuthorizedQuery(() => key.value, async body =>
     (await offerApi.queryPage(body)).data
   );
@@ -33,6 +38,7 @@
   function saved(receipt: OfferReceipt) {
     creating.value = false;
     message.success('录用草稿 #' + receipt.offerId + ' 已保存，内容版本 v' + receipt.contentVersion);
+    workStatus.value = undefined;
     filter.value = '';
     search();
   }
@@ -41,6 +47,8 @@
 <template>
   <a-space wrap class="toolbar">
     <a-input-search v-if="read" v-model:value="filter" placeholder="按职位编号筛选" allow-clear @search="search" />
+    <a-select v-if="read" v-model:value="workStatus" allow-clear aria-label="办理状态" placeholder="全部办理状态"
+      :options="statuses" class="status-filter" @change="page = 1" />
     <a-button v-if="create" type="primary" @click="creating = true">
       <template #icon><PlusOutlined /></template>新建草稿
     </a-button>
@@ -50,11 +58,19 @@
     <template #extra><a-button @click="refresh">重试</a-button></template>
   </a-result>
   <template v-else>
-    <a-table row-key="offerId" :pagination="false" :loading="loading" :data-source="data?.list ?? []" :scroll="{ x: 880 }">
+    <a-table row-key="offerId" :pagination="false" :loading="loading" :data-source="data?.list ?? []" :scroll="{ x: 1024 }">
       <a-table-column title="录用单" key="offerId" :width="115">
         <template #default="{ record }">
           <strong>#{{ record.offerId }}</strong>
-          <div>{{ record.status === 'ISSUED' ? '已发放' : '草稿' }} v{{ record.contentVersion }}</div>
+          <div>{{ offerLabel(record) }} v{{ record.contentVersion }}</div>
+        </template>
+      </a-table-column>
+      <a-table-column title="办理状态" key="workStatus" :width="135">
+        <template #default="{ record }">
+          <a-tag v-if="record.workStatus" :color="record.workStatus.startsWith('PENDING_') ? 'processing' : 'default'">
+            {{ workLabel(record) }}
+          </a-tag>
+          <span v-else>{{ record.status === 'ISSUED' ? '待回应' : '—' }}</span>
         </template>
       </a-table-column>
       <a-table-column title="职位与名额" key="opening">
@@ -72,7 +88,7 @@
       </a-table-column>
       <a-table-column title="免审规则" key="rule">
         <template #default="{ record }">
-          <a-tag v-if="record.status === 'ISSUED'" color="success">{{ record.ruleVersion }}</a-tag>
+          <a-tag v-if="record.status !== 'DRAFT'" color="success">{{ record.ruleVersion }}</a-tag>
           <a-tag v-else-if="record.termsChanged" color="warning">条款待核对</a-tag>
           <a-tag v-else-if="record.ruleMatched" color="processing">匹配规则</a-tag>
           <a-tag v-else>未匹配</a-tag>
@@ -94,6 +110,7 @@
 </template>
 
 <style scoped lang="less">
+  .status-filter { width: 160px; }
   .toolbar { margin-bottom: 16px; }
   .pager { margin-top: 16px; text-align: right; }
   strong { overflow-wrap: anywhere; }
