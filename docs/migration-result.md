@@ -581,3 +581,15 @@ scripts/check-regression.ps1 返回 2。JUnit 401 项，400 通过，0 失败，
 - 前端类型检查及构建通过。Edge 模拟接口核验不确定结果按原请求重试、冲突刷新和深浅主题图标。预览首次 Vite 缓存过期，更新临时脚本后通过，热更新 WebSocket 受限，HTTP 正常。
 - 同一隔离库保留数据，停止并重新启动后端，改派后的接手人重新登录，核验同一发放事实和唯一原占用轮次，仍无薪资金额。T02 至 T07 相关路径通过。A07、A08、A09、A15、A19、A20、A28、A30 覆盖发放部分。未验证实际线下交付、答复和到岗，不作为正式企业免审规则或上线安全审查。
 - scripts/check-regression.ps1 退出 2。JUnit 439 项中 438 通过、0 失败、0 错误。T01 Windows 符号链接权限限制导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判为 INCOMPLETE。授权入口 120/120，证据方法 159/159。Web 74/74，Migration 和 Bootstrap 均通过。
+
+### 2026-12-27 T09 线下答复、拒绝释放、异常改派与到岗
+
+共同基线 90b9ea9，A 66cd39b，B 8348985，C 6231e29。仅开发分支、隔离临时实例、虚构数据和回环访问。未对外发送或记录真实本人答复。
+
+- database/verify_postgres.py 验证全新基线、逐级升级到 009、重复执行、旧授权冲突回滚和授权保持。50 表、462 列、90 菜单、35 标识列。scripts/check_migration.py 验证 19 页、67 动作和 124 条授权路径。
+- 首轮定向及聚合测试的应用上下文无法注入 ObjectMapper，已改为不可变的专用 ObjectWriter 生成重试核对摘要。重新执行 Maven 离线定向 package，ArchitectureTest 6 项、ManagementAccessTest 127 项、OfferAccessPostgresTest 22 项均通过。新增 7 项覆盖 A10、A11、A21、A22、A23、A29，包括并发相反答复、未核实继续占用、接手范围、旧轮重放、空计划、日期与失败回滚。注入数据库故障时的预期异常不计成功办理。
+- A29 隔离夹具将发放与占用时刻回溯，分别验证 2025 年 3 月 10 日目标、12 日计划、15 日实际到岗，核实记录取实际执行时刻，未将系统时钟固定在 16 日。未约定时计划保持空值。
+- 前端类型检查和构建通过，保留大分包提示。Edge 模拟接口验证超时原请求核实、释放前必须确认撤销、深浅主题图标。首次预览 Vite 缓存过期，更新临时脚本并先点击日期控件后通过。热更新 WebSocket 受限，HTTP 正常。原始安装包 scripts/verify_login_page.py 验证登录页、验证码、二次验证设置、匿名深链和刷新通过。
+- Chrome 六个虚构账号、两个标签、真实服务和临时 PostgreSQL、Redis 完成 .runtime/flow9.py。仅在临时解包副本替换验证码出题，保留登录校验与实际会话。第一份应聘发放后接受并核实到岗，库中一条待入职保留计划日与独立实际日，席位转 FILLED。第二份应聘拒绝后保持 OCCUPIED，R03 只改派释放事项，原经办人旧窗口提交被拒，新经办人核实撤销后释放。最终一席填补、一席可用，应聘分别以 ARRIVED、REJECTED 办结，四类操作共五份回执。
+- 同一临时库重启后端，以洛杉矶时区浏览器登录职位接手账号，复核计划日与实际日未偏移，已接受事实保留，金额省略。T02 至 T08 相关回归通过。切换页面时回环代理曾记录连接中止，附加调试监听器无法再读取个别已导航响应体。关键操作均独立等待响应或读取数据库断言，脚本退出 0。未做完整安全审查、线上交付、实际外发或真实个人数据处理。
+- 修复后 scripts/check-regression.ps1 退出 2。JUnit 450 项中通过 449 项、0 失败、0 错误。T01 延续的 Windows 符号链接权限限制导致 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 跳过，Maven 判定 INCOMPLETE。授权入口 124/124，证据方法 166/166。Web 79/79，Migration 和 Bootstrap 通过。
