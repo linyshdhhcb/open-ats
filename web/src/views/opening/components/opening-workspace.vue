@@ -109,7 +109,7 @@
     <a-pagination v-if="ready" :current="filters.pageNum" :page-size="filters.pageSize" :total="data?.total"
       :show-total="(n: number) => '共 ' + n + ' 条'" show-size-changer class="pager" @change="paginate" />
   </template>
-  <OpeningDetailDrawer v-if="detail && readable" :company="company" :opening-id="detail" @close="detail = undefined" />
+  <OpeningDetailDrawer v-if="detail && readable" :company="company" :opening-id="detail" @close="detail = undefined" @denied="emit('denied')" />
   <OpeningDialog v-if="dialog && canSubmit()" :company="company" :target="dialog.target" :departments="createDepartments"
     :can-submit="canSubmit" @saved="saved" @denied="emit('denied')" @close="dialog = undefined" />
 </template>

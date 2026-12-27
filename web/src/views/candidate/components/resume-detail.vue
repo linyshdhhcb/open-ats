@@ -9,7 +9,7 @@
     const item = (await applicationApi.detail(id)).data;
     if (item.applicationId !== id || item.openingId !== props.openingId) throw new Error('应聘范围已变更');
     return item;
-  });
+  }, () => emit('denied'));
 </script>
 
 <template>

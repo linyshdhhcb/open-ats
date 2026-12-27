@@ -7,7 +7,7 @@
   import { withinReadScope } from '../opening-policy';
 
   const props = defineProps<{ openingId: number; company: RecruitingCompany }>();
-  const emit = defineEmits<{ close: [] }>();
+  const emit = defineEmits<{ close: []; denied: [] }>();
   const user = useUserStore();
   const { data, loading, refresh } = useAuthorizedQuery(
     () => hasWebPermission('opening:query') ? props.openingId : null,
@@ -17,7 +17,8 @@
         throw new Error('职位范围已变更，请刷新');
       }
       return opening;
-    }
+    },
+    () => emit('denied')
   );
 </script>
 

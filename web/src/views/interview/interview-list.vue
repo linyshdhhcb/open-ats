@@ -42,7 +42,9 @@
     </header>
     <a-result v-if="!read && !schedule" status="403" title="无权管理线下面试" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="面试分工加载失败，请刷新" />
+    <a-result v-else-if="!ready" status="warning" title="面试分工加载失败">
+      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    </a-result>
     <InterviewAgenda v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
       :read="read" :schedule="schedule && selected.access.schedule" :result="result" @denied="refresh" />
     <a-empty v-else description="暂无有效的排期或面试官分工" />
