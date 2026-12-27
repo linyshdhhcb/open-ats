@@ -1,13 +1,43 @@
 export type SourceCode = 'REFERRAL' | 'EVENT' | 'UNKNOWN';
 export type Precision = 'DATE' | 'INSTANT';
 
-export interface ApplicationReceipt {
+export type ApplicationStage = 'SCREENING' | 'INTERVIEW';
+
+export interface ApplicationReceipt<S extends ApplicationStage = 'SCREENING'> {
   applicationId: number;
   version: number;
-  stage: 'SCREENING';
+  stage: S;
 }
 
-export interface ResumeSummary extends ApplicationReceipt {
+export interface StageVisit {
+  visitId: number;
+  stage: ApplicationStage;
+  previousStage?: ApplicationStage;
+  nextStage?: ApplicationStage;
+  enteredAt: string;
+  exitedAt?: string;
+  durationSeconds: number;
+  flowVersion: number;
+  reason?: string;
+}
+
+export interface BoardCard extends ApplicationReceipt<ApplicationStage> {
+  openingId: number;
+  name: string;
+  appliedDate: string;
+  enteredAt: string;
+  canAdvance: boolean;
+}
+
+export interface AdvanceApplication {
+  applicationId: number;
+  targetStage: 'INTERVIEW';
+  expectedVersion: number;
+  requestId: string;
+  reason?: string;
+}
+
+export interface ResumeSummary extends ApplicationReceipt<ApplicationStage> {
   openingId: number;
   name: string;
   resumeVersion: number;
@@ -25,6 +55,7 @@ export interface ApplicationDetail extends ResumeSummary {
   acceptedAt: string;
   createdAt: string;
   entryMode: 'HR_MANUAL';
+  history: StageVisit[];
 }
 
 export interface Registration {

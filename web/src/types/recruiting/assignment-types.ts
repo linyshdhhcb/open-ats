@@ -1,5 +1,5 @@
 export type RecruitingAction = 'OPENING_CREATE' | 'OPENING_REASSIGN' | 'OPENING_READ' | 'APPLICATION_READ'
-  | 'APPLICATION_REGISTER' | 'RESUME_READ' | 'RESUME_REUSE';
+  | 'APPLICATION_REGISTER' | 'APPLICATION_ADVANCE' | 'RESUME_READ' | 'RESUME_REUSE';
 export type RecruitingField = 'CONTACT' | 'SALARY';
 
 export interface AssignmentReceipt {
