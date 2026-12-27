@@ -5,6 +5,9 @@ export const actionLabels: Record<string, string> = {
   OPENING_CREATE: '创建职位',
   OPENING_REASSIGN: '改派职位负责人',
   OPENING_READ: '查看职位',
+  APPLICATION_REGISTER: '手录应聘',
+  RESUME_READ: '查看简历',
+  RESUME_REUSE: '复用本岗档案',
   APPLICATION_READ: '查看应聘',
 };
 

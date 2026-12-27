@@ -90,6 +90,7 @@
   const actionOptions = computed(() => {
     const codes = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'];
     if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN');
+    else codes.push('APPLICATION_REGISTER', 'RESUME_READ', 'RESUME_REUSE');
     return codes.map(value => ({ label: actionLabels[value], value }));
   });
   const fieldOptions = Object.entries(fieldLabels).map(([value, label]) => ({ value, label }));

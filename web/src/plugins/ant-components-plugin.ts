@@ -1,9 +1,9 @@
 import type { App } from 'vue';
 import {
   Alert, Avatar, BackTop, Badge, Breadcrumb, Button, Card, Checkbox, Col, ConfigProvider,
-  DatePicker, Descriptions, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Layout,
+  DatePicker, Descriptions, Divider, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Layout,
   List, Menu, Modal, Pagination, Popover, Radio, Result, Row, Select, Slider, Space, Spin,
-  StyleProvider, Switch, Table, Tabs, Tag, Tooltip, Tree, TreeSelect, Typography, Upload,
+  StyleProvider, Switch, Table, Tabs, Tag, TimePicker, Tooltip, Tree, TreeSelect, Typography, Upload,
   message, notification,
 } from 'ant-design-vue';
 
@@ -11,9 +11,9 @@ export function installAntComponents(app: App) {
   // Keep this list in sync with the a-* components used in templates. Each family installs its children.
   for (const component of [
     Alert, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Col, ConfigProvider, DatePicker,
-    Descriptions, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Layout, List, Menu,
+    Descriptions, Divider, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Layout, List, Menu,
     Modal, Pagination, Popover, Radio, Result, Row, Select, Slider, Space, Spin, Switch, Table,
-    Tabs, Tag, Tooltip, Tree, TreeSelect, Typography, Upload, StyleProvider,
+    Tabs, Tag, TimePicker, Tooltip, Tree, TreeSelect, Typography, Upload, StyleProvider,
   ]) {
     app.use(component);
   }
