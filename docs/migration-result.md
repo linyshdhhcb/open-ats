@@ -471,3 +471,20 @@
 同一后端、4 倍 CPU 降速下，Chrome DevTools 各 10 轮交错冷加载，最终版登录页 LCP 中位数由 1,109.5 ms 降至 959 ms，验证码请求开始时间由 1,033 ms 提前至 520 ms，最长主线程任务由 433 ms 降至 320 ms。首屏 JS 压缩后由 504,917 B 减至 279,841 B。内置浏览器每版 8 次，LCP 中位数为 622 → 514 ms。
 
 前端生产构建、类型检查、迁移检查及 29 项 Node 回归通过。真实浏览器验证了验证码只加载一次、手动刷新、空表单拒绝、错误提示与已登录首页加载。本轮未使用真实密码提交登录。
+
+## v0.1 T01 三会话工程基线（2026-12-27）
+
+代码基线 30a4c62。A 集成、B 前端、C 独立验证分别使用独立工作树。未接入既有数据库、共享 Redis、真实账号或外发渠道。未修改业务实现与表结构。
+
+| 检查 | 结果 |
+| --- | --- |
+| 根目录 pwsh -NoProfile -File scripts/check-regression.ps1 | 完整重跑退出 2。Maven 离线 clean package 打包成功，363 项中 362 通过、0 失败、0 错误、1 跳过。权限入口 99/99，引用方法 107/107。Web、Migration、Bootstrap 通过 |
+| A 与 B 的 web 构建 | Node 24.16.0，npm 11.13.0。npm ci --ignore-scripts、npm run typecheck、Node 测试 42/42、npm run build 通过。依赖弃用及部分分块超过 500 kB 的提示仍在 |
+| C 的隔离数据库与迁移 | python -B database/verify_postgres.py 通过。临时 PostgreSQL 16 校验基线、升级、并发初始化和冲突回滚。python -I -B -m unittest discover -s database -v 通过 5/5。python -I -B -X utf8 scripts/check_migration.py 通过，99 条矩阵、22 个历史路由别名 |
+| 生产构建的登录页检查 | 根目录 python -I -B -X utf8 scripts/verify_login_page.py 通过。浏览器经临时回环代理连接打包后的真实后端，验证登录验证码图片、双因子开关、匿名访问受限深链回到登录页及刷新。没有提交真实密码或验证实际登录后的页面 |
+
+复验登录页需先构建 server/target/openats-server.jar 与 web/dist，准备 database/requirements.txt 中的 Python 依赖、Playwright（本次 1.58.0）、Chrome、Java、PostgreSQL 和 redis-server。脚本使用随机回环端口及独立临时库，结束后停止实例。只验证匿名登录页，不纳入原有聚合脚本。
+
+首轮集成工作树未安装前端依赖，Web 失败。安装锁定依赖后完整重跑已通过 Web。临时静态服务最初缺 JS 与 CSS 类型标识，补齐后浏览器复验通过。Druid 统计过滤器对 PostgreSQL 的角色成员锁表语句记录 31 次合并解析错误，相关组织及权限测试均通过，统计日志兼容问题仍存在。
+
+**未完全验证**　LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles 创建符号链接时因 Windows 缺少特权中止，与历史基线一致。保留原断言及退出码，需在具备权限的测试环境补跑。T01 不涉及文件变更。招聘用例 A01–A30 未执行，T02 未启用。
