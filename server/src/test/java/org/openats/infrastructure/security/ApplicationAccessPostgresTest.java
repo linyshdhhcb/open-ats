@@ -481,4 +481,21 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(86400, detail.required("history").get(0).required("durationSeconds").asLong());
         assertTrue(detail.required("history").get(1).required("durationSeconds").asLong() > 86400);
     }
+
+    @Test
+    void auditExcludesResumeAndContactOnWriteReadAndRefusal() throws Exception {
+        var markers = new String[]{PHONE, CONTACT, "Private résumé", "Fixture Candidate", "confirmed-audit"};
+        success(audited(HR, get("/opening/detail/{id}", opening), null, markers));
+        var request = post("/application/register").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(input("audit")));
+        long id = success(audited(HR, request, null, markers)).required("applicationId").asLong();
+        var view = success(audited(HR, get("/application/detail/{id}", id), null, markers));
+        assertEquals(TEXT, view.required("resumeText").asText());
+        var refusal = audited(OTHER, get("/application/detail/{id}", id), null, markers);
+        denied(refusal);
+        noPrivateText(refusal);
+        assertEquals(refusal, detail(OTHER, Long.MAX_VALUE));
+        assertEquals(perform(OTHER, get("/opening/detail/{id}", opening)),
+                perform(OTHER, get("/opening/detail/{id}", Long.MAX_VALUE)));
+    }
 }

@@ -168,4 +168,46 @@ abstract class RecruitingPostgresFixture extends ManagementPostgresFixture {
                 "approvalRef", "north", "companyName", "Fixture north",
                 "adminEmployeeId", SECOND_MANAGER, "departmentIds", List.of(NORTH)))).required("companyId").asLong();
     }
+
+    /** T10 A24. Match the specific asynchronous record, even when the same actor retries the same URI. */
+    protected final JsonNode audited(long actor, MockHttpServletRequestBuilder request,
+                                     String failureType, String... privateMarkers) throws Exception {
+        var result = mvc.perform(request.header("Authorization", "Bearer " + sessions.get(actor)))
+                .andExpect(status().isOk()).andReturn();
+        var reply = json.readTree(result.getResponse().getContentAsByteArray());
+        String trace = result.getResponse().getHeader("X-Audit-Id");
+        assertNotNull(trace, "Missing audit correlation");
+        assertEquals(java.util.UUID.fromString(trace).toString(), trace);
+        var records = List.<String>of();
+        for (int attempt = 0; attempt < 100; attempt++) {
+            records = db.queryForList("""
+                    SELECT row_to_json(entry)::text FROM t_operate_log entry
+                    WHERE position(? in content)>0
+                    """, String.class, "traceId=" + trace);
+            if (!records.isEmpty()) break;
+            Thread.sleep(30);
+        }
+        assertEquals(1, records.size(), "Expected one audit record for this invocation");
+        String raw = records.get(0);
+        assertFalse(raw.contains(sessions.get(actor)));
+        for (var marker : privateMarkers) assertFalse(raw.contains(marker), "Sensitive data in audit");
+        var entry = json.readTree(raw);
+        assertEquals(actor, entry.required("operate_user_id").asLong());
+        assertEquals(result.getRequest().getRequestURI(), entry.required("url").asText());
+        assertFalse(entry.path("module").asText("").isBlank());
+        assertFalse(entry.path("method").asText("").isBlank());
+        assertTrue(entry.required("param").isNull());
+        assertEquals(reply.required("code").asInt() == 0, entry.required("success_flag").asBoolean());
+        if (failureType == null) {
+            assertTrue(entry.required("fail_reason").isNull());
+            var saved = json.readTree(entry.required("response").asText());
+            assertEquals(1, saved.size());
+            assertEquals(reply.required("code"), saved.required("code"));
+        } else {
+            assertNotEquals(0, reply.required("code").asInt());
+            assertTrue(entry.required("response").isNull());
+            assertTrue(entry.required("fail_reason").asText().matches(failureType));
+        }
+        return reply;
+    }
 }

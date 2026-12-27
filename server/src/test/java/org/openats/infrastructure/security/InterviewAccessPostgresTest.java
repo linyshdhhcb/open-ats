@@ -323,4 +323,20 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         success(schedule(plan(OTHER)));
         counts(1, 0, 1);
     }
+
+    @Test
+    void auditExcludesInterviewConclusionOnSubmissionAndReview() throws Exception {
+        var scheduled = success(schedule(plan(OTHER)));
+        var present = success(result(HR, attendance(scheduled)));
+        var payload = json.writeValueAsBytes(evaluation(present));
+        denied(audited(BACKUP, post("/interview/result").contentType(MediaType.APPLICATION_JSON)
+                .content(payload), null, NOTE));
+        success(audited(OTHER, post("/interview/result").contentType(MediaType.APPLICATION_JSON)
+                .content(payload), null, NOTE));
+        var view = success(audited(OTHER, post("/interview/queryPage").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("companyId", company, "pageNum", 1, "pageSize", 10))),
+                null, NOTE));
+        assertEquals(NOTE, view.required("list").get(0).required("conclusion").asText());
+        assertFalse(row(HR).hasNonNull("conclusion"));
+    }
 }

@@ -787,7 +787,12 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         var form = arrival(issued, view);
         db.execute("ALTER TABLE t_offer_action ADD CONSTRAINT fixture_no_arrival CHECK (request_id <> 'arrival')");
         try {
-            rejected(submit(HR, "/offer/confirmArrival", form));
+            var error = audited(HR, post("/offer/confirmArrival").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsBytes(form)), "DataIntegrityViolationException",
+                    AMOUNT, "Fixture verification", "fixture_no_arrival");
+            rejected(error);
+            assertFalse(error.toString().contains("Fixture verification"));
+            assertFalse(error.toString().contains("fixture_no_arrival"));
             responseFacts(true);
             assertEquals(1, count("SELECT count(*) FROM t_onboarding WHERE planned_date IS NULL"
                     + " AND actual_date IS NULL AND verified_at IS NULL"));
@@ -800,5 +805,44 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1, count("SELECT count(*) FROM t_onboarding WHERE planned_date IS NULL"
                 + " AND actual_date IS NOT NULL AND verified_at IS NOT NULL"));
         assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='FILLED'"));
+    }
+
+    @Test
+    void auditSeparatesMenuDenialFromBusinessDenialWithoutRevealingExistence() throws Exception {
+        initializeNorth();
+        var issued = issued("audit");
+        long id = issued.required("offerId").asLong();
+        var path = "/offer/detail/{id}";
+        var ownerView = success(audited(HR, get(path, id), null, AMOUNT));
+        assertEquals(AMOUNT, ownerView.required("amount").asText());
+        var menuDenied = audited(MANAGER, get(path, id), "AuthorizationDeniedException|AccessDeniedException", AMOUNT);
+        denied(menuDenied);
+        assertEquals(menuDenied, detail(MANAGER, Long.MAX_VALUE));
+        var scopedDenied = audited(SECOND_MANAGER, get(path, id), null, AMOUNT);
+        denied(scopedDenied);
+        assertEquals(scopedDenied, detail(SECOND_MANAGER, Long.MAX_VALUE));
+        assertEquals(scopedDenied, detail(BACKUP, id));
+    }
+
+    @Test
+    void auditExcludesEvidenceAcrossDecisionReplayAndRevocation() throws Exception {
+        var issued = issued("audit-proof");
+        var command = reply(issued, "ACCEPT");
+        var proof = "private-offline-proof-9105";
+        command.put("evidence", proof);
+        var payload = json.writeValueAsBytes(command);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var receipt = success(audited(HR, post("/offer/respondOffline").contentType(MediaType.APPLICATION_JSON)
+                    .content(payload), null, proof, AMOUNT));
+            hidden(receipt);
+            assertFalse(receipt.toString().contains(proof));
+        }
+        long id = issued.required("offerId").asLong();
+        assertFalse(success(detail(HR, id)).toString().contains(proof));
+        success(send(MANAGER, "revoke", revoke(owner, "end-access")));
+        denied(audited(HR, post("/offer/respondOffline").contentType(MediaType.APPLICATION_JSON)
+                .content(payload), null, proof, AMOUNT));
+        assertEquals(1, count("SELECT count(*) FROM t_offer_response"));
+        assertEquals(1, count("SELECT count(*) FROM t_offer_action"));
     }
 }
