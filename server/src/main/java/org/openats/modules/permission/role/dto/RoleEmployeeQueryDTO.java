@@ -1,6 +1,7 @@
 package org.openats.modules.permission.role.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Set;
 import lombok.Data;
 import org.openats.common.model.PageQueryDTO;
 
@@ -13,6 +14,15 @@ import org.openats.common.model.PageQueryDTO;
  */
 @Data
 public class RoleEmployeeQueryDTO extends PageQueryDTO {
+
+    private static final Set<String> SORTABLE_COLUMNS = columnsOf("t_employee",
+            "employee_id", "login_name", "actual_name", "phone", "department_id",
+            "disabled_flag", "create_time");
+
+    @Override
+    public Set<String> sortableColumns() {
+        return SORTABLE_COLUMNS;
+    }
 
     @Schema(description = "关键字")
     private String keywords;

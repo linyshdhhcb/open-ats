@@ -2,6 +2,7 @@ package org.openats.modules.file.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
+import java.util.Set;
 import lombok.Data;
 import org.openats.common.annotation.CheckEnum;
 import org.openats.common.annotation.SchemaEnum;
@@ -17,6 +18,16 @@ import org.openats.modules.file.enums.FileFolderTypeEnum;
  */
 @Data
 public class FileQueryDTO extends PageQueryDTO {
+
+    private static final Set<String> SORTABLE_COLUMNS = columnsOf("t_file",
+            "file_id", "folder_type", "file_name", "file_size", "file_key",
+            "file_type", "creator_id", "creator_user_type", "creator_name", "update_time",
+            "create_time");
+
+    @Override
+    public Set<String> sortableColumns() {
+        return SORTABLE_COLUMNS;
+    }
 
     @SchemaEnum(value = FileFolderTypeEnum.class, desc = "文件夹类型")
     @CheckEnum(value = FileFolderTypeEnum.class, message = "文件夹类型 错误")

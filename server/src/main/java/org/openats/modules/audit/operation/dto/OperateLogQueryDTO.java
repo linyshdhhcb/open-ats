@@ -1,6 +1,7 @@
 package org.openats.modules.audit.operation.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Set;
 import lombok.Data;
 import org.openats.common.model.PageQueryDTO;
 
@@ -13,6 +14,16 @@ import org.openats.common.model.PageQueryDTO;
  */
 @Data
 public class OperateLogQueryDTO extends PageQueryDTO {
+
+    private static final Set<String> SORTABLE_COLUMNS = columnsOf("t_operate_log",
+            "operate_log_id", "operate_user_id", "operate_user_type", "operate_user_name", "module",
+            "content", "url", "method", "ip", "ip_region",
+            "success_flag", "update_time", "create_time");
+
+    @Override
+    public Set<String> sortableColumns() {
+        return SORTABLE_COLUMNS;
+    }
 
     @Schema(description = "用户ID")
     private Long operateUserId;

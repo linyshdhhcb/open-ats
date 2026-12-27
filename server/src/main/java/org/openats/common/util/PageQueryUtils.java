@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
+import java.util.Locale;
 import org.apache.commons.collections4.CollectionUtils;
 import org.openats.common.exception.BusinessException;
 import org.openats.common.model.PageQueryDTO;
@@ -19,13 +19,18 @@ import org.openats.common.response.PageResult;
  * @Date 2026年12月27日
  * @Email jingshuihuayue@qq.com
  */
-@Slf4j
 public class PageQueryUtils {
 
     /**
      * 转换为查询参数
      */
     public static Page<?> convert2PageQuery(PageQueryDTO pageParam) {
+        if (pageParam == null || pageParam.getPageNum() == null || pageParam.getPageNum() < 1
+                || pageParam.getPageSize() == null || pageParam.getPageSize() < 1
+                || pageParam.getPageSize() > PageQueryDTO.MAX_PAGE_SIZE
+                || pageParam.getPageNum() - 1 > Long.MAX_VALUE / pageParam.getPageSize()) {
+            throw new BusinessException("分页参数无效");
+        }
         Page<?> page = new Page<>(pageParam.getPageNum(), pageParam.getPageSize());
 
         if (pageParam.getSearchCount() != null) {
@@ -37,19 +42,19 @@ public class PageQueryUtils {
             return page;
         }
 
-        // 设置排序字段并检测是否含有sql注入
+        if (sortItemList.size() > PageQueryDTO.MAX_SORT_ITEMS) {
+            throw new BusinessException("排序字段过多");
+        }
         List<OrderItem> orderItemList = new ArrayList<>();
         for (PageQueryDTO.SortItem sortItem : sortItemList) {
-
-            if (TextUtils.isEmpty(sortItem.getColumn())) {
-                continue;
+            if (sortItem == null || sortItem.getIsAsc() == null || sortItem.getColumn() == null) {
+                throw new BusinessException("排序参数无效");
             }
-
-            if (SqlInjectionUtils.check(sortItem.getColumn())) {
-                log.error("《存在SQL注入：》 : {}", sortItem.getColumn());
-                throw new BusinessException("存在SQL注入风险，请联系技术工作人员！");
+            String column = sortItem.getColumn().toLowerCase(Locale.ROOT);
+            if (!pageParam.sortableColumns().contains(column) || SqlInjectionUtils.check(column)) {
+                throw new BusinessException("排序字段无效");
             }
-            orderItemList.add(sortItem.getIsAsc() ? OrderItem.asc(sortItem.getColumn()) : OrderItem.desc(sortItem.getColumn()));
+            orderItemList.add(sortItem.getIsAsc() ? OrderItem.asc(column) : OrderItem.desc(column));
         }
         page.setOrders(orderItemList);
         return page;
