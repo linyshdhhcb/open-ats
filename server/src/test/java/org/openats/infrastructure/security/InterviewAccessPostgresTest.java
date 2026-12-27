@@ -209,7 +209,12 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         denied(result(BACKUP, attendance(scheduled)));
         denied(result(OTHER, attendance(scheduled)));
         assertFalse(row(OTHER).required("canAttend").asBoolean());
-        var present = success(result(HR, attendance(scheduled)));
+        var record = attendance(scheduled);
+        var zone = java.time.ZoneId.of("Asia/Shanghai");
+        var yesterday = java.time.LocalDate.now(zone).minusDays(1);
+        var actual = yesterday.atTime(10, 0).atZone(zone).toInstant();
+        record.put("actualAt", actual.toString());
+        var present = success(result(HR, record));
         var rate = evaluation(present);
         denied(result(HR, rate));
         denied(result(BACKUP, rate));
@@ -220,8 +225,9 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(saved, success(result(OTHER, rate)));
         var view = row(OTHER);
         assertEquals(NOTE, view.required("conclusion").asText());
-        assertEquals(Instant.parse(ACTUAL), Instant.parse(view.required("actualAt").asText()));
-        assertTrue(Instant.parse(view.required("evaluatedAt").asText()).isAfter(Instant.parse(ACTUAL)));
+        assertEquals(actual, Instant.parse(view.required("actualAt").asText()));
+        assertEquals(yesterday.plusDays(1),
+                Instant.parse(view.required("evaluatedAt").asText()).atZone(zone).toLocalDate());
         var summary = row(HR);
         assertTrue(summary.required("evaluated").asBoolean());
         assertFalse(summary.hasNonNull("conclusion"));
