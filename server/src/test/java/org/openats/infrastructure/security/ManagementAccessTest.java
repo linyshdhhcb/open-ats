@@ -41,6 +41,7 @@ import org.openats.modules.permission.role.service.RoleEmployeeService;
 import org.openats.modules.permission.role.service.RoleMenuService;
 import org.openats.modules.permission.role.service.RoleService;
 import org.openats.modules.permission.scope.service.DataScopeService;
+import org.openats.modules.recruiting.service.RecruitingService;
 import org.openats.modules.system.api.SecurityPolicy;
 import org.openats.modules.system.config.service.ConfigService;
 import org.openats.modules.system.dictionary.service.DictionaryService;
@@ -73,7 +74,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmployeeService.class, PositionService.class, MenuService.class, RoleDataScopeService.class,
         RoleEmployeeService.class, RoleMenuService.class, RoleService.class, DataScopeService.class,
         SecurityPolicy.class, ConfigService.class, DictionaryService.class, HeartbeatService.class,
-        TableColumnService.class
+        TableColumnService.class, RecruitingService.class
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ManagementAccessTest {
@@ -110,8 +111,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(99, matrix.size());
-        assertEquals(46, actions.size());
+        assertEquals(104, matrix.size());
+        assertEquals(49, actions.size());
     }
 
     @Test
