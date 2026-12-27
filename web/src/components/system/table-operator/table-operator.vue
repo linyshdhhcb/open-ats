@@ -35,7 +35,8 @@
 
 <script setup lang="ts">
   import type { TableColumn, SavedColumn } from '/@/types/system/table-column-types';
-  import _ from 'lodash';
+  import cloneDeep from 'lodash/cloneDeep.js';
+  import isEmpty from 'lodash/isEmpty.js';
   import { tableColumnApi } from '/@/api/system/table-column-api';
   import { onMounted, onBeforeUnmount, ref, watch, reactive } from 'vue';
   import TableColumnModal from './table-column-modal.vue';
@@ -53,9 +54,9 @@
   const emit = defineEmits<{ 'update:modelValue': [columns: TableColumn[]] }>();
 
   // 原始表格列数据（复制一份最原始的columns集合，以供后续各个地方使用）
-  let originalColumn = reactive(_.cloneDeep(props.modelValue));
+  let originalColumn = reactive(cloneDeep(props.modelValue));
   // 存储最新的列数据
-  let newColumn = reactive(_.cloneDeep(props.modelValue));
+  let newColumn = reactive(cloneDeep(props.modelValue));
 
   // 用于监听表格拖拽后新的列数据
   watch(
@@ -165,8 +166,8 @@
 
   // 将弹窗修改的列数据，赋值给原表格 列数组
   function updateColumn(changeColumnArray: SavedColumn[]) {
-    const source = _.isEmpty(changeColumnArray) ? originalColumn : newColumn;
-    const obj = mergeColumn(_.cloneDeep(source), changeColumnArray);
+    const source = isEmpty(changeColumnArray) ? originalColumn : newColumn;
+    const obj = mergeColumn(cloneDeep(source), changeColumnArray);
     const newColumns = obj.newColumns;
     newColumn.forEach((item) => {
       obj.newColumns.forEach((itemNewColumns) => {
@@ -186,8 +187,8 @@
     () => props.tableId,
     (e) => {
       if (e) {
-        originalColumn = _.cloneDeep(props.modelValue);
-        newColumn = _.cloneDeep(props.modelValue);
+        originalColumn = cloneDeep(props.modelValue);
+        newColumn = cloneDeep(props.modelValue);
         buildUserTableColumns();
       }
     },

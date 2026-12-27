@@ -30,7 +30,7 @@
 <script setup lang="ts">
   import type { Role } from '/@/types/permission/role-types';
   import { message, Modal } from 'ant-design-vue';
-  import _ from 'lodash';
+  import isEmpty from 'lodash/isEmpty.js';
   import { computed, onMounted, ref } from 'vue';
   import { roleApi } from '/@/api/permission/role-api';
   import { useLoading } from '/@/composables/use-loading';
@@ -48,7 +48,7 @@
   async function queryAllRole() {
     let res = await roleApi.getList();
     roleList.value = res.data;
-    if (!_.isEmpty(res.data) && res.data[0].roleId) {
+    if (!isEmpty(res.data) && res.data[0].roleId) {
       selectedKeys.value = [res.data[0].roleId];
     }
   }

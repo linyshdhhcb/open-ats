@@ -7,7 +7,7 @@
  */
 
 import type { TableColumn, SavedColumn } from '/@/types/system/table-column-types';
-import _ from 'lodash';
+import sortBy from 'lodash/sortBy.js';
 
 // 服务端返回 JSON 字符串。旧配置缺字段时保留原始列，避免把整张表隐藏。
 export function parseSavedColumns(data: string | null): SavedColumn[] {
@@ -65,7 +65,7 @@ export function mergeColumn(originalTableColumnArray: TableColumn[], userTableCo
   }
 
   //第三步：前端列进行排序
-  newColumns = _.sortBy(newColumns, (e) => e.sort);
+  newColumns = sortBy(newColumns, (e) => e.sort);
   return {
     newColumns,
     saveFlag,

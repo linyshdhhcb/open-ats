@@ -10,7 +10,7 @@
 
 import type { MenuEntry } from '/@/types/permission/menu-types';
 
-import _ from 'lodash';
+import isNil from 'lodash/isNil.js';
 
 export interface MenuFilter {
   keywords?: string;
@@ -86,29 +86,29 @@ function recursiveMenuTree(menuList: MenuEntry[], parentArray: MenuEntry[]) {
  */
 function isMenuExistMenuFlag(menu: MenuEntry, queryForm: MenuFilter) {
   let frameFlagCondition = false;
-  if (!_.isNil(queryForm.frameFlag)) {
-    frameFlagCondition = !_.isNil(menu.frameFlag) && menu.frameFlag === (queryForm.frameFlag === 1);
+  if (!isNil(queryForm.frameFlag)) {
+    frameFlagCondition = !isNil(menu.frameFlag) && menu.frameFlag === (queryForm.frameFlag === 1);
   } else {
     frameFlagCondition = true;
   }
 
   let cacheFlagCondition = false;
-  if (!_.isNil(queryForm.cacheFlag)) {
-    cacheFlagCondition = !_.isNil(menu.cacheFlag) && menu.cacheFlag === (queryForm.cacheFlag === 1);
+  if (!isNil(queryForm.cacheFlag)) {
+    cacheFlagCondition = !isNil(menu.cacheFlag) && menu.cacheFlag === (queryForm.cacheFlag === 1);
   } else {
     cacheFlagCondition = true;
   }
 
   let visibleFlagCondition = false;
-  if (!_.isNil(queryForm.visibleFlag)) {
-    visibleFlagCondition = !_.isNil(menu.visibleFlag) && menu.visibleFlag === (queryForm.visibleFlag === 1);
+  if (!isNil(queryForm.visibleFlag)) {
+    visibleFlagCondition = !isNil(menu.visibleFlag) && menu.visibleFlag === (queryForm.visibleFlag === 1);
   } else {
     visibleFlagCondition = true;
   }
 
   let disabledFlagCondition = false;
-  if (!_.isNil(queryForm.disabledFlag)) {
-    disabledFlagCondition = !_.isNil(menu.disabledFlag) && menu.disabledFlag === (queryForm.disabledFlag === 1);
+  if (!isNil(queryForm.disabledFlag)) {
+    disabledFlagCondition = !isNil(menu.disabledFlag) && menu.disabledFlag === (queryForm.disabledFlag === 1);
   } else {
     disabledFlagCondition = true;
   }

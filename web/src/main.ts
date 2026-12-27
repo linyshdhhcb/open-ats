@@ -9,7 +9,7 @@
 import { createApp } from 'vue';
 import { message } from 'ant-design-vue';
 import { registerWorkspaceUi } from '/@/plugins/workspace-ui-plugin';
-import lodash from 'lodash';
+import isEmpty from 'lodash/isEmpty.js';
 import App from '/@/App.vue';
 import { errorReporter } from '/@/utils/error-reporting-utils';
 import { loginApi } from '/@/api/auth/login-api';
@@ -69,7 +69,7 @@ async function initVue() {
       privilegeDirective(el, binding);
     },
   });
-  app.config.globalProperties.$lodash = lodash;
+  app.config.globalProperties.$lodash = { isEmpty };
   //挂载
   app.mount('#app');
 }

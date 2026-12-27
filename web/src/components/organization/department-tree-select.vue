@@ -24,7 +24,6 @@
 <script setup lang="ts">
   import type { Department } from '/@/types/organization/department-types';
   import { onMounted, ref } from 'vue';
-  import _ from 'lodash';
   import { departmentApi } from '/@/api/organization/department-api';
 
   const props = defineProps({

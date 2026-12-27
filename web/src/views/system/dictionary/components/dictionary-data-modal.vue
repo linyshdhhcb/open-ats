@@ -95,7 +95,7 @@
   import { message, Modal, theme } from 'ant-design-vue';
   import { errorReporter } from '/@/utils/error-reporting-utils';
   import BooleanSelect from '/@/components/common/boolean-select.vue';
-  import _ from 'lodash';
+  import isNil from 'lodash/isNil.js';
   import { dictStyle } from '/@/constants/system/dictionary-constants';
 
   const pageLoading = useLoading();
@@ -177,7 +177,7 @@
       const searchTerm = keywords.value?.toLowerCase();
       const keywordsFilterFlag =
         !searchTerm || [item.dataValue, item.dataLabel, item.remark].some((value) => value?.toLowerCase().includes(searchTerm));
-      let disabledFilterFlag = _.isNil(disabledFlag.value) ? true : item.disabledFlag === disabledFlag.value;
+      let disabledFilterFlag = isNil(disabledFlag.value) ? true : item.disabledFlag === disabledFlag.value;
       return disabledFilterFlag && keywordsFilterFlag;
     });
   }

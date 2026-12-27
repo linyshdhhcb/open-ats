@@ -6,7 +6,7 @@
  * @Email jingshuihuayue@qq.com
  */
 import type { RoleMenuNode } from '/@/types/permission/role-types';
-import _ from 'lodash';
+import isEmpty from 'lodash/isEmpty.js';
 import { defineStore } from 'pinia';
 
 export const useRoleStore = defineStore({
@@ -63,7 +63,7 @@ export const useRoleStore = defineStore({
           continue;
         }
         this.treeMap.set(treeElement.menuId, treeElement);
-        if (treeElement.children && !_.isEmpty(treeElement.children)) {
+        if (treeElement.children && !isEmpty(treeElement.children)) {
           this.initTreeMap(treeElement.children);
         }
       }

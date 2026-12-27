@@ -154,7 +154,7 @@
   import type { MenuEntry } from '/@/types/permission/menu-types';
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
   import { message, Modal } from 'ant-design-vue';
-  import _ from 'lodash';
+  import join from 'lodash/join.js';
   import { computed, createVNode, onMounted, reactive, ref } from 'vue';
   import MenuOperateModal from './components/menu-operate-modal.vue';
   import { buildMenuTableTree, filterMenuByQueryForm, type MenuFilter } from './menu-utils';
@@ -235,7 +235,7 @@
     Modal.confirm({
       title: '确定要删除如下菜单吗?',
       icon: createVNode(ExclamationCircleOutlined),
-      content: _.join(menuNameArray, '、'),
+      content: join(menuNameArray, '、'),
       okText: '删除',
       okType: 'danger',
       onOk() {

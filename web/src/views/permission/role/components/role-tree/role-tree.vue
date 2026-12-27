@@ -21,7 +21,7 @@
   import { useSelectedRoleId } from '../../composables/use-selected-role-id';
   import { ref, watch } from 'vue';
   import { message } from 'ant-design-vue';
-  import _ from 'lodash';
+  import isEmpty from 'lodash/isEmpty.js';
   import RoleTreeCheckbox from './role-tree-checkbox.vue';
   import { roleMenuApi } from '/@/api/permission/role-menu-api';
   import { useRoleStore } from '/@/store/permission/role-store';
@@ -44,7 +44,7 @@
     }
     let res = await roleMenuApi.getSelectedMenus(selectRoleId.value);
     let data = res.data;
-    if (_.isEmpty(roleStore.treeMap)) {
+    if (isEmpty(roleStore.treeMap)) {
       roleStore.initTreeMap(data.menuTreeList || []);
     }
     roleStore.initCheckedData(data.selectedMenuId || []);
@@ -53,7 +53,7 @@
   async function saveChange() {
     if (!selectRoleId.value) return;
     let checkedData = roleStore.checkedData;
-    if (_.isEmpty(checkedData)) {
+    if (isEmpty(checkedData)) {
       message.error('还未选择任何权限');
       return;
     }

@@ -16,7 +16,7 @@
 </template>
 <script setup lang="ts">
   import { message } from 'ant-design-vue';
-  import _ from 'lodash';
+  import isEmpty from 'lodash/isEmpty.js';
   import { ref } from 'vue';
   import DepartmentTree from './department-tree.vue';
   import { employeeApi } from '/@/api/organization/employee-api';
@@ -50,7 +50,7 @@
   async function handleOk() {
     pageLoading.show();
     try {
-      if (_.isEmpty(employeeIdList.value)) {
+      if (isEmpty(employeeIdList.value)) {
         message.warning('请选择要调整的员工');
         return;
       }

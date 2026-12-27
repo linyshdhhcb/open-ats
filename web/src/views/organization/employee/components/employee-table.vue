@@ -104,7 +104,8 @@
   import type { Employee, EmployeeForm, EmployeeQuery } from '/@/types/organization/employee-types';
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
   import { message, Modal } from 'ant-design-vue';
-  import _ from 'lodash';
+  import cloneDeep from 'lodash/cloneDeep.js';
+  import join from 'lodash/join.js';
   import { computed, createVNode, reactive, ref, watch } from 'vue';
   import { employeeApi } from '/@/api/organization/employee-api';
   import { PAGE_SIZE } from '/@/constants/common-constants';
@@ -287,7 +288,7 @@
     Modal.confirm({
       title: '确定要删除如下员工吗?',
       icon: createVNode(ExclamationCircleOutlined),
-      content: _.join(actualNameArray, ','),
+      content: join(actualNameArray, ','),
       okText: '删除',
       okType: 'danger',
       async onOk() {
@@ -329,7 +330,7 @@
   function showDrawer(rowData?: Employee) {
     let params: Partial<EmployeeForm> = {};
     if (rowData) {
-      params = _.cloneDeep(rowData);
+      params = cloneDeep(rowData);
       params.disabledFlag = params.disabledFlag ? 1 : 0;
     } else if (props.departmentId) {
       params.departmentId = props.departmentId;

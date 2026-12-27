@@ -76,7 +76,7 @@
   import type { Employee } from '/@/types/organization/employee-types';
   import { useSelectedRoleId } from '../composables/use-selected-role-id';
   import { message, Modal } from 'ant-design-vue';
-  import _ from 'lodash';
+  import isEmpty from 'lodash/isEmpty.js';
   import { computed, onMounted, reactive, ref, watch } from 'vue';
   import { roleApi } from '/@/api/permission/role-api';
   import { PAGE_SIZE, showTableTotal, PAGE_SIZE_OPTIONS } from '/@/constants/common-constants';
@@ -180,7 +180,7 @@
   async function selectData(list: number[]) {
     const roleId = selectRoleId.value;
     if (!roleId) return;
-    if (_.isEmpty(list)) {
+    if (isEmpty(list)) {
       message.warning('请选择角色人员');
       return;
     }

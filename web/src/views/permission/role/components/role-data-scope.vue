@@ -44,7 +44,7 @@
   import type { DataScope, ScopeChoice } from '/@/types/permission/role-types';
   import { useSelectedRoleId } from '../composables/use-selected-role-id';
   import { message } from 'ant-design-vue';
-  import _ from 'lodash';
+  import isUndefined from 'lodash/isUndefined.js';
   import { onMounted, ref, watch } from 'vue';
   import { roleApi } from '/@/api/permission/role-api';
   import { errorReporter } from '/@/utils/error-reporting-utils';
@@ -107,7 +107,7 @@
     try {
       let data = {
         roleId: selectRoleId.value,
-        dataScopeItemList: selectedDataScopeList.value.filter((e): e is ScopeChoice => !_.isUndefined(e.viewType)),
+        dataScopeItemList: selectedDataScopeList.value.filter((e): e is ScopeChoice => !isUndefined(e.viewType)),
       };
       await roleApi.updateDataScope(data);
       message.success('保存成功');

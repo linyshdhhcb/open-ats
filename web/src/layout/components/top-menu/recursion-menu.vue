@@ -32,7 +32,7 @@
 </template>
 <script setup lang="ts">
   import type { MenuEntry } from '/@/types/permission/menu-types';
-  import _ from 'lodash';
+  import toNumber from 'lodash/toNumber.js';
   import { computed, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import SubMenu from './sub-menu.vue';
@@ -61,7 +61,7 @@
    */
   function updateSelectKeys() {
     // 更新选中
-    selectedKeys.value = [_.toNumber(currentRoute.name)];
+    selectedKeys.value = [toNumber(currentRoute.name)];
   }
 
   watch(

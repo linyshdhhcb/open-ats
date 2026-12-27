@@ -26,7 +26,9 @@
 </template>
 <script setup lang="ts">
   import type { MenuEntry } from '/@/types/permission/menu-types';
-  import _ from 'lodash';
+  import map from 'lodash/map.js';
+  import toNumber from 'lodash/toNumber.js';
+  import union from 'lodash/union.js';
   import { computed, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import SubMenu from './sub-menu.vue';
@@ -64,7 +66,7 @@
    */
   function updateOpenKeysAndSelectKeys() {
     // 更新选中
-    selectedKeys.value = [_.toNumber(currentRoute.name)];
+    selectedKeys.value = [toNumber(currentRoute.name)];
 
     /**
      * 更新展开（1、获取新展开的menu key集合；2、保留原有的openkeys，然后把新展开的与之合并）
@@ -78,12 +80,12 @@
       return;
     }
 
-    let needOpenKeys = _.map(parentList, 'name').map(Number);
+    let needOpenKeys = map(parentList, 'name').map(Number);
     if (menuSingleExpandFlag.value) {
       openKeys.value = [...needOpenKeys];
     } else {
       // 使用lodash的union函数，进行 去重合并两个数组
-      openKeys.value = _.union(openKeys.value, needOpenKeys);
+      openKeys.value = union(openKeys.value, needOpenKeys);
     }
   }
 

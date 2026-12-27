@@ -20,7 +20,8 @@
 </template>
 <script setup lang="ts">
   import { computed, onMounted, ref, watch } from 'vue';
-  import _ from 'lodash';
+  import isEmpty from 'lodash/isEmpty.js';
+  import values from 'lodash/values.js';
   import { ACCOUNT_MENU } from '/@/config/account-menu-config';
   import { useRoute } from 'vue-router';
   import { useUserStore } from '/@/store/auth/user-store';
@@ -28,7 +29,7 @@
 
   // 菜单展示
   let menuList = computed(() => {
-    return _.values(ACCOUNT_MENU);
+    return values(ACCOUNT_MENU);
   });
   // 选中的菜单
   const selectedMenu = ref(menuList.value[0]);
@@ -36,7 +37,7 @@
   watch(
     () => selectedMenu.value,
     () => {
-      selectedKeys.value = _.isEmpty(selectedMenu.value) ? [] : [selectedMenu.value.menuId];
+      selectedKeys.value = isEmpty(selectedMenu.value) ? [] : [selectedMenu.value.menuId];
     }
   );
 
@@ -52,7 +53,7 @@
   // ------------------------- 绑定路由参数  -------------------------
   const route = useRoute();
   onMounted(() => {
-    if (_.isEmpty(menuList.value)) {
+    if (isEmpty(menuList.value)) {
       return;
     }
     let menuId;

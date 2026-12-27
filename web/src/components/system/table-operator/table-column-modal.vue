@@ -79,7 +79,8 @@
   import { useLoading } from '/@/composables/use-loading';
   import { tableColumnApi } from '/@/api/system/table-column-api';
   import { nextTick, ref } from 'vue';
-  import _ from 'lodash';
+  import cloneDeep from 'lodash/cloneDeep.js';
+  import sortBy from 'lodash/sortBy.js';
   import Sortable from 'sortablejs';
   import { message, Modal } from 'ant-design-vue';
   import { mergeColumn, parseSavedColumns } from './table-column-merge';
@@ -98,7 +99,7 @@
   function show(columns: TableColumn[], showTableId: number) {
     tableId = showTableId;
     visible.value = true;
-    getUserTableColumns(tableId, _.cloneDeep(columns));
+    getUserTableColumns(tableId, cloneDeep(columns));
   }
 
   //隐藏
@@ -272,7 +273,7 @@
         columnList.push(column);
       }
 
-      columnList = _.sortBy(columnList, (e) => e.sort);
+      columnList = sortBy(columnList, (e) => e.sort);
 
       await tableColumnApi.update({
         tableId,

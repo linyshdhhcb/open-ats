@@ -64,7 +64,8 @@
   import type { EmployeeForm } from '/@/types/organization/employee-types';
   import type { Role } from '/@/types/permission/role-types';
   import { message } from 'ant-design-vue';
-  import _ from 'lodash';
+  import cloneDeep from 'lodash/cloneDeep.js';
+  import isEmpty from 'lodash/isEmpty.js';
   import { nextTick, reactive, ref } from 'vue';
   import { employeeApi } from '/@/api/organization/employee-api';
   import { roleApi } from '/@/api/permission/role-api';
@@ -92,7 +93,7 @@
   // 显示
   async function showDrawer(rowData?: Partial<EmployeeForm>) {
     Object.assign(form, formDefault);
-    if (rowData && !_.isEmpty(rowData)) {
+    if (rowData && !isEmpty(rowData)) {
       Object.assign(form, rowData);
     }
     visible.value = true;
@@ -124,7 +125,7 @@
     email: undefined,
   };
 
-  const form = reactive<Partial<EmployeeForm>>(_.cloneDeep(formDefault));
+  const form = reactive<Partial<EmployeeForm>>(cloneDeep(formDefault));
   function reset() {
     Object.assign(form, formDefault);
     formRef.value?.resetFields();
