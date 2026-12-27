@@ -27,7 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class RecruitingService implements OpeningAccess {
-    private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ", "OPENING_REASSIGN");
+    private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
+            "OPENING_REASSIGN", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE");
     private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
     private final CurrentStaff identity;
     private final EmployeeDirectory directory;
@@ -250,7 +251,8 @@ public class RecruitingService implements OpeningAccess {
     }
 
     private static boolean eligibleRole(String role, Long target, List<String> actions, Approval approved) {
-        if ("R03".equals(role)) return approved.getManagerEmployeeIds().contains(target);
+        if ("R03".equals(role)) return approved.getManagerEmployeeIds().contains(target)
+                && Collections.disjoint(actions, List.of("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE"));
         return "R04".equals(role) && !actions.contains("OPENING_REASSIGN");
     }
 
@@ -261,7 +263,8 @@ public class RecruitingService implements OpeningAccess {
         var profile = directory.membershipProfiles(List.of(employee)).get(employee);
         return mapper.mine(employee).stream().filter(a -> company.equals(a.getCompanyId()))
                 .filter(a -> !"R02".equals(a.getRoleCode()) && "ACTIVE".equals(status(a, profile, approved)))
-                .map(a -> new Grant(a.getAssignmentId(), a.getDepartmentId(), "R03".equals(a.getRoleCode()), values(a.getActions())))
+                .map(a -> new Grant(a.getAssignmentId(), a.getDepartmentId(), "R03".equals(a.getRoleCode()),
+                        values(a.getActions()), values(a.getFields())))
                 .toList();
     }
 

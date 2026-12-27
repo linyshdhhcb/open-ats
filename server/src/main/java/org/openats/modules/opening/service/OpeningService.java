@@ -11,6 +11,7 @@ import org.openats.common.model.CurrentStaff;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.modules.opening.dto.*;
+import org.openats.modules.opening.api.ApplicationAccess;
 import org.openats.modules.opening.entity.OpeningReceiptEntity;
 import org.openats.modules.opening.mapper.OpeningMapper;
 import org.openats.modules.opening.vo.*;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class OpeningService {
+public class OpeningService implements ApplicationAccess {
     private final OpeningMapper mapper;
     private final CurrentStaff identity;
     private final OpeningAccess access;
@@ -56,6 +57,33 @@ public class OpeningService {
         if (actor == null || row == null || !canRead(row, access.grants(row.getCompanyId(), actor))) return denied();
         row.setSeats(mapper.seats(id));
         return ApiResponse.ok(row);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Scope applicationScope(Long openingId, boolean writing) {
+        Long actor = identity.currentStaffId();
+        if (actor == null || openingId == null) return null;
+        var row = mapper.find(openingId, false);
+        if (row == null) return null;
+        Long company = row.getCompanyId();
+        Long department = row.getDepartmentId();
+        if (writing) {
+            if (!access.lockForWrite(company, department, actor, actor)) return null;
+            row = mapper.find(openingId, true);
+            if (row == null || !company.equals(row.getCompanyId()) || !department.equals(row.getDepartmentId())
+                    || row.getAvailableCount() < 1) return null;
+        }
+        if (!actor.equals(row.getOwnerEmployeeId())) return null;
+        for (var grant : access.grants(company, actor)) {
+            if (grant.manager() || !grant.id().equals(row.getOwnerAssignmentId())
+                    || !grant.permits(department, "OPENING_READ")) continue;
+            boolean read = grant.actions().containsAll(List.of("APPLICATION_READ", "RESUME_READ"));
+            if (writing ? !grant.actions().contains("APPLICATION_REGISTER") : !read) return null;
+            return new Scope(company, actor, grant.id(), read && grant.fields().contains("CONTACT"),
+                    read && grant.actions().contains("RESUME_REUSE"));
+        }
+        return null;
     }
 
     private static boolean canRead(OpeningVO row, List<Grant> grants) {

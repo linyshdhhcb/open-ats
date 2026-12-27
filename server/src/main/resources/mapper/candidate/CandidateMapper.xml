@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.candidate.mapper.CandidateMapper">
+    <insert id="insertCandidate" useGeneratedKeys="true" keyProperty="row.candidateId" keyColumn="candidate_id">
+        INSERT INTO t_candidate(company_id,name,phone,email,created_by)
+        VALUES(#{company},#{input.name},#{input.phone},#{input.email},#{actor})
+    </insert>
+    <select id="lockName" resultType="string">
+        SELECT name FROM t_candidate WHERE company_id=#{company} AND candidate_id=#{candidate} FOR UPDATE
+    </select>
+    <insert id="insertResume" useGeneratedKeys="true" keyProperty="row.resumeId" keyColumn="resume_id">
+        INSERT INTO t_resume(company_id,candidate_id,resume_version,name,phone,email,resume_text,created_by)
+        VALUES(#{company},#{row.candidateId},
+            (SELECT coalesce(max(resume_version),0)+1 FROM t_resume WHERE candidate_id=#{row.candidateId}),
+            #{input.name},#{input.phone},#{input.email},#{input.resumeText},#{actor})
+    </insert>
+    <select id="snapshots" resultType="org.openats.modules.candidate.entity.ResumeEntity">
+        SELECT resume_id,resume_version,name
+        <if test="contact">,phone,email,resume_text</if>
+        FROM t_resume WHERE company_id=#{company} AND resume_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>
