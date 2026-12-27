@@ -28,7 +28,7 @@ public class FileKeySerializer extends JsonSerializer<String> {
             return;
         }
         if (fileService == null) {
-            jsonGenerator.writeString(value);
+            jsonGenerator.writeNull();
             return;
         }
         ApiResponse<String> responseDTO = fileService.getFileUrl(value);
@@ -36,6 +36,6 @@ public class FileKeySerializer extends JsonSerializer<String> {
             jsonGenerator.writeString(responseDTO.getData());
             return;
         }
-        jsonGenerator.writeString(value);
+        jsonGenerator.writeNull();
     }
 }

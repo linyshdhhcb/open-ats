@@ -32,21 +32,4 @@ public class StaffCacheConstants extends CacheKeyConstants {
         public static final String DEPARTMENT_PATH_CACHE = "department_path_cache";
 
     }
-
-    /**
-     * 登录相关
-     */
-    public static class Login {
-
-        /**
-         * 请求用户信息
-         */
-        public static final String REQUEST_EMPLOYEE = "login_request_employee";
-
-        /**
-         * 请求用户信息权限
-         */
-        public static final String USER_PERMISSION = "login_user_permission";
-    }
-
 }

@@ -1,6 +1,9 @@
 package org.openats.modules.audit.operation.config;
 
+import org.openats.common.model.CurrentStaff;
 import org.openats.modules.audit.operation.aspect.OperateLogAspect;
+import org.openats.modules.audit.operation.mapper.OperateLogMapper;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
@@ -10,15 +13,16 @@ import org.springframework.context.annotation.Configuration;
  * @Date 2026年12月27日
  * @Email jingshuihuayue@qq.com
  */
-@Configuration
-public class OperateLogAspectConfig extends OperateLogAspect{
+@Configuration(proxyBeanMethods = false)
+public class OperateLogAspectConfig {
 
-    /**
-     * 配置信息
-     */
-    @Override
-    public OperateLogConfig getOperateLogConfig() {
-        return OperateLogConfig.builder().corePoolSize(1).queueCapacity(10000).build();
+    @Bean
+    public OperateLogAspect operateLogAspect(CurrentStaff identity, OperateLogMapper mapper) {
+        var config = OperateLogConfig.builder()
+                .corePoolSize(1)
+                .queueCapacity(10_000)
+                .saveFunction(mapper::insert)
+                .build();
+        return new OperateLogAspect(identity, config);
     }
-
 }

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.openats.common.util.BeanCopyUtils;
 import org.openats.modules.organization.api.EmployeeDirectory;
 import org.openats.modules.organization.api.EmployeeProfile;
 import org.openats.modules.organization.department.entity.DepartmentEntity;
@@ -22,12 +21,12 @@ public class EmployeeDirectoryService implements EmployeeDirectory {
 
     @Override
     public EmployeeProfile findById(Long id) {
-        return BeanCopyUtils.copy(employees.selectById(id), EmployeeProfile.class);
+        return employees.selectProfileById(id);
     }
 
     @Override
     public EmployeeProfile findByLoginName(String name) {
-        return BeanCopyUtils.copy(employees.getByLoginName(name, false), EmployeeProfile.class);
+        return employees.selectProfileByLoginName(name);
     }
 
     @Override

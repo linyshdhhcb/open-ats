@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.openats.common.constant.ApiTagConstants;
-import org.openats.common.model.RequestContext;
+import org.openats.common.model.CurrentStaff;
 import org.openats.common.response.ApiResponse;
 import org.openats.infrastructure.security.duplicate.annotation.RepeatSubmit;
 import org.openats.infrastructure.web.SupportController;
@@ -25,25 +25,28 @@ import org.springframework.web.bind.annotation.*;
 public class TableColumnController extends SupportController {
 
     @Resource
+    private CurrentStaff identity;
+
+    @Resource
     private TableColumnService tableColumnService;
 
     @Operation(summary = "修改表格列 ")
     @PostMapping("/tableColumn/update")
     @RepeatSubmit
     public ApiResponse<String> updateTableColumn(@RequestBody @Valid TableColumnUpdateDTO updateForm) {
-        return tableColumnService.updateTableColumns(RequestContext.getRequestUser(), updateForm);
+        return tableColumnService.updateTableColumns(identity.currentStaff(), updateForm);
     }
 
     @Operation(summary = "恢复默认（删除） ")
     @GetMapping("/tableColumn/delete/{tableId}")
     @RepeatSubmit
     public ApiResponse<String> deleteTableColumn(@PathVariable Integer tableId) {
-        return tableColumnService.deleteTableColumn(RequestContext.getRequestUser(), tableId);
+        return tableColumnService.deleteTableColumn(identity.currentStaff(), tableId);
     }
 
     @Operation(summary = "查询表格列 ")
     @GetMapping("/tableColumn/getColumns/{tableId}")
     public ApiResponse<String> getColumns(@PathVariable Integer tableId) {
-        return ApiResponse.ok(tableColumnService.getTableColumns(RequestContext.getRequestUser(), tableId));
+        return ApiResponse.ok(tableColumnService.getTableColumns(identity.currentStaff(), tableId));
     }
 }

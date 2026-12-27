@@ -1,6 +1,5 @@
 package org.openats.modules.system.config.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -14,6 +13,7 @@ import org.openats.modules.system.config.dto.ConfigQueryDTO;
 import org.openats.modules.system.config.dto.ConfigUpdateDTO;
 import org.openats.modules.system.config.service.ConfigService;
 import org.openats.modules.system.config.vo.ConfigVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,21 +34,21 @@ public class SettingsAdminController extends SupportController {
 
     @Operation(summary = "分页查询系统配置 ")
     @PostMapping("/config/query")
-    @SaCheckPermission("support:config:query")
+    @PreAuthorize("@permission.has('support:config:query')")
     public ApiResponse<PageResult<ConfigVO>> queryConfigPage(@RequestBody @Valid ConfigQueryDTO queryForm) {
         return configService.queryConfigPage(queryForm);
     }
 
     @Operation(summary = "添加配置参数 ")
     @PostMapping("/config/add")
-    @SaCheckPermission("support:config:add")
+    @PreAuthorize("@permission.has('support:config:add')")
     public ApiResponse<String> addConfig(@RequestBody @Valid ConfigCreateDTO configAddForm) {
         return configService.add(configAddForm);
     }
 
     @Operation(summary = "修改配置参数 ")
     @PostMapping("/config/update")
-    @SaCheckPermission("support:config:update")
+    @PreAuthorize("@permission.has('support:config:update')")
     public ApiResponse<String> updateConfig(@RequestBody @Valid ConfigUpdateDTO updateForm) {
         return configService.updateConfig(updateForm);
     }

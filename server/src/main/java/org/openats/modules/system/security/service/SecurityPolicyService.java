@@ -1,6 +1,5 @@
 package org.openats.modules.system.security.service;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson.JSON;
 import jakarta.annotation.PostConstruct;
@@ -38,7 +37,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private boolean twoFactorLoginEnabled = false;
+    private volatile boolean twoFactorLoginEnabled = false;
 
     /**
      * 连续登录失败次数则锁定，-1表示不受限制，可以一直尝试登录
@@ -47,7 +46,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private int loginFailMaxTimes = -1;
+    private volatile int loginFailMaxTimes = -1;
 
     /**
      * 连续登录失败锁定时间（单位：秒），-1表示不锁定，建议锁定30分钟
@@ -56,12 +55,12 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private int loginFailLockSeconds = 1800;
+    private volatile int loginFailLockSeconds = 1800;
 
     /**
      * 最低活跃时间（单位：秒），超过此时间没有操作系统就会被冻结，默认-1 代表不限制，永不冻结; 默认 30分钟
      */
-    private int loginActiveTimeoutSeconds = -1;
+    private volatile int loginActiveTimeoutSeconds = -1;
 
     /**
      * 密码复杂度 是否开启，默认：开启
@@ -70,7 +69,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private boolean passwordComplexityEnabled = true;
+    private volatile boolean passwordComplexityEnabled = true;
 
     /**
      * 定期修改密码时间间隔（默认：天），默认：建议90天更换密码
@@ -79,7 +78,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private int regularChangePasswordDays = 90;
+    private volatile int regularChangePasswordDays = 90;
 
     /**
      * 定期修改密码不允许相同次数，默认：3次以内密码不能相同
@@ -88,7 +87,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private int regularChangePasswordNotAllowRepeatTimes = 3;
+    private volatile int regularChangePasswordNotAllowRepeatTimes = 3;
 
     /**
      * 文件大小限制，单位 mb ，(默认：50 mb)
@@ -97,7 +96,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private long maxUploadFileSizeMb = 50;
+    private volatile long maxUploadFileSizeMb = 50;
 
     /**
      * 文件检测，默认：不开启
@@ -106,7 +105,7 @@ public class SecurityPolicyService implements SecurityPolicy {
 
      */
     @Getter
-    private boolean fileDetectFlag = false;
+    private volatile boolean fileDetectFlag = false;
 
     @Resource
     private ConfigService configService;
@@ -169,23 +168,18 @@ public class SecurityPolicyService implements SecurityPolicy {
         if (configForm.getRegularChangePasswordNotAllowRepeatTimes() != null) {
             this.regularChangePasswordNotAllowRepeatTimes = configForm.getRegularChangePasswordNotAllowRepeatTimes();
         }
-
-        // 设置 最低活跃时间（单位：秒）
-        if (this.loginActiveTimeoutSeconds > 0) {
-            StpUtil.getStpLogic().getConfigOrGlobal().setActiveTimeout(getLoginActiveTimeoutSeconds());
-        } else {
-            StpUtil.getStpLogic().getConfigOrGlobal().setActiveTimeout(-1);
-        }
     }
 
     /**
      * 更新三级等保配置
      */
-    public ApiResponse<String> updateSecurityPolicy(SecurityPolicyDTO configForm) {
-        // 设置属性
-        setProp(configForm);
-        // 保存数据库
-        String configFormJsonString = JSON.toJSONString(configForm, true);
-        return configService.updateValueByKey(ConfigKeyEnum.LEVEL3_PROTECT_CONFIG, configFormJsonString);
+    @Override
+    public synchronized ApiResponse<String> updateSecurityPolicy(SecurityPolicyDTO configForm) {
+        String value = JSON.toJSONString(configForm, true);
+        ApiResponse<String> result = configService.updateValueByKey(ConfigKeyEnum.LEVEL3_PROTECT_CONFIG, value);
+        if (result.getOk()) {
+            setProp(configForm);
+        }
+        return result;
     }
 }

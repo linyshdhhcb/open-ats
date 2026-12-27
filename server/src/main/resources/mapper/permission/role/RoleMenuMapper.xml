@@ -17,23 +17,39 @@
         from t_role_menu
     </select>
 
-    <select id="selectMenuListByRoleIdList"
-            resultType="org.openats.modules.permission.menu.entity.MenuEntity">
-        SELECT
-        distinct t_menu.*
+    <sql id="menuSource">
         from t_menu
         left join t_role_menu on t_role_menu.menu_id = t_menu.menu_id
+    </sql>
+
+    <sql id="assignedRoles">
+        <if test="roleIdList != null and roleIdList.size > 0">
+            and t_role_menu.role_id in
+            <foreach collection="roleIdList" open="(" close=")" item="item" separator=",">
+                #{item}
+            </foreach>
+        </if>
+    </sql>
+
+    <select id="selectMenuListByRoleIdList"
+            resultType="org.openats.modules.permission.menu.entity.MenuEntity">
+        SELECT DISTINCT t_menu.*
+        <include refid="menuSource"/>
         <where>
             <if test="deletedFlag != null">
                 and t_menu.deleted_flag = #{deletedFlag}
             </if>
-            <if test="roleIdList != null and roleIdList.size > 0">
-                and t_role_menu.role_id in
-                <foreach collection="roleIdList" open="(" close=")" item="item" separator=",">
-                    #{item}
-                </foreach>
-            </if>
+            <include refid="assignedRoles"/>
         </where>
         ORDER BY t_menu.sort ASC NULLS FIRST
+    </select>
+
+    <select id="selectActionsByRoleIdList" resultType="org.openats.modules.permission.role.vo.MenuActionVO">
+        SELECT DISTINCT t_menu.perms_type, t_menu.api_perms
+        <include refid="menuSource"/>
+        WHERE t_menu.deleted_flag = FALSE
+          AND t_menu.perms_type IS NOT NULL
+          AND t_menu.api_perms IS NOT NULL AND t_menu.api_perms &lt;&gt; ''
+        <include refid="assignedRoles"/>
     </select>
 </mapper>

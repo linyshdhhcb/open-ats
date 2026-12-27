@@ -1,6 +1,5 @@
 package org.openats.modules.auth.login.controller;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.extra.servlet.JakartaServletUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -10,13 +9,14 @@ import jakarta.validation.Valid;
 import org.openats.common.annotation.NoNeedLogin;
 import org.openats.common.constant.RequestHeaderConstants;
 import org.openats.common.constant.SystemApiTagConstants;
-import org.openats.common.model.RequestContext;
+import org.openats.common.model.CurrentStaff;
 import org.openats.common.response.ApiResponse;
+import org.openats.infrastructure.security.authentication.BearerTokenHeader;
 import org.openats.modules.auth.captcha.vo.CaptchaVO;
 import org.openats.modules.auth.login.dto.LoginDTO;
+import org.openats.modules.auth.login.service.LoginProfile;
 import org.openats.modules.auth.login.service.LoginService;
 import org.openats.modules.auth.login.vo.LoginResultVO;
-import org.openats.modules.auth.model.StaffRequestContext;
 import org.openats.modules.system.api.SecurityPolicy;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,6 +30,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @Tag(name = SystemApiTagConstants.System.SYSTEM_LOGIN)
 public class LoginController {
+
+    @Resource
+    private CurrentStaff identity;
 
     @Resource
     private LoginService loginService;
@@ -46,19 +49,17 @@ public class LoginController {
         return loginService.login(loginForm, ip, userAgent);
     }
 
-    @GetMapping("/login/getLoginInfo")
+    @GetMapping(LoginProfile.PATH)
     @Operation(summary = "获取登录结果信息  ")
-    public ApiResponse<LoginResultVO> getLoginInfo() {
-        String tokenValue = StpUtil.getTokenValue();
-        LoginResultVO loginResult = loginService.getLoginResult(StaffRequestContext.getRequestUser(), tokenValue);
-        loginResult.setToken(tokenValue);
-        return ApiResponse.ok(loginResult);
+    public ApiResponse<LoginResultVO> getLoginInfo(HttpServletRequest request) {
+        return loginService.getLoginInfo(identity.currentStaff(), BearerTokenHeader.read(request),
+                LoginProfile.take(request));
     }
 
     @Operation(summary = "退出登录  ")
     @GetMapping("/login/logout")
-    public ApiResponse<String> logout() {
-        return loginService.logout(RequestContext.getRequestUser());
+    public ApiResponse<String> logout(HttpServletRequest request) {
+        return loginService.logout(identity.currentStaff(), BearerTokenHeader.read(request));
     }
 
     @Operation(summary = "获取验证码  ")

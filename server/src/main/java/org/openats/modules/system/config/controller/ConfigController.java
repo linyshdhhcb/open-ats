@@ -8,6 +8,7 @@ import org.openats.common.response.ApiResponse;
 import org.openats.infrastructure.web.SupportController;
 import org.openats.modules.system.config.service.ConfigService;
 import org.openats.modules.system.config.vo.ConfigVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,8 +29,9 @@ public class ConfigController extends SupportController {
 
     @Operation(summary = "查询配置详情 ")
     @GetMapping("/config/queryByKey")
+    @PreAuthorize("@permission.has('support:config:query')")
     public ApiResponse<ConfigVO> queryByKey(@RequestParam String configKey) {
-        return ApiResponse.ok(configService.getConfig(configKey));
+        return configService.queryByKey(configKey);
     }
 
 }

@@ -10,12 +10,7 @@ import org.openats.common.enums.BaseEnum;
  * @Email jingshuihuayue@qq.com
  */
 public enum MenuPermsTypeEnum implements BaseEnum {
-    /**
-     * sa-token
-     */
-    SA_TOKEN(1, "Sa-Token模式"),
-
-    ;
+    SPRING_SECURITY(1, "Spring Security 模式");
 
     private final Integer value;
 

@@ -1,13 +1,12 @@
 package org.openats.modules.permission.menu.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.openats.common.constant.SystemApiTagConstants;
-import org.openats.common.model.RequestContext;
+import org.openats.common.model.CurrentStaff;
 import org.openats.common.model.RequestUrlVO;
 import org.openats.common.response.ApiResponse;
 import org.openats.modules.permission.menu.dto.MenuCreateDTO;
@@ -15,6 +14,7 @@ import org.openats.modules.permission.menu.dto.MenuUpdateDTO;
 import org.openats.modules.permission.menu.service.MenuService;
 import org.openats.modules.permission.menu.vo.MenuTreeVO;
 import org.openats.modules.permission.menu.vo.MenuVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -29,29 +29,32 @@ import org.springframework.web.bind.annotation.*;
 public class MenuController {
 
     @Resource
+    private CurrentStaff identity;
+
+    @Resource
     private MenuService menuService;
 
     @Operation(summary = "添加菜单 ")
     @PostMapping("/menu/add")
-    @SaCheckPermission("system:menu:add")
+    @PreAuthorize("@permission.has('system:menu:add')")
     public ApiResponse<String> addMenu(@RequestBody @Valid MenuCreateDTO menuAddForm) {
-        menuAddForm.setCreateUserId(RequestContext.getRequestUserId());
+        menuAddForm.setCreateUserId(identity.currentStaffId());
         return menuService.addMenu(menuAddForm);
     }
 
     @Operation(summary = "更新菜单 ")
     @PostMapping("/menu/update")
-    @SaCheckPermission("system:menu:update")
+    @PreAuthorize("@permission.has('system:menu:update')")
     public ApiResponse<String> updateMenu(@RequestBody @Valid MenuUpdateDTO menuUpdateForm) {
-        menuUpdateForm.setUpdateUserId(RequestContext.getRequestUserId());
+        menuUpdateForm.setUpdateUserId(identity.currentStaffId());
         return menuService.updateMenu(menuUpdateForm);
     }
 
     @Operation(summary = "批量删除菜单 ")
     @GetMapping("/menu/batchDelete")
-    @SaCheckPermission("system:menu:batchDelete")
+    @PreAuthorize("@permission.has('system:menu:batchDelete')")
     public ApiResponse<String> batchDeleteMenu(@RequestParam("menuIdList") List<Long> menuIdList) {
-        return menuService.batchDeleteMenu(menuIdList, RequestContext.getRequestUserId());
+        return menuService.batchDeleteMenu(menuIdList, identity.currentStaffId());
     }
 
     @Operation(summary = "查询菜单列表 ")

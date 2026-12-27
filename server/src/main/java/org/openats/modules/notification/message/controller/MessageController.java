@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.openats.common.constant.ApiTagConstants;
-import org.openats.common.model.RequestContext;
+import org.openats.common.model.CurrentStaff;
 import org.openats.common.model.RequestUser;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
@@ -26,12 +26,15 @@ import org.springframework.web.bind.annotation.*;
 public class MessageController extends SupportController {
 
     @Resource
+    private CurrentStaff identity;
+
+    @Resource
     private MessageService messageService;
 
     @Operation(summary = "分页查询我的消息 @luoyi")
     @PostMapping("/message/queryMyMessage")
     public ApiResponse<PageResult<MessageVO>> query(@RequestBody @Valid MessageQueryDTO queryForm) {
-        RequestUser user = RequestContext.getRequestUser();
+        RequestUser user = identity.currentStaff();
         if(user == null){
             return ApiResponse.userErrorParam("用户未登录");
         }
@@ -45,7 +48,7 @@ public class MessageController extends SupportController {
     @Operation(summary = "查询未读消息数量 @luoyi")
     @GetMapping("/message/getUnreadCount")
     public ApiResponse<Long> getUnreadCount() {
-        RequestUser user = RequestContext.getRequestUser();
+        RequestUser user = identity.currentStaff();
         if(user == null){
             return ApiResponse.userErrorParam("用户未登录");
         }
@@ -55,7 +58,7 @@ public class MessageController extends SupportController {
     @Operation(summary = "更新已读 @luoyi")
     @GetMapping("/message/read/{messageId}")
     public ApiResponse<String> updateReadFlag(@PathVariable Long messageId) {
-        RequestUser user = RequestContext.getRequestUser();
+        RequestUser user = identity.currentStaff();
         if(user == null){
             return ApiResponse.userErrorParam("用户未登录");
         }

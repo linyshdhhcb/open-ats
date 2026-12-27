@@ -24,8 +24,8 @@ import org.openats.modules.permission.role.mapper.RoleMapper;
 import org.openats.modules.permission.role.repository.RoleEmployeeRepository;
 import org.openats.modules.permission.role.vo.RoleMemberVO;
 import org.openats.modules.permission.role.vo.RoleSelectedVO;
-import org.openats.modules.permission.role.vo.RoleVO;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 角色-员工
@@ -40,19 +40,13 @@ public class RoleEmployeeService {
     @Resource
     private RoleEmployeeMapper roleEmployeeMapper;
     @Resource
+    private RoleGrantGuard grantGuard;
+    @Resource
     private RoleMapper roleMapper;
     @Resource
     private EmployeeDirectory directory;
     @Resource
     private RoleEmployeeRepository roleEmployeeRepository;
-
-    /**
-     * 批量插入
-     *
-     */
-    public void batchInsert(List<RoleEmployeeEntity> roleEmployeeList) {
-        roleEmployeeRepository.saveBatch(roleEmployeeList);
-    }
 
     /**
      * 通过角色id，分页获取成员员工列表
@@ -83,10 +77,13 @@ public class RoleEmployeeService {
      * 移除员工角色
      *
      */
+    @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> removeRoleEmployee(Long employeeId, Long roleId) {
         if (null == employeeId || null == roleId) {
             return ApiResponse.userErrorParam();
         }
+        grantGuard.lock();
+        grantGuard.requireAction(RoleGrantGuard.REMOVE_MEMBER);
         roleEmployeeMapper.deleteByEmployeeIdRoleId(employeeId, roleId);
         return ApiResponse.ok();
     }
@@ -95,7 +92,10 @@ public class RoleEmployeeService {
      * 批量删除角色的成员员工
      *
      */
+    @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> batchRemoveRoleEmployee(RoleEmployeeUpdateDTO roleEmployeeUpdateForm) {
+        grantGuard.lock();
+        grantGuard.requireAction("system:role:employee:batch:delete");
         roleEmployeeMapper.batchDeleteEmployeeRole(roleEmployeeUpdateForm.getRoleId(), roleEmployeeUpdateForm.getEmployeeIdList());
         return ApiResponse.ok();
     }
@@ -104,7 +104,9 @@ public class RoleEmployeeService {
      * 批量添加角色的成员员工
      *
      */
+    @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> batchAddRoleEmployee(RoleEmployeeUpdateDTO roleEmployeeUpdateForm) {
+        grantGuard.lock();
         Long roleId = roleEmployeeUpdateForm.getRoleId();
 
         // 已选择的员工id列表
@@ -114,13 +116,15 @@ public class RoleEmployeeService {
         // 从已选择的员工id列表里 过滤数据库里不存在的 即需要添加的员工 id
         Set<Long> addEmployeeIdList = selectedEmployeeIdList.stream().filter(id -> !dbEmployeeIdList.contains(id)).collect(Collectors.toSet());
 
-        // 添加角色员工
-        if (CollectionUtils.isNotEmpty(addEmployeeIdList)) {
-            List<RoleEmployeeEntity> roleEmployeeList = addEmployeeIdList.stream()
-                    .map(employeeId -> new RoleEmployeeEntity(roleId, employeeId))
-                    .collect(Collectors.toList());
-            roleEmployeeRepository.saveBatch(roleEmployeeList);
+        if (addEmployeeIdList.isEmpty()) {
+            grantGuard.requireAction(RoleGrantGuard.ADD_MEMBER);
+            return ApiResponse.ok();
         }
+        grantGuard.requireAddMembers(addEmployeeIdList, List.of(roleId));
+        List<RoleEmployeeEntity> roleEmployeeList = addEmployeeIdList.stream()
+                .map(employeeId -> new RoleEmployeeEntity(roleId, employeeId))
+                .collect(Collectors.toList());
+        roleEmployeeRepository.saveBatch(roleEmployeeList);
         return ApiResponse.ok();
     }
 
@@ -134,14 +138,6 @@ public class RoleEmployeeService {
         List<RoleSelectedVO> result = BeanCopyUtils.copyList(roleList, RoleSelectedVO.class);
         result.stream().forEach(item -> item.setSelected(roleIds.contains(item.getRoleId())));
         return result;
-    }
-
-    /**
-     * 根据员工id 查询角色id集合
-     *
-     */
-    public List<RoleVO> getRoleIdList(Long employeeId) {
-        return roleEmployeeMapper.selectRoleByEmployeeId(employeeId);
     }
 
 }

@@ -2,6 +2,7 @@ package org.openats.modules.permission.role.service;
 
 import jakarta.annotation.Resource;
 import java.util.List;
+import java.util.Objects;
 import org.openats.common.enums.UserErrorCodeEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.util.BeanCopyUtils;
@@ -12,6 +13,7 @@ import org.openats.modules.permission.role.mapper.RoleEmployeeMapper;
 import org.openats.modules.permission.role.mapper.RoleMapper;
 import org.openats.modules.permission.role.mapper.RoleMenuMapper;
 import org.openats.modules.permission.role.vo.RoleVO;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,9 @@ public class RoleService {
 
     @Resource
     private RoleEmployeeMapper roleEmployeeMapper;
+
+    @Resource
+    private RoleGrantGuard grants;
 
     /**
      * 新增添加角色
@@ -58,6 +63,9 @@ public class RoleService {
      */
     @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> deleteRole(Long roleId) {
+        // Keep the empty-membership check atomic with role assignments.
+        grants.lock();
+        grants.requireAction("system:role:delete");
         RoleEntity roleEntity = roleMapper.selectById(roleId);
         if (null == roleEntity) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
@@ -78,8 +86,15 @@ public class RoleService {
      */
     @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> updateRole(RoleUpdateDTO roleUpdateForm) {
-        if (null == roleMapper.selectById(roleUpdateForm.getRoleId())) {
+        grants.lock();
+        grants.requireAction("system:role:update");
+        RoleEntity stored = roleMapper.selectById(roleUpdateForm.getRoleId());
+        if (stored == null) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
+        }
+        if (!Objects.equals(stored.getRoleCode(), roleUpdateForm.getRoleCode())
+                && grants.actorRoleIds().contains(stored.getRoleId())) {
+            throw new AccessDeniedException("system:role:update");
         }
 
         RoleEntity existRoleEntity = roleMapper.getByRoleName(roleUpdateForm.getRoleName());

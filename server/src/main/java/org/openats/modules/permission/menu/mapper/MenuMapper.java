@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.openats.modules.permission.menu.entity.MenuEntity;
 import org.openats.modules.permission.menu.vo.MenuVO;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,9 @@ import org.springframework.stereotype.Component;
  */
 @Mapper
 public interface MenuMapper extends BaseMapper<MenuEntity> {
+
+    @Select("SELECT EXISTS (SELECT 1 FROM t_role_menu WHERE menu_id = #{menuId})")
+    boolean isAssignedToRole(@Param("menuId") Long menuId);
 
     /**
      * 根据名称查询同一级下的菜单

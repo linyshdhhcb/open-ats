@@ -1,34 +1,23 @@
 package org.openats.modules.audit.operation.config;
 
-import java.util.function.Function;
+import java.util.Objects;
+import java.util.function.Consumer;
 import lombok.Builder;
-import lombok.Data;
 import org.openats.modules.audit.operation.entity.OperateLogEntity;
 
 /**
- * 配置
+ * 审计队列与日志保存方式
  *
  * @Author linyi
  * @Date 2026年12月27日
  * @Email jingshuihuayue@qq.com
  */
-@Data
 @Builder
-public class OperateLogConfig {
-
-    /**
-     * 操作日志存储方法
-     */
-    private Function<OperateLogEntity, Boolean> saveFunction;
-
-    /**
-     * 核心线程数
-     */
-    private Integer corePoolSize;
-
-    /**
-     * 队列大小
-     */
-    private Integer queueCapacity;
-
+public record OperateLogConfig(int corePoolSize, int queueCapacity, Consumer<OperateLogEntity> saveFunction) {
+    public OperateLogConfig {
+        if (corePoolSize < 1 || queueCapacity < 0) {
+            throw new IllegalArgumentException("审计线程数必须为正数，队列容量不能为负数");
+        }
+        Objects.requireNonNull(saveFunction, "saveFunction");
+    }
 }

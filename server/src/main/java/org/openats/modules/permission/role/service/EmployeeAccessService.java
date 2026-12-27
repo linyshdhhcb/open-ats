@@ -1,41 +1,64 @@
 package org.openats.modules.permission.role.service;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openats.common.util.BeanCopyUtils;
-import org.openats.modules.organization.api.EmployeeDirectory;
+import org.openats.modules.organization.api.EmployeeProfile;
 import org.openats.modules.permission.api.EmployeeAccess;
 import org.openats.modules.permission.api.MenuItem;
-import org.openats.modules.permission.role.vo.RoleVO;
+import org.openats.modules.permission.role.mapper.RoleEmployeeMapper;
+import org.openats.modules.permission.role.mapper.RoleMenuMapper;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class EmployeeAccessService implements EmployeeAccess {
-    private final EmployeeDirectory directory;
-    private final RoleEmployeeService roles;
-    private final RoleMenuService menus;
+    private static final Grants EMPTY = new Grants(Set.of(), List.of(), Set.of());
+    private final RoleEmployeeMapper roles;
+    private final RoleMenuMapper menus;
 
     @Override
-    public Grants forEmployee(Long employeeId) {
-        var account = directory.findById(employeeId);
-        if (account == null || !Boolean.FALSE.equals(account.getDisabledFlag())
+    public Grants authorities(EmployeeProfile account) {
+        return load(account, false);
+    }
+
+    @Override
+    public Grants withMenus(EmployeeProfile account) {
+        return load(account, true);
+    }
+
+    private Grants load(EmployeeProfile account, boolean includeMenus) {
+        if (account == null || account.getEmployeeId() == null || account.getEmployeeId() <= 0
+                || !Boolean.FALSE.equals(account.getDisabledFlag())
                 || !Boolean.FALSE.equals(account.getDeletedFlag())) {
-            return new Grants(Set.of(), List.of(), Set.of());
+            return EMPTY;
         }
-        var assigned = roles.getRoleIdList(employeeId);
-        var ids = assigned.stream().map(RoleVO::getRoleId).toList();
-        var items = BeanCopyUtils.copyList(menus.getMenuList(ids, Boolean.TRUE.equals(account.getAdministratorFlag())), MenuItem.class);
+
+        boolean admin = Boolean.TRUE.equals(account.getAdministratorFlag());
+        var roleCodes = new HashSet<String>();
+        var roleIds = new ArrayList<Long>();
+        for (var role : roles.selectRoleByEmployeeId(account.getEmployeeId())) {
+            if (role == null || role.getRoleId() == null) continue;
+            if (role.getRoleCode() != null && !role.getRoleCode().isBlank()) roleCodes.add(role.getRoleCode());
+            if (!admin) roleIds.add(role.getRoleId());
+        }
+        // Both menu queries treat an empty role list as unrestricted. Only administrators may pass it.
+        if (!admin && roleIds.isEmpty()) return EMPTY;
+
         var permissions = new HashSet<String>();
-        for (var item : items) {
-            if (item.getPermsType() != null && item.getApiPerms() != null && !item.getApiPerms().isEmpty()) {
-                permissions.addAll(Arrays.asList(item.getApiPerms().split(",")));
+        if (!includeMenus) {
+            for (var action : menus.selectActionsByRoleIdList(roleIds)) {
+                permissions.addAll(MenuItem.declaredActions(action.permsType(), action.apiPerms()));
             }
+            return new Grants(roleCodes, List.of(), permissions);
         }
-        return new Grants(assigned.stream().map(RoleVO::getRoleCode).collect(Collectors.toSet()), items, permissions);
+        var items = BeanCopyUtils.copyList(menus.selectMenuListByRoleIdList(roleIds, false), MenuItem.class);
+        for (var item : items) {
+            permissions.addAll(MenuItem.declaredActions(item.getPermsType(), item.getApiPerms()));
+        }
+        return new Grants(roleCodes, items, permissions);
     }
 }

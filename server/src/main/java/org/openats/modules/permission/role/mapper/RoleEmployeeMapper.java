@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 import org.openats.modules.permission.role.dto.RoleEmployeeQueryDTO;
 import org.openats.modules.permission.role.entity.RoleEmployeeEntity;
 import org.openats.modules.permission.role.vo.RoleEmployeeVO;
@@ -21,6 +22,9 @@ import org.openats.modules.permission.role.vo.RoleVO;
  */
 @Mapper
 public interface RoleEmployeeMapper extends BaseMapper<RoleEmployeeEntity> {
+
+    @Update("LOCK TABLE t_role_employee IN SHARE ROW EXCLUSIVE MODE")
+    void lockGrantChanges();
 
     /**
      * 根据员工id 查询所有的角色

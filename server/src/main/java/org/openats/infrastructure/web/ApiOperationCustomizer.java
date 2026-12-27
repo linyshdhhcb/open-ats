@@ -1,16 +1,18 @@
 package org.openats.infrastructure.web;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.dev33.satoken.annotation.SaCheckRole;
-import cn.dev33.satoken.annotation.SaMode;
 import io.swagger.v3.oas.models.Operation;
 import java.util.ArrayList;
 import java.util.List;
+import org.openats.common.annotation.AdministratorOnly;
+import org.openats.common.annotation.NoNeedLogin;
 import org.openats.common.util.TextUtils;
 import org.openats.infrastructure.security.encryption.annotation.ApiDecrypt;
 import org.openats.infrastructure.security.encryption.annotation.ApiEncrypt;
 import org.springdoc.core.customizers.OperationCustomizer;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.util.HtmlUtils;
 
 /**
  * 权限、接口加解密等
@@ -44,66 +46,24 @@ public class ApiOperationCustomizer implements OperationCustomizer {
             noteList.add("<br/><font style=\"color:red\" class=\"light-red\">接口安全：" + TextUtils.join(",", encryptBuilderList) + "</font>");
         }
 
-        // 权限
-        noteList.addAll(getPermission(handlerMethod));
-
-        // 更新
-        operation.setDescription(TextUtils.join("<br/>", noteList));
-
+        if (handlerMethod.hasMethodAnnotation(NoNeedLogin.class)) {
+            operation.setSecurity(List.of());
+        }
+        if (handlerMethod.hasMethodAnnotation(AdministratorOnly.class)
+                || AnnotatedElementUtils.hasAnnotation(handlerMethod.getBeanType(), AdministratorOnly.class)) {
+            noteList.add("仅管理员可访问");
+        }
+        PreAuthorize rule = handlerMethod.getMethodAnnotation(PreAuthorize.class);
+        if (rule == null) {
+            rule = AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), PreAuthorize.class);
+        }
+        if (rule != null) {
+            noteList.add("访问条件 <code>" + HtmlUtils.htmlEscape(rule.value()) + "</code>");
+        }
+        if (!noteList.isEmpty()) {
+            if (operation.getDescription() != null) noteList.add(0, operation.getDescription());
+            operation.setDescription(TextUtils.join("<br/>", noteList));
+        }
         return operation;
-    }
-
-    private List<String> getPermission(HandlerMethod handlerMethod) {
-        List<String> values = new ArrayList<>();
-
-        StringBuilder permissionStringBuilder = new StringBuilder();
-        SaCheckPermission classPermissions = handlerMethod.getBeanType().getAnnotation(SaCheckPermission.class);
-        if (classPermissions != null) {
-            permissionStringBuilder.append("<font style=\"color:red\" class=\"light-red\">");
-            permissionStringBuilder.append("类：").append(getAnnotationNote(classPermissions.value(), classPermissions.mode()));
-            permissionStringBuilder.append("</font></br>");
-        }
-
-        SaCheckPermission methodPermission = handlerMethod.getMethodAnnotation(SaCheckPermission.class);
-        if (methodPermission != null) {
-            permissionStringBuilder.append("<font style=\"color:red\" class=\"light-red\">");
-            permissionStringBuilder.append("方法：").append(getAnnotationNote(methodPermission.value(), methodPermission.mode()));
-            permissionStringBuilder.append("</font></br>");
-        }
-
-        if (permissionStringBuilder.length() > 0) {
-            permissionStringBuilder.insert(0, "<font style=\"color:red\" class=\"light-red\">权限校验：</font></br>");
-            values.add(permissionStringBuilder.toString());
-        }
-
-        StringBuilder roleStringBuilder = new StringBuilder();
-        SaCheckRole classCheckRole = handlerMethod.getBeanType().getAnnotation(SaCheckRole.class);
-        if (classCheckRole != null) {
-            roleStringBuilder.append("<font style=\"color:red\" class=\"light-red\">");
-            roleStringBuilder.append("类：").append(getAnnotationNote(classCheckRole.value(), classCheckRole.mode()));
-            roleStringBuilder.append("</font></br>");
-        }
-
-        SaCheckPermission methodCheckRole = handlerMethod.getMethodAnnotation(SaCheckPermission.class);
-        if (methodCheckRole != null) {
-            roleStringBuilder.append("<font style=\"color:red\" class=\"light-red\">");
-            roleStringBuilder.append("方法：").append(getAnnotationNote(methodCheckRole.value(), methodCheckRole.mode()));
-            roleStringBuilder.append("</font></br>");
-        }
-
-        if (roleStringBuilder.length() > 0) {
-            roleStringBuilder.insert(0, "<font style=\"color:red\" class=\"light-red\">角色校验：</font></br>");
-            values.add(roleStringBuilder.toString());
-        }
-
-        return values;
-    }
-
-    private String getAnnotationNote(String[] values, SaMode mode) {
-        if (mode.equals(SaMode.AND)) {
-            return String.join(" 且 ", values);
-        } else {
-            return String.join(" 或 ", values);
-        }
     }
 }

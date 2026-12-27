@@ -14,9 +14,9 @@ class CustomRedisCacheManagerTest {
     void isolatesCachedClassNamesWithoutChangingExpiration() {
         var defaults = RedisCacheConfiguration.defaultCacheConfig();
         var manager = new CustomRedisCacheManager(mock(RedisCacheWriter.class), defaults);
-        String name = StaffCacheConstants.Login.REQUEST_EMPLOYEE;
+        String name = StaffCacheConstants.Department.DEPARTMENT_LIST_CACHE;
         var cache = manager.createRedisCache(name, defaults).getCacheConfiguration();
-        assertEquals("cache:v2:login_request_employee:", cache.getKeyPrefixFor(name));
+        assertEquals("cache:v2:department_list_cache:", cache.getKeyPrefixFor(name));
         assertEquals(Duration.ofDays(7), cache.getTtlFunction().getTimeToLive(42L, null));
 
         String timed = name + "#10m";

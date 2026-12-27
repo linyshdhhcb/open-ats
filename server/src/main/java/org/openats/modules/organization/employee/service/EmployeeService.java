@@ -8,11 +8,14 @@ import java.util.stream.Collectors;
 import org.apache.commons.collections4.CollectionUtils;
 import org.openats.common.constant.StringConstants;
 import org.openats.common.enums.UserErrorCodeEnum;
+import org.openats.common.enums.UserTypeEnum;
 import org.openats.common.model.RequestUser;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.common.util.BeanCopyUtils;
 import org.openats.common.util.PageQueryUtils;
+import org.openats.infrastructure.security.authorization.PermissionChecker;
+import org.openats.modules.file.api.AvatarFiles;
 import org.openats.modules.organization.api.EmployeeChanged;
 import org.openats.modules.organization.api.EmployeePasswords;
 import org.openats.modules.organization.api.EmployeeRoles;
@@ -49,6 +52,12 @@ public class EmployeeService {
 
     @Resource
     private EmployeeMapper employeeMapper;
+
+    @Resource
+    private PermissionChecker permission;
+
+    @Resource
+    private AvatarFiles avatarFiles;
 
     @Resource
     private DepartmentMapper departmentMapper;
@@ -179,7 +188,6 @@ public class EmployeeService {
         // 更新数据
         employeeRepository.updateEmployee(entity, employeeUpdateForm.getRoleIdList());
 
-        // 清除员工缓存
         events.publishEvent(new EmployeeChanged(employeeId, false));
 
         return ApiResponse.ok();
@@ -209,7 +217,6 @@ public class EmployeeService {
         // 更新数据
         employeeMapper.updateById(employee);
 
-        // 清除员工缓存
         events.publishEvent(new EmployeeChanged(employeeId, false));
 
         return ApiResponse.ok();
@@ -241,7 +248,12 @@ public class EmployeeService {
      * 更新登录人头像
      */
     public ApiResponse<String> updateAvatar(EmployeeAvatarUpdateDTO employeeUpdateAvatarForm) {
-        Long employeeId = employeeUpdateAvatarForm.getEmployeeId();
+        var actor = permission.currentStaff();
+        Long employeeId = actor == null ? null : actor.getUserId();
+        if (employeeId == null || !employeeId.equals(employeeUpdateAvatarForm.getEmployeeId())
+                || !avatarFiles.ownsAvatar(employeeUpdateAvatarForm.getAvatar())) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
         EmployeeEntity employeeEntity = employeeMapper.selectById(employeeId);
         if (employeeEntity == null) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
@@ -252,7 +264,6 @@ public class EmployeeService {
         updateEntity.setAvatar(employeeUpdateAvatarForm.getAvatar());
         employeeMapper.updateById(updateEntity);
 
-        // 清除员工缓存
         events.publishEvent(new EmployeeChanged(employeeId, false));
         return ApiResponse.ok();
     }
@@ -298,10 +309,16 @@ public class EmployeeService {
         }).collect(Collectors.toList());
         employeeRepository.updateBatchById(deleteList);
 
+        // 批量更新已完成。即使某次撤销失败，也要让剩余员工的事件全部送达。
+        RuntimeException firstFailure = null;
         for (Long employeeId : employeeIdList) {
-            // 强制退出登录
-            events.publishEvent(new EmployeeChanged(employeeId, true));
+            try {
+                events.publishEvent(new EmployeeChanged(employeeId, true));
+            } catch (RuntimeException failure) {
+                if (firstFailure == null) firstFailure = failure;
+            }
         }
+        if (firstFailure != null) throw firstFailure;
         return ApiResponse.ok();
     }
 
@@ -332,6 +349,11 @@ public class EmployeeService {
     @Transactional(rollbackFor = Throwable.class)
     public ApiResponse<String> updatePassword(RequestUser requestUser, EmployeePasswordUpdateDTO updatePasswordForm) {
         Long employeeId = updatePasswordForm.getEmployeeId();
+        var actor = permission.currentStaff();
+        if (actor == null || !isStaffActor(requestUser) || !actor.getUserId().equals(requestUser.getUserId())
+                || !actor.getUserId().equals(employeeId)) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
         EmployeeEntity employeeEntity = employeeMapper.selectById(employeeId);
         if (employeeEntity == null) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
@@ -354,20 +376,20 @@ public class EmployeeService {
         }
 
         // 根据三级等保规则，校验密码是否重复
-        ApiResponse<String> passwordRepeatTimes = passwords.validatePasswordRepeatTimes(requestUser, generateSaltPassword(updatePasswordForm.getNewPassword(), employeeEntity.getEmployeeUid()));
+        ApiResponse<String> passwordRepeatTimes = passwords.validatePasswordRepeatTimes(actor, generateSaltPassword(updatePasswordForm.getNewPassword(), employeeEntity.getEmployeeUid()));
         if (!passwordRepeatTimes.getOk()) {
             return ApiResponse.error(passwordRepeatTimes);
         }
 
         // 更新密码
         String newEncryptPassword = passwords.encode(generateSaltPassword(updatePasswordForm.getNewPassword(), employeeEntity.getEmployeeUid()));
-        EmployeeEntity updateEntity = new EmployeeEntity();
-        updateEntity.setEmployeeId(employeeId);
-        updateEntity.setLoginPwd(newEncryptPassword);
-        employeeMapper.updateById(updateEntity);
+        if (employeeMapper.updatePassword(employeeId, employeeEntity.getLoginPwd(), null, newEncryptPassword) != 1) {
+            return ApiResponse.userErrorParam("账号凭据已变更，请重新验证");
+        }
 
         // 保存修改密码密码记录
-        passwords.saveUserChangePasswordLog(requestUser, newEncryptPassword, employeeEntity.getLoginPwd());
+        passwords.saveUserChangePasswordLog(actor, newEncryptPassword, employeeEntity.getLoginPwd());
+        events.publishEvent(new EmployeeChanged(employeeId, true));
 
         return ApiResponse.ok();
     }
@@ -397,16 +419,33 @@ public class EmployeeService {
     /**
      * 重置密码
      */
+    @Transactional(rollbackFor = Throwable.class)
     public ApiResponse<String> resetPassword(Long employeeId) {
+        if (!permission.has("system:employee:password:reset")) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
+        boolean administrator = permission.isAdministrator();
         EmployeeEntity employeeEntity = employeeMapper.selectById(employeeId);
         if (employeeEntity == null) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
         }
 
+        Boolean targetAdministrator = employeeEntity.getAdministratorFlag();
+        if (targetAdministrator == null || (targetAdministrator && !administrator)) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
         String password = passwords.randomPassword();
         String saltPassword = generateSaltPassword(password, employeeEntity.getEmployeeUid());
-        employeeMapper.updatePassword(employeeId, passwords.encode(saltPassword));
+        if (employeeMapper.updatePassword(employeeId, employeeEntity.getLoginPwd(), targetAdministrator,
+                passwords.encode(saltPassword)) != 1) {
+            return ApiResponse.userErrorParam("账号状态已变更，请重新核对");
+        }
+        events.publishEvent(new EmployeeChanged(employeeId, true));
         return ApiResponse.ok(password);
+    }
+
+    private static boolean isStaffActor(RequestUser actor) {
+        return actor != null && actor.getUserId() != null && actor.getUserType() == UserTypeEnum.ADMIN_EMPLOYEE;
     }
 
     /**

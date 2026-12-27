@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.openats.modules.organization.api.EmployeeProfile;
 import org.openats.modules.organization.employee.dto.EmployeeQueryDTO;
 import org.openats.modules.organization.employee.entity.EmployeeEntity;
 import org.openats.modules.organization.employee.vo.EmployeeVO;
@@ -20,6 +21,10 @@ import org.springframework.stereotype.Component;
  */
 @Mapper
 public interface EmployeeMapper extends BaseMapper<EmployeeEntity> {
+    EmployeeProfile selectProfileById(@Param("employeeId") Long employeeId);
+
+    EmployeeProfile selectProfileByLoginName(@Param("loginName") String loginName);
+
     /**
      * 查询员工列表
      */
@@ -101,8 +106,9 @@ public interface EmployeeMapper extends BaseMapper<EmployeeEntity> {
     List<Long> getEmployeeIdByDepartmentId(@Param("departmentId") Long departmentId, @Param("deletedFlag") Boolean deletedFlag);
 
     /**
-     * 员工重置密码
+     * 凭据仍为已校验版本时更新。管理重置同时核对目标账号级别。
      */
-    Integer updatePassword(@Param("employeeId") Long employeeId, @Param("password") String password);
+    int updatePassword(@Param("employeeId") Long employeeId, @Param("expectedHash") String expectedHash,
+                       @Param("expectedAdministrator") Boolean expectedAdministrator, @Param("password") String password);
 
 }

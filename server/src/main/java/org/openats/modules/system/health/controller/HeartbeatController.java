@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import org.openats.common.annotation.AdministratorOnly;
 import org.openats.common.constant.ApiTagConstants;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @Email jingshuihuayue@qq.com
  */
 @Tag(name = ApiTagConstants.Support.HEART_BEAT)
+@AdministratorOnly
 @RestController
 public class HeartbeatController extends SupportController {
 

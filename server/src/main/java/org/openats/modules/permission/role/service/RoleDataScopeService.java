@@ -26,6 +26,8 @@ public class RoleDataScopeService {
 
     @Resource
     private RoleDataScopeRepository roleDataScopeRepository;
+    @Resource
+    private RoleGrantGuard grantGuard;
 
     /**
      * 获取某个角色的数据范围设置信息
@@ -50,8 +52,10 @@ public class RoleDataScopeService {
         if (CollectionUtils.isEmpty(batchSetList)) {
             return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, "缺少配置信息");
         }
+        grantGuard.lock();
         List<RoleDataScopeEntity> roleDataScopeEntityList = BeanCopyUtils.copyList(batchSetList, RoleDataScopeEntity.class);
         roleDataScopeEntityList.forEach(e -> e.setRoleId(roleDataScopeUpdateForm.getRoleId()));
+        grantGuard.requireScopeChange(roleDataScopeUpdateForm.getRoleId(), roleDataScopeEntityList);
         roleDataScopeRepository.getBaseMapper().deleteByRoleId(roleDataScopeUpdateForm.getRoleId());
         roleDataScopeRepository.saveBatch(roleDataScopeEntityList);
         return ApiResponse.ok();

@@ -23,7 +23,8 @@ public interface ConfigMapper extends BaseMapper<ConfigEntity> {
      * 分页查询系统配置
      *
      */
-    List<ConfigEntity> queryByPage(Page page, @Param("query") ConfigQueryDTO queryForm);
+    List<ConfigEntity> queryByPage(Page page, @Param("query") ConfigQueryDTO queryForm,
+                                   @Param("excludedKey") String excludedKey);
 
     /**
      * 根据key查询获取数据

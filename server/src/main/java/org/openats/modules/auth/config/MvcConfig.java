@@ -1,10 +1,6 @@
 package org.openats.modules.auth.config;
 
-import jakarta.annotation.Resource;
-import org.openats.infrastructure.config.SwaggerConfig;
-import org.openats.modules.auth.interceptor.StaffSessionInterceptor;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -17,16 +13,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  */
 @Configuration
 public class MvcConfig implements WebMvcConfigurer {
-
-    @Resource
-    private StaffSessionInterceptor staffSessionInterceptor;
-
-    @Override
-    public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(staffSessionInterceptor)
-                .excludePathPatterns(SwaggerConfig.SWAGGER_WHITELIST)
-                .addPathPatterns("/**");
-    }
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {

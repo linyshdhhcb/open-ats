@@ -1,16 +1,12 @@
 package org.openats.modules.file.controller;
 
-import cn.hutool.extra.servlet.JakartaServletUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.openats.common.constant.ApiTagConstants;
-import org.openats.common.constant.RequestHeaderConstants;
-import org.openats.common.model.RequestContext;
-import org.openats.common.model.RequestUser;
+import org.openats.common.model.CurrentStaff;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.util.HttpResponseUtils;
 import org.openats.infrastructure.web.SupportController;
@@ -35,13 +31,15 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileController extends SupportController {
 
     @Resource
+    private CurrentStaff identity;
+
+    @Resource
     private FileService fileService;
 
     @Operation(summary = "文件上传 ")
     @PostMapping("/file/upload")
     public ApiResponse<FileUploadVO> upload(@RequestParam MultipartFile file, @RequestParam Integer folder) {
-        RequestUser requestUser = RequestContext.getRequestUser();
-        return fileService.fileUpload(file, folder, requestUser);
+        return fileService.fileUpload(file, folder, identity.currentStaff());
     }
 
     @Operation(summary = "获取文件URL：根据fileKey ")
@@ -52,18 +50,26 @@ public class FileController extends SupportController {
 
     @Operation(summary = "下载文件流（根据fileKey） ")
     @GetMapping("/file/downLoad")
-    public void downLoad(@RequestParam String fileKey, HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String userAgent = JakartaServletUtil.getHeaderIgnoreCase(request, RequestHeaderConstants.USER_AGENT);
-        ApiResponse<FileDownloadVO> downloadFileResult = fileService.getDownloadFile(fileKey, userAgent);
-        if (!downloadFileResult.getOk()) {
-            HttpResponseUtils.write(response, downloadFileResult);
+    public void downLoad(@RequestParam String fileKey, HttpServletResponse response) throws IOException {
+        writeDownload(response, fileService.getDownloadFile(fileKey));
+    }
+
+    @GetMapping("/file/avatar")
+    public void avatar(HttpServletResponse response) throws IOException {
+        writeDownload(response, fileService.getAvatar());
+    }
+
+    static void writeDownload(HttpServletResponse response, ApiResponse<FileDownloadVO> result) throws IOException {
+        response.setHeader("Cache-Control", "private, no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+        if (!result.getOk()) {
+            HttpResponseUtils.write(response, result);
             return;
         }
-        // 下载文件信息
-        FileDownloadVO fileDownloadVO = downloadFileResult.getData();
-        // 设置下载消息头
-        HttpResponseUtils.setDownloadFileHeader(response, fileDownloadVO.getMetadata().getFileName(), fileDownloadVO.getMetadata().getFileSize());
-        // 下载
-        response.getOutputStream().write(fileDownloadVO.getData());
+        FileDownloadVO download = result.getData();
+        HttpResponseUtils.setDownloadFileHeader(response, download.getMetadata().getFileName(),
+                (long) download.getData().length);
+        response.getOutputStream().write(download.getData());
     }
 }

@@ -2,10 +2,12 @@ package org.openats.modules.system.config.service;
 
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson.JSON;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +19,7 @@ import org.openats.common.response.PageResult;
 import org.openats.common.util.BeanCopyUtils;
 import org.openats.common.util.PageQueryUtils;
 import org.openats.infrastructure.reload.annotation.ReloadListener;
+import org.openats.infrastructure.security.authorization.PermissionChecker;
 import org.openats.modules.system.config.dto.ConfigCreateDTO;
 import org.openats.modules.system.config.dto.ConfigQueryDTO;
 import org.openats.modules.system.config.dto.ConfigUpdateDTO;
@@ -36,6 +39,9 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 public class ConfigService {
+    @Resource
+    private PermissionChecker permission;
+
 
     /**
      * 一个简单的系统配置缓存
@@ -60,7 +66,7 @@ public class ConfigService {
         if (CollectionUtils.isEmpty(entityList)) {
             return;
         }
-        entityList.forEach(entity -> this.CONFIG_CACHE.put(entity.getConfigKey().toLowerCase(), entity));
+        entityList.forEach(entity -> this.CONFIG_CACHE.put(entity.getConfigKey().toLowerCase(Locale.ROOT), entity));
         log.info("################# 系统配置缓存初始化完毕:{} ###################", CONFIG_CACHE.size());
     }
 
@@ -73,7 +79,18 @@ public class ConfigService {
         if (null == configEntity) {
             return;
         }
-        this.CONFIG_CACHE.put(configEntity.getConfigKey().toLowerCase(), configEntity);
+        this.CONFIG_CACHE.put(configEntity.getConfigKey().toLowerCase(Locale.ROOT), configEntity);
+    }
+
+    private boolean restricted(String key) {
+        return ConfigKeyEnum.LEVEL3_PROTECT_CONFIG.getValue().equalsIgnoreCase(key) && !permission.isAdministrator();
+    }
+
+    public ApiResponse<ConfigVO> queryByKey(String key) {
+        if (restricted(key)) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
+        return ApiResponse.ok(getConfig(key));
     }
 
     /**
@@ -82,7 +99,8 @@ public class ConfigService {
      */
     public ApiResponse<PageResult<ConfigVO>> queryConfigPage(ConfigQueryDTO queryForm) {
         Page<?> page = PageQueryUtils.convert2PageQuery(queryForm);
-        List<ConfigEntity> entityList = configMapper.queryByPage(page, queryForm);
+        List<ConfigEntity> entityList = configMapper.queryByPage(page, queryForm,
+                permission.isAdministrator() ? null : ConfigKeyEnum.LEVEL3_PROTECT_CONFIG.getValue());
         PageResult<ConfigVO> pageResult = PageQueryUtils.convert2PageResult(page, entityList, ConfigVO.class);
         return ApiResponse.ok(pageResult);
     }
@@ -99,11 +117,11 @@ public class ConfigService {
      * 查询配置缓存
      *
      */
-    public ConfigVO getConfig(String configKey) {
+    private ConfigVO getConfig(String configKey) {
         if (StrUtil.isBlank(configKey)) {
             return null;
         }
-        ConfigEntity entity = this.CONFIG_CACHE.get(configKey.toLowerCase());
+        ConfigEntity entity = this.CONFIG_CACHE.get(configKey.toLowerCase(Locale.ROOT));
         return BeanCopyUtils.copy(entity, ConfigVO.class);
     }
 
@@ -130,6 +148,9 @@ public class ConfigService {
      *
      */
     public ApiResponse<String> add(ConfigCreateDTO configAddForm) {
+        if (restricted(configAddForm.getConfigKey())) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
         ConfigEntity entity = configMapper.selectByKey(configAddForm.getConfigKey());
         if (null != entity) {
             return ApiResponse.error(UserErrorCodeEnum.ALREADY_EXIST);
@@ -152,14 +173,23 @@ public class ConfigService {
         if (null == entity) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
         }
+        if (restricted(entity.getConfigKey()) || restricted(updateDTO.getConfigKey())) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
         ConfigEntity alreadyEntity = configMapper.selectByKey(updateDTO.getConfigKey());
         if (null != alreadyEntity && !Objects.equals(configId, alreadyEntity.getConfigId())) {
             return ApiResponse.error(UserErrorCodeEnum.ALREADY_EXIST, "config key 已存在");
         }
 
         // 更新数据
+        String oldKey = entity.getConfigKey();
         entity = BeanCopyUtils.copy(updateDTO, ConfigEntity.class);
-        configMapper.updateById(entity);
+        // 校验到写入期间若配置已被重命名，不能覆盖新记录。
+        if (configMapper.update(entity, new UpdateWrapper<ConfigEntity>()
+                .eq("config_id", configId).eq("config_key", oldKey)) != 1) {
+            return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
+        }
+        CONFIG_CACHE.remove(oldKey.toLowerCase(Locale.ROOT));
 
         // 刷新缓存
         this.refreshConfigCache(configId);
@@ -181,7 +211,10 @@ public class ConfigService {
         ConfigEntity entity = new ConfigEntity();
         entity.setConfigId(configId);
         entity.setConfigValue(value);
-        configMapper.updateById(entity);
+        if (configMapper.update(entity, new UpdateWrapper<ConfigEntity>()
+                .eq("config_id", configId).eq("config_key", config.getConfigKey())) != 1) {
+            return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
+        }
 
         // 刷新缓存
         this.refreshConfigCache(configId);

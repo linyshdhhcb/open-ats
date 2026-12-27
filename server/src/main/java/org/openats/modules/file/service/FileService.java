@@ -1,24 +1,26 @@
 package org.openats.modules.file.service;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.openats.common.constant.StringConstants;
 import org.openats.common.enums.UserErrorCodeEnum;
+import org.openats.common.enums.UserTypeEnum;
 import org.openats.common.model.RequestUser;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.common.util.EnumUtils;
 import org.openats.common.util.PageQueryUtils;
-import org.openats.common.util.TextUtils;
+import org.openats.infrastructure.security.authorization.PermissionChecker;
+import org.openats.modules.file.api.AvatarFiles;
 import org.openats.modules.file.dto.FileQueryDTO;
 import org.openats.modules.file.entity.FileEntity;
 import org.openats.modules.file.enums.FileFolderTypeEnum;
@@ -38,7 +40,8 @@ import org.springframework.web.multipart.MultipartFile;
  * @Email jingshuihuayue@qq.com
  */
 @Service
-public class FileService {
+public class FileService implements AvatarFiles {
+    private static final Set<String> AVATAR_TYPES = Set.of("jpg", "jpeg", "png", "gif");
 
     /**
      * 文件名最大长度
@@ -52,6 +55,9 @@ public class FileService {
     private FileMapper fileMapper;
 
     @Resource
+    private PermissionChecker permission;
+
+    @Resource
     private FileValidationService fileValidationService;
 
     /**
@@ -62,6 +68,10 @@ public class FileService {
      * @return
      */
     public ApiResponse<FileUploadVO> fileUpload(MultipartFile file, Integer folderType, RequestUser requestUser) {
+        var actor = permission.currentStaff();
+        if (actor == null || !isStaff(requestUser) || !actor.getUserId().equals(requestUser.getUserId())) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
         FileFolderTypeEnum folderTypeEnum = EnumUtils.getEnumByValue(folderType, FileFolderTypeEnum.class);
         if (null == folderTypeEnum) {
             return ApiResponse.userErrorParam("文件夹错误");
@@ -101,9 +111,9 @@ public class FileService {
         fileEntity.setFileSize(file.getSize());
         fileEntity.setFileKey(uploadVO.getFileKey());
         fileEntity.setFileType(uploadVO.getFileType());
-        fileEntity.setCreatorId(requestUser == null ? null : requestUser.getUserId());
-        fileEntity.setCreatorName(requestUser == null ? null : requestUser.getUserName());
-        fileEntity.setCreatorUserType(requestUser == null ? null : requestUser.getUserType().getValue());
+        fileEntity.setCreatorId(actor.getUserId());
+        fileEntity.setCreatorName(actor.getUserName());
+        fileEntity.setCreatorUserType(actor.getUserType().getValue());
         fileMapper.insert(fileEntity);
 
         // 将fileId 返回给前端
@@ -112,79 +122,89 @@ public class FileService {
         return response;
     }
 
-    /**
-     * 批量获取文件信息
-     *
-     * @param fileKeyList
-     * @return
-     */
-    public List<FileVO> getFileList(List<String> fileKeyList) {
-        if (CollectionUtils.isEmpty(fileKeyList)) {
-            return Lists.newArrayList();
-        }
-
-        // 查询数据库，并获取 file url
-        HashSet<String> fileKeySet = new HashSet<>(fileKeyList);
-        Map<String, FileVO> fileMap = fileMapper.selectByFileKeyList(fileKeySet)
-                .stream().collect(Collectors.toMap(FileVO::getFileKey, Function.identity()));
-
-        for (FileVO fileVO : fileMap.values()) {
-            ApiResponse<String> fileUrlResponse = fileStorageService.getFileUrl(fileVO.getFileKey());
-            if (fileUrlResponse.getOk()) {
-                fileVO.setFileUrl(fileUrlResponse.getData());
-            }
-        }
-
-        // 返回结果
-        List<FileVO> result = Lists.newArrayListWithCapacity(fileKeyList.size());
-        for (String fileKey : fileKeyList) {
-            FileVO fileVO = fileMap.get(fileKey);
-            if (fileVO != null) {
-                result.add(fileVO);
-            }
-        }
-
-        return result;
+    private static boolean isStaff(RequestUser user) {
+        return user != null && user.getUserId() != null && user.getUserType() == UserTypeEnum.ADMIN_EMPLOYEE;
     }
 
-    /**
-     * 根据文件绝对路径 获取文件URL
-     * 支持单个 key 逗号分隔的形式
-     *
-     * @param fileKeys
-     * @return
-     */
+    private static boolean owns(RequestUser user, FileVO file) {
+        return user.getUserId().equals(file.getCreatorId())
+                && user.getUserType().getValue().equals(file.getCreatorUserType());
+    }
+
+    private static boolean isAvatar(FileVO file) {
+        return file.getFileType() != null && AVATAR_TYPES.contains(file.getFileType().toLowerCase(Locale.ROOT));
+    }
+
+    @Override
+    public boolean ownsAvatar(String fileKey) {
+        var user = permission.currentStaff();
+        if (user == null || StringUtils.isBlank(fileKey)) {
+            return false;
+        }
+        FileVO file = fileMapper.getByFileKey(fileKey);
+        return file != null && fileKey.equals(file.getFileKey()) && owns(user, file) && isAvatar(file);
+    }
+
+    /** 整批校验通过后才生成链接，保持原有顺序及重复项。 */
+    public List<FileVO> getFileList(List<String> fileKeyList) {
+        var user = permission.currentStaff();
+        if (user == null || CollectionUtils.isEmpty(fileKeyList)
+                || fileKeyList.stream().anyMatch(StringUtils::isBlank)) {
+            return List.of();
+        }
+        Set<String> keys = new LinkedHashSet<>(fileKeyList);
+        Map<String, FileVO> files = fileMapper.selectByFileKeyList(keys)
+                .stream().collect(Collectors.toMap(FileVO::getFileKey, Function.identity()));
+        if (!files.keySet().equals(keys)
+                || (files.values().stream().anyMatch(file -> !owns(user, file)) && !permission.has("support:file:query"))) {
+            return List.of();
+        }
+        for (FileVO file : files.values()) {
+            ApiResponse<String> url = fileStorageService.getFileUrl(file.getFileKey());
+            if (!url.getOk()) {
+                return List.of();
+            }
+            file.setFileUrl(url.getData());
+        }
+        return fileKeyList.stream().map(files::get).toList();
+    }
+
     public ApiResponse<String> getFileUrl(String fileKeys) {
         if (StringUtils.isBlank(fileKeys)) {
             return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR);
         }
-
-        List<String> fileKeyArray = StrUtil.split(fileKeys, StringConstants.SEPARATOR);
-        List<String> fileUrlList = Lists.newArrayListWithCapacity(fileKeyArray.size());
-        for (String fileKey : fileKeyArray) {
-            ApiResponse<String> fileUrlResponse = fileStorageService.getFileUrl(fileKey);
-            if (fileUrlResponse.getOk()) {
-                fileUrlList.add(fileUrlResponse.getData());
-            }
+        List<FileVO> files = getFileList(List.of(fileKeys.split(StringConstants.SEPARATOR, -1)));
+        if (files.isEmpty()) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
         }
-        return ApiResponse.ok(TextUtils.join(StringConstants.SEPARATOR, fileUrlList));
+        return ApiResponse.ok(files.stream().map(FileVO::getFileUrl).collect(Collectors.joining(StringConstants.SEPARATOR)));
     }
 
-    /**
-     * 根据文件服务类型 和 FileKey 下载文件
-     */
-    public ApiResponse<FileDownloadVO> getDownloadFile(String fileKey, String userAgent) {
-        FileVO fileVO = fileMapper.getByFileKey(fileKey);
-        if (fileVO == null) {
-            return ApiResponse.userErrorParam("文件不存在");
-        }
+    public ApiResponse<FileDownloadVO> getAvatar() {
+        var user = permission.currentStaff();
+        return download(user == null ? null : user.getAvatar(), true);
+    }
 
-        // 根据文件服务类 获取对应文件服务 查询 url
-        ApiResponse<FileDownloadVO> download = fileStorageService.download(fileKey);
-        if (download.getOk()) {
-            download.getData().getMetadata().setFileName(fileVO.getFileName());
+    public ApiResponse<FileDownloadVO> getDownloadFile(String fileKey) {
+        return download(fileKey, false);
+    }
+
+    private ApiResponse<FileDownloadVO> download(String fileKey, boolean avatar) {
+        var user = permission.currentStaff();
+        if (user == null || StringUtils.isBlank(fileKey)) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
         }
-        return download;
+        FileVO file = fileMapper.getByFileKey(fileKey);
+        if (file == null || !fileKey.equals(file.getFileKey())
+                || (avatar && !isAvatar(file))
+                || (!owns(user, file) && (avatar || !permission.has("support:file:query")))) {
+            return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+        }
+        ApiResponse<FileDownloadVO> result = fileStorageService.download(file.getFileKey());
+        if (result.getOk()) {
+            result.getData().getMetadata().setFileName(file.getFileName());
+        }
+        return result;
     }
 
     /**

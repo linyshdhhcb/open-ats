@@ -5,39 +5,28 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import jakarta.annotation.Resource;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.openats.common.constant.RedisKeyConstants;
 import org.openats.common.enums.SystemErrorCodeEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.util.TextUtils;
-import org.openats.infrastructure.redis.RedisService;
 import org.openats.modules.file.config.FileConfig;
 import org.openats.modules.file.enums.FileFolderTypeEnum;
-import org.openats.modules.file.mapper.FileMapper;
 import org.openats.modules.file.vo.FileDownloadVO;
 import org.openats.modules.file.vo.FileMetadataVO;
 import org.openats.modules.file.vo.FileUploadVO;
-import org.openats.modules.file.vo.FileVO;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
-import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 
 /**
  * 云计算 实现
@@ -68,16 +57,7 @@ public class CloudFileStorage implements FileStorage {
     private S3Client s3Client;
 
     @Resource
-    private S3Presigner s3Presigner;
-
-    @Resource
     private FileConfig cloudConfig;
-
-    @Resource
-    private RedisService redisService;
-
-    @Resource
-    private FileMapper fileMapper;
 
     @Override
     public ApiResponse<FileUploadVO> upload(MultipartFile file, String path) {
@@ -115,20 +95,14 @@ public class CloudFileStorage implements FileStorage {
         try {
             s3Client.putObject(putObjectRequest, RequestBody.fromBytes(file.getBytes()));
         } catch (IOException e) {
-            log.error("文件上传-发生异常：", e);
+            log.error("文件上传失败，异常类型 {}", e.getClass().getSimpleName());
             return ApiResponse.error(SystemErrorCodeEnum.SYSTEM_ERROR, "上传失败");
         }
         // 返回上传结果
         FileUploadVO uploadVO = new FileUploadVO();
         uploadVO.setFileName(originalFileName);
         uploadVO.setFileType(fileType);
-        // 根据 访问权限 返回不同的 URL
-        String url = cloudConfig.getCloudPublicUrlPrefix() + fileKey;
-        if (ObjectCannedACL.PRIVATE.equals(acl)) {
-            // 获取临时访问的URL
-            url = this.getFileUrl(fileKey).getData();
-        }
-        uploadVO.setFileUrl(url);
+        uploadVO.setFileUrl(getFileUrl(fileKey).getData());
         uploadVO.setFileKey(fileKey);
         uploadVO.setFileSize(file.getSize());
         return ApiResponse.ok(uploadVO);
@@ -146,38 +120,11 @@ public class CloudFileStorage implements FileStorage {
             return ApiResponse.userErrorParam("文件不存在，key为空");
         }
 
-        if (!fileKey.startsWith(FileFolderTypeEnum.FOLDER_PRIVATE)) {
-            // 不是私有的 都公共读
+        // 私有对象只返回受控的应用地址，后续每次读取重新验证权限。
+        if (getACL(fileKey) == ObjectCannedACL.PUBLIC_READ) {
             return ApiResponse.ok(cloudConfig.getCloudPublicUrlPrefix() + fileKey);
         }
-
-        // 如果是私有的，则规定时间内可以访问，超过规定时间，则连接失效
-        String fileRedisKey = RedisKeyConstants.Support.FILE_PRIVATE_VO + fileKey;
-        FileVO fileVO = redisService.getObject(fileRedisKey, FileVO.class);
-        if (fileVO == null) {
-            fileVO = fileMapper.getByFileKey(fileKey);
-            if (fileVO == null) {
-                return ApiResponse.userErrorParam("文件不存在");
-            }
-            GetObjectRequest getUrlRequest = GetObjectRequest
-                    .builder()
-                    .bucket(cloudConfig.getCloudBucketName())
-                    .key(fileKey)
-                    .build();
-
-            GetObjectPresignRequest getObjectPresignRequest = GetObjectPresignRequest
-                    .builder()
-                    .signatureDuration(Duration.ofSeconds(cloudConfig.getCloudPrivateUrlExpireSeconds()))
-                    .getObjectRequest(getUrlRequest)
-                    .build();
-
-            PresignedGetObjectRequest presignedGetObjectRequest = s3Presigner.presignGetObject(getObjectPresignRequest);
-            String url = presignedGetObjectRequest.url().toString();
-            fileVO.setFileUrl(url);
-            redisService.set(fileRedisKey, fileVO, cloudConfig.getCloudPrivateUrlExpireSeconds() - 5);
-        }
-
-        return ApiResponse.ok(fileVO.getFileUrl());
+        return ApiResponse.ok("/upload/" + fileKey);
     }
 
     /**
@@ -185,20 +132,6 @@ public class CloudFileStorage implements FileStorage {
      */
     @Override
     public ApiResponse<FileDownloadVO> download(String key) {
-
-        // 获取文件 meta
-        HeadObjectRequest objectRequest = HeadObjectRequest.builder().bucket(this.cloudConfig.getCloudBucketName()).key(key).build();
-        HeadObjectResponse headObjectResponse = s3Client.headObject(objectRequest);
-        Map<String, String> userMetadata = headObjectResponse.metadata();
-        FileMetadataVO metadataDTO = null;
-        if (MapUtils.isNotEmpty(userMetadata)) {
-            metadataDTO = new FileMetadataVO();
-            metadataDTO.setFileFormat(userMetadata.get(USER_METADATA_FILE_FORMAT));
-            metadataDTO.setFileName(userMetadata.get(USER_METADATA_FILE_NAME));
-            String fileSizeStr = userMetadata.get(USER_METADATA_FILE_SIZE);
-            Long fileSize = StringUtils.isBlank(fileSizeStr) ? null : Long.valueOf(fileSizeStr);
-            metadataDTO.setFileSize(fileSize);
-        }
 
         //获取oss对象
         GetObjectRequest getObjectRequest = GetObjectRequest.builder().bucket(cloudConfig.getCloudBucketName()).key(key).build();
@@ -208,7 +141,10 @@ public class CloudFileStorage implements FileStorage {
         byte[] buffer = s3ClientObject.asByteArray();
         FileDownloadVO fileDownloadVO = new FileDownloadVO();
         fileDownloadVO.setData(buffer);
-        fileDownloadVO.setMetadata(metadataDTO);
+        FileMetadataVO metadata = new FileMetadataVO();
+        metadata.setFileSize((long) buffer.length);
+        metadata.setFileFormat(FilenameUtils.getExtension(key));
+        fileDownloadVO.setMetadata(metadata);
         return ApiResponse.ok(fileDownloadVO);
     }
 
@@ -220,7 +156,7 @@ public class CloudFileStorage implements FileStorage {
      */
     private ObjectCannedACL getACL(String fileKey) {
         // 公用读
-        if (fileKey.contains(FileFolderTypeEnum.FOLDER_PUBLIC)) {
+        if (fileKey.startsWith(FileFolderTypeEnum.FOLDER_PUBLIC + "/")) {
             return ObjectCannedACL.PUBLIC_READ;
         }
         // 其他默认私有读写

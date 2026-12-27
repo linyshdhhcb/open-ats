@@ -8,7 +8,7 @@
 
 
     <select id="selectRoleByEmployeeId" resultType="org.openats.modules.permission.role.vo.RoleVO">
-        SELECT t_role.*
+        SELECT t_role.role_id, t_role.role_code
         FROM t_role_employee
         left join t_role on t_role_employee.role_id = t_role.role_id
         WHERE t_role_employee.employee_id = #{employeeId}

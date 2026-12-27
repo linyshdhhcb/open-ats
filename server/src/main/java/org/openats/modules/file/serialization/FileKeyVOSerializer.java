@@ -31,7 +31,7 @@ public class FileKeyVOSerializer extends JsonSerializer<String> {
             return;
         }
         if(fileService == null){
-            jsonGenerator.writeString(value);
+            jsonGenerator.writeNull();
             return;
         }
         String[] fileKeyArray = value.split(",");

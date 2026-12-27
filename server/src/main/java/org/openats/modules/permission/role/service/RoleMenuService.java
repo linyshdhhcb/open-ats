@@ -2,16 +2,13 @@ package org.openats.modules.permission.role.service;
 
 import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.openats.common.enums.UserErrorCodeEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.util.BeanCopyUtils;
-import org.openats.modules.permission.menu.entity.MenuEntity;
 import org.openats.modules.permission.menu.mapper.MenuMapper;
 import org.openats.modules.permission.menu.vo.MenuSimpleTreeVO;
 import org.openats.modules.permission.menu.vo.MenuVO;
@@ -23,6 +20,7 @@ import org.openats.modules.permission.role.mapper.RoleMenuMapper;
 import org.openats.modules.permission.role.repository.RoleMenuRepository;
 import org.openats.modules.permission.role.vo.RoleMenuTreeVO;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 角色-菜单
@@ -39,6 +37,8 @@ public class RoleMenuService {
     @Resource
     private RoleMenuMapper roleMenuMapper;
     @Resource
+    private RoleGrantGuard grantGuard;
+    @Resource
     private RoleMenuRepository roleMenuRepository;
     @Resource
     private MenuMapper menuMapper;
@@ -47,13 +47,16 @@ public class RoleMenuService {
      * 更新角色权限
      *
      */
+    @Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> updateRoleMenu(RoleMenuUpdateDTO roleMenuUpdateForm) {
+        grantGuard.lock();
         //查询角色是否存在
         Long roleId = roleMenuUpdateForm.getRoleId();
         RoleEntity roleEntity = roleMapper.selectById(roleId);
         if (null == roleEntity) {
             return ApiResponse.error(UserErrorCodeEnum.DATA_NOT_EXIST);
         }
+        grantGuard.requireMenuChange(roleId, roleMenuUpdateForm.getMenuIdList());
         List<RoleMenuEntity> roleMenuEntityList = Lists.newArrayList();
         RoleMenuEntity roleMenuEntity;
         for (Long menuId : roleMenuUpdateForm.getMenuIdList()) {
@@ -64,24 +67,6 @@ public class RoleMenuService {
         }
         roleMenuRepository.updateRoleMenu(roleMenuUpdateForm.getRoleId(), roleMenuEntityList);
         return ApiResponse.ok();
-    }
-
-    /**
-     * 根据角色id集合，查询其所有的菜单权限
-     *
-     */
-    public List<MenuVO> getMenuList(List<Long> roleIdList, Boolean administratorFlag) {
-        //管理员返回所有菜单
-        if(administratorFlag){
-            List<MenuEntity> menuEntityList = roleMenuMapper.selectMenuListByRoleIdList(Lists.newArrayList(), false);
-            return BeanCopyUtils.copyList(menuEntityList, MenuVO.class);
-        }
-        //非管理员 无角色 返回空菜单
-        if (CollectionUtils.isEmpty(roleIdList)) {
-            return new ArrayList<>();
-        }
-        List<MenuEntity> menuEntityList = roleMenuMapper.selectMenuListByRoleIdList(roleIdList, false);
-        return BeanCopyUtils.copyList(menuEntityList, MenuVO.class);
     }
 
     /**

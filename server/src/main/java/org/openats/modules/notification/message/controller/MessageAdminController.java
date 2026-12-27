@@ -1,6 +1,5 @@
 package org.openats.modules.notification.message.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -12,6 +11,7 @@ import org.openats.modules.notification.message.dto.MessageQueryDTO;
 import org.openats.modules.notification.message.dto.MessageSendDTO;
 import org.openats.modules.notification.message.service.MessageService;
 import org.openats.modules.notification.message.vo.MessageVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,7 +29,7 @@ public class MessageAdminController {
 
     @Operation(summary = "通知消息-新建  ")
     @PostMapping("/message/sendMessages")
-    @SaCheckPermission("system:message:send")
+    @PreAuthorize("@permission.has('system:message:send')")
     public ApiResponse<String> sendMessages(@RequestBody @Valid ValidateList<MessageSendDTO> messageList) {
         messageService.sendMessage(messageList);
         return ApiResponse.ok();
@@ -37,14 +37,14 @@ public class MessageAdminController {
 
     @Operation(summary = "通知消息-分页查询   ")
     @PostMapping("/message/query")
-    @SaCheckPermission("system:message:query")
+    @PreAuthorize("@permission.has('system:message:query')")
     public ApiResponse<PageResult<MessageVO>> query(@RequestBody @Valid MessageQueryDTO queryForm) {
         return ApiResponse.ok(messageService.query(queryForm));
     }
 
     @Operation(summary = "通知消息-删除   ")
     @GetMapping("/message/delete/{messageId}")
-    @SaCheckPermission("system:message:delete")
+    @PreAuthorize("@permission.has('system:message:delete')")
     public ApiResponse<String> delete(@PathVariable Long messageId) {
         return messageService.delete(messageId);
     }

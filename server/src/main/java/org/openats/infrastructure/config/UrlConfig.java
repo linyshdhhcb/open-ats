@@ -1,6 +1,5 @@
 package org.openats.infrastructure.config;
 
-import cn.dev33.satoken.annotation.SaIgnore;
 import cn.hutool.core.util.StrUtil;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -10,7 +9,6 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.openats.common.annotation.NoNeedLogin;
 import org.openats.common.model.RequestUrlVO;
@@ -29,7 +27,6 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * @Email jingshuihuayue@qq.com
  */
 @Configuration
-@Slf4j
 public class UrlConfig {
 
     @Resource
@@ -71,11 +68,6 @@ public class UrlConfig {
         List<RequestUrlVO> authUrlList = Lists.newArrayList();
         for (Map.Entry<Method, Set<String>> entry : methodUrlMap.entrySet()) {
             Method method = entry.getKey();
-            // 忽略权限
-            SaIgnore ignore = method.getAnnotation(SaIgnore.class);
-            if (null != ignore) {
-                continue;
-            }
             NoNeedLogin noNeedLogin = method.getAnnotation(NoNeedLogin.class);
             if (null != noNeedLogin) {
                 continue;
@@ -112,26 +104,6 @@ public class UrlConfig {
             requestUrlList.add(requestUrlVO);
         }
         return requestUrlList;
-    }
-
-    /**
-     * 获取无需登录可以匿名访问的url信息
-     *
-     * @return
-     */
-    @Bean
-    public List<String> noNeedLoginUrlList(Map<Method, Set<String>> methodUrlMap) {
-        List<String> noNeedLoginUrlList = Lists.newArrayList();
-        for (Map.Entry<Method, Set<String>> entry : methodUrlMap.entrySet()) {
-            Method method = entry.getKey();
-            NoNeedLogin noNeedLogin = method.getAnnotation(NoNeedLogin.class);
-            if (null == noNeedLogin) {
-                continue;
-            }
-            noNeedLoginUrlList.addAll(entry.getValue());
-        }
-        log.info("不需要登录的URL：{}", noNeedLoginUrlList);
-        return noNeedLoginUrlList;
     }
 
 }

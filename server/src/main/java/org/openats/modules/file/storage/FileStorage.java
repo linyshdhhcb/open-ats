@@ -1,7 +1,6 @@
 package org.openats.modules.file.storage;
 
 import org.openats.common.response.ApiResponse;
-import org.openats.modules.file.api.AvatarUrls;
 import org.openats.modules.file.vo.FileDownloadVO;
 import org.openats.modules.file.vo.FileUploadVO;
 import org.springframework.web.multipart.MultipartFile;
@@ -13,7 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
  * @Date 2026年12月27日
  * @Email jingshuihuayue@qq.com
  */
-public interface FileStorage extends AvatarUrls {
+public interface FileStorage {
 
     /**
      * 文件上传

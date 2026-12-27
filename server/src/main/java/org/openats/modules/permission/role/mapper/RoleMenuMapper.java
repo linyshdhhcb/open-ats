@@ -6,7 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.openats.modules.permission.menu.entity.MenuEntity;
 import org.openats.modules.permission.role.entity.RoleMenuEntity;
-import org.springframework.stereotype.Component;
+import org.openats.modules.permission.role.vo.MenuActionVO;
 
 /**
  * 角色 菜单 Mapper
@@ -35,6 +35,9 @@ public interface RoleMenuMapper extends BaseMapper<RoleMenuEntity> {
      *
      */
     List<MenuEntity> selectMenuListByRoleIdList(@Param("roleIdList") List<Long> roleIdList, @Param("deletedFlag") Boolean deletedFlag);
+
+    /** 只加载动作声明，空角色列表仅用于管理员的全菜单范围。 */
+    List<MenuActionVO> selectActionsByRoleIdList(@Param("roleIdList") List<Long> roleIdList);
 
     /**
      * 查询所有的菜单角色

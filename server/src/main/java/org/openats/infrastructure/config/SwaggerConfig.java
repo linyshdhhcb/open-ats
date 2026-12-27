@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +14,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.openats.common.constant.ApiTagConstants;
 import org.openats.common.constant.RequestHeaderConstants;
 import org.openats.infrastructure.web.ApiOperationCustomizer;
-import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
 import org.springdoc.core.customizers.OpenApiBuilderCustomizer;
 import org.springdoc.core.customizers.ServerBaseUrlCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
@@ -26,8 +26,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpRequest;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * springdoc-openapi 配置
@@ -60,6 +63,15 @@ public class SwaggerConfig {
             "/doc.html",
     };
 
+    // 仅在显式启用文档的开发、测试环境放行文档静态资源。
+    @Bean
+    RequestMatcher documentationRequests() {
+        var paths = PathPatternRequestMatcher.withDefaults();
+        return new OrRequestMatcher(Arrays.stream(SWAGGER_WHITELIST)
+                .map(pattern -> paths.matcher(HttpMethod.GET, pattern))
+                .toArray(RequestMatcher[]::new));
+    }
+
     @Bean
     public OpenAPI api() {
         return new OpenAPI()
@@ -73,22 +85,8 @@ public class SwaggerConfig {
 
     private Components components() {
         return new Components()
-                .addSecuritySchemes(RequestHeaderConstants.TOKEN, new SecurityScheme().scheme("Bearer").description("请输入token,格式为[Bearer xxxxxxxx]").type(SecurityScheme.Type.APIKEY).in(SecurityScheme.In.HEADER).name(RequestHeaderConstants.TOKEN));
-    }
-
-    @Bean
-    public GlobalOpenApiCustomizer orderGlobalOpenApiCustomizer() {
-        return openApi -> {
-            // 全局添加鉴权参数
-            if(openApi.getPaths()!=null){
-                openApi.getPaths().forEach((s, pathItem) -> {
-                    // 为所有接口添加鉴权
-                    pathItem.readOperations().forEach(operation -> {
-                        operation.addSecurityItem(new SecurityRequirement().addList(HttpHeaders.AUTHORIZATION));
-                    });
-                });
-            }
-        };
+                .addSecuritySchemes(RequestHeaderConstants.TOKEN, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP).scheme("bearer").description("输入登录令牌"));
     }
 
     @Bean

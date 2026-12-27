@@ -2,6 +2,24 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.organization.employee.mapper.EmployeeMapper">
 
+    <!-- Directory reads never need the password hash or credential UID. -->
+    <sql id="profileColumns">
+        employee_id, login_name, actual_name, avatar, gender, phone, email, department_id, position_id,
+        administrator_flag, disabled_flag, deleted_flag, remark
+    </sql>
+
+    <select id="selectProfileById" resultType="org.openats.modules.organization.api.EmployeeProfile">
+        SELECT <include refid="profileColumns"/>
+        FROM t_employee
+        WHERE employee_id = #{employeeId}
+    </select>
+
+    <select id="selectProfileByLoginName" resultType="org.openats.modules.organization.api.EmployeeProfile">
+        SELECT <include refid="profileColumns"/>
+        FROM t_employee
+        WHERE LOWER(login_name) = LOWER(#{loginName}) AND deleted_flag = FALSE
+    </select>
+
     <select id="queryEmployee" resultType="org.openats.modules.organization.employee.vo.EmployeeVO">
         SELECT
         t_employee.*,
@@ -195,6 +213,10 @@
         UPDATE t_employee
         SET login_pwd = #{password}
         WHERE employee_id = #{employeeId}
+          AND login_pwd = #{expectedHash}
+        <if test="expectedAdministrator != null">
+          AND administrator_flag = #{expectedAdministrator}
+        </if>
     </update>
 
 </mapper>

@@ -1,6 +1,5 @@
 package org.openats.modules.permission.role.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -14,6 +13,7 @@ import org.openats.modules.permission.role.dto.RoleEmployeeUpdateDTO;
 import org.openats.modules.permission.role.service.RoleEmployeeService;
 import org.openats.modules.permission.role.vo.RoleMemberVO;
 import org.openats.modules.permission.role.vo.RoleSelectedVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -44,21 +44,21 @@ public class RoleEmployeeController {
 
     @Operation(summary = "从角色成员列表中移除员工 ")
     @GetMapping("/role/employee/removeEmployee")
-    @SaCheckPermission("system:role:employee:delete")
+    @PreAuthorize("@permission.has('system:role:employee:delete')")
     public ApiResponse<String> removeEmployee(Long employeeId, Long roleId) {
         return roleEmployeeService.removeRoleEmployee(employeeId, roleId);
     }
 
     @Operation(summary = "从角色成员列表中批量移除员工 ")
     @PostMapping("/role/employee/batchRemoveRoleEmployee")
-    @SaCheckPermission("system:role:employee:batch:delete")
+    @PreAuthorize("@permission.has('system:role:employee:batch:delete')")
     public ApiResponse<String> batchRemoveEmployee(@Valid @RequestBody RoleEmployeeUpdateDTO updateForm) {
         return roleEmployeeService.batchRemoveRoleEmployee(updateForm);
     }
 
     @Operation(summary = "角色成员列表中批量添加员工 ")
     @PostMapping("/role/employee/batchAddRoleEmployee")
-    @SaCheckPermission("system:role:employee:add")
+    @PreAuthorize("@permission.has('system:role:employee:add')")
     public ApiResponse<String> addEmployeeList(@Valid @RequestBody RoleEmployeeUpdateDTO addForm) {
         return roleEmployeeService.batchAddRoleEmployee(addForm);
     }

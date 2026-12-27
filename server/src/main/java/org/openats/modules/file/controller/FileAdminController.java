@@ -1,6 +1,5 @@
 package org.openats.modules.file.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -12,6 +11,7 @@ import org.openats.infrastructure.web.SupportController;
 import org.openats.modules.file.dto.FileQueryDTO;
 import org.openats.modules.file.service.FileService;
 import org.openats.modules.file.vo.FileVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,7 +32,7 @@ public class FileAdminController extends SupportController {
 
     @Operation(summary = "分页查询 ")
     @PostMapping("/file/queryPage")
-    @SaCheckPermission("support:file:query")
+    @PreAuthorize("@permission.has('support:file:query')")
     public ApiResponse<PageResult<FileVO>> queryPage(@RequestBody @Valid FileQueryDTO queryForm) {
         return ApiResponse.ok(fileService.queryPage(queryForm));
     }

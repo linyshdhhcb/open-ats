@@ -1,11 +1,14 @@
 package org.openats.modules.permission.role.adapter;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.openats.modules.organization.api.EmployeeRoles;
 import org.openats.modules.permission.role.entity.RoleEmployeeEntity;
 import org.openats.modules.permission.role.mapper.RoleEmployeeMapper;
-import org.openats.modules.permission.role.service.RoleEmployeeService;
+import org.openats.modules.permission.role.service.RoleGrantGuard;
+import org.openats.modules.permission.role.repository.RoleEmployeeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class EmployeeRoleAdapter implements EmployeeRoles {
     private final RoleEmployeeMapper memberships;
-    private final RoleEmployeeService roles;
+    private final RoleEmployeeRepository writes;
+    private final RoleGrantGuard grantGuard;
 
     @Override
     public List<Assignment> findAssignments(List<Long> employeeIds) {
@@ -26,14 +30,32 @@ public class EmployeeRoleAdapter implements EmployeeRoles {
     @Override
     @Transactional(rollbackFor = Throwable.class)
     public void assign(Long employeeId, List<Long> roleIds) {
+        grantGuard.lock();
+        grantGuard.requireAction("system:employee:add");
         if (roleIds == null || roleIds.isEmpty()) return;
-        roles.batchInsert(roleIds.stream().map(id -> new RoleEmployeeEntity(id, employeeId)).toList());
+        var added = new LinkedHashSet<>(roleIds);
+        grantGuard.requireAddMembers(List.of(employeeId), added);
+        insert(employeeId, added);
     }
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
     public void replace(Long employeeId, List<Long> roleIds) {
-        memberships.deleteByEmployeeId(employeeId);
-        assign(employeeId, roleIds);
+        grantGuard.lock();
+        grantGuard.requireAction("system:employee:update");
+        if (roleIds == null) return; // Omitted by a profile-only client.
+        var previous = new LinkedHashSet<>(memberships.selectRoleIdByEmployeeId(employeeId));
+        var added = new LinkedHashSet<>(roleIds);
+        added.removeAll(previous);
+        var removed = new LinkedHashSet<>(previous);
+        removed.removeAll(roleIds);
+        if (!added.isEmpty()) grantGuard.requireAddMembers(List.of(employeeId), added);
+        if (!removed.isEmpty()) grantGuard.requireAction(RoleGrantGuard.REMOVE_MEMBER);
+        for (Long roleId : removed) memberships.deleteByEmployeeIdRoleId(employeeId, roleId);
+        if (!added.isEmpty()) insert(employeeId, added);
+    }
+
+    private void insert(Long employeeId, Set<Long> roleIds) {
+        writes.saveBatch(roleIds.stream().map(id -> new RoleEmployeeEntity(id, employeeId)).toList());
     }
 }

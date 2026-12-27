@@ -6,6 +6,9 @@
         SELECT *
         FROM t_config
         <where>
+            <if test="excludedKey != null">
+                AND LOWER(config_key) != LOWER(#{excludedKey})
+            </if>
             <if test="query.configKey != null and query.configKey != ''">
                 AND STRPOS(LOWER(config_key), LOWER(#{query.configKey})) &gt; 0
             </if>

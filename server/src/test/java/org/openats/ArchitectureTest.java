@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ArchitectureTest {
@@ -28,6 +30,13 @@ class ArchitectureTest {
     @Test
     void modulesAreAcyclic() {
         slices().matching(PREFIX + "(*)..").should().beFreeOfCycles().check(CLASSES);
+    }
+
+    @Test
+    void onlySecurityInfrastructureAccessesTheSpringIdentityContext() {
+        noClasses().that().resideOutsideOfPackage("org.openats.infrastructure.security..")
+                .should().dependOnClassesThat().areAssignableTo(SecurityContextHolder.class)
+                .check(CLASSES);
     }
 
     @Test

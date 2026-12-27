@@ -110,19 +110,6 @@ heart-beat:
   interval-seconds: 300
 reload:
   interval-seconds: 300
-sa-token:
-  token-name: Authorization
-  token-prefix: Bearer
-  timeout: 2592000
-  active-timeout: -1
-  is-concurrent: false
-  is-share: false
-  token-style: simple-uuid
-  auto-renew: true
-  is-log: false
-  log-level: debug
-  is-print: false
-  is-read-cookie: false
 project:
   name: openats
   log-directory: ${OPENATS_LOG_DIR:./.runtime/logs}

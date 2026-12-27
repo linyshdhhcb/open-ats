@@ -18,6 +18,10 @@ public interface RequestUser {
      */
     Long getUserId();
 
+    Boolean getAdministratorFlag();
+
+    String getAvatar();
+
     /**
      * 请求用户名称
      *

@@ -1,5 +1,6 @@
 package org.openats.modules.organization.employee.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -18,6 +19,8 @@ import org.openats.common.enums.GenderEnum;
  * @Email jingshuihuayue@qq.com
  */
 @Data
+// 兼容旧客户端回传的展示地址。头像仅通过专用接口绑定。
+@JsonIgnoreProperties("avatar")
 public class EmployeeProfileUpdateDTO {
 
     @Schema(hidden = true)
@@ -44,9 +47,6 @@ public class EmployeeProfileUpdateDTO {
 
     @Schema(description = "职务级别ID")
     private Long positionId;
-
-    @Schema(description = "头像")
-    private String avatar;
 
     @Schema(description = "备注")
     @Length(max = 200, message = "备注最多200字符")

@@ -1,6 +1,5 @@
 package org.openats.modules.permission.role.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -12,6 +11,7 @@ import org.openats.modules.permission.role.dto.RoleCreateDTO;
 import org.openats.modules.permission.role.dto.RoleUpdateDTO;
 import org.openats.modules.permission.role.service.RoleService;
 import org.openats.modules.permission.role.vo.RoleVO;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -30,21 +30,21 @@ public class RoleController {
 
     @Operation(summary = "添加角色 ")
     @PostMapping("/role/add")
-    @SaCheckPermission("system:role:add")
+    @PreAuthorize("@permission.has('system:role:add')")
     public ApiResponse<String> addRole(@Valid @RequestBody RoleCreateDTO roleAddForm) {
         return roleService.addRole(roleAddForm);
     }
 
     @Operation(summary = "删除角色 ")
     @GetMapping("/role/delete/{roleId}")
-    @SaCheckPermission("system:role:delete")
+    @PreAuthorize("@permission.has('system:role:delete')")
     public ApiResponse<String> deleteRole(@PathVariable Long roleId) {
         return roleService.deleteRole(roleId);
     }
 
     @Operation(summary = "更新角色 ")
     @PostMapping("/role/update")
-    @SaCheckPermission("system:role:update")
+    @PreAuthorize("@permission.has('system:role:update')")
     public ApiResponse<String> updateRole(@Valid @RequestBody RoleUpdateDTO roleUpdateDTO) {
         return roleService.updateRole(roleUpdateDTO);
     }

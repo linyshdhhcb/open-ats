@@ -1,6 +1,8 @@
 package org.openats.modules.permission.api;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Set;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -8,6 +10,12 @@ import lombok.Setter;
 @Getter
 @Setter
 public class MenuItem {
+    /** The same action names are used when checking a grant and when loading a session. */
+    public static Set<String> declaredActions(Integer permsType, String apiPerms) {
+        if (permsType == null || apiPerms == null || apiPerms.isEmpty()) return Set.of();
+        return Set.copyOf(Arrays.asList(apiPerms.split(",")));
+    }
+
     private String menuName;
     private Integer menuType;
     private Long parentId;

@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.openats.OpenAtsApplication;
-import org.openats.common.model.RequestContext;
+import org.openats.common.model.CurrentStaff;
 import org.openats.modules.permission.scope.annotation.DataScope;
 import org.openats.modules.permission.scope.enums.DataScopeTypeEnum;
 import org.openats.modules.permission.scope.enums.DataScopeViewTypeEnum;
@@ -49,6 +49,9 @@ public class DataScopeSqlConfigService {
     private static final String CREATE_USER_ID_EQUALS = "create_user_id = ";
 
     private final ConcurrentHashMap<String, DataScopeSqlConfig> dataScopeMethodMap = new ConcurrentHashMap<>();
+
+    @Resource
+    private CurrentStaff identity;
 
     @Resource
     private DataScopeViewService dataScopeViewService;
@@ -94,7 +97,7 @@ public class DataScopeSqlConfigService {
      * 组装需要拼接的sql
      */
     public String getJoinSql(Map<String, Object> paramMap, DataScopeSqlConfig sqlConfigDTO) {
-        Long employeeId = RequestContext.getRequestUserId();
+        Long employeeId = identity.currentStaffId();
         if (employeeId == null) {
             return "";
         }
