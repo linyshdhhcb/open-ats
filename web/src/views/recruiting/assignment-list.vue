@@ -61,7 +61,7 @@
             </a-table-column>
             <a-table-column title="职责与范围" key="role" :width="155">
               <template #default="{ record }">
-                {{ record.roleCode === 'R02' ? '招聘管理员' : record.roleCode === 'R03' ? '招聘负责人' : '招聘 HR' }}
+                {{ record.roleCode === 'R02' ? '招聘管理员' : record.roleCode === 'R03' ? '招聘负责人' : record.roleCode === 'R09' ? '面试官' : '招聘 HR' }}
                 <div class="muted detail">{{ record.departmentId == null ? '全公司' : '部门 ' + record.departmentId }}</div>
               </template>
             </a-table-column>

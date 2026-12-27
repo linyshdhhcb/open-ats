@@ -1,5 +1,6 @@
 export type RecruitingAction = 'OPENING_CREATE' | 'OPENING_REASSIGN' | 'OPENING_READ' | 'APPLICATION_READ'
-  | 'APPLICATION_REGISTER' | 'APPLICATION_ADVANCE' | 'RESUME_READ' | 'RESUME_REUSE';
+  | 'APPLICATION_REGISTER' | 'APPLICATION_ADVANCE' | 'RESUME_READ' | 'RESUME_REUSE'
+  | 'INTERVIEW_RESULT' | 'INTERVIEW_SCHEDULE' | 'INTERVIEW_ATTENDANCE';
 export type RecruitingField = 'CONTACT' | 'SALARY';
 
 export interface AssignmentReceipt {
@@ -11,7 +12,7 @@ export interface AssignmentReceipt {
 export interface Assignment extends AssignmentReceipt {
   employeeId: number;
   employeeName: string;
-  roleCode: 'R02' | 'R03' | 'R04';
+  roleCode: 'R02' | 'R03' | 'R04' | 'R09';
   departmentId: number | null;
   actions: string[];
   fields: string[];
@@ -35,7 +36,7 @@ export interface InitializeRecruiting {
 }
 
 export interface GrantAssignment {
-  roleCode?: 'R03' | 'R04';
+  roleCode?: 'R03' | 'R04' | 'R09';
   requestId: string;
   companyId: number;
   employeeId: number;
