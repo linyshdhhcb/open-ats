@@ -1,6 +1,7 @@
 package org.openats.modules.application.mapper;
 
 import java.util.List;
+import org.openats.modules.application.api.DraftAccess.Subject;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.openats.modules.application.dto.RegisterDTO;
@@ -28,4 +29,7 @@ public interface ApplicationMapper {
                  @Param("candidate") long candidate, @Param("resume") long resume);
     int startVisit(RegistrationEntity key);
     int remember(RegistrationEntity key);
+    int waitForResponse(@Param("s") Subject subject, @Param("id") Long id);
+    int finishInterview(@Param("s") Subject subject, @Param("id") Long id, @Param("at") java.time.Instant at);
+    int startResponse(@Param("s") Subject subject, @Param("id") Long id, @Param("at") java.time.Instant at);
 }

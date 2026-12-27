@@ -29,4 +29,8 @@ public class OfferEntity {
     private Long version;
     private Long contentVersion;
     private String status;
+    private Long occupationId;
+    private java.time.Instant issuedAt;
+    private String ruleVersion;
+    private boolean applicationIssued;
 }

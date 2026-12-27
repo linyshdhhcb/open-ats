@@ -96,6 +96,67 @@ public class OfferService {
         return receipt(row);
     }
 
+    private static boolean changed(OfferEntity row, Terms seat, String department) {
+        return !row.getTitle().equals(seat.title()) || !row.getLocation().equals(seat.location())
+                || !row.getSeatLocation().equals(seat.seatLocation()) || !row.getSeatNo().equals(seat.seatNo())
+                || !row.getDepartmentId().equals(seat.departmentId()) || !row.getDepartmentName().equals(department);
+    }
+
+    @Transactional
+    public ApiResponse<IssueReceiptVO> issue(OfferIssueDTO input) {
+        var candidate = mapper.find(input.getOfferId());
+        if (candidate == null) return denied();
+        // Company and current assignment first, then opening, application, draft and seat.
+        var subject = applications.lockForIssue(candidate.getApplicationId());
+        if (subject == null || !subject.companyId().equals(candidate.getCompanyId())
+                || !subject.openingId().equals(candidate.getOpeningId())) return denied();
+        var old = mapper.replay(subject.companyId(), subject.actorId(), input.getRequestId());
+        if (old != null) {
+            if (!old.getAssignmentId().equals(subject.assignmentId())) return denied();
+            return matches(old, input) && old.getRuleVersion().equals(input.getRuleVersion())
+                    ? issued(old) : conflict();
+        }
+        var row = mapper.lock(input.getOfferId());
+        if (row == null || !"DRAFT".equals(row.getStatus()) || !matches(row, input)
+                || !row.getApplicationId().equals(candidate.getApplicationId())
+                || !row.getApplicationVersion().equals(subject.version())) return conflict();
+        var locked = terms.terms(List.of(row.getSeatId()), true);
+        if (locked.isEmpty()) return conflict();
+        var seat = locked.get(0);
+        if (!subject.companyId().equals(seat.companyId()) || !subject.openingId().equals(seat.openingId())
+                || !subject.assignmentId().equals(seat.assignmentId()) || !"OPEN".equals(seat.status())
+                || changed(row, seat, directory.lockDepartmentName(seat.departmentId()))) return conflict();
+        var rule = preview(seat);
+        if (rule == null || !rule.isIssueEnabled() || !input.getRuleVersion().equals(rule.getVersion())) return conflict();
+        var reservation = terms.occupy(seat, row.getOfferId(), row.getContentVersion());
+        if (reservation == null) return conflict();
+        // Every failure after claiming the seat must abort the transaction.
+        row.setOccupationId(reservation.occupationId());
+        row.setIssuedAt(reservation.occupiedAt());
+        row.setAssignmentId(subject.assignmentId());
+        row.setCreatedBy(subject.actorId());
+        row.setRuleVersion(rule.getVersion());
+        applications.waitForResponse(subject, row.getApplicationId(), row.getIssuedAt());
+        if (mapper.markIssued(row) != 1 || mapper.recordIssue(row, input.getRequestId()) != 1) {
+            throw new IllegalStateException("录用发放记录写入不完整");
+        }
+        return issued(row);
+    }
+
+    private static boolean matches(OfferEntity row, OfferIssueDTO input) {
+        return row.getOfferId().equals(input.getOfferId()) && row.getVersion().equals(input.getExpectedVersion())
+                && row.getContentVersion().equals(input.getContentVersion());
+    }
+
+    private static ApiResponse<IssueReceiptVO> issued(OfferEntity row) {
+        return ApiResponse.ok(new IssueReceiptVO(row.getOfferId(), row.getVersion() + 1, row.getContentVersion(),
+                row.getOccupationId(), row.getIssuedAt()));
+    }
+
+    private static ApiResponse<IssueReceiptVO> conflict() {
+        return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, "发放条件已变化，请刷新并核对条款、免审规则、应聘与名额");
+    }
+
     private List<Grant> readers(Long company, Long actor) {
         if (actor == null) return List.of();
         return recruiting.grants(company, actor).stream()
@@ -150,26 +211,28 @@ public class OfferService {
             var grant = grants.stream().filter(g -> g.id().equals(seat.assignmentId())
                     && g.permits(seat.departmentId(), "OFFER_READ")).findFirst();
             if (grant.isEmpty()) continue;
-            boolean changed = !row.getTitle().equals(seat.title()) || !row.getLocation().equals(seat.location())
-                    || !row.getSeatLocation().equals(seat.seatLocation()) || !row.getSeatNo().equals(seat.seatNo())
-                    || !row.getDepartmentId().equals(seat.departmentId())
-                    || !row.getDepartmentName().equals(names.get(seat.departmentId()));
-            String rule = changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
+            boolean issued = "ISSUED".equals(row.getStatus());
+            boolean changed = !issued && changed(row, seat, names.get(seat.departmentId()));
+            var match = issued || changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
+            String rule = issued ? row.getRuleVersion() : match == null ? null : match.getVersion();
+            boolean canIssue = match != null && match.isIssueEnabled() && !row.isApplicationIssued()
+                    && grant.get().actions().contains("OFFER_ISSUE");
             String amount = grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
             result.add(new OfferVO(row.getOfferId(), row.getOpeningId(), row.getApplicationId(), row.getSeatId(),
                     row.getSeatNo(), row.getTitle(), row.getDepartmentName(), row.getLocation(), amount,
                     row.getCurrency(), row.getPeriod(), Objects.toString(row.getAgreedDate(), null), row.getVersion(),
-                    row.getContentVersion(), row.getStatus(), changed, rule != null, rule));
+                    row.getContentVersion(), row.getStatus(), changed, rule != null, rule, canIssue,
+                    row.getOccupationId(), row.getIssuedAt()));
         }
         return result;
     }
 
-    private String preview(Terms seat) {
+    private OfferProperties.Rule preview(Terms seat) {
         var matching = properties.getRules().stream().filter(r -> seat.companyId().equals(r.getCompanyId())
                 && seat.departmentId().equals(r.getDepartmentId())).toList();
         if (matching.size() != 1) return null;
         String version = matching.get(0).getVersion();
-        return version == null || version.isBlank() ? null : version;
+        return version == null || version.isBlank() || version.length() > 64 ? null : matching.get(0);
     }
 
     private static ApiResponse<OfferReceiptVO> receipt(OfferEntity row) {

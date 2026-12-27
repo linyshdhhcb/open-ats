@@ -15,8 +15,12 @@
     <sql id="draft">
         SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.seat_id,
                o.assignment_id,o.created_by,o.version,o.status,c.content_version,c.title,c.department_id,
-               c.department_name,c.location,c.seat_location,c.seat_no,c.amount,c.currency,c.period,c.agreed_date
+               c.department_name,c.location,c.seat_location,c.seat_no,c.amount,c.currency,c.period,c.agreed_date,
+               i.occupation_id,i.issued_at,i.rule_version,
+               EXISTS(SELECT 1 FROM t_offer_issue x WHERE x.company_id=o.company_id
+                      AND x.application_id=o.application_id) AS application_issued
         FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+        LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
     </sql>
     <select id="prior" resultType="org.openats.modules.offer.entity.OfferEntity">
         <include refid="draft"/>
@@ -36,4 +40,25 @@
         <include refid="draft"/> <include refid="scope"/>
         ORDER BY o.offer_id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
+    <select id="lock" resultType="org.openats.modules.offer.entity.OfferEntity" flushCache="true" useCache="false">
+        SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.seat_id,
+               o.assignment_id,o.version,o.status,c.content_version,c.title,c.department_id,
+               c.department_name,c.location,c.seat_location,c.seat_no
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+        WHERE o.offer_id=#{id} FOR UPDATE
+    </select>
+    <select id="replay" resultType="org.openats.modules.offer.entity.OfferEntity">
+        SELECT offer_id,expected_version AS version,assignment_id,occupation_id,content_version,issued_at,rule_version
+        FROM t_offer_issue WHERE company_id=#{company} AND issued_by=#{actor} AND request_id=#{request}
+    </select>
+    <update id="markIssued">
+        UPDATE t_offer SET status='ISSUED',version=version+1
+        WHERE offer_id=#{r.offerId} AND company_id=#{r.companyId} AND version=#{r.version} AND status='DRAFT'
+    </update>
+    <insert id="recordIssue">
+        INSERT INTO t_offer_issue(offer_id,occupation_id,company_id,application_id,content_version,expected_version,
+            assignment_id,issued_by,issued_at,rule_version,rule_department_id,request_id)
+        VALUES(#{r.offerId},#{r.occupationId},#{r.companyId},#{r.applicationId},#{r.contentVersion},#{r.version},
+            #{r.assignmentId},#{r.createdBy},#{r.issuedAt},#{r.ruleVersion},#{r.departmentId},#{request})
+    </insert>
 </mapper>

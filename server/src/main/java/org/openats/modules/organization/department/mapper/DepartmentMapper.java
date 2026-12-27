@@ -16,6 +16,9 @@ import org.openats.modules.organization.department.vo.DepartmentVO;
  */
 @Mapper
 public interface DepartmentMapper extends BaseMapper<DepartmentEntity> {
+    @org.apache.ibatis.annotations.Select("SELECT department_name FROM t_department WHERE department_id=#{id} FOR UPDATE")
+    String lockName(@org.apache.ibatis.annotations.Param("id") Long id);
+
 
     /**
      * 根据部门id，查询此部门直接子部门的数量

@@ -71,4 +71,9 @@ public class EmployeeDirectoryService implements EmployeeDirectory {
         if (ids.isEmpty()) return Set.of();
         return employees.lockActiveEmployeeIds(ids);
     }
+
+    @Override
+    public String lockDepartmentName(Long id) {
+        return departmentMapper.lockName(id);
+    }
 }

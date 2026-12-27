@@ -10,6 +10,7 @@ public interface EmployeeDirectory {
     /** 批量读取成员的姓名、部门和在用状态，不加载联系方式或凭据。 */
     Map<Long, EmployeeProfile> membershipProfiles(Collection<Long> employeeIds);
     EmployeeProfile findByLoginName(String loginName);
+    String lockDepartmentName(Long departmentId);
     String departmentName(Long departmentId);
     Map<Long, String> departmentNames(List<Long> departmentIds);
     List<Long> departmentTree(Long departmentId);

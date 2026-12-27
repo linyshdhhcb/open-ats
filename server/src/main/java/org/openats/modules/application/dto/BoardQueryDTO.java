@@ -8,5 +8,5 @@ import lombok.Setter;
 @Getter
 @Setter
 public class BoardQueryDTO extends ResumeQueryDTO {
-    @NotNull @Pattern(regexp = "SCREENING|INTERVIEW") private String stage;
+    @NotNull @Pattern(regexp = "SCREENING|INTERVIEW|WAIT_RESPONSE") private String stage;
 }

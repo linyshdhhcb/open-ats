@@ -20,5 +20,6 @@ public class OfferProperties {
         private Long companyId;
         private Long departmentId;
         private String version;
+        private boolean issueEnabled;
     }
 }

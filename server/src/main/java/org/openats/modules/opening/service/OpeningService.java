@@ -69,7 +69,7 @@ public class OpeningService implements ApplicationAccess, org.openats.modules.op
         Long company = row.getCompanyId();
         Long department = row.getDepartmentId();
         boolean writing = operation == Operation.REGISTER || operation == Operation.ADVANCE || operation == Operation.SCHEDULE
-                || operation == Operation.DRAFT;
+                || operation == Operation.DRAFT || operation == Operation.ISSUE;
         if (writing) {
             if (!access.lockForWrite(company, department, actor, actor)) return null;
             row = mapper.find(openingId, true);
@@ -78,7 +78,7 @@ public class OpeningService implements ApplicationAccess, org.openats.modules.op
         }
         var readers = new java.util.ArrayList<Long>();
         for (var grant : access.grants(company, actor)) {
-            if (grant.manager() || !grant.permits(department, "OPENING_READ")) continue;
+            if (grant.manager() || !grant.permits(department, operation == Operation.ISSUE ? "OFFER_READ" : "OPENING_READ")) continue;
             boolean board = grant.actions().contains("APPLICATION_READ");
             boolean read = board && grant.actions().contains("RESUME_READ");
             boolean advance = board && grant.actions().contains("APPLICATION_ADVANCE");
@@ -87,6 +87,7 @@ public class OpeningService implements ApplicationAccess, org.openats.modules.op
                 case MATERIAL -> read;
                 case BOARD -> board;
                 case ADVANCE -> advance;
+                case ISSUE -> grant.actions().contains("OFFER_ISSUE");
                 case DRAFT -> board && grant.actions().containsAll(List.of("OFFER_READ", "OFFER_CREATE", "SALARY_WRITE"));
                 case SCHEDULE -> board && grant.actions().contains("INTERVIEW_SCHEDULE");
             };
@@ -235,5 +236,14 @@ public class OpeningService implements ApplicationAccess, org.openats.modules.op
 
     private static <T> ApiResponse<T> conflict(String message) {
         return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, message);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Reservation occupy(Terms seat, Long offerId, Long contentVersion) {
+        if (!seat.ownerId().equals(identity.currentStaffId()) || mapper.occupy(seat) != 1) return null;
+        var reservation = mapper.reserve(seat, offerId, contentVersion);
+        if (reservation == null) throw new IllegalStateException("名额占用写入失败");
+        return reservation;
     }
 }

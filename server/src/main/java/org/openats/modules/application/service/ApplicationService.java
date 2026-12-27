@@ -248,4 +248,23 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     private static <T> ApiResponse<T> invalid(String message) {
         return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, message);
     }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Subject lockForIssue(Long id) {
+        Long opening = mapper.opening(id);
+        var scope = openings.applicationScope(opening, Operation.ISSUE);
+        if (scope == null || scope.restricted()) return null;
+        return new Subject(scope.companyId(), opening, scope.actorId(), scope.assignmentId(),
+                mapper.interviewVersion(scope.companyId(), opening, id));
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void waitForResponse(Subject subject, Long id, java.time.Instant issuedAt) {
+        if (mapper.waitForResponse(subject, id) != 1 || mapper.finishInterview(subject, id, issuedAt) != 1
+                || mapper.startResponse(subject, id, issuedAt) != 1) {
+            throw new IllegalStateException("应聘阶段流转失败");
+        }
+    }
 }

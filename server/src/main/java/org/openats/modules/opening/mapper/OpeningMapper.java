@@ -28,4 +28,9 @@ public interface OpeningMapper {
     int changeSeats(@Param("id") Long id);
     OpeningReceiptEntity receipt(OpeningReceiptEntity key);
     int remember(OpeningReceiptEntity key);
+
+    int occupy(@Param("seat") org.openats.modules.opening.api.OfferTerms.Terms seat);
+    org.openats.modules.opening.api.OfferTerms.Reservation reserve(
+            @Param("seat") org.openats.modules.opening.api.OfferTerms.Terms seat,
+            @Param("offer") Long offerId, @Param("version") Long version);
 }

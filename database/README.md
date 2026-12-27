@@ -117,3 +117,11 @@ openats:
 菜单 360 下分别配置列表 361、详情 362、创建 363，不自动向现有角色授权。创建页面还需职位 321 和应聘 341。招聘名单 actions 允许 OFFER_READ、OFFER_CREATE、SALARY_WRITE 后由 R02 显式授权本岗 R04，拟稿还需同一分工的 OPENING_READ 和 APPLICATION_READ。fields 中的 SALARY 单独控制金额读取，回执不返回报价。
 
 测试配置维护人通过 openats.offer.rules 列表配置 company-id、department-id、version。默认空列表。仅在公司和部门唯一匹配、版本非空、名额空闲且条款未变时显示命中。此为预览，不提供发放接口。测试规则不得作为正式免审依据。
+
+### T08 发放与并发
+
+仅在开发分支和隔离测试库执行。新库用 baseline.sql，已有 T07 隔离库先快照，再以库所有者执行 psql -v ON_ERROR_STOP=1 -f database/migrations/008_issue.sql。迁移增加占用历史、发放凭据及菜单 364，扩展名额和单据状态。升级失败先确认事务回滚，撤销已提交变更时恢复配套快照及应用版本，避免单独删除发放事实。
+
+在测试环境配置 openats.offer.rules 的 company-id、department-id、version 和 issue-enabled。默认关闭发放。只允许一条公司与部门匹配的规则，版本最长 64 字符。修改适用条件时使用新版本并重启，旧预览不能直接提交。该配置仅用于本轮隔离验证，未配置真实企业规则。
+
+发放需独立菜单权限 364（offer:issue），页面同时需要 360、361、362。核准名单 actions 及当前职位负责人 R04 同一分工须有 OFFER_READ 和 OFFER_ISSUE。无 SALARY 字段也可按授权发放，响应不包含金额。原有角色和分工不会自动增权。

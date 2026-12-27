@@ -40,4 +40,11 @@ public class OfferController {
     public ApiResponse<OfferReceiptVO> create(@Valid @RequestBody OfferCreateDTO input) {
         return service.create(input);
     }
+
+    @PostMapping("/offer/issue")
+    @PreAuthorize("@permission.has('offer:issue')")
+    @Operation(summary = "发放录用单")
+    public ApiResponse<IssueReceiptVO> issue(@Valid @RequestBody OfferIssueDTO input) {
+        return service.issue(input);
+    }
 }
