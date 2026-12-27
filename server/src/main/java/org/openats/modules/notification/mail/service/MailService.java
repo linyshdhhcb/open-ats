@@ -89,7 +89,7 @@ public class MailService implements LoginCodeSender {
             this.sendMail(mailTemplateEntity.getTemplateSubject(), content, fileList, receiverUserList, true);
 
         } catch (Throwable e) {
-            log.error("邮件发送失败", e);
+            log.error("邮件发送失败，异常类型 {}", e.getClass().getSimpleName());
             return ApiResponse.userErrorParam("邮件发送失败");
         }
         return ApiResponse.ok();
@@ -171,7 +171,7 @@ public class MailService implements LoginCodeSender {
             template.process(templateParamsMap, out);
             return out.toString();
         } catch (Throwable e) {
-            log.error("freemarkerResolverContent error: ", e);
+            log.error("邮件模板处理失败，异常类型 {}", e.getClass().getSimpleName());
         }
         return "";
     }

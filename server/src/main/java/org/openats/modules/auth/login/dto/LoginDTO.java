@@ -3,6 +3,7 @@ package org.openats.modules.auth.login.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
+import lombok.ToString;
 import org.hibernate.validator.constraints.Length;
 import org.openats.common.annotation.CheckEnum;
 import org.openats.common.annotation.SchemaEnum;
@@ -26,6 +27,7 @@ public class LoginDTO extends CaptchaDTO {
 
     @Schema(description = "密码")
     @NotBlank(message = "密码不能为空")
+    @ToString.Exclude
     private String password;
 
     @SchemaEnum(desc = "登录终端", value = LoginDeviceEnum.class)
@@ -33,5 +35,6 @@ public class LoginDTO extends CaptchaDTO {
     private Integer loginDevice;
 
     @Schema(description = "邮箱验证码")
+    @ToString.Exclude
     private String emailCode;
 }
