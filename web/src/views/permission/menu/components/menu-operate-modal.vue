@@ -91,7 +91,7 @@
         <a-form-item label="前端权限" name="webPerms" help="用于前端按钮等功能的展示和隐藏，搭配v-privilege使用">
           <a-input v-model:value="form.webPerms" placeholder="请输入前端权限" />
         </a-form-item>
-        <a-form-item label="后端权限" name="apiPerms" help="后端@SaCheckPermission中的权限字符串，多个以英文逗号,分割">
+        <a-form-item label="后端权限" name="apiPerms" help="填写后端 @PreAuthorize 校验的权限码，多个权限码用英文逗号分隔">
           <a-input v-model:value="form.apiPerms" placeholder="请输入后端权限" />
         </a-form-item>
       </template>
@@ -111,7 +111,8 @@
   import type { FormInstance } from 'ant-design-vue';
   import type { MenuEntry } from '/@/types/permission/menu-types';
   import { message } from 'ant-design-vue';
-  import _ from 'lodash';
+  import cloneDeep from 'lodash/cloneDeep.js';
+  import isEmpty from 'lodash/isEmpty.js';
   import { nextTick, reactive, ref } from 'vue';
   import MenuTreeSelect from './menu-tree-select.vue';
   import { menuApi } from '/@/api/permission/menu-api';
@@ -137,7 +138,7 @@
   //展开编辑窗口
   async function showDrawer(rowData?: Partial<MenuEntry>) {
     Object.assign(form, formDefault);
-    if (rowData && !_.isEmpty(rowData)) {
+    if (rowData && !isEmpty(rowData)) {
       Object.assign(form, rowData);
       if (form.parentId === MENU_DEFAULT_PARENT_ID) {
         form.parentId = undefined;
@@ -175,7 +176,7 @@
     icon: undefined,
     parentId: undefined,
     path: undefined,
-    permsType: MENU_PERMS_TYPE_ENUM.SA_TOKEN.value,
+    permsType: MENU_PERMS_TYPE_ENUM.SPRING_SECURITY.value,
     webPerms: undefined,
     apiPerms: undefined,
     sort: undefined,
@@ -242,7 +243,7 @@
     }
     pageLoading.show();
     try {
-      let params = _.cloneDeep(form);
+      let params = cloneDeep(form);
       // 若无父级ID 默认设置为0
       if (!params.parentId) {
         params.parentId = 0;

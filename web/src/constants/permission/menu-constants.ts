@@ -27,9 +27,9 @@ export const MENU_TYPE_ENUM: Enum<number> = {
  * 权限类型
  */
 export const MENU_PERMS_TYPE_ENUM: Enum<number> = {
-  SA_TOKEN: {
+  SPRING_SECURITY: {
     value: 1,
-    desc: 'Sa-Token模式',
+    desc: 'Spring Security 模式',
   }
 };
 

@@ -7,13 +7,13 @@
 
       <a-form-item class="ats-query-form-item ats-margin-left10">
         <a-button-group>
-          <a-button v-privilege="'support:department:query'" type="primary" @click="onSearch">
+          <a-button type="primary" @click="onSearch">
             <template #icon>
               <SearchOutlined />
             </template>
             查询
           </a-button>
-          <a-button v-privilege="'support:department:query'" @click="resetQuery">
+          <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>

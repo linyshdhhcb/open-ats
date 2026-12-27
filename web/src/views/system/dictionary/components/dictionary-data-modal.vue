@@ -70,11 +70,14 @@
         </template>
         <template v-if="column.dataIndex === 'disabledFlag'">
           <a-switch
+            v-if="canToggle"
+            :checked="!record.disabledFlag"
+            :disabled="updating"
             @change="(checked: boolean) => handleChangeDisabled(checked, record)"
-            v-model:checked="record.enabled"
             checked-children="启用中"
             un-checked-children="已禁用"
           />
+          <span v-else>{{ record.disabledFlag ? '已禁用' : '启用中' }}</span>
         </template>
         <template v-if="column.dataIndex === 'action'">
           <a-button @click="addOrUpdateData(record)" type="link" v-privilege="'support:dictData:update'">编辑</a-button>
@@ -88,7 +91,8 @@
 </template>
 <script setup lang="ts">
   import type { DictItem } from '/@/types/system/dictionary-types';
-  import { reactive, ref } from 'vue';
+  import { computed, reactive, ref, shallowRef } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import DictionaryDataFormModal from './dictionary-data-form-modal.vue';
   import { dictionaryApi } from '/@/api/system/dictionary-api';
   import { useLoading } from '/@/composables/use-loading';
@@ -109,6 +113,9 @@
   const dictCode = ref('');
 
   function showModal(id: number, code: string) {
+    selectedRowKeyList.value = [];
+    dictDataList.value = [];
+    tableData.value = [];
     dictId.value = id;
     dictCode.value = code;
     visible.value = true;
@@ -116,6 +123,7 @@
   }
 
   function onClose() {
+    queryVersion++;
     visible.value = false;
     dictId.value = undefined;
     dictCode.value = '';
@@ -164,7 +172,9 @@
 
   const selectedRowKeyList = ref<number[]>([]);
   const tableLoading = ref(false);
-  type DictRow = DictItem & { enabled: boolean; color?: string };
+  type DictRow = DictItem & { color?: string };
+  const canToggle = computed(() => hasWebPermission('support:dictData:updateDisabled'));
+  const updating = shallowRef(false);
   const dictDataList = ref<DictRow[]>([]);
   const tableData = ref<DictRow[]>([]);
 
@@ -188,33 +198,40 @@
     queryData();
   }
 
+  let queryVersion = 0;
   async function queryData() {
     if (dictId.value == null) return;
+    const version = ++queryVersion;
     try {
       tableLoading.value = true;
-      let responseData = await dictionaryApi.getItems(dictId.value);
+      const responseData = await dictionaryApi.getItems(dictId.value);
+      if (version !== queryVersion) return;
       dictDataList.value = responseData.data.map((item) => {
         const style = dictStyle(item.dataStyle);
-        return { ...item, enabled: !item.disabledFlag, color: style && token.value[style.color] };
+        return { ...item, color: style && token.value[style.color] };
       });
       search();
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
-      tableLoading.value = false;
+      if (version === queryVersion) tableLoading.value = false;
     }
   }
 
   // ----------------------- 启用/禁用 ------------------------
-  async function handleChangeDisabled(disabledFlag: boolean, dictData: DictRow) {
+  async function handleChangeDisabled(enabled: boolean, dictData: DictRow) {
+    if (updating.value || !canToggle.value) return;
+    updating.value = true;
     pageLoading.show();
     try {
       await dictionaryApi.toggleItemDisabled(dictData.dictDataId);
-      dictData.disabledFlag = !disabledFlag;
+      dictData.disabledFlag = !enabled;
       message.success('操作成功');
+      if (dictData.dictId === dictId.value) await queryData();
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
+      updating.value = false;
       pageLoading.hide();
     }
   }

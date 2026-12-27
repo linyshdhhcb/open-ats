@@ -6,7 +6,7 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-form class="ats-query-form">
+  <a-form v-if="canQuery" class="ats-query-form">
     <a-row class="ats-query-form-row">
       <a-form-item label="关键字" class="ats-query-form-item">
         <a-input style="width: 300px" v-model:value="queryForm.keywords" placeholder="编码/名称/备注" />
@@ -50,12 +50,14 @@
           批量删除
         </a-button>
       </div>
-      <div class="ats-table-setting-block">
+      <div v-if="canQuery" class="ats-table-setting-block">
         <TableOperator class="ats-margin-bottom5" v-model="columns" :tableId="TABLE_ID_CONST.SUPPORT.DICT" :refresh="ajaxQuery" />
       </div>
     </a-row>
 
+    <a-empty v-if="!canQuery" description="没有字典查询权限" />
     <a-table
+      v-else
       size="small"
       :dataSource="tableData"
       :columns="columns"
@@ -67,15 +69,19 @@
     >
       <template #bodyCell="{ record, column }">
         <template v-if="column.dataIndex === 'dictCode'">
-          <a @click="showDictData(record)">{{ record.dictCode }}</a>
+          <a v-if="canQueryItems" @click="showDictData(record)">{{ record.dictCode }}</a>
+          <span v-else>{{ record.dictCode }}</span>
         </template>
         <template v-if="column.dataIndex === 'disabledFlag'">
           <a-switch
+            v-if="canToggle"
+            :checked="!record.disabledFlag"
+            :disabled="updating"
             @change="(checked: boolean) => handleChangeDisabled(checked, record)"
-            v-model:checked="record.enabled"
             checked-children="启用中"
             un-checked-children="已禁用"
           />
+          <span v-else>{{ record.disabledFlag ? '已禁用' : '启用中' }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'action'">
           <div class="ats-table-operate">
@@ -85,7 +91,7 @@
       </template>
     </a-table>
 
-    <div class="ats-query-table-page">
+    <div v-if="canQuery" class="ats-query-table-page">
       <a-pagination
         showSizeChanger
         showQuickJumper
@@ -109,7 +115,8 @@
   import type { Dictionary } from '/@/types/system/dictionary-types';
   import DictionaryFormModal from './components/dictionary-form-modal.vue';
   import DictionaryDataModal from './components/dictionary-data-modal.vue';
-  import { onMounted, reactive, ref } from 'vue';
+  import { computed, onMounted, reactive, ref, shallowRef } from 'vue';
+  import { hasWebPermission } from '/@/directives/permission-directive';
   import { message, Modal } from 'ant-design-vue';
   import { useLoading } from '/@/composables/use-loading';
   import { dictionaryApi } from '/@/api/system/dictionary-api';
@@ -168,8 +175,11 @@
   const queryForm = reactive({ ...queryFormState });
   const tableLoading = ref(false);
   const selectedRowKeyList = ref<number[]>([]);
-  type DictionaryRow = Dictionary & { enabled: boolean };
-  const tableData = ref<DictionaryRow[]>([]);
+  const tableData = ref<Dictionary[]>([]);
+  const canQuery = computed(() => hasWebPermission('support:dict:query'));
+  const canQueryItems = computed(() => hasWebPermission('support:dictData:query'));
+  const canToggle = computed(() => hasWebPermission('support:dict:updateDisabled'));
+  const updating = shallowRef(false);
   const total = ref(0);
   const dictFormModalRef = ref<InstanceType<typeof DictionaryFormModal>>();
   const dictDataModalRef = ref<InstanceType<typeof DictionaryDataModal>>();
@@ -189,15 +199,15 @@
   }
   function onSearch() {
     queryForm.pageNum = 1;
-    ajaxQuery();
+    return ajaxQuery();
   }
   async function ajaxQuery() {
+    if (!canQuery.value) return;
     try {
       tableLoading.value = true;
       let responseData = await dictionaryApi.getPage(queryForm);
-      const list = responseData.data.list.map((item) => ({ ...item, enabled: !item.disabledFlag }));
       total.value = responseData.data.total;
-      tableData.value = list;
+      tableData.value = responseData.data.list;
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
@@ -206,16 +216,19 @@
   }
 
   // ----------------------- 启用/禁用 ------------------------
-  async function handleChangeDisabled(disabledFlag: boolean, dict: DictionaryRow) {
+  async function handleChangeDisabled(enabled: boolean, dict: Dictionary) {
+    if (updating.value || !canToggle.value) return;
+    updating.value = true;
     pageLoading.show();
     try {
       await dictionaryApi.toggleDisabled(dict.dictId);
-      dict.disabledFlag = !disabledFlag;
+      dict.disabledFlag = !enabled;
       message.success('操作成功');
-      onSearch();
+      await onSearch();
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
+      updating.value = false;
       pageLoading.hide();
     }
   }
