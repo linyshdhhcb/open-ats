@@ -81,7 +81,9 @@
     </header>
     <a-result v-if="!board" status="403" title="无权查看招聘看板" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败，请刷新" />
+    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
+      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    </a-result>
     <a-empty v-else-if="!company" description="暂无有效的职位和应聘查看分工" />
     <template v-else>
       <div v-if="shared" class="toolbar">

@@ -45,7 +45,9 @@
     </header>
     <a-result v-if="!enabled" status="403" title="缺少职位查看或应聘管理权限" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败，请刷新" />
+    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
+      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    </a-result>
     <ResumeWorkspace v-else-if="selected" :key="selected.companyId" :company="selected" :query="query" :write="write" @denied="refresh" />
     <a-empty v-else description="暂无有效的应聘分工，请联系招聘管理员" />
   </a-card>

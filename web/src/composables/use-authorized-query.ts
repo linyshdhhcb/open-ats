@@ -2,8 +2,18 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { useUserStore } from '/@/store/auth/user-store';
 import { errorReporter } from '/@/utils/error-reporting-utils';
 
+function permissionDenied(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  if ('response' in error && error.response && typeof error.response === 'object' &&
+    'status' in error.response && error.response.status === 403) return true;
+  return 'data' in error && error.data && typeof error.data === 'object' &&
+    'code' in error.data && error.data.code === 30005;
+}
+
 /** A null key suspends the query. Selection, permission or session changes discard stale responses. */
-export function useAuthorizedQuery<K, T>(key: () => K | null, load: (key: K) => Promise<T>) {
+export function useAuthorizedQuery<K, T>(
+  key: () => K | null, load: (key: K) => Promise<T>, onDenied?: () => void
+) {
   const user = useUserStore();
   const data = shallowRef<T>();
   const loading = shallowRef(false);
@@ -31,7 +41,9 @@ export function useAuthorizedQuery<K, T>(key: () => K | null, load: (key: K) => 
       const result = await load(target);
       if (current()) data.value = result;
     } catch (error) {
-      if (current()) errorReporter.captureError(error);
+      if (!current()) return;
+      if (onDenied && permissionDenied(error)) onDenied();
+      else errorReporter.captureError(error);
     } finally {
       if (current()) loading.value = false;
     }

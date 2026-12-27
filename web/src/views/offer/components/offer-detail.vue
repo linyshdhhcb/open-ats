@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, shallowRef, watch } from 'vue';
+  import { computed, shallowRef } from 'vue';
   import { offerApi } from '/@/api/offer/offer-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { message } from 'ant-design-vue';
@@ -14,10 +14,7 @@
   const props = defineProps<{ id: number; access: OfferAccess }>();
   const emit = defineEmits<{ close: []; denied: [] }>();
   const { data, ready, loading, refresh, capture } = useAuthorizedQuery(() => props.access.read ? props.id : null,
-    async id => (await offerApi.detail(id)).data);
-  watch(loading, () => {
-    if (!loading.value && !ready.value) emit('denied');
-  });
+    async id => (await offerApi.detail(id)).data, () => emit('denied'));
   const confirming = shallowRef<OfferIssue>();
   const sending = shallowRef(false);
   const uncertain = shallowRef(false);

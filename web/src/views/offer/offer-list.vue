@@ -42,7 +42,9 @@
     </header>
     <a-result v-if="!read && !create" status="403" title="无权管理录用单" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="录用分工加载失败，请刷新" />
+    <a-result v-else-if="!ready" status="warning" title="录用分工加载失败">
+      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    </a-result>
     <OfferWorkspace v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
       :read="read" :create="create && selected.access.create" :detail="detail" @denied="refresh" />
     <a-empty v-else description="暂无有效的录用分工" />
