@@ -6,9 +6,10 @@
  * @Email jingshuihuayue@qq.com
  */
 
-import { createApp, type Component } from 'vue';
-import Antd, { message } from 'ant-design-vue';
-import * as antIcons from '@ant-design/icons-vue';
+import { createApp } from 'vue';
+import { message } from 'ant-design-vue';
+import { installAntComponents } from '/@/plugins/ant-components-plugin';
+import { installAntIcons } from '/@/plugins/ant-icons-plugin';
 import lodash from 'lodash';
 import App from '/@/App.vue';
 import { errorReporter } from '/@/utils/error-reporting-utils';
@@ -61,26 +62,14 @@ async function getLoginInfo() {
 
 async function initVue() {
   let vueApp = createApp(App);
-  let app = vueApp.use(router).use(store).use(i18n).use(Antd).use(enumPlugin, constantsInfo);
+  let app = vueApp.use(router).use(store).use(i18n).use(installAntComponents).use(enumPlugin, constantsInfo);
   //注入权限
   app.directive('privilege', {
     mounted(el, binding) {
       privilegeDirective(el, binding);
     },
   });
-  // 注册图标组件
-  const icons: Record<string, Component> = {};
-  for (const [key, icon] of Object.entries(antIcons)) {
-    if (
-      (typeof icon === 'object' && icon && ('render' in icon || 'setup' in icon)) ||
-      (typeof icon === 'function' && /(?:Outlined|Filled|TwoTone)$/.test(key))
-    ) {
-      icons[key] = icon;
-      app.component(key, icon);
-    }
-  }
-  //全局
-  app.config.globalProperties.$antIcons = icons;
+  installAntIcons(app);
   app.config.globalProperties.$lodash = lodash;
   //挂载
   app.mount('#app');

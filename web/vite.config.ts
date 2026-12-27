@@ -6,6 +6,7 @@
  * @Email jingshuihuayue@qq.com
  */
 import { resolve } from 'path';
+import { readdirSync } from 'node:fs';
 import vue from '@vitejs/plugin-vue';
 
 import customVariables from './src/styles/theme-variables';
@@ -63,6 +64,8 @@ export default ({ mode }) => {
           assetFileNames: '[ext]/[name]-[hash].[ext]',
           manualChunks(id) {
             //静态资源分拆打包
+            // 让 Rollup 分开首屏需要的图标和按需加载的完整图集。
+            if (/\/node_modules\/(?:ant-design-vue|@ant-design\/icons-(?:svg|vue))\//.test(id)) return;
             if (id.includes('node_modules')) {
               return id.toString().split('node_modules/')[1].split('/')[0].toString();
             }
@@ -86,6 +89,12 @@ export default ({ mode }) => {
       },
     },
     define: {
+      __ANT_ICON_NAMES__: JSON.stringify(
+        readdirSync(pathResolve('node_modules/@ant-design/icons-vue/es/icons'))
+          .filter((file) => /(?:Outlined|Filled|TwoTone)\.js$/.test(file))
+          .map((file) => file.slice(0, -3))
+          .sort()
+      ),
       __INTLIFY_PROD_DEVTOOLS__: false,
       
     },

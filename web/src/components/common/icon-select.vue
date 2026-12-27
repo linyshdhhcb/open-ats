@@ -10,14 +10,14 @@
     <a-popover v-model:open="visible" placement="bottomLeft" trigger="click">
       <template #title>
         <a-form-item>
-          <a-radio-group @change="updateSelectIconArray" v-model:value="iconStyle" style="margin: 8px">
+          <a-radio-group v-model:value="iconStyle" style="margin: 8px">
             <a-radio-button value="outlined">线框风格</a-radio-button>
             <a-radio-button value="filled">实底风格</a-radio-button>
             <a-radio-button value="twoTone">双色风格</a-radio-button>
           </a-radio-group>
         </a-form-item>
         <a-form-item>
-          <a-input-search v-model:value="searchValue" placeholder="输入英文关键词进行搜索" @change="updateSelectIconArray" />
+          <a-input-search v-model:value="searchValue" placeholder="输入英文关键词进行搜索" />
         </a-form-item>
       </template>
 
@@ -26,8 +26,8 @@
           <div v-for="item in iconLoopArray" :key="item" @click="handleClick(item)" class="icon-content">
             <component :is="$antIcons[item]" />
           </div>
-          <div v-show="showMoreIndex > 0">
-            <a-button type="link" @click="showMore">点击展开更多图标（因图标较多，可能会卡一小会）</a-button>
+          <div v-if="visibleCount < matchingIcons.length">
+            <a-button type="link" @click="showMore">显示更多图标</a-button>
           </div>
         </div>
       </template>
@@ -37,59 +37,30 @@
 </template>
 
 <script setup lang="ts">
-  import * as VueIcon from '@ant-design/icons-vue';
+  import { iconNames } from '/@/plugins/ant-icons-plugin';
   import { computed, ref, watch } from 'vue';
-  import _ from 'lodash';
 
-  //线框风格图标数组
-  const outlinedIconArray = Object.keys(VueIcon).filter((e) => _.endsWith(e.toLowerCase(), 'outlined'));
-  //实底风格图标数组
-  const filledIconArray = Object.keys(VueIcon).filter((e) => _.endsWith(e.toLowerCase(), 'filled'));
-  //双色风格图标数组
-  const twoToneIconArray = Object.keys(VueIcon).filter((e) => _.endsWith(e.toLowerCase(), 'twotone'));
-
-  // ------------ 显示/隐藏 ------------
   const visible = ref(false);
-
-  // ------------ 展开更多 ------------
-  const SHOW_MORE_LENGTH = 35;
-  const showMoreIndex = ref(SHOW_MORE_LENGTH);
-  function showMore() {
-    showMoreIndex.value = -1;
-  }
-
-  // ------------ 图标展示与搜索 ------------
-
   const iconStyle = ref('outlined');
-  const selectIconArray = ref([...outlinedIconArray]);
+  const searchValue = ref('');
+  const pageSize = 35;
+  const visibleCount = ref(pageSize);
+  const matchingIcons = computed(() => {
+    const query = searchValue.value.trim().toLowerCase();
+    const suffix = iconStyle.value.toLowerCase();
+    return iconNames.filter((name) => {
+      const lower = name.toLowerCase();
+      return lower.endsWith(suffix) && lower.includes(query);
+    });
+  });
+  const iconLoopArray = computed(() => matchingIcons.value.slice(0, visibleCount.value));
 
-  const iconLoopArray = computed(() => {
-    return _.slice(selectIconArray.value, 0, showMoreIndex.value);
+  watch([iconStyle, searchValue], () => {
+    visibleCount.value = pageSize;
   });
 
-  watch(iconStyle, () => {
-    updateSelectIconArray();
-  });
-
-  let searchValue = ref('');
-  function updateSelectIconArray() {
-    let tempArray = null;
-    if (iconStyle.value === 'outlined') {
-      tempArray = outlinedIconArray;
-    } else if (iconStyle.value === 'filled') {
-      tempArray = filledIconArray;
-    } else {
-      tempArray = twoToneIconArray;
-    }
-    if (!searchValue.value) {
-      selectIconArray.value = tempArray;
-    } else {
-      selectIconArray.value = tempArray.filter((e) => e.toLowerCase().includes(searchValue.value.toLowerCase()));
-    }
-
-    if (selectIconArray.value.length > SHOW_MORE_LENGTH) {
-      showMoreIndex.value = SHOW_MORE_LENGTH;
-    }
+  function showMore() {
+    visibleCount.value += pageSize;
   }
 
   // ------------ 对外抛出选择图标事件 ------------
