@@ -16,7 +16,7 @@
         i18n
       </a-button> -->
       <!---设置--->
-      <a-button type="text" @click="showSetting" class="operate-icon">
+      <a-button type="text" @click="showSetting" class="operate-icon" :aria-label="$t('setting.title')">
         <template #icon><setting-outlined /></template>
       </a-button>
     </div>
@@ -25,19 +25,19 @@
       <HeaderAvatar />
     </div>
 
-    <HeaderSetting ref="headerSetting" />
+    <HeaderSettingEntry ref="headerSetting" />
   </a-space>
 </template>
 
 <script setup lang="ts">
   import HeaderAvatar from './header-avatar.vue';
-  import HeaderSetting from './header-setting.vue';
+  import HeaderSettingEntry from './header-setting-entry.vue';
   import HeaderMessage from './header-message.vue';
   import { ref } from 'vue';
   import { theme } from 'ant-design-vue';
 
   // 设置
-  const headerSetting = ref<InstanceType<typeof HeaderSetting>>();
+  const headerSetting = ref<InstanceType<typeof HeaderSettingEntry>>();
   function showSetting() {
     headerSetting.value?.show();
   }

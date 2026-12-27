@@ -13,7 +13,7 @@ import { routerArray } from './static-routes';
 import legacyViews from './legacy-views.json';
 import { PAGE_PATH_404, PAGE_PATH_LOGIN, HOME_PAGE_PATH } from '/@/constants/common-constants';
 import type { MenuEntry } from '/@/types/permission/menu-types';
-import AppLayout from '/@/layout/app-layout.vue';
+import { loadAppLayout } from './routes/home-routes';
 import { useUserStore } from '/@/store/auth/user-store';
 import { localRead } from '/@/utils/local-storage-utils';
 import LocalStorageKeyConst from '/@/constants/storage-key-constants';
@@ -134,7 +134,7 @@ export function buildRoutes(menuRouterList?: MenuEntry[]) {
 
   router.addRoute({
     path: '/',
-    component: AppLayout,
+    component: loadAppLayout,
     children: routerList,
   });
 }

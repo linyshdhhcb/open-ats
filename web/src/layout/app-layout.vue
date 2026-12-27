@@ -18,14 +18,20 @@
   <TopExpandLayout v-if="layout === LAYOUT_ENUM.TOP_EXPAND.value" />
 </template>
 <script setup lang="ts">
-  import { computed } from 'vue';
+  import { computed, defineAsyncComponent } from 'vue';
   import { LAYOUT_ENUM } from '/@/constants/layout-enums';
-  import SideExpandLayout from './side-expand-layout.vue';
-  import TopExpandLayout from './top-expand-layout.vue';
   import SideLayout from './side-layout.vue';
-  import TopLayout from './top-layout.vue';
   import { useAppConfigStore } from '/@/store/system/app-config-store';
+  import localStorageKeyConst from '/@/constants/storage-key-constants';
+  import { localSave } from '/@/utils/local-storage-utils';
   import RegularChangePasswordModal from './components/regular-change-password-modal.vue';
 
-  const layout = computed(() => useAppConfigStore().$state.layout);
+  const SideExpandLayout = defineAsyncComponent(() => import('./side-expand-layout.vue'));
+  const TopLayout = defineAsyncComponent(() => import('./top-layout.vue'));
+  const TopExpandLayout = defineAsyncComponent(() => import('./top-expand-layout.vue'));
+  const appConfigStore = useAppConfigStore();
+  const layout = computed(() => appConfigStore.layout);
+  appConfigStore.$subscribe((_mutation, state) => {
+    localSave(localStorageKeyConst.APP_CONFIG, JSON.stringify(state));
+  });
 </script>

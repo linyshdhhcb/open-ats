@@ -28,7 +28,7 @@
 <script setup lang="ts">
   import type { FormInstance } from 'ant-design-vue';
   import type { Department } from '/@/types/organization/department-types';
-  import message from 'ant-design-vue/lib/message';
+  import { message } from 'ant-design-vue';
   import { nextTick, reactive, ref } from 'vue';
   import { departmentApi } from '/@/api/organization/department-api';
   import DepartmentTreeSelect from '/@/components/organization/department-tree-select.vue';

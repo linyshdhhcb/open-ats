@@ -23,7 +23,7 @@
         <!---消息通知--->
         <HeaderMessage />
         <!---设置--->
-        <a-button type="text" @click="showSetting" class="operate-icon">
+        <a-button type="text" @click="showSetting" class="operate-icon" :aria-label="$t('setting.title')">
           <template #icon><setting-outlined /></template>
         </a-button>
       </div>
@@ -31,7 +31,7 @@
       <div class="user-space-item">
         <HeaderAvatar />
       </div>
-      <HeaderSetting ref="headerSetting" />
+      <HeaderSettingEntry ref="headerSetting" />
     </div>
   </div>
 </template>
@@ -43,12 +43,12 @@
   import { HOME_PAGE_NAME } from '/@/constants/home-constants';
   import { useAppConfigStore } from '/@/store/system/app-config-store';
   import HeaderAvatar from '../header-user-space/header-avatar.vue';
-  import HeaderSetting from '../header-user-space/header-setting.vue';
+  import HeaderSettingEntry from '../header-user-space/header-setting-entry.vue';
   import HeaderMessage from '../header-user-space/header-message.vue';
   import { theme } from 'ant-design-vue';
 
   // 设置
-  const headerSetting = ref<InstanceType<typeof HeaderSetting>>();
+  const headerSetting = ref<InstanceType<typeof HeaderSettingEntry>>();
   function showSetting() {
     headerSetting.value?.show();
   }
@@ -159,7 +159,39 @@
     }
   }
 
-  :deep(.ant-menu-horizontal) {
+  .header-main > :deep(.ant-menu-horizontal) {
     border-bottom: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  @media (max-width: 480px) {
+    .header-main {
+      padding-left: 4px;
+
+      .logo {
+        min-width: 0;
+        max-width: 35%;
+
+        .title {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+
+      .user-space {
+        min-width: 0;
+        max-width: 48%;
+
+        .operate-icon { margin-left: 4px; }
+        .user-space-item { min-width: 0; }
+        :deep(.header-trigger .name) {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
   }
 </style>

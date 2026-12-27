@@ -7,7 +7,7 @@
 -->
 
 <template>
-  <a-drawer :title="$t('setting.title')" placement="right" :width="450" :open="visible" @close="close">
+  <a-drawer :title="$t('setting.title')" placement="right" width="min(450px, 100vw)" v-model:open="visible">
     <a-form layout="horizontal" :label-col="{ span: 8 }">
       <a-form-item label="语言/Language">
         <a-select v-model:value="formState.language" @change="changeLanguage" style="width: 120px">
@@ -116,12 +116,10 @@
 </template>
 <script setup lang="ts">
   import type { AppConfig, LanguageType } from '/@/types/config';
-  import { h, reactive, ref } from 'vue';
+  import { h, reactive } from 'vue';
   import { i18nList } from '/@/i18n/index';
   import { useI18n } from 'vue-i18n';
-  import localStorageKeyConst from '/@/constants/storage-key-constants';
   import { LAYOUT_ENUM } from '/@/constants/layout-enums';
-  import { localSave } from '/@/utils/local-storage-utils';
   import { useAppConfigStore } from '/@/store/system/app-config-store';
   import { Modal } from 'ant-design-vue';
   import { appDefaultConfig } from '/@/config/app-config';
@@ -129,18 +127,7 @@
 
   // ----------------- modal 显示与隐藏 -----------------
 
-  const visible = ref(false);
-  defineExpose({
-    show,
-  });
-
-  function close() {
-    visible.value = false;
-  }
-
-  function show() {
-    visible.value = true;
-  }
+  const visible = defineModel<boolean>('open', { required: true });
 
   // ----------------- 配置信息操作 -----------------
   function copy() {
@@ -169,12 +156,7 @@
     appConfigStore.reset();
   }
 
-  // ----------------- 表单数据实时保存到localstorage -----------------
-
   const appConfigStore = useAppConfigStore();
-  useAppConfigStore().$subscribe((_mutation, state) => {
-    localSave(localStorageKeyConst.APP_CONFIG, JSON.stringify(state));
-  });
 
   // ----------------- 表单 -----------------
 

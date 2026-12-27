@@ -60,19 +60,18 @@
       </template>
     </a-table>
     <!-- 添加编辑部门弹窗 -->
-    <DepartmentFormModal ref="departmentFormModal" @refresh="queryDepartmentTree" />
+    <component :is="formComponent" v-if="formComponent" ref="departmentFormModal" @refresh="queryDepartmentTree" />
   </a-card>
 </template>
 
 <script setup lang="ts">
   import type { Department } from '/@/types/organization/department-types';
-  import { onMounted, reactive, ref, createVNode } from 'vue';
+  import { createVNode, nextTick, onBeforeMount, reactive, ref, shallowRef } from 'vue';
   import { departmentApi } from '/@/api/organization/department-api';
-  import { Modal } from 'ant-design-vue';
+  import { message, Modal } from 'ant-design-vue';
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
-  import _ from 'lodash';
   import { useLoading } from '/@/composables/use-loading';
-  import DepartmentFormModal from './components/department-form-modal.vue';
+  import type DepartmentFormModal from './components/department-form-modal.vue';
   import { errorReporter } from '/@/utils/error-reporting-utils';
 
   const pageLoading = useLoading();
@@ -87,11 +86,11 @@
 
   const topDepartmentId = ref<number>();
   // 所有部门列表
-  const departmentList = ref<Department[]>([]);
+  const departmentList = shallowRef<Department[]>([]);
   // 部门树形数据
-  const departmentTreeData = ref<Department[]>([]);
+  const departmentTreeData = shallowRef<Department[]>([]);
   // 存放部门id和部门，用于查找
-  const idInfoMap = ref(new Map<number, Department>());
+  let departmentsById = new Map<number, Department>();
   // 默认展开的行
   const defaultExpandedRowList = reactive<number[]>([]);
 
@@ -131,23 +130,17 @@
     },
   ]);
 
-  onMounted(() => {
-    queryDepartmentTree();
-  });
+  onBeforeMount(queryDepartmentTree);
 
   // 查询部门列表并构建 部门树
   async function queryDepartmentTree() {
     try {
       tableLoading.value = true;
-      let res = await departmentApi.getList();
-      let data = res.data;
-
-      data.forEach((e) => {
-        idInfoMap.value.set(e.departmentId, e);
-      });
+      const { data } = await departmentApi.getList();
+      departmentsById = new Map(data.map((department) => [department.departmentId, department]));
 
       departmentList.value = data;
-      departmentTreeData.value = buildDepartmentTree(data, DEPARTMENT_PARENT_ID);
+      departmentTreeData.value = buildDepartmentTree(data);
 
       // 默认显示 最顶级ID为列表中返回的第一条数据的ID
       topDepartmentId.value = departmentTreeData.value[0]?.departmentId;
@@ -161,13 +154,24 @@
   }
 
   // 构建部门树
-  function buildDepartmentTree(data: Department[], parentId: number): Department[] {
-    return data
-      .filter((item) => item.parentId === parentId)
-      .map((item) => {
-        const children = buildDepartmentTree(data, item.departmentId);
-        return { ...item, children: children.length ? children : undefined };
-      });
+  function buildDepartmentTree(data: Department[]): Department[] {
+    const nodes = new Map<number, Department>();
+    for (const department of data) {
+      nodes.set(department.departmentId, { ...department, children: undefined });
+    }
+    const roots: Department[] = [];
+    for (const node of nodes.values()) {
+      if (node.parentId === DEPARTMENT_PARENT_ID) {
+        roots.push(node);
+      } else {
+        const parent = nodes.get(node.parentId);
+        if (parent) {
+          parent.children ??= [];
+          parent.children.push(node);
+        }
+      }
+    }
+    return roots;
   }
 
   function resetQuery() {
@@ -178,53 +182,47 @@
   // 搜索
   function onSearch() {
     if (!keywords.value) {
-      departmentTreeData.value = buildDepartmentTree(departmentList.value, DEPARTMENT_PARENT_ID);
+      departmentTreeData.value = buildDepartmentTree(departmentList.value);
       return;
     }
-    let originData = departmentList.value.concat();
-    if (!originData) {
-      return;
+    const matching = new Set<Department>();
+    for (const department of departmentList.value) {
+      if (!department.departmentName.includes(keywords.value)) continue;
+      let node: Department | undefined = department;
+      while (node && !matching.has(node)) {
+        matching.add(node);
+        node = departmentsById.get(node.parentId);
+      }
     }
-    // 筛选出名称符合的部门
-    let filterDepartment = originData.filter((e) => e.departmentName.indexOf(keywords.value) > -1);
-    const filterDepartmentList: Department[] = [];
-    // 循环筛选出的部门 构建部门树
-    filterDepartment.forEach((e) => {
-      recursionFilterDepartment(filterDepartmentList, e.departmentId, false);
-    });
-    departmentTreeData.value = buildDepartmentTree(filterDepartmentList, DEPARTMENT_PARENT_ID);
-  }
-
-  // 根据ID递归筛选部门
-  function recursionFilterDepartment(resList: Department[], id: number, unshift: boolean) {
-    let info = idInfoMap.value.get(id);
-    if (!info || resList.some((e) => e.departmentId === id)) {
-      return;
-    }
-    if (unshift) {
-      resList.unshift(info);
-    } else {
-      resList.push(info);
-    }
-    if (info.parentId && info.parentId !== 0) {
-      recursionFilterDepartment(resList, info.parentId, unshift);
-    }
+    departmentTreeData.value = buildDepartmentTree([...matching]);
   }
 
   // ----------------------- 表单操作：添加部门/修改部门/删除部门/上下移动 ---------------------
+  const formComponent = shallowRef<typeof DepartmentFormModal>();
   const departmentFormModal = ref<InstanceType<typeof DepartmentFormModal>>();
+
+  async function showDepartmentForm(data: Partial<Department>) {
+    try {
+      formComponent.value ??= (await import('./components/department-form-modal.vue')).default;
+      await nextTick();
+      departmentFormModal.value?.showModal(data);
+    } catch (error) {
+      errorReporter.captureError(error);
+      message.error('部门表单加载失败，请刷新页面后重试');
+    }
+  }
   // 添加
   function addDepartment(e?: Department) {
-    let data = {
+    const data = {
       departmentId: 0,
       departmentName: '',
       parentId: e?.departmentId,
     };
-    departmentFormModal.value?.showModal(data);
+    showDepartmentForm(data);
   }
   // 编辑
   function updateDepartment(e: Department) {
-    departmentFormModal.value?.showModal(e);
+    showDepartmentForm(e);
   }
 
   // 删除

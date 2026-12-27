@@ -8,14 +8,14 @@
 import type { RouteRecordRaw } from 'vue-router';
 import { HOME_PAGE_NAME } from '/@/constants/home-constants';
 import { MENU_TYPE_ENUM } from '/@/constants/permission/menu-constants';
-import AppLayout from '/@/layout/app-layout.vue';
+export const loadAppLayout = () => import('/@/layout/app-layout.vue');
 
 export const homeRouters:Array<RouteRecordRaw> = [
   {
     path: '/',
     name: '_home',
     redirect: { name: HOME_PAGE_NAME },
-    component: AppLayout,
+    component: loadAppLayout,
     meta: {
       title: '首页',
       menuType: MENU_TYPE_ENUM.CATALOG.value,
