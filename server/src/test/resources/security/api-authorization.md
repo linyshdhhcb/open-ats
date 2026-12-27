@@ -169,6 +169,8 @@
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /application/queryPage | application:board | 341 | ApplicationController.queryPage | 按当前负责人或单条协助授权筛选后分列计数、排序和分页，看板不含简历正文和联系方式 | 数据库 | ApplicationAccessPostgresTest#boardFiltersAndOrdersBeforePaging, ApplicationAccessPostgresTest#readerSeesOnlyOneSubmission, ApplicationAccessPostgresTest#readerWithoutResumeAccessLosesBoardAfterOwnerRevocation |
+| POST | /application/advance | application:advance | 342 | ApplicationController.advance | 仅有效负责人按当前版本推进初筛到面试，重试时复核原分工，阶段访问与回执一同提交 | 数据库 | ApplicationAccessPostgresTest#simultaneousAdvances, ApplicationAccessPostgresTest#retryRequiresCurrentAssignment, ApplicationAccessPostgresTest#invalidAdvanceAndVisitFailure, ApplicationAccessPostgresTest#historyUsesVisitTimes |
 | POST | /application/register | application:register | 332 | ApplicationController.register | 当前职位负责人核实意向后代录，复用须有同岗材料授权，禁止指定初始阶段 | 数据库 | ApplicationAccessPostgresTest#concurrentRegistration, ApplicationAccessPostgresTest#invalidInputLeavesNothing, ApplicationAccessPostgresTest#reuseAndIndependentSubmissions, ApplicationAccessPostgresTest#stageFailureRollsBack |
 | POST | /application/resumes | application:query | 331 | ApplicationController.resumes | 仅本岗获权应聘摘要，列表与计数保持相同范围，摘要不含联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#oneCandidateTwoOpenings, ApplicationAccessPostgresTest#handoffRechecksReadAndReplay |
 | GET | /application/detail/{id} | application:query | 331 | ApplicationController.detail | 按应聘号核验当前分工与材料读取权，只有获准 CONTACT 才返回当次联系方式和正文 | 数据库 | ApplicationAccessPostgresTest#handoffRechecksReadAndReplay, ApplicationAccessPostgresTest#sourceAndDatePrecision, ApplicationAccessPostgresTest#oneCandidateTwoOpenings |

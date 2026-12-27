@@ -20,7 +20,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     private static final String PHONE = "00012345678";
     private static final String TEXT = "Private résumé " + CONTACT;
     private static final List<String> FULL = List.of("OPENING_CREATE", "OPENING_READ",
-            "APPLICATION_READ", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE");
+            "APPLICATION_READ", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE");
     private long company;
     private long opening;
     private JsonNode firstAssignment;
@@ -32,7 +32,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
                 INSERT INTO t_role (role_id,role_name,role_code) VALUES (43004,'Intake','intake')
                 """, """
                 INSERT INTO t_role_menu (role_id,menu_id) VALUES
-                (43004,321),(43004,322),(43004,323),(43004,331),(43004,332)
+                (43004,321),(43004,322),(43004,323),(43004,331),(43004,332),(43004,341),(43004,342)
                 """, """
                 INSERT INTO t_role_employee (role_id,employee_id)
                 VALUES (43004,41003),(43004,41004),(43004,41008)
@@ -62,7 +62,8 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void cleanApplications() {
-        db.batchUpdate("DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
+        db.batchUpdate("DELETE FROM t_advance_receipt", "DELETE FROM t_application_reader",
+                "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
                 "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43004", "DELETE FROM t_role_menu WHERE role_id=43004",
@@ -212,6 +213,9 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         reuse.put("openingId", otherOpening);
         denied(register(OTHER, reuse));
         assertCounts(1, 2);
+        denied(advance(HR, move(second, "other-opening")));
+        success(advance(HR, move(first, "first-opening")));
+        assertEquals("SCREENING", success(detail(OTHER, second)).required("stage").asText());
     }
 
     @Test
@@ -229,6 +233,8 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         var redacted = success(detail(OTHER, id));
         assertEquals(id, redacted.required("applicationId").asLong());
         noPrivateText(redacted);
+        assertFalse(success(board(OTHER, "SCREENING", 1)).required("list").get(0).required("canAdvance").asBoolean());
+        denied(advance(OTHER, move(id, "without-advance")));
         var reuse = input("without-reuse");
         reuse.put("reuseApplicationId", id);
         denied(register(OTHER, reuse));
@@ -280,5 +286,199 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         }
         success(register(HR, form));
         assertCounts(1, 1);
+    }
+
+    private JsonNode board(long actor, String stage, int number) throws Exception {
+        return submit(actor, "/application/queryPage",
+                Map.of("openingId", opening, "stage", stage, "pageNum", number, "pageSize", 1));
+    }
+
+    private Map<String, Object> move(long id, String key) {
+        return new HashMap<>(Map.of("applicationId", id, "targetStage", "INTERVIEW",
+                "expectedVersion", 1, "requestId", key, "reason", "Ready for interview"));
+    }
+
+    private JsonNode advance(long actor, Map<String, Object> command) throws Exception {
+        return submit(actor, "/application/advance", command);
+    }
+
+    private void advancedOnce(long id) {
+        assertEquals(1, count("SELECT count(*) FROM t_advance_receipt WHERE application_id=" + id));
+        assertEquals(2, count("SELECT count(*) FROM t_stage_visit WHERE application_id=" + id));
+        assertEquals(1, count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL AND stage='INTERVIEW'"
+                + " AND application_id=" + id));
+        assertEquals(1, count("SELECT count(*) FROM t_application WHERE stage='INTERVIEW' AND version=2"
+                + " AND application_id=" + id));
+    }
+
+    @Test
+    void simultaneousAdvances() throws Exception {
+        long id = add("concurrent");
+        var one = move(id, "one");
+        var two = move(id, "two");
+        var results = concurrently(() -> advance(HR, one), () -> advance(HR, two));
+        int winner = results.get(0).required("code").asInt() == 0 ? 0 : 1;
+        var receipt = success(results.get(winner));
+        assertEquals("INTERVIEW", receipt.required("stage").asText());
+        assertEquals(2, receipt.required("version").asInt());
+        assertNotEquals(0, results.get(1 - winner).required("code").asInt());
+        var original = winner == 0 ? one : two;
+        assertEquals(receipt, success(advance(HR, original)));
+        original.put("reason", "Changed");
+        assertNotEquals(0, advance(HR, original).required("code").asInt());
+        var again = move(id, "again");
+        again.put("expectedVersion", 2);
+        assertNotEquals(0, advance(HR, again).required("code").asInt());
+        assertEquals("SCREENING", success(register(HR, input("concurrent"))).required("stage").asText());
+        advancedOnce(id);
+    }
+
+    @Test
+    void retryRequiresCurrentAssignment() throws Exception {
+        long id = add("retry");
+        var command = move(id, "retry");
+        var results = concurrently(() -> advance(HR, command), () -> advance(HR, command));
+        assertEquals(success(results.get(0)), success(results.get(1)));
+        success(send(MANAGER, "revoke", revoke(firstAssignment, "revoked")));
+        denied(advance(HR, command));
+        denied(board(HR, "INTERVIEW", 1));
+        advancedOnce(id);
+    }
+
+    @Test
+    void boardFiltersAndOrdersBeforePaging() throws Exception {
+        long first = add("first");
+        long second = add("second");
+        long third = add("third");
+        db.update("UPDATE t_stage_visit SET entered_at=statement_timestamp() - interval '1 hour'");
+        db.update("UPDATE t_stage_visit SET entered_at=statement_timestamp() WHERE application_id=?", first);
+        int number = 0;
+        for (long expected : List.of(first, third, second)) {
+            var visible = success(board(HR, "SCREENING", ++number));
+            assertEquals(3, visible.required("total").asInt());
+            assertEquals(1, visible.required("list").size());
+            var card = visible.required("list").get(0);
+            assertEquals(expected, card.required("applicationId").asLong());
+            assertTrue(card.required("canAdvance").asBoolean());
+            assertTrue(card.hasNonNull("enteredAt"));
+            noPrivateText(card);
+        }
+        assertEquals(0, success(board(HR, "INTERVIEW", 1)).required("total").asInt());
+        success(advance(HR, move(first, "go")));
+        assertEquals(2, success(board(HR, "SCREENING", 1)).required("total").asInt());
+        var interview = success(board(HR, "INTERVIEW", 1));
+        assertEquals(1, interview.required("total").asInt());
+        assertFalse(interview.required("list").get(0).required("canAdvance").asBoolean());
+    }
+
+    private void allowReading(long id, JsonNode assignment) {
+        db.update("""
+                INSERT INTO t_application_reader(company_id,application_id,assignment_id,owner_assignment_id)
+                VALUES (?,?,?,?)
+                """, company, id, assignment.required("assignmentId").asLong(),
+                firstAssignment.required("assignmentId").asLong());
+    }
+
+    @Test
+    void readerSeesOnlyOneSubmission() throws Exception {
+        var reader = assign(OTHER, FULL, true);
+        long first = add("visible");
+        var form = input("hidden");
+        form.put("reuseApplicationId", first);
+        long hidden = success(register(HR, form)).required("applicationId").asLong();
+        denied(board(OTHER, "SCREENING", 1));
+        allowReading(first, reader);
+        var visible = success(board(OTHER, "SCREENING", 1));
+        assertEquals(1, visible.required("total").asInt());
+        var card = visible.required("list").get(0);
+        assertEquals(first, card.required("applicationId").asLong());
+        assertFalse(card.required("canAdvance").asBoolean());
+        assertEquals(0, success(board(OTHER, "SCREENING", 2)).required("list").size());
+        var resumes = success(page(OTHER, opening));
+        assertEquals(1, resumes.required("total").asInt());
+        assertEquals(first, resumes.required("list").get(0).required("applicationId").asLong());
+        noPrivateText(success(detail(OTHER, first)));
+        denied(detail(OTHER, hidden));
+        denied(perform(OTHER, get("/opening/detail/{id}", opening)));
+        denied(advance(OTHER, move(first, "forbidden")));
+        form.put("requestId", "reader-reuse");
+        denied(register(OTHER, form));
+        success(advance(HR, move(hidden, "move-hidden")));
+        assertEquals(0, success(board(OTHER, "INTERVIEW", 1)).required("total").asInt());
+        assertEquals(1, success(board(OTHER, "SCREENING", 1)).required("total").asInt());
+        success(send(MANAGER, "revoke", revoke(reader, "end-reader")));
+        denied(board(OTHER, "SCREENING", 1));
+        denied(detail(OTHER, first));
+    }
+
+    @Test
+    void readerWithoutResumeAccessLosesBoardAfterOwnerRevocation() throws Exception {
+        var reader = assign(OTHER, List.of("OPENING_READ", "APPLICATION_READ"), false);
+        long id = add("reader");
+        allowReading(id, reader);
+        assertEquals(1, success(board(OTHER, "SCREENING", 1)).required("total").asInt());
+        denied(detail(OTHER, id));
+        denied(page(OTHER, opening));
+        denied(advance(OTHER, move(id, "reader")));
+        success(send(MANAGER, "revoke", revoke(firstAssignment, "end-owner")));
+        denied(board(OTHER, "SCREENING", 1));
+    }
+
+    @Test
+    void invalidAdvanceAndVisitFailure() throws Exception {
+        long id = add("failure");
+        var command = move(id, "failed");
+        for (var change : List.of(Map.entry("targetStage", "HIRED"), Map.entry("expectedVersion", 2),
+                Map.entry("reason", "x".repeat(201)))) {
+            var invalid = new HashMap<>(command);
+            invalid.put(change.getKey(), change.getValue());
+            assertNotEquals(0, advance(HR, invalid).required("code").asInt());
+        }
+        denied(advance(ADMIN, command));
+        db.execute("ALTER TABLE t_stage_visit ADD CONSTRAINT fixture_interview CHECK (stage <> 'INTERVIEW')");
+        try {
+            assertNotEquals(0, advance(HR, command).required("code").asInt());
+            assertCounts(1, 1);
+            assertEquals(0, count("SELECT count(*) FROM t_advance_receipt"));
+            assertEquals(1, count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL AND next_stage IS NULL"));
+            assertEquals(1, count("SELECT count(*) FROM t_application WHERE version=1 AND stage='SCREENING'"));
+        } finally {
+            db.execute("ALTER TABLE t_stage_visit DROP CONSTRAINT fixture_interview");
+        }
+        success(advance(HR, command));
+        advancedOnce(id);
+    }
+
+    @Test
+    void historyUsesVisitTimes() throws Exception {
+        long id = add("dates");
+        success(advance(HR, move(id, "next")));
+        var visits = success(detail(HR, id)).required("history");
+        assertEquals(2, visits.size());
+        var initial = visits.get(0);
+        var interview = visits.get(1);
+        assertEquals("SCREENING", initial.required("stage").asText());
+        assertEquals("INTERVIEW", initial.required("nextStage").asText());
+        assertEquals("SCREENING", interview.required("previousStage").asText());
+        assertEquals("INTERVIEW", interview.required("stage").asText());
+        assertEquals(initial.required("exitedAt"), interview.required("enteredAt"));
+        assertFalse(interview.hasNonNull("exitedAt"));
+        assertEquals(1, interview.required("flowVersion").asInt());
+        assertNotEquals(initial.required("visitId"), interview.required("visitId"));
+        // China local 10:00 on the fourth to 10:00 on the fifth, independent of date-only application.
+        db.update("UPDATE t_application SET accepted_at='2025-01-04 10:00:00+08' WHERE application_id=?", id);
+        db.update("""
+                UPDATE t_stage_visit SET entered_at='2025-01-04 10:00:00+08', exited_at='2025-01-05 10:00:00+08'
+                WHERE application_id=? AND stage='SCREENING'
+                """, id);
+        db.update("""
+                UPDATE t_stage_visit SET entered_at='2025-01-05 10:00:00+08'
+                WHERE application_id=? AND stage='INTERVIEW'
+                """, id);
+        var detail = success(detail(HR, id));
+        assertEquals("2025-01-02", detail.required("appliedDate").asText());
+        assertFalse(detail.hasNonNull("appliedAt"));
+        assertEquals(86400, detail.required("history").get(0).required("durationSeconds").asLong());
+        assertTrue(detail.required("history").get(1).required("durationSeconds").asLong() > 86400);
     }
 }
