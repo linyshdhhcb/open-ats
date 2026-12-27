@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -46,6 +47,17 @@ class RecruitingAccessPostgresTest extends RecruitingPostgresFixture {
         // Another independent request must not create another appointment.
         assertNotEquals(0, send(ADMIN, "initialize", initial("new-request")).required("code").asInt());
         assertNotEquals(0, send(SECOND_ADMIN, "initialize", initial("another-request")).required("code").asInt());
+        // The newly approved list is itself valid, but the original enterprise must remain unchanged.
+        var approvals = bean(RecruitingApprovalProperties.class);
+        var originalApprovals = approvals.getApprovals();
+        try {
+            approvals.setApprovals(List.of(approval("main", BACKUP, List.of(EAST, WEST), List.of(BACKUP, HR))));
+            var changedOwner = initial("new-owner");
+            changedOwner.put("adminEmployeeId", BACKUP);
+            assertNotEquals(0, send(ADMIN, "initialize", changedOwner).required("code").asInt());
+        } finally {
+            approvals.setApprovals(originalApprovals);
+        }
         assertEquals(1, count("SELECT count(*) FROM t_recruiting_receipt"));
         assertEquals(1, count("SELECT count(*) FROM t_recruiting_company"));
         assertEquals("Fixture main", db.queryForObject("SELECT company_name FROM t_recruiting_company", String.class));
