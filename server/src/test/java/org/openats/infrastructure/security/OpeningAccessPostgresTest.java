@@ -95,6 +95,20 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void managerDelegationNeedsNamedApprovalAndCorrectRole() throws Exception {
+        int before = count("SELECT count(*) FROM t_recruiting_assignment");
+        var command = grant(main, "reject-manager");
+        command.put("employeeId", HR);
+        command.put("roleCode", "R03");
+        command.put("actions", List.of("OPENING_READ", "OPENING_REASSIGN"));
+        denied(send(MANAGER, "grant", command));
+        command.put("roleCode", "R04");
+        denied(send(MANAGER, "grant", command));
+        assertEquals(before, count("SELECT count(*) FROM t_recruiting_assignment"));
+        assertEquals(0, count("SELECT count(*) FROM t_recruiting_receipt WHERE request_id='reject-manager'"));
+    }
+
+    @Test
     void creationChecksScope() throws Exception {
         denied(write(ADMIN, "create", create(HR, "admin")));
         denied(write(HR, "create", create(EAST_HR, "foreign-dept")));
@@ -138,7 +152,8 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
             assertEquals("STANDARD", seat.required("seatType").asText());
             assertEquals("OPEN", seat.required("status").asText());
             assertEquals("2035-03-10", seat.required("targetDate").asText());
-            assertFalse(seat.required("openedAt").isNull());
+            assertTrue(seat.required("openedAt").isTextual());
+            assertEquals(value.required("openedAt"), seat.required("openedAt"));
             assertEquals(HR, seat.required("ownerEmployeeId").asLong());
             assertEquals(receipt.get("seatIds").get(seat.required("seatNo").asInt() - 1), seat.required("seatId"));
         }

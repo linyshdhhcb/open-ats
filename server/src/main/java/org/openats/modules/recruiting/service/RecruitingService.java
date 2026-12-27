@@ -15,6 +15,7 @@ import org.openats.common.response.PageResult;
 import org.openats.modules.organization.api.EmployeeDirectory;
 import org.openats.modules.organization.api.EmployeeProfile;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
+import org.openats.modules.recruiting.api.OpeningAccess;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties.Approval;
 import org.openats.modules.recruiting.dto.*;
 import org.openats.modules.recruiting.entity.*;
@@ -25,8 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class RecruitingService {
-    private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ");
+public class RecruitingService implements OpeningAccess {
+    private static final Set<String> ACTIONS = Set.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ", "OPENING_REASSIGN");
     private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
     private final CurrentStaff identity;
     private final EmployeeDirectory directory;
@@ -147,11 +148,14 @@ public class RecruitingService {
         var employee = directory.membershipProfiles(List.of(target)).get(target);
         if (department == null || !active(employee) || !department.equals(employee.getDepartmentId())
                 || (input.getDepartmentId() != null && !department.equals(input.getDepartmentId()))
-                || !allowed(input.getActions(), input.getFields(), approved)) return denied();
+                || !allowed(input.getActions(), input.getFields(), approved)
+                || !eligibleRole(input.getRoleCode(), target, input.getActions(), approved)) return denied();
 
         String actions = String.join(",", sorted(input.getActions()));
         String fields = String.join(",", sorted(input.getFields()));
-        var key = command(company, actor, "GRANT", input.getRequestId(), target, input.getDepartmentId(),
+        // Preserve digests of T02 grants on upgrade.
+        Object subject = "R03".equals(input.getRoleCode()) ? "R03/" + target : target;
+        var key = command(company, actor, "GRANT", input.getRequestId(), subject, input.getDepartmentId(),
                 actions, fields, input.getValidUntil(), input.getApprovalRef());
         var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
@@ -162,7 +166,7 @@ public class RecruitingService {
         row.setCompanyId(company);
         row.setEmployeeId(target);
         row.setDepartmentId(input.getDepartmentId());
-        row.setRoleCode("R04");
+        row.setRoleCode(input.getRoleCode());
         row.setActions(actions);
         row.setFields(fields);
         if (input.getValidUntil() != null) row.setValidUntil(input.getValidUntil().atOffset(ZoneOffset.UTC));
@@ -238,10 +242,38 @@ public class RecruitingService {
                 || !approved.getMemberEmployeeIds().contains(row.getEmployeeId())) return "INACTIVE";
         boolean valid = switch (row.getRoleCode()) {
             case "R02" -> row.getEmployeeId().equals(approved.getAdminEmployeeId());
-            case "R04" -> allowed(values(row.getActions()), values(row.getFields()), approved);
+            case "R03", "R04" -> eligibleRole(row.getRoleCode(), row.getEmployeeId(), values(row.getActions()), approved)
+                    && allowed(values(row.getActions()), values(row.getFields()), approved);
             default -> false;
         };
         return valid ? "ACTIVE" : "INACTIVE";
+    }
+
+    private static boolean eligibleRole(String role, Long target, List<String> actions, Approval approved) {
+        if ("R03".equals(role)) return approved.getManagerEmployeeIds().contains(target);
+        return "R04".equals(role) && !actions.contains("OPENING_REASSIGN");
+    }
+
+    @Override
+    public List<Grant> grants(Long company, Long employee) {
+        Approval approved = policyFor(mapper.company(company, false));
+        if (approved == null || !approved.getMemberEmployeeIds().contains(employee)) return List.of();
+        var profile = directory.membershipProfiles(List.of(employee)).get(employee);
+        return mapper.mine(employee).stream().filter(a -> company.equals(a.getCompanyId()))
+                .filter(a -> !"R02".equals(a.getRoleCode()) && "ACTIVE".equals(status(a, profile, approved)))
+                .map(a -> new Grant(a.getAssignmentId(), a.getDepartmentId(), "R03".equals(a.getRoleCode()), values(a.getActions())))
+                .toList();
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean lockForWrite(Long company, Long department, Long actor, Long owner) {
+        var approved = policyFor(mapper.company(company, true));
+        var ids = actor.equals(owner) ? List.of(actor) : List.of(actor, owner);
+        return approved != null && approved.getDepartmentIds().contains(department)
+                && approved.getMemberEmployeeIds().containsAll(ids)
+                && directory.lockActiveEmployeeIds(ids).containsAll(ids)
+                && directory.departmentNames(List.of(department)).containsKey(department);
     }
 
     private static boolean allowed(List<String> actions, List<String> fields, Approval approved) {

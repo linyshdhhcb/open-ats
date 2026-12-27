@@ -117,8 +117,8 @@ def verify_recruiting_upgrade(owner):
     with psycopg.connect(**owner, dbname="upgrade_test") as db:
         current = (HERE / "baseline.sql").read_text(encoding="utf-8")
         previous, marker, _ = current.partition("CREATE TABLE t_recruiting_company")
-        assert marker and "START WITH 314" in previous
-        db.execute(previous.replace("START WITH 314", "START WITH 304") + "COMMIT;")
+        assert marker and "START WITH 324" in previous
+        db.execute(previous.replace("START WITH 324", "START WITH 304") + "COMMIT;")
         upgrade = (HERE / "migrations/002_recruiting.sql").read_text(encoding="utf-8")
         db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,103),(9100,311)")
         try:
@@ -136,7 +136,23 @@ def verify_recruiting_upgrade(owner):
             assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 310 AND 313").fetchone()[0] == 4
             assert db.execute("SELECT role_id, menu_id FROM t_role_menu").fetchall() == [(9100,103)]
         assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 313
-    print("T02 isolated upgrade, stale authorization rollback and repeat passed.")
+        opening = (HERE / "migrations/003_opening.sql").read_text(encoding="utf-8")
+        db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,322)")
+        try:
+            db.execute(opening)
+        except psycopg.errors.RaiseException as error:
+            db.execute("ROLLBACK")
+            assert "conflicting" in str(error)
+        else:
+            raise AssertionError("T03 retained grant was adopted")
+        assert db.execute("SELECT to_regclass('t_opening')").fetchone()[0] is None
+        db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=322")
+        for _ in range(2):
+            db.execute(opening)
+            assert db.execute("SELECT count(*) FROM t_opening_seat").fetchone()[0] == 0
+            assert db.execute("SELECT role_id,menu_id FROM t_role_menu").fetchall() == [(9100,103)]
+        assert db.execute("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id'))").fetchone()[0] > 323
+    print("T02 and T03 isolated upgrade, stale authorization rollback and repeat passed.")
 
 
 def verify(params):
@@ -144,16 +160,16 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 27
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 230
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 31
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 274
         assert scalar("SELECT count(*) FROM t_employee") == 0
-        assert scalar("SELECT count(*) FROM t_menu") == 67
-        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 14
+        assert scalar("SELECT count(*) FROM t_menu") == 71
+        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 15
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 21
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 25
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):

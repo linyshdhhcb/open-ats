@@ -1,0 +1,27 @@
+package org.openats.modules.opening.mapper;
+
+import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.openats.modules.opening.dto.OpeningQueryDTO;
+import org.openats.modules.opening.dto.OpeningReassignDTO;
+import org.openats.modules.opening.entity.OpeningReceiptEntity;
+import org.openats.modules.opening.vo.OpeningVO;
+import org.openats.modules.opening.vo.SeatVO;
+import org.openats.modules.recruiting.api.OpeningAccess.Grant;
+
+@Mapper
+public interface OpeningMapper {
+    OpeningVO find(@Param("id") Long id, @Param("lock") boolean lock);
+    List<SeatVO> seats(@Param("id") Long id);
+    long count(@Param("q") OpeningQueryDTO query, @Param("scope") List<Grant> scope);
+    List<OpeningVO> page(@Param("q") OpeningQueryDTO query, @Param("scope") List<Grant> scope,
+                         @Param("offset") long offset);
+    int create(@Param("row") OpeningVO row, @Param("actor") Long actor);
+    int addSeats(@Param("id") Long id);
+    int handoff(@Param("input") OpeningReassignDTO input, @Param("next") Long next, @Param("actor") Long actor);
+    int changeOwner(@Param("input") OpeningReassignDTO input, @Param("next") Long next);
+    int changeSeats(@Param("id") Long id);
+    OpeningReceiptEntity receipt(OpeningReceiptEntity key);
+    int remember(OpeningReceiptEntity key);
+}

@@ -1,0 +1,181 @@
+package org.openats.modules.opening.service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.openats.common.enums.UserErrorCodeEnum;
+import org.openats.common.model.CurrentStaff;
+import org.openats.common.response.ApiResponse;
+import org.openats.common.response.PageResult;
+import org.openats.modules.opening.dto.*;
+import org.openats.modules.opening.entity.OpeningReceiptEntity;
+import org.openats.modules.opening.mapper.OpeningMapper;
+import org.openats.modules.opening.vo.*;
+import org.openats.modules.recruiting.api.OpeningAccess;
+import org.openats.modules.recruiting.api.OpeningAccess.Grant;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class OpeningService {
+    private final OpeningMapper mapper;
+    private final CurrentStaff identity;
+    private final OpeningAccess access;
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<PageResult<OpeningVO>> queryPage(OpeningQueryDTO input) {
+        Long actor = identity.currentStaffId();
+        if (actor == null) return denied();
+        var scope = access.grants(input.getCompanyId(), actor).stream()
+                .filter(g -> g.actions().contains("OPENING_READ"))
+                .filter(g -> input.getDepartmentId() == null || g.permits(input.getDepartmentId(), "OPENING_READ"))
+                .toList();
+        if (scope.isEmpty()) return denied();
+        long size = input.getPageSize();
+        long total = mapper.count(input, scope);
+        var rows = mapper.page(input, scope, (input.getPageNum() - 1L) * size);
+        var page = new PageResult<OpeningVO>();
+        page.setPageNum(input.getPageNum().longValue());
+        page.setPageSize(size);
+        page.setPages((total + size - 1) / size);
+        page.setTotal(total);
+        page.setList(rows);
+        page.setEmptyFlag(rows.isEmpty());
+        return ApiResponse.ok(page);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<OpeningVO> detail(Long id) {
+        Long actor = identity.currentStaffId();
+        var row = mapper.find(id, false);
+        if (actor == null || row == null || !canRead(row, access.grants(row.getCompanyId(), actor))) return denied();
+        row.setSeats(mapper.seats(id));
+        return ApiResponse.ok(row);
+    }
+
+    private static boolean canRead(OpeningVO row, List<Grant> grants) {
+        return grants.stream().anyMatch(g -> g.permits(row.getDepartmentId(), "OPENING_READ")
+                && (g.manager() || g.id().equals(row.getOwnerAssignmentId())));
+    }
+
+    private Long assignee(Long company, Long department, Long owner) {
+        return access.grants(company, owner).stream().filter(g -> g.permits(department, "OPENING_READ"))
+                .map(Grant::id).max(Long::compareTo).orElse(null);
+    }
+
+    @Transactional
+    public ApiResponse<OpeningReceiptVO> create(OpeningCreateDTO input) {
+        Long actor = identity.currentStaffId();
+        Long company = input.getCompanyId();
+        Long dept = input.getDepartmentId();
+        Long owner = input.getOwnerEmployeeId();
+        if (actor == null || !access.lockForWrite(company, dept, actor, owner)) return denied();
+        var grants = access.grants(company, actor);
+        if (grants.stream().noneMatch(g -> g.permits(dept, "OPENING_CREATE"))) return denied();
+        Long assignment = assignee(company, dept, owner);
+        if (assignment == null) return denied();
+
+        var key = command(company, actor, "CREATE", input.getRequestId(), dept, input.getTitle(),
+                input.getLocation(), owner, input.getSeatCount(), input.getTargetDate());
+        var prior = mapper.receipt(key);
+        if (prior != null) {
+            var current = mapper.find(prior.getOpeningId(), false);
+            // A create-only grant can recover the original receipt until responsibility changes.
+            if (current == null || (!canRead(current, grants)
+                    && (!current.getVersion().equals(prior.getVersion())
+                        || !current.getOwnerAssignmentId().equals(assignment)))) return denied();
+            return replay(key, prior);
+        }
+        var row = new OpeningVO();
+        row.setCompanyId(company);
+        row.setDepartmentId(dept);
+        row.setTitle(input.getTitle().strip());
+        row.setLocation(input.getLocation().strip());
+        row.setOwnerEmployeeId(owner);
+        row.setOwnerAssignmentId(assignment);
+        row.setSeatCount(input.getSeatCount());
+        row.setTargetDate(input.getTargetDate());
+        requireCount(mapper.create(row, actor), 1);
+        requireCount(mapper.addSeats(row.getOpeningId()), input.getSeatCount());
+        return remember(key, row.getOpeningId(), 1L);
+    }
+
+    @Transactional
+    public ApiResponse<OpeningReceiptVO> reassign(OpeningReassignDTO input) {
+        Long actor = identity.currentStaffId();
+        Long owner = input.getOwnerEmployeeId();
+        if (actor == null || actor.equals(owner)) return denied();
+        var subject = mapper.find(input.getOpeningId(), false);
+        if (subject == null) return denied();
+        Long company = subject.getCompanyId();
+        Long dept = subject.getDepartmentId();
+        // Lock company before opening, so concurrent revocation and handoff have a single order.
+        if (!access.lockForWrite(company, dept, actor, owner)
+                || access.grants(company, actor).stream().noneMatch(g -> g.manager()
+                    && g.permits(dept, "OPENING_REASSIGN") && g.actions().contains("OPENING_READ"))) return denied();
+        Long next = assignee(company, dept, owner);
+        if (next == null) return denied();
+        var row = mapper.find(input.getOpeningId(), true);
+        if (row == null || !company.equals(row.getCompanyId()) || !dept.equals(row.getDepartmentId())) return denied();
+        var key = command(company, actor, "REASSIGN", input.getRequestId(), input.getOpeningId(),
+                input.getPreviousAssignmentId(), owner, input.getExpectedVersion(), input.getReason());
+        var prior = mapper.receipt(key);
+        if (prior != null) return replay(key, prior);
+        if (!row.getVersion().equals(input.getExpectedVersion())
+                || !row.getOwnerAssignmentId().equals(input.getPreviousAssignmentId())
+                || row.getOwnerEmployeeId().equals(owner)) return conflict("请刷新职位并选择新的负责人");
+        requireCount(mapper.handoff(input, next, actor), 1);
+        requireCount(mapper.changeOwner(input, next), 1);
+        requireCount(mapper.changeSeats(row.getOpeningId()), row.getSeatCount());
+        return remember(key, row.getOpeningId(), row.getVersion() + 1);
+    }
+
+    private static void requireCount(int actual, int expected) {
+        if (actual != expected) throw new IllegalStateException("职位与名额写入数量不一致");
+    }
+
+    private static OpeningReceiptEntity command(Long company, Long actor, String command, String request, Object... parts) {
+        var key = new OpeningReceiptEntity();
+        key.setCompanyId(company);
+        key.setActorId(actor);
+        key.setCommand(command);
+        key.setRequestId(request);
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            for (Object part : parts) {
+                String s = part == null ? "" : part.toString();
+                digest.update(((part == null ? -1 : s.length()) + ":" + s).getBytes(StandardCharsets.UTF_8));
+            }
+            key.setContentDigest(HexFormat.of().formatHex(digest.digest()));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        return key;
+    }
+
+    private ApiResponse<OpeningReceiptVO> remember(OpeningReceiptEntity key, Long opening, Long version) {
+        key.setOpeningId(opening);
+        key.setVersion(version);
+        requireCount(mapper.remember(key), 1);
+        return replay(key, key);
+    }
+
+    private ApiResponse<OpeningReceiptVO> replay(OpeningReceiptEntity key, OpeningReceiptEntity prior) {
+        if (!key.getContentDigest().equals(prior.getContentDigest())) return conflict("请求编号已用于其他内容");
+        var seats = mapper.seats(prior.getOpeningId()).stream().map(SeatVO::getSeatId).toList();
+        return ApiResponse.ok(new OpeningReceiptVO(prior.getOpeningId(), seats, prior.getVersion()));
+    }
+
+    private static <T> ApiResponse<T> denied() {
+        return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
+    }
+
+    private static <T> ApiResponse<T> conflict(String message) {
+        return ApiResponse.error(UserErrorCodeEnum.PARAM_ERROR, message);
+    }
+}
