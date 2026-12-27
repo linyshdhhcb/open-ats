@@ -9,7 +9,7 @@
       <a-alert v-else-if="target" type="warning" show-icon
         :message="'确认撤销 ' + target.employeeName + ' 的招聘分工？'"
         :description="company?.companyName + ' · ' + (target.departmentId == null ? '全公司' : '部门 ' + target.departmentId) + ' · 分工编号 ' + target.assignmentId" />
-      <a-alert v-else type="info" show-icon :message="company?.companyName + ' · 招聘 HR'" description="按核准范围授权。操作权限与敏感字段分别设置。" />
+      <a-alert v-else type="info" show-icon :message="company?.companyName + ' · 新增分工'" description="按核准范围授权。操作权限与敏感字段分别设置。" />
 
       <template v-if="mode === 'initialize'">
         <a-form-item label="公司名称" required>
@@ -20,7 +20,14 @@
         </a-form-item>
       </template>
       <template v-if="!revoke">
-        <a-form-item :label="mode === 'initialize' ? '招聘管理员员工编号' : '招聘 HR 员工编号'" required>
+        <a-form-item v-if="mode === 'grant'" label="招聘角色" required>
+          <a-radio-group v-model:value="roleCode">
+            <a-radio value="R04">招聘 HR</a-radio>
+            <a-radio value="R03">招聘负责人</a-radio>
+          </a-radio-group>
+          <div v-if="roleCode === 'R03'" class="role-tip">仅可指定核准的负责人。授予查看职位后，可查看范围内全部职位。</div>
+        </a-form-item>
+        <a-form-item :label="mode === 'initialize' ? '招聘管理员员工编号' : '员工编号'" required>
           <a-input v-model:value="employee" inputmode="numeric" placeholder="请填写在职员工编号" />
         </a-form-item>
         <a-form-item label="核准引用编号" required>
@@ -60,12 +67,13 @@
 </template>
 
 <script setup lang="ts">
-  import { onScopeDispose, ref } from 'vue';
+  import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
   import type { Dayjs } from 'dayjs';
   import type { Assignment, AssignmentReceipt, RecruitingAction, RecruitingCompany, RecruitingField } from '/@/types/recruiting/assignment-types';
   import { useUserStore } from '/@/store/auth/user-store';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
-  import { departmentIds, positiveId, requestId, actionLabels, fieldLabels } from '../assignment-policy';
+  import { positiveId, requestId, departmentIds } from '/@/utils/recruiting-id-utils';
+  import { actionLabels, fieldLabels } from '../assignment-policy';
 
   const titles = { initialize: '初始化公司', grant: '新增分工', receipt: '撤销管理员任命', revoke: '撤销招聘分工' };
   const props = defineProps<{
@@ -78,7 +86,12 @@
   const emit = defineEmits<{ close: []; saved: [result: AssignmentReceipt]; denied: [] }>();
   const user = useUserStore();
   const revoke = props.mode === 'receipt' || props.mode === 'revoke';
-  const actionOptions = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'].map(value => ({ label: actionLabels[value], value }));
+  const roleCode = shallowRef<'R03' | 'R04'>('R04');
+  const actionOptions = computed(() => {
+    const codes = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'];
+    if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN');
+    return codes.map(value => ({ label: actionLabels[value], value }));
+  });
   const fieldOptions = Object.entries(fieldLabels).map(([value, label]) => ({ value, label }));
   const name = ref('');
   const departments = ref('');
@@ -86,6 +99,10 @@
   const reference = ref('');
   const actions = ref<RecruitingAction[]>([]);
   const fields = ref<RecruitingField[]>([]);
+  watch(roleCode, () => {
+    actions.value = [];
+    fields.value = [];
+  }, { flush: 'sync' });
   const department = ref<number | 'all'>();
   const expiry = ref<Dayjs>();
   const companyNumber = ref(String(props.receipt?.companyId ?? ''));
@@ -128,7 +145,7 @@
     if (!actions.value.length) return '请至少选择一项操作权限';
     if (expiry.value && (!expiry.value.isValid() || expiry.value.valueOf() <= Date.now())) return '截止时间须晚于当前时间';
     const data = {
-      requestId: id, approvalRef, employeeId, companyId: props.company.companyId,
+      requestId: id, approvalRef, employeeId, roleCode: roleCode.value, companyId: props.company.companyId,
       departmentId: department.value === 'all' ? null : department.value,
       actions: [...actions.value], fields: [...fields.value], validUntil: expiry.value?.toISOString() ?? null,
     };
@@ -171,6 +188,7 @@
 </script>
 
 <style scoped lang="less">
+  .role-tip { margin-top: 6px; font-size: 12px; opacity: .75; }
   .form { margin: 16px 0; }
   .form :deep(.ant-alert) { margin-bottom: 18px; }
   .form :deep(.ant-form-item) { margin-bottom: 16px; }
