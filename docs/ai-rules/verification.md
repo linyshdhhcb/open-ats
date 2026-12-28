@@ -17,7 +17,7 @@
 
 ### 聚合回归如何判读
 
-按[本地复测](../spring-security.md#本地复测)准备 JDK 17 或 21、Maven 离线依赖及已安装的 web 依赖。Node 最低版本以[前端清单](../../web/package.json)的 `engines.node` 为准，当前为 `>=22`。聚合回归示例使用 Node.js 24，复现时记录实际小版本。完整测试需要 PATH 可用的 `redis-server`、PostgreSQL 16 的 `initdb` 和 `pg_ctl`。另跑数据库验证还需要 `psql`。按[数据库说明](../../database/README.md#隔离回归)准备 Python 3.12 和依赖。使用下列命令前确认虚拟环境路径存在，其他环境传入相应解释器路径。
+按[本地复测](../architecture/spring-security.md#本地复测)准备 JDK 17 或 21、Maven 离线依赖及已安装的 web 依赖。Node 最低版本以[前端清单](../../web/package.json)的 `engines.node` 为准，当前为 `>=22`。聚合回归示例使用 Node.js 24，复现时记录实际小版本。完整测试需要 PATH 可用的 `redis-server`、PostgreSQL 16 的 `initdb` 和 `pg_ctl`。另跑数据库验证还需要 `psql`。按[数据库说明](../../database/README.md#隔离回归)准备 Python 3.12 和依赖。使用下列命令前确认虚拟环境路径存在，其他环境传入相应解释器路径。
 
 ```powershell
 # 在 open-ats 根目录使用 PowerShell 7
@@ -34,7 +34,7 @@ pwsh -File scripts/check-regression.ps1 -Python (Resolve-Path .runtime/venv/Scri
 1. 先用业务规则手工维护[授权矩阵](../../server/src/test/resources/security/api-authorization.md)八列。方法和完整路径模板共同唯一，保留前缀、大小写和路径变量。独立写明入口、按钮、处理方法、对象范围、验证层次和可执行的 `ClassTest#method`。不能从待测注解、路由或菜单自动生成预期。
 2. 同步后端、页面调用、权限指令及按钮种子。共用动作沿用同一按钮 ID，校验 `perms_type=1`、API 与 Web 编码一致且启用。字段授权单独核对，例如 275 控制员工角色字段，不能把整个员工分页改为该动作。
 3. [ManagementAccessTest](../../server/src/test/java/org/openats/infrastructure/security/ManagementAccessTest.java) 双向核对 MVC 映射、声明、OpenAPI 说明和测试引用。入口测试在业务方法体之前停止。另补进入方法体的允许与拒绝用例，按风险断言参数、返回键、分页总数、提交结果、缓存及外部调用。对事务写入用独立连接读回结果。
-4. 接口或动作增减时复核 Java 总数断言、[Python 检查](../../scripts/check_migration.py)、[权限说明](../spring-security.md#接口授权基线)与数据库升级。引入 GET、POST 以外的方法时同步检查矩阵解析与聚合脚本的过滤条件。运行聚合回归，确认引用用例在本次构建中确实通过。
+4. 接口或动作增减时复核 Java 总数断言、[Python 检查](../../scripts/check_migration.py)、[权限说明](../architecture/spring-security.md#接口授权基线)与数据库升级。引入 GET、POST 以外的方法时同步检查矩阵解析与聚合脚本的过滤条件。运行聚合回归，确认引用用例在本次构建中确实通过。
 
 ## 依赖与登录兼容性
 

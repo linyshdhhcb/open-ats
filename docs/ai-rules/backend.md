@@ -6,7 +6,7 @@
 
 [构建定义](../../server/pom.xml)使用 Java 17、Spring Boot 3.5.16、MyBatis-Plus 和 Spring Security。即使用 JDK 21 构建，源码仍须满足 release 17。单入口 [OpenAtsApplication](../../server/src/main/java/org/openats/OpenAtsApplication.java)，不增加子 POM、独立启动器或分布式依赖来解决包边界。
 
-采用模块化单体，先按业务域归类，再按功能和职责分层。目录与[基础工程规范](../foundation-normalization.md#1-目录和文件名)一致。
+采用模块化单体，先按业务域归类，再按功能和职责分层。目录与[基础工程规范](../architecture/foundation-normalization.md#1-目录和文件名)一致。
 
 ```text
 server/src/main/java/org/openats/
@@ -74,7 +74,7 @@ modules/organization/
 
 ## 新业务垂直切片
 
-以规划中的 `opening` 为例，按[单工程架构与命名](../smart-admin-review.md#5-单工程架构与命名)组织代码。
+以规划中的 `opening` 为例，按[单工程架构与命名](../archive/foundation/smart-admin-review.md#5-单工程架构与命名)组织代码。
 
 1. `controller/OpeningController` 接收 `dto/OpeningCreateDTO`，使用 Jakarta 校验，识别受信主体并委托用例。拒绝客户端代填操作者、审核结果等服务端决定的字段。新增写操作不用 GET。
 2. `service/OpeningService` 负责目标资源授权、状态校验、事务和业务结果。`entity/OpeningEntity` 留在域内。

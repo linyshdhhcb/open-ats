@@ -4,9 +4,9 @@
 
 本项目面向单个企业自行部署和二次开发。查看[功能与完成度](docs/STATUS.md)或[单人开发与贡献约定](CONTRIBUTING.md)。
 
-**首次体验**请使用虚构数据。按[从源码启动预览](docs/preview-deployment.md#从源码启动预览)构建并运行，可选载入三个职位、四位候选人和一场待评价面试。六个角色的登录名和本机地址由终端给出。本机预览使用临时数据库，退出即清理。当前版本的范围为内部招聘办理，候选人门户、对外通知和公网生产部署在预览范围之外。
+**首次体验**请使用虚构数据。按[从源码启动预览](docs/guides/preview-deployment.md#从源码启动预览)构建并运行，可选载入三个职位、四位候选人和一场待评价面试。六个角色的登录名和本机地址由终端给出。本机预览使用临时数据库，退出即清理。当前版本的范围为内部招聘办理，候选人门户、对外通知和公网生产部署在预览范围之外。
 
-[基础工程结构与依赖](docs/foundation-normalization.md) · [迁移清单](docs/migration.md) · [裁剪与命名规范](docs/smart-admin-review.md) · [迁移结果](docs/migration-result.md) · [认证与权限](docs/spring-security.md) · [产品定义](docs/product-definition.md)
+[基础工程结构与依赖](docs/architecture/foundation-normalization.md) · [迁移清单](docs/archive/foundation/migration.md) · [裁剪与命名规范](docs/archive/foundation/smart-admin-review.md) · [迁移结果](docs/archive/foundation/migration-result.md) · [认证与权限](docs/architecture/spring-security.md) · [产品定义](docs/product/definition.md)
 
 ## 持久化开发环境
 
@@ -55,3 +55,5 @@ npm run dev
 ## 来源
 
 OpenATS 采用 [MIT 许可证](LICENSE)。项目基于 SmartAdmin 修改，分发时请一并保留[上游版权与许可声明](THIRD-PARTY-NOTICES.txt)。第三方依赖和素材需分别核对分发许可。
+
+文档目录与版本资料见[文档导航](docs/README.md)。

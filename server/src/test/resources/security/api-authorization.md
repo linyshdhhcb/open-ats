@@ -240,6 +240,6 @@
 
 ## 维护与验收
 
-在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/spring-security.md)。
+在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/architecture/spring-security.md)。
 
 变更接口时先确认角色、动作、对象及拒绝结果。按上面的八列更新预期和证据，同一路径的不同 HTTP 方法各占一行。重载的处理方法标明参数类型。共享动作必须使用同一菜单 ID。变更资源范围时同步更新相应服务层测试。此表只覆盖业务控制器，接口文档、静态资源和框架端点另行验收。

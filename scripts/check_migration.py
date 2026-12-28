@@ -29,7 +29,7 @@ def unique_aliases(pairs):
 
 
 if SOURCE.is_dir():
-    snapshot = dict(line.split("  ", 1)[::-1] for line in read(ROOT / "docs/upstream.sha256").splitlines())
+    snapshot = dict(line.split("  ", 1)[::-1] for line in read(ROOT / "docs/archive/foundation/upstream.sha256").splitlines())
     for name, expected in snapshot.items():
         f = SOURCE / name
         check(f.is_file() and hashlib.sha256(f.read_bytes()).hexdigest() == expected, f"Upstream changed: {name}")

@@ -21,15 +21,17 @@ OpenATS 面向单个企业自行部署和二次开发。一套部署服务一家
 4. 在验证环境按用例跑实际流程。功能状态、限制和证据更新到[项目现状](docs/STATUS.md)。一个人维护时可直接合并通过验收的短分支；外部贡献通过 PR 说明关联事项、改动和验证结果。
 5. main 保存可体验版本。正式发布时为对应提交打标签，例如 v0.2.0-preview.1，用 GitHub Release 附安装说明、变更摘要、压缩包及校验文件。合并后的短分支和临时目录可清理，先检查独有提交、未提交文件和运行进程依赖。
 
+文档归档位置和新版本建档规则见[文档导航](docs/README.md)。
+
 ## 文档只维护一个事实来源
 
 | 问题 | 去哪里看或改 |
 |---|---|
-| 项目是什么、怎样体验 | [README](README.md) 和[部署说明](docs/preview-deployment.md) |
+| 项目是什么、怎样体验 | [README](README.md) 和[部署说明](docs/guides/preview-deployment.md) |
 | 当前到底做到了什么 | [项目现状](docs/STATUS.md)，每个功能一行，附验收依据 |
-| 产品为什么这样做 | [产品定义](docs/product-definition.md)，长期业务规则写在这里 |
+| 产品为什么这样做 | [产品定义](docs/product/definition.md)，长期业务规则写在这里 |
 | 下一步做什么 | GitHub Issues 与目标版本 Milestone |
-| 某一版如何实现和验证 | docs/ats/ 下相应版本的技术设计和验收文档；小修复可直接在 Issue 或 PR 留证 |
+| 某一版如何实现和验证 | docs/versions/ 下相应版本的技术设计和验收文档；小修复可直接在 Issue 或 PR 留证 |
 | Agent 如何编码 | 根目录 [AGENTS.md](AGENTS.md) 是入口；按改动类型查 docs/ai-rules/ 专题 |
 
 已有 v0.1、v0.2 的任务拆解、并行会话记录和逐项报告保留作历史证据。新任务不复制一套同名总表。代码命名、框架用法及测试命令统一维护在[技术专题](docs/ai-rules/README.md)。小改动沿用现有入口。
