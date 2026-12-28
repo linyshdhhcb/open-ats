@@ -8,6 +8,8 @@ import lombok.Setter;
 public class RegistrationEntity {
     private Long companyId;
     private Long actorId;
+    private Long portalAccessId;
+    private Long receivedBy;
     private Long assignmentId;
     private String requestId;
     private String contentDigest;

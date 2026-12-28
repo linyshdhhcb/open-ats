@@ -61,6 +61,7 @@ class ApplicationCasePostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void cleanup() {
+        db.update("DELETE FROM t_report_snapshot");
         db.batchUpdate("DELETE FROM t_application_case_event", "DELETE FROM t_application_case",
                 "DELETE FROM t_advance_receipt", "DELETE FROM t_stage_pause", "DELETE FROM t_application_receipt",
                 "DELETE FROM t_interview_receipt", "DELETE FROM t_interview_participation", "DELETE FROM t_interview",
@@ -181,8 +182,15 @@ class ApplicationCasePostgresTest extends RecruitingPostgresFixture {
         denied(call(OTHER, "correctionPreview", previewForm(row)));
         handoff();
         var form = confirmed(row);
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43001,315),(43001,317)");
+        var filter=Map.of("company",company,"openings",List.of(source),"start","2025-02-01","end","2025-02-28");
+        var report="/application/report/publish";
+        assertEquals(1,success(postBody(OTHER,report,filter)).required("result").get("applications").asInt());
         var before = Instant.now();
         var result = success(call(OTHER, "correct", form));
+        var versions=success(postBody(OTHER,report,filter)).required("history");
+        assertEquals(0,versions.get(0).get("result").get("applications").asInt());
+        assertEquals(1,versions.get(1).get("result").get("applications").asInt());
         assertEquals("CORRECTED", result.required("status").asText());
         assertEquals(result, success(call(OTHER, "correct", form)));
         var query = new HashMap<String, Object>(Map.of("openingId", target, "caseId", row.required("caseId").asLong()));

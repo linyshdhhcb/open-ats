@@ -17,6 +17,7 @@ public class ApplicationVO {
     private Integer resumeVersion;
     private String sourceCode;
     private String sourceName;
+    private String formSnapshot;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate appliedDate;
     private String precision;
@@ -38,6 +39,7 @@ public class ApplicationVO {
     private Long version;
     private String phone;
     private String email;
+    private Boolean portalReview;
     private String resumeText;
     private String bodyFormat;
     private Boolean attached;

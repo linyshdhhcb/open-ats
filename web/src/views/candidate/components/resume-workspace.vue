@@ -5,6 +5,7 @@
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
   import { resumeAccess } from '../resume-policy';
+  import TalentPool from './talent-pool.vue';
   import ResumeTable from './resume-table.vue';
 
   const props = defineProps<{ company: RecruitingCompany; query: boolean; write: boolean }>();
@@ -25,6 +26,7 @@
 </script>
 
 <template>
+  <TalentPool v-if="query" :company="company.companyId" :target="selected?.access.reuse && selected.access.contact ? selected.opening : undefined" />
   <div class="layout">
     <section aria-label="选择职位">
       <a-input-search placeholder="搜索职位名称" aria-label="搜索职位名称" :maxlength="100" allow-clear @search="search" />

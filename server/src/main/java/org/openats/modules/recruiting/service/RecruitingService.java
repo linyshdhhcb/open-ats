@@ -61,6 +61,8 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
         String action = switch (purpose) {
             case "create" -> "OPENING_CREATE";
             case "transfer" -> "OPENING_REASSIGN";
+            case "talent" -> "APPLICATION_REGISTER";
+            case "screen" -> "APPLICATION_ADVANCE";
             case "schedule" -> "INTERVIEW_SCHEDULE";
             case "release" -> "OFFER_REASSIGN";
             default -> null;
@@ -72,6 +74,11 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
         var ids = rows.stream().filter(row -> "ACTIVE".equals(status(row, profiles.get(row.getEmployeeId()), a)))
                 .filter(row -> {
                     var actions = values(row.getActions());
+                    if ("talent".equals(purpose)) return !actor.equals(row.getEmployeeId()) &&
+                            "R04".equals(row.getRoleCode()) && actions.containsAll(List.of("APPLICATION_READ","RESUME_READ"))
+                            && values(row.getFields()).contains("CONTACT");
+                    if ("screen".equals(purpose)) return !actor.equals(row.getEmployeeId()) &&
+                            ("R03".equals(row.getRoleCode()) || "R04".equals(row.getRoleCode()) && actions.contains("APPLICATION_READ"));
                     if ("schedule".equals(purpose)) return "R09".equals(row.getRoleCode()) && actions.contains("INTERVIEW_RESULT");
                     if (!"R04".equals(row.getRoleCode())) return false;
                     return "release".equals(purpose) ? actions.containsAll(List.of("OFFER_READ", "OFFER_RELEASE"))
@@ -351,6 +358,16 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
         if (row == null || !"ACTIVE".equals(status(row, directory.membershipProfiles(List.of(actor)).get(actor), approved))
                 || !configurationActions(approved).contains(action)) return null;
         return row.getAssignmentId();
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean lockIntakeOwner(Long company, Long department, Long owner) {
+        var approved = policyFor(mapper.company(company, true));
+        return approved != null && approved.getDepartmentIds().contains(department)
+                && approved.getMemberEmployeeIds().contains(owner)
+                && directory.lockActiveEmployeeIds(List.of(owner)).contains(owner)
+                && directory.departmentNames(List.of(department)).containsKey(department);
     }
 
     @Override

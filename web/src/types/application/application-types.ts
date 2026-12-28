@@ -5,6 +5,7 @@ export type ApplicationStage = string;
 export type ApplicationCapability = 'SCHEDULE' | 'DRAFT';
 
 export interface BoardNode {
+  screening?: boolean;
   key: string;
   label: string;
   order: number;
@@ -156,13 +157,14 @@ export interface ResumeSummary extends ApplicationReceipt<ApplicationStage> {
   openingId: number;
   name: string;
   resumeVersion: number;
-  sourceCode: SourceCode;
+  sourceCode: SourceCode | 'CAREERS';
   sourceName: string;
   appliedDate: string;
   precision: Precision;
 }
 
 export interface ApplicationDetail extends ResumeSummary {
+  portalReview?: boolean;
   terminalAt?: string;
   terminalRecordedAt?: string;
   phone?: string;
@@ -173,7 +175,8 @@ export interface ApplicationDetail extends ResumeSummary {
   appliedAt?: string;
   acceptedAt: string;
   createdAt: string;
-  entryMode: 'HR_MANUAL';
+  entryMode: 'HR_MANUAL' | 'CAREERS';
+  formSnapshot?: string;
   history: StageVisit[];
 }
 

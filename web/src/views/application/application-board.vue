@@ -9,6 +9,7 @@
   import { boardGrants, ownerBoard, sharedBoard } from './board-policy';
   import { flowLibraryAccess } from '../recruiting/assignment-policy';
   import FlowLibrary from './components/flow-library.vue';
+  import ScreenInbox from './components/screen-inbox.vue';
   import StageBoard from './components/stage-board.vue';
 
   const user = useUserStore();
@@ -97,6 +98,7 @@
     <header>
       <h2>招聘看板</h2>
       <a-space wrap>
+        <ScreenInbox v-if="board" />
         <a-radio-group v-if="browse && companies.length" v-model:value="mode" button-style="solid">
           <a-radio-button value="owned">我负责的职位</a-radio-button>
           <a-radio-button value="shared">只读协助</a-radio-button>
@@ -116,7 +118,7 @@
       <template #extra><a-button @click="refresh">重新加载</a-button></template>
     </a-result>
     <a-empty v-else-if="!company && configCompany" description="可在招聘流程中维护当前公司的流程版本" />
-    <a-empty v-else-if="!company" description="暂无有效的职位和应聘查看分工" />
+    <a-empty v-else-if="!company" description="暂无可查看的职位。已派给你的任务可在「我的简历评估」中办理。" />
     <template v-else>
       <div v-if="shared" class="toolbar">
         <a-input-search class="lookup" placeholder="输入协助职位编号" aria-label="协助职位编号" enter-button="查看" :maxlength="16"

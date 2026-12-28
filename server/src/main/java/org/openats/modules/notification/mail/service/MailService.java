@@ -42,7 +42,28 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-public class MailService implements LoginCodeSender {
+public class MailService implements LoginCodeSender, org.openats.modules.notification.api.PortalMail {
+    @Value("${openats.portal.url:}")
+    private String portalUrl;
+
+    @Override
+    public boolean deliver(String address, String action, String proof) {
+        if (StringUtils.isBlank(clientMail)) return false;
+        var message = new org.springframework.mail.SimpleMailMessage();
+        message.setFrom(clientMail);
+        message.setTo(address);
+        message.setSubject("招聘自助核验 · " + action);
+        String link = StringUtils.isBlank(portalUrl) || !"本人访问".equals(action) ? "" : "\n" + portalUrl + "#proof=" + proof;
+        message.setText(action + "。请在本人入口填写以下核验码，10 分钟内有效。\n" + proof
+                + link + "\n如非本人申请，请忽略本邮件。请勿转发核验码。");
+        try {
+            javaMailSender.send(message);
+            return true;
+        } catch (org.springframework.mail.MailException failure) {
+            return false;
+        }
+    }
+
 
     @Override
     public ApiResponse<String> sendLoginCode(String email, String code) {

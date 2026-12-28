@@ -2,6 +2,8 @@ package org.openats.modules.opening.api;
 
 /** 权限来自同一条有效的负责人分工。调用方须在自己的业务事务内核权。 */
 public interface ApplicationAccess {
+    record ReportJob(Long id, Long company, Long department, String title, boolean detail) {}
+    java.util.List<ReportJob> reportJobs();
     enum Operation { REGISTER, MATERIAL, BOARD, ADVANCE, RETURN, PAUSE, RESUME, WITHDRAW, ELIMINATE, REACTIVATE, SCHEDULE, DRAFT, ISSUE }
 
     /** A restricted scope requires a matching application reader row before any resource is visible. */

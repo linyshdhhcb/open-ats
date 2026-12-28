@@ -36,7 +36,12 @@ export type OfferAccess = ReturnType<typeof offerAccess>;
 // The server projects each row independently. Never infer an amount from the draft or a previous response.
 export function quote(access: OfferAccess, offer: Offer) {
   if (!access.salary || !offer.amount) return '金额不可见';
-  return offer.amount + ' ' + offer.currency + (offer.period === 'MONTH' ? ' / 月' : ' / 年');
+  return formatSalary(offer.amount, offer.currency, offer.period);
+}
+
+export function formatSalary(amount: string | number, currency?: string, period?: string) {
+  const unit = period === 'MONTH' ? '月' : period === 'YEAR' ? '年' : '';
+  return [amount, currency].filter(value => value != null).join(' ') + (unit ? ' / ' + unit : '');
 }
 
 export function canIssue(access: OfferAccess, offer: Offer) {

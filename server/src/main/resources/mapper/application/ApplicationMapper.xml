@@ -6,6 +6,8 @@
     </select>
     <sql id="pendingWithdrawal">
         CASE WHEN a.stage IN ('WAIT_RESPONSE','PENDING_ARRIVAL') AND EXISTS (
+            SELECT 1 FROM t_portal_withdrawal pw WHERE pw.application_id=a.application_id AND pw.pending
+            UNION ALL
             SELECT 1 FROM t_advance_receipt w JOIN t_stage_visit current_visit
                 ON current_visit.company_id=w.company_id AND current_visit.application_id=w.application_id
                 AND current_visit.visit_id=w.source_visit_id AND current_visit.exited_at IS NULL
@@ -56,7 +58,8 @@
             <otherwise>FALSE</otherwise>
         </choose> AS closed_period,
         sp.pause_id,sp.review_date,sp.handler_assignment_id,
-        a.application_id,a.opening_id,a.resume_id,a.source_code,a.source_name,a.applied_date,a.precision,a.stage,a.version,a.flow_version,
+        a.application_id,a.opening_id,COALESCE((SELECT s.resume_id FROM t_application_supplement s
+        WHERE s.application_id=a.application_id ORDER BY s.resume_id DESC LIMIT 1),a.resume_id) AS resume_id,a.source_code,a.source_name,a.applied_date,a.precision,a.stage,a.version,a.flow_version,
         a.terminal_at,a.terminal_recorded_at,a.terminal_reason_code,
         EXISTS(SELECT 1 FROM t_application_case c WHERE c.company_id=a.company_id
             AND c.source_application_id=a.application_id AND c.status='CORRECTED') AS corrected,
@@ -254,14 +257,16 @@
     </select>
     <insert id="register" useGeneratedKeys="true" keyProperty="key.applicationId" keyColumn="application_id">
         INSERT INTO t_application(company_id,opening_id,candidate_id,resume_id,source_code,source_name,
-            applied_date,precision,applied_at,evidence_ref,created_by,assignment_id,flow_version,stage)
+            applied_date,precision,applied_at,evidence_ref,created_by,assignment_id,flow_version,stage,entry_mode,portal_access_id,received_by)
         SELECT #{key.companyId},#{input.openingId},#{candidate},#{resume},source_code,source_name,
-            #{input.appliedDate},#{input.precision},#{input.appliedAt},#{input.evidenceRef},#{key.actorId},#{key.assignmentId},#{key.flowVersion},#{key.stage}
+            #{input.appliedDate},#{input.precision},#{input.appliedAt},#{input.evidenceRef},#{key.actorId},#{key.assignmentId},#{key.flowVersion},#{key.stage},
+            <choose><when test="key.portalAccessId != null">'CAREERS'</when><otherwise>'HR_MANUAL'</otherwise></choose>,
+            #{key.portalAccessId},#{key.receivedBy}
         FROM t_application_source WHERE source_code=#{input.sourceCode}
     </insert>
     <select id="startVisit" resultType="long" affectData="true" useCache="false" flushCache="true">
-        INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by,flow_version)
-        SELECT company_id,application_id,stage,accepted_at,created_by,flow_version FROM t_application
+        INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by,flow_version,portal_access_id)
+        SELECT company_id,application_id,stage,accepted_at,created_by,flow_version,portal_access_id FROM t_application
         WHERE company_id=#{companyId} AND application_id=#{applicationId}
         RETURNING visit_id
     </select>
@@ -339,4 +344,8 @@
         FROM t_application_case c JOIN t_application a ON a.company_id=c.company_id AND a.application_id=c.source_application_id
         WHERE c.company_id=#{company} AND (a.opening_id=#{opening} OR c.target_opening_id=#{opening})
     </select>
+    <sql id="material">
+        COALESCE((SELECT s.resume_id FROM t_application_supplement s WHERE s.application_id=a.application_id
+                  ORDER BY s.resume_id DESC LIMIT 1),a.resume_id)
+    </sql>
 </mapper>

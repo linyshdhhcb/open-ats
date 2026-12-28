@@ -63,9 +63,15 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void cleanApplications() {
-        db.batchUpdate("DELETE FROM t_advance_receipt", "DELETE FROM t_application_reader",
+        db.batchUpdate("DELETE FROM t_report_snapshot","DELETE FROM t_stage_pause");
+        db.batchUpdate("DELETE FROM t_referral_reward","DELETE FROM t_referral_decision","DELETE FROM t_referral",
+                "DELETE FROM t_talent_invite","DELETE FROM t_talent_access","DELETE FROM t_talent_member",
+                "DELETE FROM t_screen_round","DELETE FROM t_application_supplement","DELETE FROM t_resume WHERE portal_access_id IN (SELECT access_id FROM t_portal_access WHERE application_id IS NOT NULL) AND resume_id NOT IN (SELECT resume_id FROM t_application)", "UPDATE t_portal_access p SET application_id=NULL, publication_id=i.publication_id,expires_at=now() FROM t_portal_intake i WHERE p.access_id=i.access_id",
+                "DELETE FROM t_portal_access WHERE application_id IS NOT NULL", "DELETE FROM t_advance_receipt", "DELETE FROM t_application_reader",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_resume_asset", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
+                "DELETE FROM t_portal_access","DELETE FROM t_opening_publication","UPDATE t_opening SET jd_revision_no=NULL",
+                "DELETE FROM t_opening_jd_revision",
                 "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43004", "DELETE FROM t_role_menu WHERE role_id=43004",
                 "DELETE FROM t_role WHERE role_id=43004");
@@ -91,6 +97,175 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
 
     private JsonNode register(long actor, Map<String, Object> input) throws Exception {
         return submit(actor, "/application/register", input);
+    }
+
+    private JsonNode portal(String action, String session, Map<String, ?> body) throws Exception {
+        var request = post("/portal/" + action).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(body));
+        if (session != null) request.header("X-Portal-Session", session);
+        return json.readTree(mvc.perform(request).andReturn().getResponse().getContentAsByteArray());
+    }
+
+    private String verifiedDraft(long publication, List<String> proofs) throws Exception {
+        String ref = success(portal("draft", null, Map.of("publicationId", publication, "email", "web@example.invalid"))).asText();
+        success(portal("request", null, Map.of("reference", ref)));
+        return success(portal("verify", null, Map.of("reference", ref, "proof", proofs.get(proofs.size()-1)))).asText();
+    }
+
+    @Test
+    void portalIntake() throws Exception {
+        long pub = publishFixture();
+        var proofs = collectProofs();
+        String a = verifiedDraft(pub, proofs);
+        String b = verifiedDraft(pub, proofs);
+        assertNotEquals(0, portal("intake", null, Map.of()).required("code").asInt());
+        String asset = success(portal("upload", a, Map.of("name","cv.pdf","pdf",syntheticPdf()))).required("assetId").asText();
+        var answers = new HashMap<String,String>(Map.of("name","First","assetId",asset));
+        var form = new HashMap<String,Object>(Map.of("publicationId",pub,"revision",0,"intentConfirmed",true,"answers",answers));
+        assertNotEquals(0, portal("save", b, form).required("code").asInt());
+        success(portal("save", a, form));
+        assertNotEquals(0, portal("save", a, form).required("code").asInt());
+        assertEquals("First", success(portal("intake", a, Map.of())).path("answers").path("name").asText());
+        assertEquals(0, success(portal("intake", b, Map.of())).required("revision").asInt());
+        form.put("revision",1);
+        assertNotEquals(0, portal("submit", a, form).required("code").asInt());
+        answers.put("EDUCATION","School");
+        db.update("UPDATE t_resume_asset SET expires_at=now()-interval '1 minute' WHERE asset_id=?",asset);
+        assertNotEquals(0, portal("submit", a, form).required("code").asInt());
+        answers.remove("assetId");
+        db.update("UPDATE t_opening_publication SET content=jsonb_set(content,'{resumeOptional}','false')");
+        assertNotEquals(0, portal("submit", a, form).required("code").asInt());
+        db.update("UPDATE t_opening_publication SET content=jsonb_set(content,'{resumeOptional}','true')");
+        // Fail after candidate creation, then retry the same revision concurrently.
+        db.execute("ALTER TABLE t_application ADD CONSTRAINT test_stop_intake CHECK (entry_mode <> 'CAREERS')");
+        try {
+            assertNotEquals(0, portal("submit", a, form).required("code").asInt());
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM t_candidate", Integer.class));
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM t_resume", Integer.class));
+        } finally {
+            db.execute("ALTER TABLE t_application DROP CONSTRAINT test_stop_intake");
+        }
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        JsonNode result;
+        try {
+            var replies = pool.<JsonNode>invokeAll(List.of(() -> portal("submit", a, form), () -> portal("submit", a, form)));
+            result = success(replies.get(0).get());
+            assertEquals(result, success(replies.get(1).get()));
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals("ACCEPTED",result.required("status").asText());
+        assertEquals(result,success(portal("submit", a, form)));
+        long id = success(portal("profile", a, Map.of())).required("applicationId").asLong();
+        assertTrue(success(perform(HR,get("/application/detail/"+id))).required("formSnapshot").asText().contains("School"));
+        answers.put("name","Second");
+        assertNotEquals(0, portal("submit", a, form).required("code").asInt());
+        form.put("revision",0);
+        db.update("UPDATE t_opening_publication SET withdrawn_at=now(),withdrawn_by=?",HR);
+        assertNotEquals(0, portal("submit", b, form).required("code").asInt());
+        assertEquals(result,success(portal("intake", a, Map.of())));
+        long newer = db.queryForObject("""
+                INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content)
+                SELECT company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content
+                FROM t_opening_publication WHERE publication_id=? RETURNING publication_id
+                """,Long.class,pub);
+        assertNotEquals(0,portal("submit",b,form).required("code").asInt());
+        form.put("publicationId",newer);
+        assertNotEquals(0,portal("submit",b,form).required("code").asInt());
+        form.put("confirmVersion",true);
+        answers.put("assetId",success(portal("upload",b,Map.of("name","new.pdf","pdf",syntheticPdf()))).required("assetId").asText());
+        assertEquals("REVIEW",success(portal("submit", b, form)).required("status").asText());
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM t_application WHERE entry_mode='CAREERS'",Integer.class));
+        String queue = "/application/intakeQueue/"+opening;
+        denied(submit(OTHER,queue,Map.of()));
+        long access = success(submit(HR,queue,Map.of())).get(0).required("accessId").asLong();
+        var decision = Map.of("openingId",opening,"accessId",access,"accept",true);
+        denied(submit(OTHER,"/application/resolveIntake",decision));
+        success(submit(HR,"/application/resolveIntake",decision));
+        denied(submit(HR,"/application/resolveIntake",decision));
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM t_resume r JOIN t_resume_asset a USING(asset_id) WHERE a.expires_at='infinity'",Integer.class));
+        assertEquals(2,db.queryForObject("SELECT count(*) FROM t_application WHERE received_by=? AND created_by IS NULL",Integer.class,HR));
+    }
+
+    private List<String> collectProofs() {
+        var proofs = new java.util.ArrayList<String>();
+        var sender = bean(org.springframework.mail.javamail.JavaMailSender.class);
+        org.mockito.Mockito.doAnswer(call -> {
+            org.springframework.mail.SimpleMailMessage mail = call.getArgument(0);
+            proofs.add(mail.getText().lines().skip(1).findFirst().orElseThrow());
+            return null;
+        }).when(sender).send(org.mockito.Mockito.any(org.springframework.mail.SimpleMailMessage.class));
+        return proofs;
+    }
+
+    @Test
+    void portalIsolation() throws Exception {
+        var proofs = collectProofs();
+        var sender = bean(org.springframework.mail.javamail.JavaMailSender.class);
+        long first = add("portal-a");
+        long second = add("portal-b");
+        denied(submit(OTHER, "/application/portal/" + first, Map.of()));
+        String a = success(submit(HR, "/application/portal/" + first, Map.of())).asText();
+        String b = success(submit(HR, "/application/portal/" + second, Map.of())).asText();
+        for (int i = 0; i < 2; i++)
+            assertEquals(0, portal("review", null, Map.of("reference", a)).required("code").asInt());
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM t_portal_event WHERE action='REVIEW_REQUEST'", Integer.class));
+        assertTrue(success(perform(HR, get("/application/detail/" + first))).required("portalReview").asBoolean());
+        for (String ref : List.of(a, a, b))
+            assertEquals(0, portal("request", null, Map.of("reference", ref)).path("code").asInt());
+        for (String proof : List.of(proofs.get(0), proofs.get(2)))
+            assertNotEquals(0, portal("verify", null, Map.of("reference", a, "proof", proof)).required("code").asInt());
+        var credential = Map.of("reference", a, "proof", proofs.get(1));
+        String session = success(portal("verify", null, credential)).asText();
+        assertNotEquals(0, portal("verify", null, credential).required("code").asInt());
+        String other = success(portal("verify", null, Map.of("reference", b, "proof", proofs.get(2)))).asText();
+        success(advance(HR, move(first, "portal-progress")));
+        var timeline = success(portal("profile", session, Map.of())).required("progress");
+        assertEquals(2, timeline.size());
+        assertEquals("面试", timeline.get(1).required("label").asText());
+        assertEquals(2, timeline.get(1).size());
+        var isolated = success(portal("profile", other, Map.of("applicationId", first)));
+        assertEquals(second, isolated.required("applicationId").asLong());
+        assertEquals(1, isolated.required("progress").size());
+        var profile = success(portal("profile", session, Map.of()));
+        assertEquals(first, profile.required("applicationId").asLong());
+        var supplement = Map.of("requestId", java.util.UUID.randomUUID().toString(), "resumeText", "New private evidence");
+        assertNotEquals(0,portal("supplement",null,supplement).required("code").asInt());
+        success(portal("supplement",session,supplement));
+        success(portal("supplement",session,supplement));
+        assertEquals("New private evidence", success(detail(HR,first)).required("resumeText").asText());
+        assertEquals(TEXT, success(detail(HR,second)).required("resumeText").asText());
+        assertNotEquals(0,portal("withdraw/1",session,Map.of()).required("code").asInt());
+        for (int n=0;n<2;n++)
+            assertEquals("WITHDRAWN",success(portal("withdraw/2",session,Map.of())).required("withdrawal").asText());
+        assertEquals("SCREENING",success(detail(HR,second)).required("stage").asText());
+        assertFalse(profile.has("resumeText"));
+        assertNotEquals(0, portal("profile", a, Map.of()).required("code").asInt());
+        var grant = Map.of("granted", true, "purpose", "TALENT", "noticeVersion", "TALENT-1", "expectedEvent", 0);
+        long event = success(portal("consent", session, grant)).required("history").get(0).required("eventId").asLong();
+        var revoke = Map.of("granted", false, "purpose", "TALENT", "noticeVersion", "TALENT-1", "expectedEvent", event);
+        assertEquals(2, success(portal("consent", session, revoke)).required("history").size());
+        assertNotEquals(0, portal("consent", session, grant).required("code").asInt());
+        assertEquals(0, portal("change", session, Map.of("email", "new@example.invalid")).required("code").asInt());
+        assertNotEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(4), "newProof", proofs.get(4))).required("code").asInt());
+        assertEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(3), "newProof", proofs.get(4))).required("code").asInt());
+        assertNotEquals(0, portal("profile", session, Map.of()).required("code").asInt());
+        assertEquals(CONTACT, success(portal("profile", other, Map.of())).required("email").asText());
+        assertEquals("new@example.invalid", success(perform(HR, get("/application/detail/" + first))).required("email").asText());
+        assertEquals(0, portal("request", null, Map.of("reference", b)).required("code").asInt());
+        db.update("UPDATE t_portal_access SET proof_until=now()-interval '1 minute' WHERE application_id=?", second);
+        assertNotEquals(0, portal("verify", null, Map.of("reference", b, "proof", proofs.get(5))).required("code").asInt());
+        assertNotEquals(0, perform(HR, post("/portal/profile")).required("code").asInt());
+        var denied = mvc.perform(get("/application/detail/" + second).header("X-Portal-Session", other))
+                .andReturn().getResponse();
+        assertEquals(30007, json.readTree(denied.getContentAsByteArray()).required("code").asInt());
+        db.update("UPDATE t_portal_access SET session_until=now()-interval '1 minute' WHERE application_id=?", second);
+        assertNotEquals(0, portal("profile", other, Map.of()).required("code").asInt());
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("fixture"))
+                .when(sender).send(org.mockito.Mockito.any(org.springframework.mail.SimpleMailMessage.class));
+        assertNotEquals(0, portal("request", null, Map.of("reference", a)).required("code").asInt());
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM t_portal_event WHERE action='DELIVERY_FAILED'", Integer.class));
+        org.mockito.Mockito.reset(sender);
     }
 
     private long add(String key) throws Exception {
@@ -287,6 +462,13 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         long second = success(register(HR, reuse)).required("applicationId").asLong();
         // Model historical data in the isolated fixture. The API permits only same-opening reuse.
         assertEquals(1, db.update("UPDATE t_application SET opening_id=? WHERE application_id=?", otherOpening, second));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43004,315)");
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN"),false);
+        var period=Map.of("company",company,"openings",List.of(opening,otherOpening),"start","2025-01-01","end","2025-01-31");
+        denied(submit(HR,"/application/report/query",period));
+        var totals=success(submit(BACKUP,"/application/report/query",period)).required("result");
+        assertEquals(1,totals.get("people").asInt());
+        assertEquals(2,totals.get("applications").asInt());
         denied(detail(HR, second));
         denied(detail(OTHER, first));
         denied(page(HR, otherOpening));
@@ -361,6 +543,8 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     void handoffRechecksReadAndReplay() throws Exception {
         var next = assign(OTHER, List.of("OPENING_READ", "APPLICATION_REGISTER", "APPLICATION_READ", "RESUME_READ"), false);
         assign(BACKUP, List.of("OPENING_READ", "OPENING_REASSIGN"), false);
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43004,315),(43004,316)");
+        var period=Map.of("company",company,"openings",List.of(opening),"start","2025-01-01","end","2099-01-01");
         var form = input("before");
         long id = success(register(HR, form)).required("applicationId").asLong();
         success(submit(BACKUP, "/opening/reassign", Map.of("openingId", opening, "ownerEmployeeId", OTHER,
@@ -369,6 +553,16 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         denied(detail(HR, id));
         denied(page(HR, opening));
         denied(register(HR, form));
+        denied(submit(HR,"/application/report/query",period));
+        denied(submit(HR,"/application/report/detail",period));
+        var after=input("post-handoff");
+        success(register(OTHER,after));
+        var workload=success(submit(OTHER,"/application/report/query",period)).required("result").required("workload");
+        assertEquals(2,workload.size());
+        for(var person:workload) {
+            assertEquals(1,person.get("handled").asInt());
+            assertEquals(person.get("employee").asLong()==OTHER ? 2 : 0,person.get("pending").asInt());
+        }
         var redacted = success(detail(OTHER, id));
         assertEquals(id, redacted.required("applicationId").asLong());
         noPrivateText(redacted);
@@ -380,7 +574,8 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         success(send(MANAGER, "revoke", revoke(next, "revoke-user")));
         denied(detail(OTHER, id));
         denied(register(OTHER, input("revoked")));
-        assertCounts(1, 1);
+        denied(submit(OTHER,"/application/report/query",period));
+        assertCounts(2, 2);
     }
 
     @Test
@@ -435,6 +630,319 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     private Map<String, Object> move(long id, String key) {
         return new HashMap<>(Map.of("applicationId", id, "targetStage", "INTERVIEW",
                 "expectedVersion", 1, "requestId", key, "reason", "Ready for interview"));
+    }
+
+    @Test
+    void report() throws Exception {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) SELECT 43004,n FROM generate_series(315,317) n");
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN"),false);
+        String root="/application/report/";
+        var q=Map.of("company",company,"department",WEST,"openings",List.of(opening),"start","2025-01-01","end","2025-01-31");
+        assertEquals(1,success(submit(HR,root+"filters",Map.of())).required("jobs").size());
+        denied(submit(OTHER,root+"query",q));
+        var empty=success(submit(HR,root+"publish",q));
+        assertFalse(empty.required("result").hasNonNull("interviewRate"));
+        long last=0;
+        for(int n=0;n<10;n++) {
+            last=add("stats-"+n);
+            if(n<4) success(advance(HR,move(last,"progress-"+n)));
+        }
+        db.update("UPDATE t_stage_visit SET entered_at='2025-01-02 00:00+08',exited_at='2025-01-06 00:00+08' WHERE application_id=?",last);
+        db.update("""
+            INSERT INTO t_stage_pause(company_id,application_id,visit_id,created_by,created_assignment_id,
+                started_at,ended_at,reason_code,resume_condition,review_date,handler_assignment_id,
+                end_kind,end_evidence_ref,ended_by,ended_assignment_id,end_recorded_at)
+            SELECT v.company_id,v.application_id,v.visit_id,a.created_by,a.assignment_id,
+                '2025-01-03 00:00+08'::timestamptz + n*interval '6 hours',
+                '2025-01-03 18:00+08'::timestamptz + n*interval '6 hours',
+                'TEST','resume',current_date,a.assignment_id,'RESUME','proof',a.created_by,a.assignment_id,now()
+            FROM t_stage_visit v JOIN t_application a USING(application_id) CROSS JOIN generate_series(0,1) n
+            WHERE v.application_id=?""",last);
+        db.update("UPDATE t_stage_visit SET exited_at='2025-01-04 00:00+08' WHERE application_id=?",last);
+        db.update("""
+            INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,exited_at,entered_by,flow_version)
+            SELECT company_id,application_id,stage,'2025-01-04 00:00+08','2025-01-06 00:00+08',entered_by,flow_version
+            FROM t_stage_visit WHERE application_id=?""",last);
+        var result=success(submit(HR,root+"publish",q));
+        var stats=result.required("result");
+        assertEquals(10,stats.required("applications").asInt());
+        assertEquals(40,stats.required("interviewRate").asInt());
+        assertEquals(2,result.required("history").size());
+        assertEquals(0,result.get("history").get(1).get("result").get("applications").asInt());
+        var detail=success(submit(HR,root+"detail",q));
+        var visits=detail.required("lines").get(9).required("visits");
+        assertEquals(2,visits.size());
+        var stage=stats.get("stages").get(0);
+        assertEquals(10,stage.get("applications").asInt());
+        assertEquals(11,stage.get("visits").asInt());
+        assertEquals(345600,stage.required("seconds").asLong());
+        assertEquals(259200,stage.required("net").asLong());
+        var manager=success(submit(BACKUP,root+"query",q));
+        assertFalse(manager.required("detail").asBoolean());
+        assertFalse(manager.toString().contains(CONTACT));
+        denied(submit(BACKUP,root+"detail",q));
+        db.update("DELETE FROM t_role_menu WHERE role_id=43004 AND menu_id=316");
+        denied(submit(HR,root+"detail",q));
+        success(submit(HR,root+"query",q));
+    }
+
+    @Test
+    void referral() throws Exception {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) SELECT 43004,n FROM generate_series(305,308) n");
+        db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES (43004,41002)");
+        assign(OTHER,FULL,true);
+        long pub=publishFixture();
+        String root="/application/referral/";
+        var lead=Map.of("publication",pub,"request",java.util.UUID.randomUUID().toString(),"name","Example","email",CONTACT);
+        assertEquals(1,success(submit(BACKUP,root+"home",Map.of())).required("jobs").size());
+        db.update("UPDATE t_opening SET confidential=true WHERE opening_id=?",opening);
+        assertEquals(0,success(submit(BACKUP,root+"home",Map.of())).required("jobs").size());
+        assertNotEquals(0,submit(BACKUP,root+"submit",lead).required("code").asInt());
+        db.update("UPDATE t_opening SET confidential=false WHERE opening_id=?",opening);
+        var pair=concurrently(() -> submit(BACKUP,root+"submit",lead), () -> submit(MANAGER,root+"submit",lead));
+        long first=success(pair.get(0)).asLong();
+        long second=success(pair.get(1)).asLong();
+        assertEquals(first,success(submit(BACKUP,root+"submit",lead)).asLong());
+        assertCounts(0,0);
+        assertEquals(0,success(submit(BACKUP,root+"queue",Map.of())).size());
+        var form=Map.of("id",first,"accepted",true,"resume",TEXT,"evidence","本人确认");
+        denied(submit(BACKUP,root+"verify",form));
+        success(submit(HR,root+"verify",form));
+        long app=db.queryForObject("SELECT application_id FROM t_referral WHERE referral_id=?",Long.class,first);
+        success(submit(HR,root+"verify",Map.of("id",second,"accepted",true,"application",app,"evidence","核实同次")));
+        assertCounts(1,1);
+        var queue=success(submit(OTHER,root+"queue",Map.of()));
+        assertTrue(queue.get(0).required("row").required("disputed").asBoolean());
+        assertTrue(queue.get(0).required("row").required("protectedNow").asBoolean());
+        assertNotEquals(0,submit(OTHER,root+"reward",Map.of("id",first,"version",2,"action","ELIGIBLE",
+                "amount",100,"currency","CNY","receipt","blocked")).required("code").asInt());
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43004,315)");
+        var query=Map.of("company",company,"openings",List.of(opening),"start","2025-01-01","end","2099-01-01");
+        var report="/application/report/query";
+        var frozen=success(submit(HR,report,query)).required("result");
+        assertEquals(1,frozen.required("disputed").asInt());
+        assertEquals(0,frozen.required("referred").asInt());
+        var ruling=Map.of("id",first,"version",2,"reason","核实首份推荐");
+        denied(submit(HR,root+"decide",ruling));
+        success(submit(OTHER,root+"decide",ruling));
+        var finalStats=success(submit(HR,report,query)).required("result");
+        assertEquals(0,finalStats.required("disputed").asInt());
+        assertEquals(1,finalStats.required("referred").asInt());
+        assertNotEquals(0,submit(OTHER,root+"decide",ruling).required("code").asInt());
+        assertEquals(2,count("SELECT count(*) FROM t_referral WHERE protected_until=(SELECT min(verified_at) FROM t_referral)+interval '90 days'"));
+        db.update("UPDATE t_referral SET protected_until=now()");
+        assertFalse(success(submit(OTHER,root+"queue",Map.of())).get(0).required("row").required("protectedNow").asBoolean());
+        var later = new HashMap<String,Object>(lead);
+        later.put("request",java.util.UUID.randomUUID().toString());
+        long third = success(submit(MANAGER,root+"submit",later)).asLong();
+        success(submit(HR,root+"verify",Map.of("id",third,"accepted",true,"application",app,"evidence","截止后核实")));
+        assertEquals("EXISTING",db.queryForObject("SELECT status FROM t_referral WHERE referral_id=?",String.class,third));
+        later.put("request",java.util.UUID.randomUUID().toString());
+        long rejected = success(submit(MANAGER,root+"submit",later)).asLong();
+        success(submit(HR,root+"verify",Map.of("id",rejected,"accepted",false,"evidence","拒绝")));
+        later.put("request",java.util.UUID.randomUUID().toString());
+        long stale = success(submit(MANAGER,root+"submit",later)).asLong();
+        var mine=success(submit(BACKUP,root+"home",Map.of())).required("mine");
+        assertEquals(1,mine.size());
+        assertFalse(mine.toString().contains(CONTACT));
+        db.update("UPDATE t_opening_publication SET withdrawn_at=now(),withdrawn_by=?",HR);
+        assertNotEquals(0,submit(BACKUP,root+"submit",lead).required("code").asInt());
+        assertNotEquals(0,submit(HR,root+"verify",Map.of("id",stale,"accepted",true,"evidence","expired","resume",TEXT)).required("code").asInt());
+        assertCounts(1,1);
+    }
+
+    private long publishFixture() {
+        db.update("""
+                INSERT INTO t_opening_jd_revision(company_id,opening_id,revision_no,body_format,responsibilities,requirements,created_by,created_assignment_id)
+                SELECT company_id,opening_id,1,'MARKDOWN','Job','SQL',owner_employee_id,owner_assignment_id FROM t_opening WHERE opening_id=?
+                """, opening);
+        db.update("UPDATE t_opening SET jd_revision_no=1 WHERE opening_id=?", opening);
+        long pub = db.queryForObject("""
+                INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content)
+                SELECT company_id,opening_id,period_id,1,?,now()-interval '1 hour',now()+interval '10 days',
+                '{"title":"分析师","englishTitle":"Analyst","description":"工作","englishDescription":"Work","location":"上海","category":"SOCIAL","requiredFields":["EDUCATION"],"resumeOptional":true,"currency":"CNY","payPeriod":"MONTH"}'::jsonb
+                FROM t_opening_period WHERE opening_id=? RETURNING publication_id
+                """, Long.class, HR, opening);
+        return pub;
+    }
+
+    @Test
+    void talent() throws Exception {
+        assign(OTHER,FULL,true);
+        String root="/application/talent/";
+        var target=success(submit(HR,"/opening/create",Map.of("companyId",company,"departmentId",WEST,
+                "title","Data","location","West","ownerEmployeeId",HR,"seatCount",1,"requestId","talent-target")));
+        long job=target.required("openingId").asLong();
+        String pdf=syntheticPdf();
+        var form=input("talent");
+        form.put("assetId",success(submit(HR,"/application/upload",Map.of("name","file.pdf","openingId",opening,
+                "pdf",pdf))).required("assetId").asText());
+        long id=success(register(HR,form)).required("applicationId").asLong();
+        String ref=success(submit(HR,"/application/portal/"+id,Map.of())).asText();
+        var proofs=collectProofs();
+        success(portal("request",null,Map.of("reference",ref)));
+        String session=success(portal("verify",null,Map.of("reference",ref,"proof",proofs.get(0)))).asText();
+        var labels=Map.of("id",id,"category","技术","tags",List.of("数据","数据"));
+        denied(submit(HR,root+"add",labels));
+        long event=success(portal("consent",session,Map.of("granted",true,"purpose","TALENT","noticeVersion","TALENT-1",
+                "expectedEvent",0))).required("history").get(0).required("eventId").asLong();
+        denied(submit(OTHER,root+"add",labels));
+        success(submit(HR,root+"add",labels));
+        assertNotEquals(0,submit(HR,root+"add",labels).required("code").asInt());
+        var query=Map.of("company",company);
+        var card=success(submit(HR,root+"list",query)).get(0);
+        assertEquals(1,card.required("tags").size());
+        long member=card.required("id").asLong();
+        var key=Map.of("id",member);
+        success(submit(HR,root+"classify",Map.of("id",member,"category","技术","tags",List.of("研发"))));
+        assertEquals(0,success(submit(OTHER,root+"list",query)).size());
+        denied(submit(OTHER,root+"detail",key));
+        String until=java.time.Instant.now().plusSeconds(7200).toString();
+        var share=new HashMap<String,Object>(Map.of("id",member,"employee",OTHER,"until",until,"download",false));
+        success(submit(HR,root+"share",share));
+        assertEquals(1,success(submit(HR,root+"detail",key)).required("shares").size());
+        var shared=success(submit(OTHER,root+"detail",key));
+        assertEquals(TEXT,shared.required("text").asText());
+        assertFalse(shared.toString().contains("研发"));
+        denied(submit(OTHER,root+"download",key));
+        success(submit(OTHER,root+"favorite",Map.of("id",member,"value",true)));
+        denied(submit(OTHER,root+"download",key));
+        success(submit(OTHER,root+"favorite",Map.of("id",member,"value",false)));
+        assertFalse(success(submit(OTHER,root+"list",query)).get(0).required("favorite").asBoolean());
+        share.put("download",true);
+        success(submit(HR,root+"share",share));
+        assertEquals(pdf,success(submit(OTHER,root+"download",key)).asText());
+        for(int i=0;i<2;i++) success(submit(OTHER,root+"favorite",Map.of("id",member,"value",true)));
+        assertTrue(success(submit(OTHER,root+"list",query)).get(0).required("favorite").asBoolean());
+        var plan=Map.of("id",member,"opening",job,"until",until);
+        denied(submit(OTHER,root+"invite",plan));
+        success(submit(HR,root+"unshare",Map.of("id",member,"employee",OTHER)));
+        denied(submit(OTHER,root+"detail",key));
+        denied(submit(OTHER,root+"download",key));
+        assertEquals(0,success(submit(OTHER,root+"list",query)).size());
+        success(submit(HR,root+"share",share));
+        db.update("UPDATE t_talent_access SET until_at=now() WHERE member_id=?",member);
+        denied(submit(OTHER,root+"download",key));
+        assertCounts(1,1);
+        success(submit(HR,root+"invite",plan));
+        db.update("UPDATE t_talent_invite SET created_at=now()-interval '2 days',until_at=now()-interval '1 day' WHERE member_id=?",member);
+        var expired=success(submit(HR,root+"detail",key)).required("history").get(0);
+        assertEquals("EXPIRED",expired.required("status").asText());
+        assertNotEquals(0,submit(HR,root+"verify",Map.of("id",member,"invite",expired.get("id").asLong(),
+                "accepted",true,"evidence","late")).required("code").asInt());
+        for(boolean accept:List.of(false,true)) {
+            success(submit(HR,root+"invite",plan));
+            long invite=success(submit(HR,root+"detail",key)).required("history").get(0).required("id").asLong();
+            var convert=Map.of("id",member,"invite",invite);
+            assertNotEquals(0,submit(HR,root+"convert",convert).required("code").asInt());
+            success(submit(HR,root+"verify",Map.of("id",member,"invite",invite,"accepted",accept,"evidence","电话确认")));
+            if (!accept) {
+                assertNotEquals(0,submit(HR,root+"convert",convert).required("code").asInt());
+                continue;
+            }
+            long result=success(submit(HR,root+"convert",convert)).asLong();
+            assertEquals(result,success(submit(HR,root+"convert",convert)).asLong());
+            assertEquals(pdf,success(perform(HR,get("/application/download/{id}",result))).asText());
+            assertEquals("REFERRAL",db.queryForObject("SELECT source_code FROM t_application WHERE application_id=?",String.class,result));
+        }
+        success(submit(HR,root+"invite",plan));
+        success(portal("consent",session,Map.of("granted",false,"purpose","TALENT","noticeVersion","TALENT-1","expectedEvent",event)));
+        denied(submit(HR,root+"download",key));
+        denied(submit(HR,root+"invite",plan));
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM t_talent_invite WHERE status='CANCELLED'",Integer.class));
+        success(detail(HR,id));
+        assertEquals(2,db.queryForObject("SELECT count(*) FROM t_application",Integer.class));
+    }
+
+    @Test
+    void reassessment() throws Exception {
+        assign(OTHER,FULL,false);
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN"),false);
+        long id = add("recheck");
+        String root = "/application/screen/";
+        String panel = root+"panel/"+id;
+        String ref = success(submit(HR,"/application/portal/"+id,Map.of())).asText();
+        var proofs = collectProofs();
+        success(portal("request",null,Map.of("reference",ref)));
+        String session = success(portal("verify",null,Map.of("reference",ref,"proof",proofs.get(0)))).asText();
+        long round = 0;
+        long lastTask = 0;
+        for (int n=1;n<=2;n++) {
+            var context = success(submit(HR,panel,Map.of()));
+            success(submit(HR,root+"dispatch",Map.of("applicationId",id,"visitId",context.get("visitId").asLong(),
+                    "resumeId",context.get("resumeId").asLong(),"roundId",round,"employees",List.of(BACKUP,OTHER),
+                    "summary",List.of("软件开发","相关项目经验"),"approved",true)));
+            var history = success(submit(HR,panel,Map.of())).required("history");
+            round = history.get(0).path("round").path("roundId").asLong();
+            assertEquals(n,history.size());
+            if (n==2) {
+                assertEquals("RETURN",history.get(1).path("round").path("decision").asText());
+                assertTrue(history.get(1).path("evaluations").get(0).path("submitted").asBoolean());
+                denied(submit(OTHER,root+"rate",Map.of("taskId",lastTask,"version",1,"submit",false)));
+            }
+            var one = success(submit(OTHER,root+"mine",Map.of())).get(0);
+            assertFalse(one.required("submitted").asBoolean());
+            assertFalse(one.hasNonNull("score"));
+            lastTask = one.required("taskId").asLong();
+            success(submit(OTHER,root+"rate",Map.of("taskId",lastTask,"version",1,"score",1,"comment","private-score","submit",true)));
+            var two = success(submit(BACKUP,root+"mine",Map.of())).get(0);
+            assertFalse(two.toString().contains("private-score"));
+            assertFalse(two.toString().contains(".pdf"));
+            success(submit(BACKUP,root+"rate",Map.of("taskId",two.get("taskId").asLong(),"version",1,
+                    "score",5,"comment","relevant","submit",true)));
+            assertNotEquals(0,advance(HR,move(id,"blocked-"+n)).required("code").asInt());
+            success(submit(HR,root+"review",Map.of("applicationId",id,"roundId",round,
+                    "decision",n==1 ? "RETURN" : "PASS","basis","请补充项目经历")));
+            if (n==1) {
+                assertEquals("请补充项目经历",success(portal("profile",session,Map.of())).path("supplementRequest").asText());
+                String asset = success(portal("upload",session,Map.of("name","姓名.pdf","pdf",syntheticPdf()))).required("assetId").asText();
+                success(portal("supplement",session,Map.of("assetId",asset,"requestId",java.util.UUID.randomUUID().toString())));
+                assertTrue(success(submit(OTHER,root+"mine",Map.of())).isEmpty());
+                assertFalse(success(portal("profile",session,Map.of())).hasNonNull("supplementRequest"));
+            }
+        }
+        success(advance(HR,move(id,"reviewed")));
+        advancedOnce(id);
+    }
+
+    @Test
+    void screening() throws Exception {
+        assign(OTHER,FULL,false);
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN"),false);
+        long id = add("screen");
+        String root = "/application/screen/";
+        String panel = root+"panel/"+id;
+        var context = success(submit(HR,panel,Map.of()));
+        var form = new HashMap<String,Object>(Map.of("applicationId",id,"visitId",context.get("visitId").asLong(),
+                "resumeId",context.get("resumeId").asLong(),"roundId",0,"employees",List.of(BACKUP),
+                "summary",List.of("数据分析"),"approved",true));
+        denied(submit(OTHER,panel,Map.of()));
+        form.put("summary",List.of(CONTACT));
+        assertNotEquals(0,submit(HR,root+"dispatch",form).required("code").asInt());
+        form.put("summary",List.of("数据分析"));
+        success(submit(HR,root+"dispatch",form));
+        var first = success(submit(BACKUP,root+"mine",Map.of())).get(0);
+        assertFalse(first.has("name") || first.has("applicationId") || first.has("assetId") || first.toString().contains(CONTACT));
+        long task = first.get("taskId").asLong();
+        long round = success(submit(HR,panel,Map.of())).path("history").get(0).path("round").path("roundId").asLong();
+        var rating = Map.of("taskId",task,"version",1,"score",5,"comment","draft-only","submit",false);
+        success(submit(BACKUP,root+"rate",rating));
+        assertFalse(success(submit(HR,panel,Map.of())).toString().contains("draft-only"));
+        assertNotEquals(0,advance(HR,move(id,"blocked")).required("code").asInt());
+        form.put("roundId",round);
+        form.put("replaceTask",task);
+        form.put("employees",List.of(OTHER));
+        success(submit(HR,root+"dispatch",form));
+        denied(submit(BACKUP,root+"rate",rating));
+        var next = success(submit(OTHER,root+"mine",Map.of())).get(0);
+        success(submit(OTHER,root+"rate",Map.of("taskId",next.get("taskId").asLong(),"version",1,
+                "score",4,"comment","meets criteria","submit",true)));
+        var review = Map.of("applicationId",id,"roundId",round,"decision","PASS","basis","verified");
+        denied(submit(OTHER,root+"review",review));
+        success(submit(HR,root+"review",review));
+        var receipt = success(advance(HR,move(id,"next")));
+        assertEquals(receipt,success(advance(HR,move(id,"next"))));
+        advancedOnce(id);
     }
 
     private JsonNode advance(long actor, Map<String, Object> command) throws Exception {

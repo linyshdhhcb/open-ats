@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { computed, shallowRef } from 'vue';
   import { displayTime } from '/@/utils/application-stage-utils';
+  import PublicationPanel from './publication-panel.vue';
   import OpeningLifecycle from './opening-lifecycle.vue';
   import OpeningCapacity from './opening-capacity.vue';
   import FlowBinding from './flow-binding.vue';
@@ -88,6 +89,8 @@
       <OpeningCapacity :company="company" :opening="data" :capture="capture" @refresh="saved" @denied="emit('denied')">
         <OpeningLifecycle :company="company" :opening="data" :capture="capture" @refresh="saved" @denied="emit('denied')" />
       </OpeningCapacity>
+      <PublicationPanel v-if="writable && hasWebPermission('opening:stopIntake') && data.allowedActions.includes('OPENING_STOP_INTAKE')"
+        :key="data.openingId + ':' + data.version" :opening="data" @saved="saved" />
       <h3>招聘流程</h3>
       <a-space wrap>
         <span>{{ data.flowName }} · v{{ data.flowVersion }}</span>

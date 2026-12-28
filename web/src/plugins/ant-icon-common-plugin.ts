@@ -37,6 +37,7 @@ export {
   SlidersOutlined,
   SmileOutlined,
   SwitcherOutlined,
+  TeamOutlined,
   UploadOutlined,
   UserSwitchOutlined,
   VideoCameraOutlined,

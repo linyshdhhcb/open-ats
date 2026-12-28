@@ -214,4 +214,9 @@
         FROM t_opening_period WHERE company_id=#{company} AND opening_id=#{opening}
         ORDER BY period_no DESC
     </select>
+    <select id="reportJobs" resultType="org.openats.modules.opening.vo.OpeningVO">
+        SELECT o.opening_id,o.company_id,o.department_id,o.title,o.owner_assignment_id,o.confidential
+        FROM t_opening o JOIN t_recruiting_member m ON m.company_id=o.company_id AND m.employee_id=#{actor}
+        ORDER BY o.opening_id
+    </select>
 </mapper>

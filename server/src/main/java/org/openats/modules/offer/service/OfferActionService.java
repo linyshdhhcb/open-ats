@@ -26,7 +26,60 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class OfferActionService {
+public class OfferActionService implements org.openats.modules.application.api.OnlineOffer {
+    @Override
+    public Terms current(Long application) {
+        Long id = application == null ? null : actions.issued(application);
+        if (id == null) return null;
+        var row = offers.find(id);
+        if (row == null || !"ISSUED".equals(row.getStatus()) || row.getIssuedAt() == null) return null;
+        return new Terms(id,row.getVersion(),row.getContentVersion(),row.getOccupationId(),row.getTitle(),
+                row.getLocation(),row.getAmount(),row.getCurrency(),row.getPeriod(),row.getAgreedDate());
+    }
+
+    @Override
+    @Transactional
+    public boolean respond(Long company, Long application, Long accessId, Reply input) {
+        var candidate = offers.find(input.offerId());
+        if (candidate == null || !company.equals(candidate.getCompanyId())
+                || !application.equals(candidate.getApplicationId())) return false;
+        var seats = terms.terms(List.of(candidate.getSeatId()), true);
+        if (seats.isEmpty() || !applications.lockForDisposition(company, application)
+                || offers.lock(input.offerId()) == null) return false;
+        var row = offers.find(input.offerId());
+        var seat = seats.get(0);
+        if (!input.contentVersion().equals(row.getContentVersion()) || !input.occupationId().equals(row.getOccupationId())
+                || !seat.seatId().equals(row.getSeatId()) || !company.equals(seat.companyId())) return false;
+        String prior = actions.onlineDecision(input.offerId(),accessId);
+        if (prior != null) return prior.equals(input.decision()) && row.getVersion() == input.version()+1;
+        Instant now = Instant.now();
+        if (!"ISSUED".equals(row.getStatus()) || !input.version().equals(row.getVersion())
+                || !"OCCUPIED".equals(seat.status()) || now.isBefore(row.getIssuedAt())
+                || applications.withdrawalPending(company,application)) return false;
+        var claim = new OfferTerms.Claim(company,seat.seatId(),row.getOfferId(),row.getContentVersion(),row.getOccupationId(),now);
+        if (!terms.active(claim)) return false;
+        var key = new OfferActionEntity();
+        key.setOfferId(row.getOfferId());
+        key.setCompanyId(company);
+        key.setVersion(row.getVersion()+1);
+        key.setRecordedAt(now);
+        key.setActorId(seat.ownerId());
+        key.setAssignmentId(seat.assignmentId());
+        key.setEvidence("本人门户答复 · 发放版本 " + row.getContentVersion());
+        String status = applyResponse(row,key,input.decision(),now,accessId);
+        one(actions.change(key,status));
+        terms.reviseOccupied(company,row.getOpeningId(),row.getSeatId());
+        return true;
+    }
+
+    private String applyResponse(OfferEntity row, OfferActionEntity key, String decision, Instant at, Long accessId) {
+        boolean accept = "ACCEPT".equals(decision);
+        one(actions.respond(key,decision,at,accessId));
+        if (accept) one(actions.onboard(row.getOfferId(),row.getAgreedDate()));
+        transition(row,key,"WAIT_RESPONSE",accept ? "PENDING_ARRIVAL" : "REJECTED",at);
+        return accept ? "ACCEPTED" : "REJECTED";
+    }
+
     private static final ZoneId BUSINESS = ZoneId.of("Asia/Shanghai");
     private final CurrentStaff identity;
     private final OpeningAccess access;
@@ -97,10 +150,7 @@ public class OfferActionService {
                     || reply.getRespondedAt().isAfter(key.getRecordedAt())) return conflict();
             boolean accept = "ACCEPT".equals(reply.getDecision());
             if (accept && applications.withdrawalPending(company, row.getApplicationId())) return conflict();
-            status = accept ? "ACCEPTED" : "REJECTED";
-            one(actions.respond(key, reply));
-            if (accept) one(actions.onboard(row.getOfferId(), row.getAgreedDate()));
-            transition(row, key, "WAIT_RESPONSE", accept ? "PENDING_ARRIVAL" : "REJECTED", reply.getRespondedAt());
+            status = applyResponse(row,key,reply.getDecision(),reply.getRespondedAt(),null);
         } else if (input instanceof OfferReassignDTO move) {
             if (!"PENDING_RELEASE".equals(row.getWorkStatus()) || !move.getResponseId().equals(row.getResponseId())
                     || !move.getPreviousAssignmentId().equals(row.getHandlerAssignmentId())

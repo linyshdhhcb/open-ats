@@ -20,7 +20,7 @@ export interface Interview extends InterviewReceipt {
   zoneId: string;
   localDate: string;
   location: string;
-  attendance: 'PENDING' | 'PRESENT' | 'ABSENT';
+  attendance: 'INVITED' | 'PENDING' | 'PRESENT' | 'ABSENT';
   actualAt?: string;
   evaluated: boolean;
   conclusion?: string;

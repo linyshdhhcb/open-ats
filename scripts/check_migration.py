@@ -41,7 +41,13 @@ sql = read(ROOT / "database/baseline.sql")
 current_jd_fk = ("ALTER TABLE t_opening ADD CONSTRAINT fk_opening_current_jd FOREIGN KEY(company_id,opening_id,jd_revision_no)\n"
                  "    REFERENCES t_opening_jd_revision(company_id,opening_id,revision_no);")
 check(sql.count(current_jd_fk) == 1, "Missing or duplicate current JD foreign key")
-check(not re.search(r"(?im)^\s*(DROP|TRUNCATE|DELETE|ALTER|UPDATE)\b", sql.replace(current_jd_fk, "")),
+ddl = sql.replace(current_jd_fk, "")
+for table in ("offer_response", "candidate", "resume", "application", "stage_visit", "resume_asset"):
+    target = "t_portal_access(company_id,access_id) ON DELETE CASCADE" if table == "resume_asset" else ("t_portal_access(company_id,access_id)" if table in ("resume", "offer_response") else "t_portal_intake(company_id,access_id)")
+    fk = f"ALTER TABLE t_{table} ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES {target};"
+    check(ddl.count(fk) == 1, f"Missing or duplicate portal foreign key for {table}")
+    ddl = ddl.replace(fk, "")
+check(not re.search(r"(?im)^\s*(DROP|TRUNCATE|DELETE|ALTER|UPDATE)\b", ddl),
       "Destructive SQL in baseline")
 check(not re.search(r"(?i)INSERT INTO \x60?t_(employee|role_employee|role_menu)\b", sql), "Account or grant in baseline")
 check(not re.search(r"(?i)\x60|AUTO_INCREMENT|ENGINE\s*=|utf8mb4", sql), "MySQL syntax in PostgreSQL baseline")
@@ -118,7 +124,7 @@ for row in matrix.splitlines():
         continue
     check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
           f"Missing or conflicting button for {method} {path}")
-check(len(routes) == 166, f"Expected 166 API routes, found {len(routes)}")
+check(len(routes) == 216, f"Expected 216 API routes, found {len(routes)}")
 check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
 seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
 check(seed_buttons.keys() == expected_buttons.keys(),

@@ -134,7 +134,19 @@ def populate_demo(db, business_actions):
                      VALUES(1,%s,6,%s,'PRESENT',now()-interval '2 hours',3,now(),2)""",
                     (meet, ids[6]),
                 )
-        expected = {"t_opening": 3, "t_application": 4, "t_interview": 1, "t_offer": 0}
+        c.execute("""INSERT INTO t_opening_jd_revision(company_id,opening_id,revision_no,body_format,
+                     responsibilities,requirements,created_by,created_assignment_id)
+                     SELECT company_id,opening_id,1,'MARKDOWN','分析业务数据','熟悉 SQL',owner_employee_id,
+                     owner_assignment_id FROM t_opening WHERE opening_id=1""")
+        c.execute("UPDATE t_opening SET jd_revision_no=1 WHERE opening_id=1")
+        c.execute("""INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,
+                     created_by,starts_at,ends_at,content)
+                     SELECT company_id,opening_id,period_id,1,3,now()-interval '1 hour',now()+interval '10 days',
+                     '{"title":"数据分析师","englishTitle":"Data Analyst","description":"分析业务数据，熟悉 SQL",
+                       "englishDescription":"Analyze business data using SQL","location":"上海","category":"SOCIAL",
+                       "requiredFields":["EDUCATION"],"resumeOptional":true,"currency":"CNY","payPeriod":"MONTH"}'::jsonb
+                     FROM t_opening_period WHERE opening_id=1""")
+        expected = {"t_opening_publication": 1, "t_opening": 3, "t_application": 4, "t_interview": 1, "t_offer": 0}
         for table, count in expected.items():
             if one("SELECT count(*) FROM " + table) != count:
                 raise RuntimeError(f"Unexpected sample count in {table}")

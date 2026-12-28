@@ -7,6 +7,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ScheduleDTO extends InterviewInput {
+    @Size(max=8) private java.util.List<@NotBlank @Size(max=19) String> alternatives;
     @NotNull @Positive private Long applicationId;
     @Positive private Long visitId;
     @Positive private Integer flowVersion;

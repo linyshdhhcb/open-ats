@@ -72,6 +72,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void clearFlows() {
+        db.update("DELETE FROM t_screen_round");
         bean(org.openats.modules.offer.config.OfferProperties.class).setRules(List.of());
         db.batchUpdate("DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response",
                 "DELETE FROM t_offer_issue", "DELETE FROM t_seat_occupation", "DELETE FROM t_offer_content",
@@ -575,6 +576,30 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
             if (met) interviewed++;
         }
         assertEquals(List.of(3, 2, 3, 4), List.of(screening, converted, interviewed, visits));
+    }
+
+    @Test
+    void screeningReentry() throws Exception {
+        publishReturnFlow();
+        var intake = success(register("screen-reentry"));
+        long id = intake.required("applicationId").asLong();
+        db.update("""
+                INSERT INTO t_screen_round(company_id,application_id,visit_id,resume_id,round_no,approved_summary,
+                    issued_by,decision,basis,reviewed_by,reviewed_at)
+                SELECT company_id,application_id,?,resume_id,1,'数据分析',?,'PASS','first visit',?,now()
+                FROM t_application WHERE application_id=?
+                """,intake.required("visitId").asLong(),HR,HR,id);
+        var advance = command(intake,"meet");
+        advance.put("targetStage","MEET");
+        var meeting = success(call(HR,"/application/advance",advance));
+        var back = command(meeting,"check-again");
+        back.putAll(Map.of("targetStage","CHECK","reasonCode","RECHECK","reason","New visit"));
+        var returned = success(call(HR,"/application/returnStage",back));
+        var retry = command(returned,"second-meet");
+        retry.put("targetStage","MEET");
+        var blocked = call(HR,"/application/advance",retry);
+        rejected(blocked);
+        assertTrue(blocked.path("msg").asText().contains("筛选复核"));
     }
 
     @Test

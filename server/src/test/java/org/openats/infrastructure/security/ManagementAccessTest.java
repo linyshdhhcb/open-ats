@@ -85,7 +85,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmployeeService.class, PositionService.class, MenuService.class, RoleDataScopeService.class,
         RoleEmployeeService.class, RoleMenuService.class, RoleService.class, DataScopeService.class,
         SecurityPolicy.class, ConfigService.class, DictionaryService.class, HeartbeatService.class,
-        TableColumnService.class, RecruitingService.class, OpeningService.class, SeatService.class, ClosureService.class, JdService.class, ApplicationService.class, ApplicationActionService.class, ApplicationCaseService.class, FlowService.class,
+        TableColumnService.class, RecruitingService.class, OpeningService.class, SeatService.class, ClosureService.class, JdService.class,
+        org.openats.modules.opening.service.PublicationService.class, ApplicationService.class, org.openats.modules.application.service.PortalService.class, org.openats.modules.application.service.IntakeService.class, org.openats.modules.application.service.ScreenService.class,
+        org.openats.modules.application.service.TalentService.class, org.openats.modules.application.service.ReferralService.class,
+        org.openats.modules.application.service.ReportService.class,
+        ApplicationActionService.class, ApplicationCaseService.class, FlowService.class,
         InterviewService.class, OfferService.class, OfferActionService.class
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -123,8 +127,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(166, matrix.size());
-        assertEquals(98, actions.size());
+        assertEquals(216, matrix.size());
+        assertEquals(105, actions.size());
     }
 
     @Test

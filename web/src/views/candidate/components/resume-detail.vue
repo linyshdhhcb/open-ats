@@ -1,6 +1,13 @@
 <script setup lang="ts">
   import { onScopeDispose, shallowRef, watch } from 'vue';
+  import { Popconfirm } from 'ant-design-vue';
   import { hasWebPermission } from '/@/directives/permission-directive';
+  import { talentApi } from '/@/api/application/talent-api';
+  import { message } from 'ant-design-vue';
+  async function reserve() {
+    await talentApi.labels('add', props.applicationId, '未分类', []);
+    message.success('已加入我的人才库');
+  }
   import ResumeMarkdown from './resume-markdown.vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { displayDuration, displayTime, displayStage } from '/@/utils/application-stage-utils';
@@ -12,8 +19,22 @@
     const item = (await applicationApi.detail(id)).data;
     if (item.applicationId !== id || item.openingId !== props.openingId ||
       item.history?.some(visit => visit.flowVersion !== item.flowVersion)) throw new Error('应聘范围已变更');
-    return item;
+    return { ...item, answers: item.formSnapshot ? JSON.parse(item.formSnapshot) as Record<string, string> : undefined };
   }, () => emit('denied'));
+  const reference = shallowRef('');
+  const issuing = shallowRef(false);
+  watch(data, () => { reference.value = ''; });
+  async function issuePortal() {
+    const current = data.value;
+    if (issuing.value || !current) return;
+    issuing.value = true;
+    try {
+      const response = await applicationApi.issuePortal(current.applicationId);
+      if (data.value === current) reference.value = response.data;
+    } finally {
+      issuing.value = false;
+    }
+  }
   function canViewEnd(kind?: string) {
     const action = kind === 'RESUME' ? 'resume' : kind === 'WITHDRAW' ? 'withdraw' : kind === 'CORRECT' ? 'correct' : undefined;
     return !!action && hasWebPermission('application:' + action);
@@ -61,7 +82,7 @@
         <a-descriptions-item v-if="data.paused" label="暂停中">
           复核日期 {{ data.reviewDate || '未显示' }}（北京） <a-tag v-if="data.needsReassignment" color="error">跟进人待改派</a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="投递来源">{{ data.sourceName }} · HR 手录</a-descriptions-item>
+        <a-descriptions-item label="投递来源">{{ data.sourceName }} · {{ data.entryMode === 'CAREERS' ? '本人提交' : 'HR 手录' }}</a-descriptions-item>
         <a-descriptions-item label="投递时间（北京）">{{ data.appliedAt ? displayTime(data.appliedAt) : data.appliedDate + '（仅日期）' }}</a-descriptions-item>
         <a-descriptions-item label="受理时间（北京）">{{ displayTime(data.acceptedAt) }}</a-descriptions-item>
         <a-descriptions-item label="录入时间（北京）">{{ displayTime(data.createdAt) }}</a-descriptions-item>
@@ -70,6 +91,17 @@
         <a-descriptions-item v-if="contact && data.phone" label="电话">{{ data.phone }}</a-descriptions-item>
         <a-descriptions-item v-if="contact && data.email" label="邮箱">{{ data.email }}</a-descriptions-item>
       </a-descriptions>
+      <a-button v-if="contact && hasWebPermission('application:register')" @click="reserve">加入人才库</a-button>
+      <section v-if="contact && data.email && hasWebPermission('application:register')">
+        <a-alert v-if="data.portalReview" type="warning" message="需要人工核实联系渠道，请通过已知联系方式确认本人身份。" />
+        <Popconfirm title="请先核实本人意向。重新签发将使该应聘的旧访问码和会话失效。" @confirm="issuePortal">
+          <a-button :loading="issuing">签发本人访问码</a-button>
+        </Popconfirm>
+        <p v-if="reference">请通过已核实的独立渠道交给本人，关闭后不再展示。
+          <a href="/careers.html?portal" target="_blank" rel="noopener">候选人自助</a>
+          <code style="overflow-wrap:anywhere">{{ reference }}</code>
+        </p>
+      </section>
       <a-divider orientation="left">阶段记录（北京时间）</a-divider>
       <ol>
         <li v-for="visit in data.history" :key="visit.visitId">
@@ -100,6 +132,11 @@
         </li>
       </ol>
       <a-divider orientation="left">简历 v{{ data.resumeVersion }}</a-divider>
+      <template v-if="contact && data.formSnapshot">
+        <p v-for="(label, key) in { EDUCATION: '教育经历', EXPERIENCE: '工作经历', PORTFOLIO: '作品链接' }" :key="key">
+          <template v-if="data.answers?.[key]">{{ label }} · {{ data.answers?.[key] }}</template>
+        </p>
+      </template>
       <template v-if="contact && (data.resumeText || data.attached)">
         <template v-if="data.attached">
           <a-button v-if="hasWebPermission('application:preview')" @click="original('preview')">预览 PDF 文字</a-button>
@@ -110,6 +147,7 @@
         <ResumeMarkdown v-if="data.bodyFormat === 'MARKDOWN' && data.resumeText" :text="data.resumeText" />
         <p v-else-if="data.resumeText">{{ data.resumeText }}</p>
       </template>
+      <a-alert v-else-if="contact && data.formSnapshot" type="info" message="免简历申请 · 以提交表单为首版材料" />
       <a-alert v-else type="info" message="联系方式和简历正文未开放。" show-icon />
     </template>
   </a-drawer>

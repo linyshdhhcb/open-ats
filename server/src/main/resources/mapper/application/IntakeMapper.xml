@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.IntakeMapper">
+    <select id="find" resultType="org.openats.modules.application.entity.IntakeEntity">
+        SELECT * FROM t_portal_intake WHERE access_id=#{access}
+    </select>
+    <insert id="save">
+        INSERT INTO t_portal_intake(access_id,company_id,opening_id,publication_id,revision,answers,asset_id,submitted_at,digest,status)
+        VALUES (#{accessId},#{companyId},#{openingId},#{publicationId},#{revision},CAST(#{answers} AS jsonb),
+                #{assetId},#{submittedAt},#{digest},#{status})
+        ON CONFLICT(access_id) DO UPDATE SET revision=excluded.revision, answers=excluded.answers,
+            asset_id=excluded.asset_id, publication_id=excluded.publication_id,submitted_at=excluded.submitted_at,
+            digest=excluded.digest,status=excluded.status
+    </insert>
+    <update id="renew">
+        UPDATE t_portal_access SET publication_id=#{publicationId},expires_at=
+            CASE WHEN #{status}='DRAFT' THEN clock_timestamp()+interval '7 days' ELSE 'infinity'::timestamptz END
+        WHERE access_id=#{accessId} AND application_id IS NULL
+    </update>
+    <update id="convert">
+        UPDATE t_portal_access SET application_id=#{application},publication_id=NULL,expires_at=NULL
+        WHERE access_id=#{access} AND application_id IS NULL
+    </update>
+    <sql id="queue">
+        SELECT i.*,p.email FROM t_portal_intake i JOIN t_portal_access p USING(access_id)
+        WHERE i.company_id=#{company} AND i.opening_id=#{opening} AND i.status IN ('REVIEW','UNASSIGNED')
+    </sql>
+    <select id="pending" resultType="org.openats.modules.application.entity.IntakeEntity">
+        <include refid="queue"/> ORDER BY i.submitted_at
+    </select>
+    <select id="lockPending" resultType="org.openats.modules.application.entity.IntakeEntity">
+        <include refid="queue"/> AND i.access_id=#{access} FOR UPDATE
+    </select>
+    <update id="decide">
+        UPDATE t_portal_intake SET status=#{status},reviewed_by=#{actor},reviewed_at=clock_timestamp()
+        WHERE access_id=#{access} AND status IN ('REVIEW','UNASSIGNED')
+    </update>
+    <select id="existing" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application a JOIN t_portal_access p USING(application_id)
+        WHERE a.company_id=#{company} AND a.opening_id=#{opening} AND a.terminal_at IS NULL AND lower(p.email)=lower(#{email}))
+    </select>
+    <select id="unlinked" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application a WHERE a.company_id=#{company} AND a.opening_id=#{opening}
+        AND a.terminal_at IS NULL AND NOT EXISTS(SELECT FROM t_portal_access p WHERE p.application_id=a.application_id)
+        AND a.resume_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>)
+    </select>
+    <select id="snapshot" resultType="string">
+        SELECT (i.answers - 'assetId' - 'resumeText' - 'phone' - 'name')::text
+        FROM t_application a JOIN t_portal_intake i ON i.access_id=a.portal_access_id
+        WHERE a.company_id=#{company} AND a.application_id=#{application}
+    </select>
+    <select id="activeSubject" resultType="org.openats.modules.application.mapper.IntakeMapper$Subject">
+        SELECT application_id,opening_id,candidate_id,resume_id FROM t_application
+        WHERE company_id=#{company} AND application_id=#{application} AND terminal_at IS NULL FOR UPDATE
+    </select>
+    <select id="supplementDigest" resultType="string">
+        SELECT content_digest FROM t_application_supplement WHERE application_id=#{application} AND request_id=CAST(#{requestId} AS uuid)
+    </select>
+    <insert id="rememberSupplement">
+        INSERT INTO t_application_supplement(company_id,application_id,candidate_id,resume_id,request_id,content_digest)
+        VALUES(#{company},#{application},#{candidate},#{resume},CAST(#{requestId} AS uuid),#{digest})
+    </insert>
+</mapper>

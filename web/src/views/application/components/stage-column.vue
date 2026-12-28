@@ -9,6 +9,7 @@
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { reviewToday, canAdvance, actionKey, actionLabels, type BoardAccess } from '../board-policy';
 
+  import ScreenPanel from './screen-panel.vue';
   const props = defineProps<{ node: BoardNode; paused: boolean | undefined; flowVersion: number; access: BoardAccess }>();
   const emit = defineEmits<{ detail: [id: number]; advance: [row: BoardCard]; transfer: [row: BoardCard, kind: CaseType]; act: [row: BoardCard, action: StageAction]; denied: [] }>();
   const actions = Object.keys(actionLabels) as StageAction[];
@@ -55,6 +56,8 @@
         <footer>
           <small>投递于 {{ row.appliedDate }}</small>
           <a-space wrap>
+            <ScreenPanel v-if="access.advance && access.contact && node.screening && !row.paused && !row.closedPeriod"
+              :application-id="row.applicationId" :name="row.name" />
             <a-button v-if="access.detail" type="link" size="small" @click="emit('detail', row.applicationId)">详情</a-button>
             <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">{{ row.targets?.length === 1 && row.targets[0].targetStage === 'INTERVIEW' && row.flowVersion === 1 ? '推进到面试' : '推进' }}</a-button>
             <template v-if="caseSource(caseAccess(access, hasWebPermission), row)">

@@ -1,10 +1,10 @@
 # OpenATS
 
-**v0.2 开源预览版**是一套供招聘团队本机体验的 ATS。招聘员可以登记应聘、推进阶段、安排面试、拟定和发放 Offer，再登记候选人的线下答复和实际到岗。系统支持职位改派、名额占用、跨岗转荐、错投更正和按角色查看材料。
+**v0.3 本地预览候选版**支持招聘官网投递、候选人自助、匿名筛选、面试、在线或线下答复、确认到岗、人才库、员工内推和招聘统计。外部渠道及相关统计暂缓，单级审批未启用。详见[交付判断](docs/versions/v0.3/delivery.md)。
 
 本项目面向单个企业自行部署和二次开发。查看[功能与完成度](docs/STATUS.md)或[单人开发与贡献约定](CONTRIBUTING.md)。
 
-**首次体验**请使用虚构数据。按[从源码启动预览](docs/guides/preview-deployment.md#从源码启动预览)构建并运行，可选载入三个职位、四位候选人和一场待评价面试。六个角色的登录名和本机地址由终端给出。本机预览使用临时数据库，退出即清理。当前版本的范围为内部招聘办理，候选人门户、对外通知和公网生产部署在预览范围之外。
+**首次体验**请使用虚构数据。按[从源码启动预览](docs/guides/preview-deployment.md#从源码启动预览)构建并运行，可选载入三个职位、四位候选人和一场待评价面试。六个角色的登录名和本机地址由终端给出。本机预览使用临时数据库，退出即清理。官网入口为同一地址的 /careers.html，核验邮件可接入[本机测试收件箱](docs/guides/preview-demo.md)。预览不对公网开放。
 
 [基础工程结构与依赖](docs/architecture/foundation-normalization.md) · [迁移清单](docs/archive/foundation/migration.md) · [裁剪与命名规范](docs/archive/foundation/smart-admin-review.md) · [迁移结果](docs/archive/foundation/migration-result.md) · [认证与权限](docs/architecture/spring-security.md) · [产品定义](docs/product/definition.md)
 

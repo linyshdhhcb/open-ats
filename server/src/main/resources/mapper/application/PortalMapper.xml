@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.PortalMapper">
+    <insert id="issue" useGeneratedKeys="true" keyProperty="accessId" keyColumn="access_id">
+        INSERT INTO t_portal_access(company_id,application_id,email,reference_hash,issued_by)
+        VALUES(#{companyId},#{applicationId},#{email},#{referenceHash},#{issuedBy})
+        ON CONFLICT (application_id) DO UPDATE SET
+            reference_hash=excluded.reference_hash,issued_by=excluded.issued_by,
+            proof_hash=NULL,proof_until=NULL,session_hash=NULL,session_until=NULL,
+            pending_email=NULL,new_proof_hash=NULL
+    </insert>
+    <insert id="draft" useGeneratedKeys="true" keyProperty="accessId" keyColumn="access_id">
+        INSERT INTO t_portal_access(company_id,publication_id,email,reference_hash,expires_at)
+        VALUES(#{companyId},#{publicationId},#{email},#{referenceHash},statement_timestamp()+interval '7 days')
+    </insert>
+    <delete id="expireDrafts">
+        DELETE FROM t_portal_access WHERE access_id IN (
+            SELECT access_id FROM t_portal_access WHERE expires_at &lt;= statement_timestamp()
+            ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
+        )
+    </delete>
+    <select id="reviewStatus" resultType="string">
+        SELECT e.action FROM t_portal_event e JOIN t_portal_access a USING(access_id)
+        WHERE a.application_id=#{application} AND e.action IN ('REVIEW_REQUEST','DELIVERY_FAILED','ISSUED','VERIFIED','CHANGE_EMAIL')
+        ORDER BY e.event_id DESC LIMIT 1
+    </select>
+    <select id="contact" resultType="string">
+        SELECT email FROM t_portal_access WHERE application_id=#{application}
+    </select>
+    <sql id="access">
+        SELECT *,proof_until > clock_timestamp() AS proof_live FROM t_portal_access
+        WHERE (expires_at IS NULL OR expires_at > clock_timestamp())
+    </sql>
+    <select id="byReference" resultType="org.openats.modules.application.entity.PortalAccessEntity">
+        <include refid="access"/> AND reference_hash=#{hash} FOR UPDATE
+    </select>
+    <select id="bySession" resultType="org.openats.modules.application.entity.PortalAccessEntity">
+        <include refid="access"/> AND session_hash=#{hash} AND session_until > clock_timestamp() FOR UPDATE
+    </select>
+    <update id="challenge">
+        UPDATE t_portal_access SET proof_hash=#{proofHash},proof_until=clock_timestamp()+interval '10 minutes',
+            pending_email=#{pendingEmail},new_proof_hash=#{newProofHash}
+        WHERE access_id=#{accessId}
+    </update>
+    <update id="authenticate">
+        UPDATE t_portal_access SET session_hash=#{sessionHash},session_until=clock_timestamp()+interval '30 minutes',
+            verified_at=clock_timestamp(),proof_hash=NULL,proof_until=NULL
+        WHERE access_id=#{accessId} AND pending_email IS NULL AND proof_until > clock_timestamp()
+    </update>
+    <update id="changeEmail">
+        UPDATE t_portal_access SET email=pending_email,verified_at=clock_timestamp(),
+            session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL,new_proof_hash=NULL,pending_email=NULL
+        WHERE access_id=#{accessId} AND pending_email IS NOT NULL AND proof_until > clock_timestamp()
+    </update>
+    <update id="clearChallenge">
+        UPDATE t_portal_access SET proof_hash=NULL,proof_until=NULL,new_proof_hash=NULL,pending_email=NULL
+        WHERE access_id=#{id}
+    </update>
+    <update id="signOut">
+        UPDATE t_portal_access SET session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL,
+            new_proof_hash=NULL,pending_email=NULL WHERE access_id=#{id}
+    </update>
+    <insert id="event">
+        INSERT INTO t_portal_event(access_id,action,purpose,notice_version) VALUES(#{id},#{action},#{purpose},#{version})
+    </insert>
+    <select id="history" resultType="org.openats.modules.application.vo.PortalVO$Decision">
+        SELECT event_id,action,purpose,notice_version,created_at FROM t_portal_event
+        WHERE access_id=#{id} AND purpose IS NOT NULL ORDER BY event_id DESC
+    </select>
+    <select id="progress" resultType="org.openats.modules.application.vo.PortalVO$Progress">
+        WITH target AS (
+            SELECT a.company_id,a.application_id,a.stage,a.terminal_at
+            FROM t_portal_access p JOIN t_application a USING(company_id,application_id)
+            WHERE p.access_id=#{id}
+        )
+        SELECT label,entered_at FROM (
+            SELECT CASE v.stage WHEN 'SCREENING' THEN '简历筛选' WHEN 'INTERVIEW' THEN '面试'
+                WHEN 'WAIT_RESPONSE' THEN '等待录用答复' WHEN 'PENDING_ARRIVAL' THEN '待到岗'
+                ELSE '招聘处理中' END AS label, v.entered_at, v.visit_id
+            FROM target JOIN t_stage_visit v USING(company_id,application_id)
+            UNION ALL
+            SELECT CASE WHEN stage='ARRIVED' THEN '已到岗' ELSE '应聘已结束' END,terminal_at,NULL
+            FROM target WHERE terminal_at IS NOT NULL
+        ) timeline ORDER BY visit_id IS NULL,entered_at,visit_id
+    </select>
+    <select id="target" resultType="org.openats.modules.application.mapper.PortalMapper$Target">
+        SELECT v.visit_id,a.version,a.flow_version,a.stage,j.owner_assignment_id AS assignment_id,
+               j.owner_employee_id AS owner,s.pause_id
+        FROM t_application a JOIN t_opening j USING(opening_id)
+        JOIN t_stage_visit v ON v.application_id=a.application_id AND v.exited_at IS NULL
+        LEFT JOIN t_stage_pause s ON s.visit_id=v.visit_id AND s.ended_at IS NULL
+        WHERE a.application_id=#{application} AND a.terminal_at IS NULL
+    </select>
+    <select id="withdrawal" resultType="string">
+        SELECT CASE WHEN pending THEN 'PENDING' ELSE 'WITHDRAWN' END FROM t_portal_withdrawal
+        WHERE application_id=#{application}
+    </select>
+    <insert id="withdraw">
+        INSERT INTO t_portal_withdrawal(application_id,access_id,visit_id,pending)
+        VALUES(#{application},#{access},#{visit},#{pending})
+    </insert>
+    <select id="supplementRequest" resultType="string">
+        SELECT r.basis FROM t_screen_round r JOIN t_stage_visit v USING(visit_id,application_id)
+        WHERE r.application_id=#{application} AND v.exited_at IS NULL AND r.decision='RETURN'
+          AND NOT EXISTS(SELECT FROM t_application_supplement s WHERE s.application_id=r.application_id
+              AND s.resume_id>r.resume_id)
+        ORDER BY r.round_no DESC LIMIT 1
+    </select>
+</mapper>

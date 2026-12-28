@@ -1015,24 +1015,29 @@ CREATE TABLE t_candidate (
     name varchar(80) NOT NULL CHECK (btrim(name) <> ''),
     phone varchar(32),
     email varchar(120),
-    created_by bigint NOT NULL,
+    created_by bigint,
     created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     CHECK (coalesce(btrim(phone),'') <> '' OR coalesce(btrim(email),'') <> ''),
-    UNIQUE(company_id,candidate_id)
+    UNIQUE(company_id,candidate_id),
+    portal_access_id bigint,
+    CHECK (num_nonnulls(created_by,portal_access_id)=1)
 );
 
 CREATE TABLE t_resume_asset (
     asset_id varchar(36) PRIMARY KEY,
     company_id bigint NOT NULL,
     opening_id bigint NOT NULL,
-    assignment_id bigint NOT NULL,
-    uploader_id bigint NOT NULL,
+    assignment_id bigint,
+    uploader_id bigint,
     original_name varchar(180) NOT NULL,
     pdf bytea NOT NULL CHECK (octet_length(pdf) BETWEEN 1 AND 10485760),
     extracted_text text NOT NULL,
     expires_at timestamptz NOT NULL DEFAULT (statement_timestamp() + interval '24 hours'),
     UNIQUE (company_id, asset_id),
-    FOREIGN KEY (company_id, opening_id) REFERENCES t_opening(company_id, opening_id)
+    FOREIGN KEY (company_id, opening_id) REFERENCES t_opening(company_id, opening_id),
+    portal_access_id bigint,
+    CHECK ((portal_access_id IS NOT NULL AND uploader_id IS NULL AND assignment_id IS NULL)
+        OR (portal_access_id IS NULL AND uploader_id IS NOT NULL AND assignment_id IS NOT NULL))
 );
 CREATE INDEX ix_resume_expiry ON t_resume_asset(expires_at);
 
@@ -1047,13 +1052,15 @@ CREATE TABLE t_resume (
     body_format varchar(8) NOT NULL DEFAULT 'PLAIN' CHECK (body_format IN ('PLAIN','MARKDOWN')),
     asset_id varchar(36) UNIQUE,
     FOREIGN KEY (company_id, asset_id) REFERENCES t_resume_asset(company_id, asset_id),
-    CONSTRAINT resume_material_required CHECK (resume_text IS NOT NULL OR asset_id IS NOT NULL),
+    CONSTRAINT resume_material_required CHECK (resume_text IS NOT NULL OR asset_id IS NOT NULL OR portal_access_id IS NOT NULL),
     resume_text varchar(10000) CHECK (btrim(resume_text) <> ''),
-    created_by bigint NOT NULL,
+    created_by bigint,
     created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     UNIQUE(company_id,candidate_id,resume_id),
     UNIQUE(candidate_id,resume_version),
-    FOREIGN KEY(company_id,candidate_id) REFERENCES t_candidate(company_id,candidate_id)
+    FOREIGN KEY(company_id,candidate_id) REFERENCES t_candidate(company_id,candidate_id),
+    portal_access_id bigint,
+    CHECK (num_nonnulls(created_by,portal_access_id)=1)
 );
 
 CREATE TABLE t_application_source (
@@ -1068,7 +1075,7 @@ CREATE TABLE t_application (
     opening_id bigint NOT NULL,
     candidate_id bigint NOT NULL,
     resume_id bigint NOT NULL UNIQUE,
-    entry_mode varchar(24) NOT NULL DEFAULT 'HR_MANUAL' CHECK (entry_mode='HR_MANUAL'),
+    entry_mode varchar(24) NOT NULL DEFAULT 'HR_MANUAL',
     source_code varchar(24) NOT NULL REFERENCES t_application_source,
     source_name varchar(80) NOT NULL,
     applied_date date NOT NULL,
@@ -1078,7 +1085,7 @@ CREATE TABLE t_application (
     verified_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     accepted_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
-    created_by bigint NOT NULL,
+    created_by bigint,
     assignment_id bigint NOT NULL,
     notify_flag boolean NOT NULL DEFAULT FALSE CHECK (NOT notify_flag),
     flow_version integer NOT NULL DEFAULT 1,
@@ -1098,7 +1105,12 @@ CREATE TABLE t_application (
     terminal_reason_code varchar(32),
     CONSTRAINT ck_terminal_pair CHECK ((terminal_at IS NULL)=(terminal_recorded_at IS NULL)),
     CONSTRAINT ck_eliminated_evidence CHECK (stage<>'ELIMINATED' OR
-        (terminal_at IS NOT NULL AND coalesce(btrim(terminal_reason_code),'')<>''))
+        (terminal_at IS NOT NULL AND coalesce(btrim(terminal_reason_code),'')<>'')),
+    portal_access_id bigint UNIQUE,
+    received_by bigint,
+    FOREIGN KEY(company_id,assignment_id,received_by) REFERENCES t_recruiting_assignment(company_id,assignment_id,employee_id),
+    CHECK ((entry_mode='HR_MANUAL' AND created_by IS NOT NULL AND portal_access_id IS NULL AND received_by IS NULL)
+        OR (entry_mode='CAREERS' AND source_code='CAREERS' AND created_by IS NULL AND portal_access_id IS NOT NULL AND received_by IS NOT NULL))
 );
 CREATE INDEX idx_application_opening ON t_application(company_id,opening_id,application_id DESC);
 
@@ -1127,7 +1139,7 @@ CREATE TABLE t_stage_visit (
     stage varchar(24) NOT NULL,
     entered_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     exited_at timestamptz CHECK (exited_at >= entered_at),
-    entered_by bigint NOT NULL,
+    entered_by bigint,
     flow_version integer NOT NULL DEFAULT 1 CHECK (flow_version > 0),
     previous_stage varchar(24),
     next_stage varchar(24),
@@ -1149,7 +1161,9 @@ CREATE TABLE t_stage_visit (
     reactivated_from_visit_id bigint,
     CHECK (reactivated_from_visit_id<>visit_id),
     UNIQUE(company_id,application_id,reactivated_from_visit_id),
-    FOREIGN KEY(company_id,application_id,reactivated_from_visit_id) REFERENCES t_stage_visit(company_id,application_id,visit_id)
+    FOREIGN KEY(company_id,application_id,reactivated_from_visit_id) REFERENCES t_stage_visit(company_id,application_id,visit_id),
+    portal_access_id bigint,
+    CHECK (num_nonnulls(entered_by,portal_access_id)=1)
 );
 CREATE UNIQUE INDEX uq_current_visit ON t_stage_visit(application_id) WHERE exited_at IS NULL;
 
@@ -1450,6 +1464,15 @@ CREATE TABLE t_interview (
 );
 CREATE INDEX idx_interview_schedule ON t_interview(company_id,scheduler_assignment_id,starts_at,interview_id);
 
+CREATE TABLE t_interview_option (
+    option_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    interview_id bigint NOT NULL REFERENCES t_interview ON DELETE CASCADE,
+    starts_at timestamptz NOT NULL,
+    selected_at timestamptz,
+    UNIQUE(interview_id,starts_at)
+);
+CREATE UNIQUE INDEX uq_selected_option ON t_interview_option(interview_id) WHERE selected_at IS NOT NULL;
+
 CREATE TABLE t_interview_participation (
     participation_id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     company_id bigint NOT NULL,
@@ -1594,12 +1617,14 @@ CREATE TABLE t_offer_response (
     decision varchar(6) NOT NULL CHECK (decision IN ('ACCEPT','REJECT')),
     responded_at timestamptz NOT NULL,
     recorded_at timestamptz NOT NULL DEFAULT statement_timestamp(),
-    recorded_by bigint NOT NULL,
+    recorded_by bigint,
+    portal_access_id bigint,
     evidence varchar(200) NOT NULL CHECK (btrim(evidence)<>''),
     handler_assignment_id bigint NOT NULL,
     handler_employee_id bigint NOT NULL,
     released_at timestamptz,
     CHECK (released_at IS NULL OR decision='REJECT'),
+    CHECK (num_nonnulls(recorded_by,portal_access_id)=1),
     FOREIGN KEY(company_id,handler_assignment_id,handler_employee_id)
         REFERENCES t_recruiting_assignment(company_id,assignment_id,employee_id)
 );
@@ -1641,5 +1666,263 @@ INSERT INTO t_menu VALUES (368, '核实到岗', 3, 360, NULL, NULL, NULL, 1, 'of
 
 INSERT INTO t_menu VALUES (333, '预览简历原件', 3, 330, NULL, NULL, NULL, 1, 'application:preview', 'application:preview', NULL, 330, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
 INSERT INTO t_menu VALUES (334, '下载简历原件', 3, 330, NULL, NULL, NULL, 1, 'application:download', 'application:download', NULL, 330, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+
+CREATE TABLE t_opening_publication (
+    publication_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id bigint NOT NULL,
+    opening_id bigint NOT NULL,
+    period_id bigint NOT NULL,
+    revision_no integer NOT NULL,
+    created_by bigint NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    withdrawn_at timestamptz,
+    withdrawn_by bigint,
+    starts_at timestamptz NOT NULL,
+    ends_at timestamptz NOT NULL CHECK (ends_at > starts_at),
+    content jsonb NOT NULL CHECK (jsonb_typeof(content) = 'object'),
+    CHECK ((withdrawn_at IS NULL) = (withdrawn_by IS NULL)),
+    FOREIGN KEY(company_id,opening_id,period_id) REFERENCES t_opening_period(company_id,opening_id,period_id),
+    FOREIGN KEY(company_id,opening_id,revision_no) REFERENCES t_opening_jd_revision(company_id,opening_id,revision_no)
+);
+CREATE UNIQUE INDEX uq_current_publication ON t_opening_publication(opening_id) WHERE withdrawn_at IS NULL;
+
+CREATE TABLE t_portal_access (
+    access_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id bigint NOT NULL,
+    UNIQUE(company_id,access_id),
+    application_id bigint UNIQUE,
+    publication_id bigint REFERENCES t_opening_publication,
+    email varchar(120) NOT NULL,
+    reference_hash char(64) NOT NULL UNIQUE,
+    proof_hash char(64),
+    proof_until timestamptz,
+    session_hash char(64) UNIQUE,
+    session_until timestamptz,
+    pending_email varchar(120),
+    new_proof_hash char(64),
+    verified_at timestamptz,
+    issued_by bigint,
+    expires_at timestamptz,
+    FOREIGN KEY(company_id,application_id) REFERENCES t_application(company_id,application_id),
+    CHECK ((application_id IS NOT NULL AND publication_id IS NULL AND expires_at IS NULL)
+        OR (application_id IS NULL AND publication_id IS NOT NULL AND expires_at IS NOT NULL)),
+    CHECK ((session_hash IS NULL) = (session_until IS NULL)),
+    CHECK ((proof_hash IS NULL) = (proof_until IS NULL)),
+    CHECK ((pending_email IS NULL) = (new_proof_hash IS NULL))
+);
+CREATE INDEX idx_portal_expiry ON t_portal_access(expires_at) WHERE expires_at IS NOT NULL;
+
+CREATE TABLE t_portal_event (
+    event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    access_id bigint NOT NULL REFERENCES t_portal_access ON DELETE CASCADE,
+    action varchar(24) NOT NULL CHECK (action IN ('ISSUED','VERIFIED','CHANGE_EMAIL','SIGN_OUT','GRANT','REVOKE','DELIVERY_FAILED','REVIEW_REQUEST')),
+    purpose varchar(32),
+    notice_version varchar(24),
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    CHECK ((action IN ('GRANT','REVOKE') AND purpose IS NOT NULL AND notice_version IS NOT NULL)
+        OR (action NOT IN ('GRANT','REVOKE') AND purpose IS NULL AND notice_version IS NULL))
+);
+CREATE INDEX idx_portal_history ON t_portal_event(access_id,purpose,event_id DESC);
+
+CREATE TABLE t_portal_intake (
+    access_id bigint PRIMARY KEY,
+    company_id bigint NOT NULL,
+    opening_id bigint NOT NULL,
+    publication_id bigint NOT NULL REFERENCES t_opening_publication,
+    revision bigint NOT NULL CHECK (revision > 0),
+    answers jsonb NOT NULL CHECK (jsonb_typeof(answers)='object'),
+    asset_id varchar(36),
+    submitted_at timestamptz,
+    digest char(64),
+    status varchar(20) NOT NULL CHECK (status IN ('DRAFT','REVIEW','UNASSIGNED','ACCEPTED','DUPLICATE')),
+    reviewed_by bigint,
+    reviewed_at timestamptz,
+    CHECK ((status='DRAFT' AND submitted_at IS NULL AND digest IS NULL)
+        OR (status<>'DRAFT' AND submitted_at IS NOT NULL AND digest IS NOT NULL)),
+    UNIQUE(company_id,access_id),
+    FOREIGN KEY(company_id,access_id) REFERENCES t_portal_access(company_id,access_id) ON DELETE CASCADE,
+    FOREIGN KEY(company_id,opening_id) REFERENCES t_opening(company_id,opening_id)
+);
+CREATE INDEX idx_pending_intake ON t_portal_intake(company_id,opening_id,status,submitted_at)
+    WHERE status IN ('REVIEW','UNASSIGNED');
+
+ALTER TABLE t_candidate ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_intake(company_id,access_id);
+ALTER TABLE t_resume ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_access(company_id,access_id);
+ALTER TABLE t_application ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_intake(company_id,access_id);
+ALTER TABLE t_stage_visit ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_intake(company_id,access_id);
+ALTER TABLE t_resume_asset ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_access(company_id,access_id) ON DELETE CASCADE;
+INSERT INTO t_application_source VALUES ('CAREERS','招聘官网');
+
+ALTER TABLE t_offer_response ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_access(company_id,access_id);
+CREATE TABLE t_screen_round (
+    round_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id bigint NOT NULL,
+    application_id bigint NOT NULL,
+    visit_id bigint NOT NULL,
+    resume_id bigint NOT NULL REFERENCES t_resume,
+    round_no integer NOT NULL CHECK(round_no>0),
+    approved_summary varchar(500) NOT NULL CHECK(btrim(approved_summary)<>''),
+    issued_by bigint NOT NULL,
+    issued_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    decision varchar(12) CHECK(decision IN ('PASS','STOP','RETURN')),
+    basis varchar(500),
+    reviewed_by bigint,
+    reviewed_at timestamptz,
+    UNIQUE(visit_id,round_no),
+    FOREIGN KEY(company_id,application_id,visit_id) REFERENCES t_stage_visit(company_id,application_id,visit_id),
+    CHECK ((decision IS NULL AND num_nonnulls(basis,reviewed_by,reviewed_at)=0)
+        OR (decision IS NOT NULL AND num_nonnulls(basis,reviewed_by,reviewed_at)=3))
+);
+CREATE TABLE t_screen_task (
+    task_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    round_id bigint NOT NULL REFERENCES t_screen_round ON DELETE CASCADE,
+    employee_id bigint NOT NULL,
+    assignment_id bigint NOT NULL REFERENCES t_recruiting_assignment,
+    assigned_by bigint NOT NULL,
+    assigned_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    score integer CHECK(score BETWEEN 1 AND 5),
+    comment_text varchar(500),
+    version bigint NOT NULL DEFAULT 1,
+    submitted_at timestamptz,
+    replaced_at timestamptz,
+    CHECK (submitted_at IS NULL OR (score IS NOT NULL AND comment_text IS NOT NULL)),
+    UNIQUE(round_id,employee_id)
+);
+CREATE INDEX idx_screen_assignee ON t_screen_task(employee_id,task_id) WHERE replaced_at IS NULL;
+CREATE TABLE t_portal_withdrawal (
+    application_id bigint PRIMARY KEY REFERENCES t_application ON DELETE CASCADE,
+    access_id bigint NOT NULL REFERENCES t_portal_access ON DELETE CASCADE,
+    visit_id bigint NOT NULL,
+    requested_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    pending boolean NOT NULL
+);
+CREATE TABLE t_application_supplement (
+    company_id bigint NOT NULL,
+    application_id bigint NOT NULL,
+    candidate_id bigint NOT NULL,
+    resume_id bigint NOT NULL UNIQUE,
+    request_id uuid NOT NULL,
+    content_digest char(64) NOT NULL,
+    submitted_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    PRIMARY KEY(application_id,request_id),
+    FOREIGN KEY(company_id,application_id) REFERENCES t_application(company_id,application_id),
+    FOREIGN KEY(company_id,candidate_id,resume_id) REFERENCES t_resume(company_id,candidate_id,resume_id)
+);
+CREATE INDEX idx_application_supplement_latest ON t_application_supplement(application_id,resume_id DESC);
+
+CREATE TABLE t_talent_member (
+    member_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id bigint NOT NULL,
+    owner_id bigint NOT NULL REFERENCES t_employee(employee_id),
+    application_id bigint NOT NULL,
+    candidate_id bigint NOT NULL,
+    resume_id bigint NOT NULL,
+    consent_id bigint NOT NULL REFERENCES t_portal_event(event_id),
+    category varchar(64) NOT NULL,
+    tags varchar(256) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    revoked_at timestamptz,
+    FOREIGN KEY(company_id,application_id) REFERENCES t_application(company_id,application_id),
+    FOREIGN KEY(company_id,candidate_id,resume_id) REFERENCES t_resume(company_id,candidate_id,resume_id)
+);
+CREATE UNIQUE INDEX uq_talent_private ON t_talent_member(owner_id,candidate_id) WHERE revoked_at IS NULL;
+CREATE TABLE t_talent_access (
+    member_id bigint NOT NULL REFERENCES t_talent_member,
+    employee_id bigint NOT NULL REFERENCES t_employee,
+    favorite boolean NOT NULL DEFAULT false,
+    until_at timestamptz,
+    downloadable boolean NOT NULL DEFAULT false,
+    PRIMARY KEY(member_id,employee_id)
+);
+CREATE INDEX idx_talent_recipient ON t_talent_access(employee_id,until_at);
+CREATE TABLE t_talent_invite (
+    invite_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    member_id bigint NOT NULL REFERENCES t_talent_member,
+    opening_id bigint NOT NULL REFERENCES t_opening,
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    until_at timestamptz NOT NULL CHECK(until_at > created_at),
+    status varchar(16) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','ACCEPTED','DECLINED','CANCELLED','EXPIRED','CONVERTED')),
+    verified_at timestamptz,
+    evidence varchar(120),
+    result_id bigint REFERENCES t_application,
+    CHECK ((status='CONVERTED')=(result_id IS NOT NULL)),
+    CHECK (status NOT IN ('ACCEPTED','DECLINED','CONVERTED') OR (verified_at IS NOT NULL AND btrim(evidence)<>'' AND evidence IS NOT NULL))
+);
+CREATE UNIQUE INDEX uq_talent_pending ON t_talent_invite(member_id) WHERE status IN ('PENDING','ACCEPTED');
+CREATE INDEX idx_talent_history ON t_talent_invite(member_id,invite_id DESC);
+
+CREATE TABLE t_referral (
+    referral_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id bigint NOT NULL,
+    opening_id bigint NOT NULL,
+    publication_id bigint NOT NULL REFERENCES t_opening_publication,
+    employee_id bigint NOT NULL,
+    request_id uuid NOT NULL,
+    name varchar(80) NOT NULL,
+    email varchar(120) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    status varchar(16) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','DECLINED','CONFIRMED','EXISTING')),
+    application_id bigint,
+    verified_by bigint REFERENCES t_employee,
+    verified_at timestamptz,
+    evidence varchar(120),
+    rule_version integer NOT NULL DEFAULT 1 CHECK(rule_version>0),
+    protected_until timestamptz,
+    UNIQUE(employee_id,request_id),
+    UNIQUE(application_id,referral_id),
+    FOREIGN KEY(company_id,employee_id) REFERENCES t_recruiting_member,
+    FOREIGN KEY(company_id,opening_id) REFERENCES t_opening(company_id,opening_id),
+    FOREIGN KEY(company_id,opening_id,application_id) REFERENCES t_application(company_id,opening_id,application_id),
+    CHECK ((status IN ('CONFIRMED','EXISTING'))=(application_id IS NOT NULL)),
+    CHECK ((status='PENDING')=(verified_at IS NULL)),
+    CHECK ((status='CONFIRMED')=(protected_until IS NOT NULL))
+);
+CREATE INDEX idx_referral_opening ON t_referral(opening_id,lower(email));
+CREATE TABLE t_referral_decision (
+    application_id bigint NOT NULL REFERENCES t_application,
+    version integer NOT NULL,
+    referral_id bigint NOT NULL,
+    disputed boolean NOT NULL,
+    reason varchar(240) NOT NULL,
+    actor bigint NOT NULL REFERENCES t_employee,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(application_id,version),
+    FOREIGN KEY(application_id,referral_id) REFERENCES t_referral(application_id,referral_id)
+);
+CREATE TABLE t_referral_reward (
+    application_id bigint NOT NULL,
+    version integer NOT NULL,
+    action varchar(16) NOT NULL CHECK(action IN ('ELIGIBLE','DENIED','PAID','REVERSED')),
+    amount numeric(14,2) NOT NULL CHECK(amount>=0),
+    currency char(3) NOT NULL,
+    receipt varchar(120) NOT NULL,
+    actor bigint NOT NULL REFERENCES t_employee,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(application_id,action),
+    FOREIGN KEY(application_id,version) REFERENCES t_referral_decision
+);
+CREATE UNIQUE INDEX uq_referral_payment ON t_referral_reward(receipt) WHERE action='PAID';
+INSERT INTO t_menu VALUES (304, '员工内推', 2, 50, 47, '/referral', '/application/referral.vue', 1, NULL, NULL, 'TeamOutlined', NULL, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (305, '推荐与进度', 3, 304, NULL, NULL, NULL, 1, 'referral:submit', 'referral:submit', NULL, 304, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (306, '核实推荐', 3, 304, NULL, NULL, NULL, 1, 'referral:verify', 'referral:verify', NULL, 304, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (307, '裁定归属', 3, 304, NULL, NULL, NULL, 1, 'referral:decide', 'referral:decide', NULL, 304, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (308, '奖励记账', 3, 304, NULL, NULL, NULL, 1, 'referral:finance', 'referral:finance', NULL, 304, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+
+CREATE TABLE t_report_snapshot (
+    snapshot_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id bigint NOT NULL REFERENCES t_recruiting_company,
+    actor_id bigint NOT NULL REFERENCES t_employee,
+    scope_key text NOT NULL,
+    start_date date NOT NULL,
+    end_date date NOT NULL CHECK(end_date>=start_date),
+    rule_version integer NOT NULL CHECK(rule_version>0),
+    cutoff timestamptz NOT NULL,
+    result jsonb NOT NULL CHECK(jsonb_typeof(result)='object')
+);
+CREATE INDEX idx_report_history ON t_report_snapshot(company_id,actor_id,start_date,end_date,snapshot_id DESC);
+INSERT INTO t_menu VALUES (314, '招聘统计', 2, 50, 48, '/report', '/application/report.vue', 1, NULL, NULL, 'BarChartOutlined', NULL, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (315, '查看招聘汇总', 3, 314, NULL, NULL, NULL, 1, 'report:query', 'report:query', NULL, 314, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (316, '下钻招聘明细', 3, 314, NULL, NULL, NULL, 1, 'report:detail', 'report:detail', NULL, 314, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+INSERT INTO t_menu VALUES (317, '发布统计快照', 3, 314, NULL, NULL, NULL, 1, 'report:publish', 'report:publish', NULL, 314, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
 
 COMMIT;

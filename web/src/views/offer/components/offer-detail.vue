@@ -52,7 +52,7 @@
         uncertain.value = true;
         return;
       }
-      message.success('已发放，名额已占用。请另行线下交付。');
+      message.success('已发放并占用名额，请通知候选人。');
     } catch (error) {
       if (!current()) return;
       if (!error || typeof error !== 'object' || !('data' in error) || !error.data || typeof error.data !== 'object' ||
@@ -109,7 +109,7 @@
       <a-alert v-if="data.withdrawalPending" type="warning" message="本人撤回待核实，名额仍占用"
         :description="data.status === 'ISSUED' ? '不得接受。可据实登记拒绝，核实撤销后再释放名额。' : '已接受后不得确认到岗，需另行核实原承诺。'" />
       <a-alert v-else-if="data.status === 'ISSUED'" type="success" show-icon message="已发放"
-        description="名额已占用，应聘待回应。线下交付和本人答复需另行核实。" />
+        description="名额已占用。候选人可登录本人自助答复，线下答复请核实后代录。" />
       <a-alert v-else-if="data.workStatus === 'PENDING_RELEASE'" type="warning" show-icon message="已拒绝，名额仍被占用。请核实撤销结果后释放。" />
       <a-alert v-else-if="data.workStatus === 'PENDING_ARRIVAL'" type="info" show-icon message="待入职。实际到岗后请核实日期，计划日不会自动填补名额。" />
       <template v-else-if="data.status === 'DRAFT'">
@@ -131,7 +131,7 @@
         <p>录用单 #{{ id }} · 内容 v{{ confirming.contentVersion }} · 免审规则 {{ confirming.ruleVersion }}</p>
         <p>流程 v{{ data.flowVersion }} · 拟稿访问 #{{ data.visitId }}</p>
         <p>确认后，应聘 #{{ data.applicationId }} 将占用「{{ data.title }}」的名额 #{{ data.seatId }}，进入待回应阶段。</p>
-        <p>系统不会发送通知。请核实发放成功后再线下交付。</p>
+        <p>系统不会自动发送通知。发放后，已开通本人自助的候选人可在线查看并答复，其他候选人请线下交付。</p>
         <a-alert v-if="uncertain" type="warning" show-icon message="发放结果未知，请先核实，暂勿交付。"
           description="按原请求核实会重提同一请求，若先前未生效，本次可能完成发放。" />
       </a-modal>

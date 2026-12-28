@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.ReportMapper">
+    <sql id="ids">
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+    <select id="departments" resultType="org.openats.modules.application.mapper.ReportMapper$Option">
+        SELECT department_id,department_name FROM t_department WHERE department_id IN <include refid="ids"/>
+    </select>
+    <select id="companies" resultType="org.openats.modules.application.mapper.ReportMapper$Option">
+        SELECT company_id,company_name FROM t_recruiting_company WHERE company_id IN <include refid="ids"/>
+    </select>
+    <select id="cutoff" resultType="java.time.Instant">SELECT transaction_timestamp()</select>
+    <sql id="date"><include refid="org.openats.modules.application.mapper.ApplicationCaseMapper.effectiveDate"/></sql>
+    <sql id="scope">
+        WHERE a.company_id=#{q.company} AND a.opening_id IN
+        <foreach collection="q.openings" item="job" open="(" separator="," close=")">#{job}</foreach>
+        AND a.created_at &lt;= #{asOf}
+        <include refid="org.openats.modules.application.mapper.ApplicationCaseMapper.effectiveChain"/>
+    </sql>
+    <sql id="cohort">
+        <include refid="scope"/> AND <include refid="date"/> BETWEEN #{q.start} AND #{q.end}
+    </sql>
+    <sql id="start">timezone('Asia/Shanghai',CAST(#{q.start} AS timestamp))</sql>
+    <sql id="end">least(#{asOf},timezone('Asia/Shanghai',CAST(#{q.end} AS timestamp)+interval '1 day'))</sql>
+    <select id="facts" resultType="org.openats.modules.application.mapper.ReportMapper$Fact">
+        SELECT a.application_id,a.candidate_id,a.opening_id,<include refid="date"/> AS applied,a.stage,
+            CAST(timezone('Asia/Shanghai',a.terminal_at) AS date) AS terminal,
+            CASE WHEN d.disputed THEN 'DISPUTED' WHEN d.referral_id IS NOT NULL THEN 'REFERRED' ELSE 'NONE' END AS referral,
+            (SELECT min(CAST(timezone('Asia/Shanghai',r.responded_at) AS date)) FROM t_offer_issue i
+              JOIN t_offer_response r USING(offer_id) WHERE i.application_id=a.application_id AND r.decision='ACCEPT') AS accepted,
+            a.precision,a.source_name
+        FROM t_application a LEFT JOIN LATERAL (SELECT referral_id,disputed FROM t_referral_decision
+            WHERE application_id=a.application_id ORDER BY version DESC LIMIT 1) d ON true
+        <include refid="cohort"/> ORDER BY a.application_id
+    </select>
+    <select id="visits" resultType="org.openats.modules.application.mapper.ReportMapper$Visit">
+        WITH windows AS (
+            SELECT a.application_id,coalesce(node->>'metricKey',v.stage) AS metric,
+                greatest(v.entered_at,<include refid="start"/>) AS lo,
+                least(v.exited_at,a.terminal_at,<include refid="end"/>) AS hi,
+                v.exited_at IS NULL AND a.terminal_at IS NULL AS ongoing
+            FROM t_application a JOIN t_stage_visit v USING(application_id)
+            JOIN t_flow_revision f ON f.company_id=a.company_id AND f.flow_version=v.flow_version
+            LEFT JOIN LATERAL (SELECT jsonb_array_elements(f.definition->'nodes') AS node) nodes ON node->>'key'=v.stage
+            <include refid="cohort"/>
+        )
+        SELECT w.application_id,w.metric,d.seconds,greatest(0,d.seconds-coalesce(p.paused,0)) AS net,w.ongoing
+        FROM windows w
+        CROSS JOIN LATERAL (SELECT greatest(0,floor(extract(epoch FROM w.hi-w.lo))) AS seconds) d
+        LEFT JOIN LATERAL (
+            SELECT sum(floor(extract(epoch FROM upper(seg)-lower(seg)))) AS paused FROM (
+                SELECT unnest(range_agg(tstzrange(greatest(w.lo,s.started_at),least(w.hi,s.ended_at),'[)'))) AS seg
+                FROM t_stage_pause s WHERE s.application_id=w.application_id AND w.hi>w.lo
+                    AND s.started_at&lt;w.hi AND (s.ended_at IS NULL OR s.ended_at>w.lo)
+            ) overlaps_in_window
+        ) p ON true
+    </select>
+    <select id="fills" resultType="org.openats.modules.application.mapper.ReportMapper$Fill">
+        SELECT a.application_id,a.opening_id,s.seat_id,CAST(timezone('Asia/Shanghai',s.opened_at) AS date) AS opened,
+            CAST(timezone('Asia/Shanghai',r.responded_at) AS date) AS accepted,b.actual_date,b.verified_at,x.released_at
+        FROM t_application a JOIN t_offer_issue i ON i.application_id=a.application_id
+        JOIN t_offer_response r ON r.offer_id=i.offer_id AND r.decision='ACCEPT'
+        JOIN t_seat_occupation x ON x.occupation_id=i.occupation_id
+        JOIN t_opening_seat s ON s.seat_id=x.seat_id
+        LEFT JOIN t_onboarding b ON b.offer_id=i.offer_id AND b.verified_at IS NOT NULL
+        <include refid="scope"/>
+        AND (CAST(timezone('Asia/Shanghai',r.responded_at) AS date) BETWEEN #{q.start} AND #{q.end}
+            OR b.actual_date BETWEEN #{q.start} AND #{q.end})
+        ORDER BY s.seat_id,r.responded_at
+    </select>
+    <select id="work" resultType="org.openats.modules.application.mapper.ReportMapper$Work">
+        WITH base AS (SELECT a.* FROM t_application a <include refid="scope"/>),
+        actions AS (
+            SELECT a.opening_id,coalesce(a.created_by,a.received_by) AS actor,a.accepted_at AS at_time FROM base a
+            UNION ALL SELECT a.opening_id,g.employee_id,v.exited_at FROM base a JOIN t_stage_visit v USING(application_id)
+                JOIN t_recruiting_assignment g ON g.assignment_id=v.exit_assignment_id
+                WHERE v.exit_action NOT IN ('ISSUE','ACCEPT','REJECT','ARRIVE')
+            UNION ALL SELECT a.opening_id,i.issued_by,i.issued_at FROM base a JOIN t_offer_issue i USING(application_id)
+            UNION ALL SELECT a.opening_id,r.recorded_by,r.recorded_at FROM base a JOIN t_offer_issue i USING(application_id)
+                JOIN t_offer_response r ON r.offer_id=i.offer_id
+            UNION ALL SELECT a.opening_id,b.verified_by,b.verified_at FROM base a JOIN t_offer_issue i USING(application_id)
+                JOIN t_onboarding b ON b.offer_id=i.offer_id
+        ), items AS (
+            SELECT opening_id,actor,1 AS done,0 AS pending FROM actions
+            WHERE actor IS NOT NULL AND at_time>=<include refid="start"/> AND at_time&lt;<include refid="end"/>
+            UNION ALL SELECT a.opening_id,o.owner_employee_id,0,1 FROM base a JOIN t_opening o USING(opening_id)
+            JOIN v_flow_node n ON n.company_id=a.company_id AND n.flow_version=a.flow_version AND n.stage=a.stage
+            WHERE NOT n.terminal
+        )
+        SELECT i.opening_id,i.actor,e.actual_name,sum(done),sum(pending) AS pending FROM items i
+        LEFT JOIN t_employee e ON e.employee_id=i.actor GROUP BY i.opening_id,i.actor,e.actual_name ORDER BY i.opening_id,i.actor
+    </select>
+    <select id="history" resultType="org.openats.modules.application.mapper.ReportMapper$Snapshot">
+        SELECT snapshot_id,cutoff,rule_version,result::text FROM t_report_snapshot
+        WHERE company_id=#{q.company} AND actor_id=#{actor} AND scope_key=#{scope}
+          AND start_date=#{q.start} AND end_date=#{q.end}
+        ORDER BY snapshot_id DESC
+    </select>
+    <insert id="publish">
+        INSERT INTO t_report_snapshot(company_id,actor_id,scope_key,start_date,end_date,rule_version,cutoff,result)
+        VALUES(#{q.company},#{actor},#{scope},#{q.start},#{q.end},1,#{cutoff},CAST(#{result} AS jsonb))
+    </insert>
+</mapper>

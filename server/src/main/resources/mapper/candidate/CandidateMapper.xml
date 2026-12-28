@@ -2,9 +2,25 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.candidate.mapper.CandidateMapper">
     <insert id="stage">
-        INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text)
-        VALUES(#{assetId},#{company},#{opening},#{assignment},#{actor},#{name},#{pdf},#{extracted})
+        INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text,portal_access_id)
+        VALUES(#{assetId},#{company},#{opening},#{assignment},#{actor},#{name},#{pdf},#{extracted},#{portalAccessId})
     </insert>
+    <select id="matchingResumes" resultType="long">
+        SELECT resume_id FROM t_resume WHERE company_id=#{company} AND lower(email)=lower(#{email})
+    </select>
+    <select id="portalFile" resultType="string" affectData="true" flushCache="true" useCache="false">
+        <choose>
+            <when test="bind">
+                UPDATE t_resume_asset SET expires_at='infinity'
+                WHERE portal_access_id=#{access} AND asset_id=#{asset} AND expires_at > clock_timestamp()
+                RETURNING original_name
+            </when>
+            <otherwise>
+                SELECT original_name FROM t_resume_asset
+                WHERE portal_access_id=#{access} AND asset_id=#{asset} AND expires_at > clock_timestamp()
+            </otherwise>
+        </choose>
+    </select>
     <select id="available" resultType="string">
         SELECT asset_id FROM t_resume_asset a WHERE a.company_id=#{company} AND a.opening_id=#{opening}
           AND a.asset_id=#{asset} AND a.assignment_id=#{assignment} AND a.uploader_id=#{actor}
@@ -24,17 +40,17 @@
             LIMIT 100 FOR UPDATE SKIP LOCKED)
     </delete>
     <insert id="insertCandidate" useGeneratedKeys="true" keyProperty="row.candidateId" keyColumn="candidate_id">
-        INSERT INTO t_candidate(company_id,name,phone,email,created_by)
-        VALUES(#{company},#{input.name},#{input.phone},#{input.email},#{actor})
+        INSERT INTO t_candidate(company_id,name,phone,email,created_by,portal_access_id)
+        VALUES(#{company},#{input.name},#{input.phone},#{input.email},#{actor},#{input.portalAccessId})
     </insert>
     <select id="lockName" resultType="string">
         SELECT name FROM t_candidate WHERE company_id=#{company} AND candidate_id=#{candidate} FOR UPDATE
     </select>
     <insert id="insertResume" useGeneratedKeys="true" keyProperty="row.resumeId" keyColumn="resume_id">
-        INSERT INTO t_resume(company_id,candidate_id,resume_version,name,phone,email,resume_text,body_format,asset_id,created_by)
+        INSERT INTO t_resume(company_id,candidate_id,resume_version,name,phone,email,resume_text,body_format,asset_id,created_by,portal_access_id)
         VALUES(#{company},#{row.candidateId},
             (SELECT coalesce(max(resume_version),0)+1 FROM t_resume WHERE candidate_id=#{row.candidateId}),
-            #{input.name},#{input.phone},#{input.email},#{input.resumeText},#{input.format},#{input.assetId},#{actor})
+            #{input.name},#{input.phone},#{input.email},#{input.resumeText},#{input.format},#{input.assetId},#{actor},#{input.portalAccessId})
     </insert>
     <select id="snapshots" resultType="org.openats.modules.candidate.entity.ResumeEntity">
         SELECT resume_id,resume_version,name
@@ -42,4 +58,10 @@
         FROM t_resume WHERE company_id=#{company} AND resume_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <insert id="copyOriginal">
+        INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text)
+        SELECT #{asset},r.company_id,#{opening},#{assignment},#{actor},a.original_name,a.pdf,a.extracted_text
+        FROM t_resume r JOIN t_resume_asset a USING(company_id,asset_id)
+        WHERE r.company_id=#{company} AND r.resume_id=#{resume}
+    </insert>
 </mapper>

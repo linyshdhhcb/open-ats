@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.ScreenMapper">
+    <select id="context" flushCache="true" useCache="false" resultType="org.openats.modules.application.mapper.ScreenMapper$Context">
+        SELECT a.company_id,j.department_id,a.application_id,v.visit_id,<include refid="org.openats.modules.application.mapper.ApplicationMapper.material"/> AS resume_id,
+               j.owner_employee_id AS owner_id,j.confidential
+        FROM t_application a JOIN t_opening j USING(company_id,opening_id)
+        JOIN t_stage_visit v USING(company_id,application_id)
+        WHERE a.application_id=#{application} AND v.exited_at IS NULL AND EXISTS (
+            SELECT FROM t_flow_revision f CROSS JOIN LATERAL jsonb_array_elements(f.definition->'nodes') node
+            WHERE f.company_id=a.company_id AND f.flow_version=a.flow_version
+              AND node->>'key'=a.stage AND node->>'metricKey'='SCREENING')
+          AND NOT EXISTS (SELECT FROM t_opening_period period WHERE period.opening_id=a.opening_id
+              AND period.closed_at>=a.created_at)
+          AND a.terminal_at IS NULL AND NOT EXISTS(SELECT FROM t_stage_pause p WHERE p.visit_id=v.visit_id AND p.ended_at IS NULL)
+    </select>
+    <select id="rounds" resultType="org.openats.modules.application.mapper.ScreenMapper$Round">
+        SELECT round_id,resume_id,round_no,approved_summary,decision,basis,reviewed_by
+        FROM t_screen_round WHERE visit_id=#{visit} ORDER BY round_no DESC
+    </select>
+    <select id="tasks" resultType="org.openats.modules.application.mapper.ScreenMapper$Task">
+        SELECT task_id,round_id,employee_id,assignment_id,version,score,comment_text,submitted_at,replaced_at
+        FROM t_screen_task WHERE round_id=#{round} ORDER BY task_id
+    </select>
+    <select id="assigned" resultType="long">
+        SELECT r.application_id FROM t_screen_task t JOIN t_screen_round r USING(round_id)
+        WHERE t.task_id=#{task} AND t.employee_id=#{actor} AND t.replaced_at IS NULL
+    </select>
+    <select id="mine" resultType="long">
+        SELECT DISTINCT r.application_id FROM t_screen_task t JOIN t_screen_round r USING(round_id)
+        JOIN t_stage_visit v ON v.visit_id=r.visit_id
+        WHERE t.employee_id=#{actor} AND t.replaced_at IS NULL AND r.decision IS NULL AND v.exited_at IS NULL
+    </select>
+    <select id="create" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO t_screen_round(company_id,application_id,visit_id,resume_id,round_no,approved_summary,issued_by)
+        VALUES(#{ctx.companyId},#{ctx.applicationId},#{ctx.visitId},#{ctx.resumeId},#{number},#{summary},#{actor})
+        RETURNING round_id
+    </select>
+    <insert id="assign">
+        INSERT INTO t_screen_task(round_id,employee_id,assignment_id,assigned_by)
+        VALUES(#{round},#{employee},#{assignment},#{actor})
+    </insert>
+    <update id="replace">
+        UPDATE t_screen_task SET replaced_at=statement_timestamp() WHERE task_id=#{task}
+            AND submitted_at IS NULL AND replaced_at IS NULL
+    </update>
+    <update id="rate">
+        UPDATE t_screen_task SET score=#{score},comment_text=#{comment},version=version+1
+            <if test="submit">,submitted_at=statement_timestamp()</if>
+        WHERE task_id=#{task} AND version=#{version} AND submitted_at IS NULL AND replaced_at IS NULL
+    </update>
+    <update id="review">
+        UPDATE t_screen_round SET decision=#{decision},basis=#{basis},reviewed_by=#{actor},reviewed_at=statement_timestamp()
+        WHERE round_id=#{round} AND decision IS NULL
+    </update>
+    <select id="blocked" resultType="boolean">
+        SELECT COALESCE((SELECT r.decision IS DISTINCT FROM 'PASS' OR r.resume_id != <include refid="org.openats.modules.application.mapper.ApplicationMapper.material"/>
+            FROM t_screen_round r JOIN t_application a USING(application_id)
+            WHERE r.visit_id=#{visit} AND r.application_id=#{application} ORDER BY round_no DESC LIMIT 1),
+            EXISTS(SELECT FROM t_screen_round old WHERE old.application_id=#{application}))
+    </select>
+</mapper>

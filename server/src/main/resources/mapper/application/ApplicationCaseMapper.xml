@@ -94,6 +94,15 @@
         SELECT EXISTS(SELECT 1 FROM t_application_case WHERE company_id=#{company}
               AND source_application_id=#{id} AND status='CORRECTED')
     </select>
+    <sql id="effectiveChain">
+        AND NOT EXISTS (SELECT 1 FROM t_application_case c WHERE c.company_id=a.company_id
+                    AND c.source_application_id=a.application_id AND c.status='CORRECTED' AND c.effective_at &lt;= #{asOf})
+    </sql>
+    <sql id="effectiveDate">
+        coalesce((SELECT c.intent_date FROM t_application_case c WHERE c.company_id=a.company_id
+                    AND c.target_application_id=a.application_id AND c.status='CORRECTED' AND c.effective_at &lt;= #{asOf}
+                    ORDER BY c.effective_at DESC,c.case_id DESC LIMIT 1),a.applied_date)
+    </sql>
     <select id="countMetric" resultType="long">
         SELECT count(*) FROM t_application a
         WHERE a.company_id=#{company} AND a.opening_id=#{opening} AND a.created_at &lt;= #{asOf}
@@ -104,11 +113,8 @@
                     AND e.result_application_id=a.application_id AND e.decision='CORRECT_NEW')
             </when>
             <otherwise>
-                AND NOT EXISTS (SELECT 1 FROM t_application_case c WHERE c.company_id=a.company_id
-                    AND c.source_application_id=a.application_id AND c.status='CORRECTED' AND c.effective_at &lt;= #{asOf})
-                AND coalesce((SELECT c.intent_date FROM t_application_case c WHERE c.company_id=a.company_id
-                    AND c.target_application_id=a.application_id AND c.status='CORRECTED' AND c.effective_at &lt;= #{asOf}
-                    ORDER BY c.effective_at DESC,c.case_id DESC LIMIT 1),a.applied_date)
+                <include refid="effectiveChain"/>
+                AND <include refid="effectiveDate"/>
                     BETWEEN #{month} AND (CAST(#{month} AS date) + interval '1 month - 1 day')
             </otherwise>
         </choose>

@@ -33,7 +33,7 @@ final class BoardDefinition {
         }
         for (var row : definition.required("nodes")) {
             Node node = new Node(text(row, "key"), text(row, "label"), row.required("order").asInt(),
-                    row.required("terminal").asBoolean());
+                    row.required("terminal").asBoolean(), "SCREENING".equals(text(row,"metricKey")));
             nodes.put(node.key(), node);
             if (row.required("start").asBoolean()) first = node.key();
         }
@@ -85,14 +85,19 @@ final class BoardDefinition {
                         || facts.completed().contains(visitId)).toList();
     }
 
+    boolean screening(String stage) {
+        var node = nodes.get(stage);
+        return node != null && node.screening();
+    }
+
     boolean hasReturn(String stage) { return returns.containsKey(stage); }
 
     BoardFlowVO view() {
         var stages = new ArrayList<>(nodes.values());
         stages.sort(Comparator.comparing(Node::order));
-        stages.add(new Node("CORRECTED", "已更正", Integer.MAX_VALUE - 2, true));
-        stages.add(new Node("ELIMINATED", "已淘汰", Integer.MAX_VALUE - 1, true));
-        stages.add(new Node("WITHDRAWN", "本人撤回", Integer.MAX_VALUE, true));
+        stages.add(new Node("CORRECTED", "已更正", Integer.MAX_VALUE - 2, true, false));
+        stages.add(new Node("ELIMINATED", "已淘汰", Integer.MAX_VALUE - 1, true, false));
+        stages.add(new Node("WITHDRAWN", "本人撤回", Integer.MAX_VALUE, true, false));
         return new BoardFlowVO(flow.getFlowVersion(), flow.getName(), stages);
     }
 

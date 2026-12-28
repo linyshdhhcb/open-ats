@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { Popconfirm } from 'ant-design-vue';
   import { computed, shallowRef, watch } from 'vue';
   import { displayStage, receiptText } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
@@ -18,6 +19,13 @@
     if (result.list.some(item => item.openingId !== body.openingId)) throw new Error('应聘范围已变更');
     return result;
   });
+  const pending = useAuthorizedQuery(() => props.access.contact && props.access.register && props.access.read
+    ? props.opening.openingId : null, async id => (await applicationApi.intakeQueue(id)).data);
+  async function resolve(accessId: number, accept: boolean) {
+    await applicationApi.resolveIntake({ openingId: props.opening.openingId, accessId, accept });
+    pending.refresh();
+    refresh();
+  }
   const detail = shallowRef<number>();
   const dialog = shallowRef<{ previous?: ResumeSummary }>();
   const receipt = shallowRef<ApplicationReceipt>();
@@ -48,6 +56,18 @@
         <template #icon><PlusOutlined /></template>手录应聘
       </a-button>
     </header>
+    <section v-if="pending.data.value?.length && pending.ready.value">
+      <h4>官网待核实 · 请先线下核实本人意向，确认是否属于同一次申请</h4>
+      <p v-for="row in pending.data.value" :key="row.accessId">
+        {{ row.status === 'REVIEW' ? '疑似重复' : '待分配' }} · {{ row.name }} · {{ row.email }} · {{ new Date(row.submittedAt).toLocaleString() }}
+        <Popconfirm title="确认本人独立申请并新建应聘？" @confirm="resolve(row.accessId, true)">
+          <a-button type="link">独立受理</a-button>
+        </Popconfirm>
+        <Popconfirm v-if="row.status === 'REVIEW'" title="确认是同一次申请，不再新增应聘？" @confirm="resolve(row.accessId, false)">
+          <a-button type="link">确认重复</a-button>
+        </Popconfirm>
+      </p>
+    </section>
     <a-alert v-if="receipt" type="success" show-icon closable class="notice" @close="receipt = undefined"
       :message="receiptText(receipt, true)" />
     <a-alert v-if="!access.read" type="info" show-icon message="当前分工仅可登记，查看应聘和简历需要单独授权。" />

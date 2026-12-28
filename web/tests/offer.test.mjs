@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { workCommand, permitted, beijing } from '../src/views/offer/work-policy.ts';
 import test from 'node:test';
-import { offerAccess, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
+import { offerAccess, formatSalary, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
+
+test('员工和候选人共用计薪周期展示', () => {
+  assert.equal(formatSalary('12000.00', 'CNY', 'MONTH'), '12000.00 CNY / 月');
+  assert.equal(formatSalary(144000, 'CNY', 'YEAR'), '144000 CNY / 年');
+  assert.equal(formatSalary(12000, 'CNY'), '12000 CNY');
+});
 
 const actions = ['OFFER_READ', 'OPENING_READ', 'APPLICATION_READ', 'OFFER_CREATE', 'SALARY_WRITE'];
 const owner = { companyId: 9, departmentId: 5, assignmentId: 20, employeeId: 11, roleCode: 'R04', status: 'ACTIVE',

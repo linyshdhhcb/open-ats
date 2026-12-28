@@ -24,6 +24,32 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ApplicationController {
     private final ApplicationService service;
+
+    private final org.openats.modules.application.service.IntakeService intake;
+
+    @PostMapping("/application/intakeQueue/{id}")
+    @PreAuthorize("@permission.has('application:register')")
+    @Operation(summary = "查询待核实投递")
+    public ApiResponse<java.util.List<org.openats.modules.application.service.IntakeService.Pending>> intakeQueue(@PathVariable Long id) {
+        return intake.queue(id);
+    }
+
+    @PostMapping("/application/resolveIntake")
+    @PreAuthorize("@permission.has('application:register')")
+    @Operation(summary = "处理待核实投递")
+    public ApiResponse<Void> resolveIntake(@Valid @RequestBody org.openats.modules.application.dto.IntakeDTO.Decision input) {
+        return intake.resolve(input);
+    }
+
+    private final org.openats.modules.application.service.PortalService portal;
+
+    @PostMapping("/application/portal/{id}")
+    @PreAuthorize("@permission.has('application:register')")
+    @Operation(summary = "签发单份应聘本人访问码")
+    public ApiResponse<String> issuePortal(@PathVariable("id") Long id) {
+        return portal.issue(id);
+    }
+
     private final org.openats.modules.application.service.ApplicationActionService actions;
 
     @PostMapping("/application/actionPreview")

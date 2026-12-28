@@ -1,14 +1,13 @@
-# OpenATS v0.2 开源预览版部署与回退
+# OpenATS v0.3 本地预览候选版部署与回退
 
-适用于单人本机、虚构数据和开发分支隔离测试库。请勿连接现有业务库、共享 Redis 或对公网开放。启动器只绑定 IPv4 回环地址。没有租户级隔离、候选人门户或对外通知。本包不包含运行时和依赖安装器。
+适用于单人本机、虚构数据和开发分支隔离测试库。请勿连接现有业务库、共享 Redis 或对公网开放。启动器只绑定 IPv4 回环地址。面向单企业，候选人自助的核验邮件需另接本机测试收件箱。本包不包含运行时和依赖安装器。
 
 ## 从源码启动预览
 
 在 Windows PowerShell 安装 Git、JDK 21、Maven 3.9、Node.js 22、Python 3.12、PostgreSQL 16 的服务端及客户端工具，以及提供 redis-server 命令的 Redis。确保这些工具在 PATH 中，从新的目录执行以下命令。预览启动器在项目的 .runtime 中新建数据库集群，自动分配服务端口。
 
 ~~~powershell
-git clone --branch release/v0.2-preview https://github.com/linyshdhhcb/open-ats.git
-cd open-ats
+# 在含 docs/versions/v0.3/delivery.md 的候选版源码根目录执行
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r database/requirements.txt
 mvn -f server/pom.xml -DskipTests package
@@ -46,7 +45,7 @@ python -m venv .venv
 
 ## 开发分支复建
 
-从源码根目录按 README.md 配置构建环境。执行 scripts/check-regression.ps1 后使用日志首行隔离构建目录下的 server/target/openats-server.jar，复制到工作树相同相对路径。在 web 中执行 npm ci、npm run typecheck 和 npm run build:preview。大资源分块告警不影响本地运行。回到根目录执行上述自检。在专用干净工作树执行 python -I -B -X utf8 scripts/package_preview.py 可重建 .runtime/OpenATS-v0.2-preview.zip。打包脚本先验证解压目录的 SHA256SUMS、启动和临时数据清理，通过后才替换同名包。包内证据表中的源码与测试路径请在对应开发分支查阅。源码回归如退出 2 必须逐项核对跳过项与证据矩阵，不能按全绿处理。
+从源码根目录按 README.md 配置构建环境。执行 scripts/check-regression.ps1 后使用日志首行隔离构建目录下的 server/target/openats-server.jar，复制到工作树相同相对路径。在 web 中执行 npm ci、npm run typecheck 和 npm run build:preview。大资源分块告警不影响本地运行。回到根目录执行上述自检。在专用干净工作树执行 python -I -B -X utf8 scripts/package_preview.py 可重建 .runtime/OpenATS-v0.3-preview.zip。打包脚本先验证解压目录的 SHA256SUMS、启动和临时数据清理，通过后才替换同名包。包内证据表中的源码与测试路径请在对应开发分支查阅。源码回归如退出 2 必须逐项核对跳过项与证据矩阵，不能按全绿处理。
 
 ## 隔离库安装、升级与恢复
 
@@ -57,9 +56,10 @@ python -B -X utf8 database/verify_postgres.py
 ~~~
 
 - 新库仅导入 baseline.sql 一次，按[数据库手册](../../database/README.md)授予普通应用角色表和序列权限。开发库如需持久管理员才运行 create_local_admin.py。预览启动器已自动初始化。
-- 只允许开发分支隔离副本。本包供本机预览，参见[交付判断](../versions/v0.2/evidence/t15-results.md)、[前端切换核对](../versions/v0.2/web-delivery.md)。真实组织、外部消息和生产切流不在本次范围。
-- 升级前停止写入及后台作业，保存前后端制品、配置和角色权限。用 pg_dump -Fc 备份并确认可读。对于已完成 010 的 v0.1 副本，按数字前缀顺序，从 011_assignment_actions.sql 到 024_opening_disposition.sql 逐个执行。每个文件用 psql -X -v ON_ERROR_STOP=1 指向该隔离副本，退出码必须为零。记录每一步快照和版本。遇冲突停止并核对，回滚后重试当前步。已升级到后续版本时不得从头重新跑，早期迁移对当时结构有检查。禁止向旧库重放 baseline.sql。
+- 只允许开发分支隔离副本。本包供本机预览，参见[交付判断](../versions/v0.3/delivery.md)、[前端切换核对](../versions/v0.2/web-delivery.md)。真实组织、外部消息和生产切流不在本次范围。
+- 升级前停止写入及后台作业，保存前后端制品、配置和角色权限。用 pg_dump -Fc 备份并确认可读。对于已完成 010 的 v0.1 副本，按数字前缀顺序，从 011_assignment_actions.sql 到 024_opening_disposition.sql 逐个执行。已到 024 的 v0.2 隔离副本从 025_opening_publication.sql 到 035_report.sql 连续执行 11 个文件，包括 034 内推和 035 统计。T07 暂缓，无渠道迁移。每个文件用 psql -X -v ON_ERROR_STOP=1 指向该隔离副本，退出码必须为零。记录每一步快照和版本。遇冲突停止并核对，回滚后重试当前步。已升级到后续版本时不得从头重新跑，早期迁移对当时结构有检查。禁止向旧库重放 baseline.sql。
 - 由库所有者在升级后依照数据库手册重新核准新表、视图和序列权限，核实非所有者的运行账号可用。隔离库演练分别使用新旧角色，旧角色不保留业务表读写或序列使用权。新角色验证建立公司触发默认流程及读取 v_flow_node。应用菜单和业务分工另行核准，新按钮不会自动授给已有角色。
 - 切换前按公司核对授权、保密范围、在办和终态、未释放占用、材料摘要、历史面试和报价访问。只启用配套的服务和静态资源，隔离缓存并要求旧窗口退出重登。不得把新旧服务放在同一可写库并发运行。
+- 升级后先核对旧账号和应聘，确认历史职位未自动公开。按需单独分配内推 304–308、统计 314–317，核对分工及数据范围。禁止回放演示种子。
 - 产生新语义之前可停写并将原归档恢复到另一空库。使用同一角色环境和 pg_restore --exit-on-error --single-transaction，恢复后逐表核对行摘要、约束、索引、序列和授权。仅在核实无新事实、无权限差异后才可用配套旧版。
-- 有保密、换版、重复访问、暂停、跨岗替代、关岗或重开记录时禁止原库降级。先隔离旧版读写，再保存包含增量的归档并恢复到新空库。核对新权限、撤权和增量后仅允许配套新版向前修复。旧库不能覆盖新事实。隔离恢复及实际旧角色拒绝已演练，真实网关、历史客户端和生产流量切换未演练。
+- 有官网受理、本人授权、答复、内推、保密、换版、重复访问、暂停、跨岗替代、关岗或重开记录时禁止原库降级。先隔离旧版读写，再保存包含增量的归档并恢复到新空库。核对新权限、撤权和增量后仅允许配套新版向前修复。旧库不能覆盖新事实。隔离恢复及实际旧角色拒绝已演练，真实网关、历史客户端和生产流量切换未演练。

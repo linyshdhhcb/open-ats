@@ -5,7 +5,13 @@ import { getRequest, postRequest } from '/@/api/http-client';
 import type { Page, PageQuery } from '/@/types/api-types';
 import type { SeatChange, FullNoticeChange, CapacityReceipt, Opening, OpeningChange, PreviewRequest, ChangePreview, IntakeStatus, OpeningCreate, OpeningReassign, OpeningDetail, OpeningReceipt } from '/@/types/opening/opening-types';
 
+import type { Publication, PublicationContent } from '/@/types/opening/publication-types';
+
 export const openingApi = {
+  publication: (id: number) => getRequest<Publication | null>('/opening/publication/' + id),
+  publish: (body: { openingId: number; expectedVersion: number; startsAt: string; endsAt: string; content: PublicationContent }) =>
+    postRequest<number>('/opening/publish', body),
+  withdrawPublication: (id: number, version: number) => postRequest<void>('/opening/withdrawPublication/' + id + '/' + version),
   closePreview: (data: CloseKey) => postRequest<ClosePreview>('/opening/closePreview', data),
   close: (data: CloseBody) => postRequest<LifecycleReceipt>('/opening/close', data),
   reopen: (data: ReopenBody) => postRequest<LifecycleReceipt>('/opening/reopen', data),

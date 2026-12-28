@@ -29,7 +29,28 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class InterviewService {
+public class InterviewService implements org.openats.modules.application.api.Booking {
+    @Override
+    public List<Option> options(Long application) {
+        if (application == null) return List.of();
+        return mapper.options(application).stream().map(slot -> new Option(slot.optionId(), slot.startsAt(),
+                slot.endsAt(), slot.zoneId(), slot.location(), slot.selected())).toList();
+    }
+
+    @Override
+    @Transactional
+    public boolean choose(Long application, Long option, Long previous) {
+        Long interview = mapper.lockBooking(application, option);
+        if (interview == null) return false;
+        var current = mapper.selected(interview);
+        if (option.equals(current)) return true;
+        if (!java.util.Objects.equals(current, previous) || mapper.conflict(interview, option)) return false;
+        mapper.clearBooking(interview);
+        requireOne(mapper.selectBooking(option));
+        requireOne(mapper.reschedule(interview, option));
+        return true;
+    }
+
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final List<String> SCHEDULER = List.of("OPENING_READ", "APPLICATION_READ", "INTERVIEW_SCHEDULE");
@@ -116,6 +137,19 @@ public class InterviewService {
         var key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
                 input.getApplicationId(), input.getExpectedVersion(), interviewer, input.getStartLocal(),
                 input.getEndLocal(), input.getStartOffset(), input.getEndOffset(), input.getZoneId(), input.getLocation());
+        var options = new java.util.TreeSet<Instant>();
+        if (input.getAlternatives() != null && !input.getAlternatives().isEmpty()) {
+            options.add(row.getStartsAt());
+            try {
+                for (String value : input.getAlternatives())
+                    options.add(resolve(ZoneId.of(row.getZoneId()), LocalDateTime.parse(value, LOCAL), null));
+            } catch (DateTimeException ex) {
+                return invalid("请核对备选时间和时区");
+            }
+            if (options.size() != input.getAlternatives().size()+1 || !options.first().isAfter(Instant.now()))
+                return invalid("备选时段应在未来且不能重复");
+            key.setContentDigest(command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(), key.getContentDigest(), options).getContentDigest());
+        }
         var prior = mapper.receipt(key);
         if (prior != null && prior.getDigestVersion() == 1)
             return legacy ? replay(key, prior) : invalid("请求编号已用于其他内容");
@@ -139,6 +173,7 @@ public class InterviewService {
         row.setInterviewerAssignmentId(assigned);
         if (mapper.schedule(row) != 1) return invalid("这条应聘已有面试安排");
         requireOne(mapper.participate(row));
+        for (Instant start : options) mapper.addOption(row.getInterviewId(), start);
         return remember(key, row, 1L);
     }
 
@@ -169,6 +204,7 @@ public class InterviewService {
         boolean attendance = "ATTENDANCE".equals(input.getOperation());
         Long assignment;
         if (attendance) {
+            if ("INVITED".equals(row.getAttendance())) return invalid("候选人尚未确认面试时段");
             var owned = openings.scheduledOpenings(company, actor, List.of(row.getSchedulerAssignmentId()));
             assignment = recorder(grants, owned, row);
             if (assignment == null) return denied();

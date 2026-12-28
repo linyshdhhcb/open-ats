@@ -12,6 +12,7 @@ import org.openats.modules.recruiting.api.OpeningAccess.Grant;
 
 @Mapper
 public interface OpeningMapper {
+    java.util.List<org.openats.modules.opening.vo.OpeningVO> reportJobs(Long actor);
     List<OpeningVO> destinations(@Param("company") Long company, @Param("source") Long source,
                                  @Param("keyword") String keyword, @Param("department") Long department);
     List<OpeningVO> selected(@Param("company") Long company, @Param("ids") List<Long> ids, @Param("lock") boolean lock);

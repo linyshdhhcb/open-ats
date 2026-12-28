@@ -1,0 +1,85 @@
+export interface PortalProfile {
+  email: string;
+  applicationId?: number;
+  publicationId?: number;
+  offer?: { offerId: number; version: number; contentVersion: number; occupationId: number; title: string;
+    location: string; amount: number; currency: string; period: string; agreedDate?: string | null };
+  supplementRequest?: string;
+  activeVersion?: number;
+  withdrawal?: string;
+  options: { optionId: number; startsAt: string; endsAt: string; zoneId: string; location: string; selected: boolean }[];
+  progress: { label: string; enteredAt: string }[];
+  noticeVersion: string;
+  history: { eventId: number; action: 'GRANT' | 'REVOKE'; noticeVersion: string; createdAt: string }[];
+}
+
+export const careersBase = import.meta.env.VITE_APP_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:1024' : '/api');
+
+async function post<T>(path: string, data: object, session?: string): Promise<T> {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  if (session) headers.set('X-Portal-Session', session);
+  const response = await fetch(careersBase + '/portal/' + path, {
+    method: 'POST', credentials: 'omit', cache: 'no-store', headers, body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('服务暂不可用，请稍后重试');
+  const result = await response.json();
+  if (result.code !== 0) throw new Error(result.msg || '请重新核验');
+  return result.data;
+}
+
+import type { PublicationContent } from '/@/types/opening/publication-types';
+
+export interface Answers {
+  name?: string;
+  phone?: string;
+  EDUCATION?: string;
+  EXPERIENCE?: string;
+  PORTFOLIO?: string;
+  resumeText?: string;
+  assetId?: string;
+}
+export interface IntakeState {
+  revision: number;
+  publicationId: number;
+  form?: Pick<PublicationContent, 'title' | 'category' | 'requiredFields' | 'resumeOptional'> & { publicationId: number };
+  answers?: Answers;
+  filename?: string;
+  status: 'DRAFT' | 'REVIEW' | 'UNASSIGNED' | 'ACCEPTED' | 'DUPLICATE';
+  receipt?: string;
+}
+
+export const portalApi = {
+  respond: (session: string, offer: NonNullable<PortalProfile['offer']>, decision: 'ACCEPT' | 'REJECT') =>
+    post<PortalProfile>('respond', { offerId: offer.offerId, version: offer.version, contentVersion: offer.contentVersion,
+      occupationId: offer.occupationId, decision }, session),
+  withdraw: (session: string, version: number) => post<PortalProfile>('withdraw/' + version, {}, session),
+  book: (session: string, optionId: number, previous?: number) => post<PortalProfile>('book', { optionId, previous }, session),
+  supplement: (session: string, data: { requestId: string; resumeText: string; assetId?: string }) =>
+    post<void>('supplement', data, session),
+  intake: (session: string) => post<IntakeState | undefined>('intake', {}, session),
+  upload: (session: string, data: { name: string; pdf: string }) => post<{ assetId: string }>('upload', data, session),
+  write: (session: string, submit: boolean, data: { revision: number; publicationId: number; confirmVersion: boolean;
+    intentConfirmed: boolean; answers: Answers }) => post<IntakeState>(submit ? 'submit' : 'save', data, session),
+  draft: (publicationId: number, email: string) => post<string>('draft', { publicationId, email }),
+  review: (reference: string) => post<void>('review', { reference }),
+  request: (reference: string) => post<void>('request', { reference }),
+  verify: (reference: string, proof: string) => post<string>('verify', { reference, proof }),
+  profile: (session: string) => post<PortalProfile>('profile', {}, session),
+  change: (session: string, email: string) => post<void>('change', { email }, session),
+  confirm: (session: string, oldProof: string, newProof: string) => post<void>('confirm', { oldProof, newProof }, session),
+  consent: (session: string, profile: PortalProfile, granted: boolean) =>
+    post<PortalProfile>('consent', { granted, purpose: 'TALENT', noticeVersion: profile.noticeVersion,
+      expectedEvent: profile.history[0]?.eventId ?? 0 }, session),
+  logout: (session: string) => post<void>('logout', {}, session),
+};
+
+export async function uploadPortalPdf(session: string, file: File) {
+      if (!/\.pdf$/i.test(file.name) || file.size > 10485760) throw new Error('请选择不超过 10 MB 的 PDF');
+      const pdf = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(new Error('无法读取文件'));
+        reader.readAsDataURL(file);
+      });
+      return portalApi.upload(session, { name: file.name, pdf });
+}

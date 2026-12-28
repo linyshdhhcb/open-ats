@@ -6,6 +6,10 @@ import type {
 } from '/@/types/application/application-types';
 
 export const applicationApi = {
+  intakeQueue: (id: number) => postRequest<{ accessId: number; name: string; email: string; status: string; submittedAt: string }[]>(
+    '/application/intakeQueue/' + id),
+  resolveIntake: (data: { openingId: number; accessId: number; accept: boolean }) => postRequest<void>('/application/resolveIntake', data),
+  issuePortal: (id: number) => postRequest<string>('/application/portal/' + id),
   correctionPreview: (data: CorrectionQuery) => postRequest<CorrectionPreview>('/application/correctionPreview', data),
   correct: (data: CaseDecision) => postRequest<CaseReceipt>('/application/correct', data),
   correctionMetrics: (data: { openingId: number; caseId: number; asOf?: string }) =>

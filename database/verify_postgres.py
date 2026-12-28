@@ -449,7 +449,74 @@ def verify_v02_legacy_fixture(db, owner, archive):
     assert db.execute("SELECT intake_status FROM t_opening WHERE opening_id=1").fetchone() == ("STOPPED",)
     assert db.execute("SELECT count(*) FROM t_offer o JOIN t_stage_visit v USING(company_id,application_id,visit_id) WHERE v.stage='INTERVIEW'").fetchone() == (1,)
     print("V02-A01 full 010 through 024 preserved active, terminal, pending release, attachment bytes and grants.")
+    verify_additive_upgrade(db, "025_opening_publication.sql", ["t_opening_publication"])
+    verify_additive_upgrade(db, "026_portal_access.sql", ["t_portal_access", "t_portal_event"])
+    intake = (HERE / "migrations/027_portal_intake.sql").read_text(encoding="utf-8")
+    preserved = [row for row in db.execute("SELECT application_id,created_by,assignment_id,stage FROM t_application ORDER BY 1")]
+    db.execute(intake)
+    assert db.execute("SELECT application_id,created_by,assignment_id,stage FROM t_application ORDER BY 1").fetchall() == preserved
+    assert db.execute("SELECT count(*) FROM t_portal_intake").fetchone() == (0,)
+    installed = snapshot(db)
+    db.execute(intake)
+    assert snapshot(db) == installed
+    print("027 portal intake upgrade and replay passed")
+    supplement = (HERE / "migrations/028_application_supplement.sql").read_text(encoding="utf-8")
+    db.execute(supplement)
+    upgraded = snapshot(db)
+    for key, rows in installed.items():
+        if isinstance(rows, list):
+            expected = [r for r in rows if not (key == "constraints" and r[0] == "t_resume" and "REFERENCES t_portal_intake" in r[2])]
+            assert set(expected).issubset(upgraded[key]), key
+        else:
+            assert rows == upgraded[key], key
+    assert db.execute("SELECT count(*) FROM pg_constraint WHERE conrelid='t_resume'::regclass AND confrelid='t_portal_access'::regclass").fetchone() == (1,)
+    db.execute(supplement)
+    assert snapshot(db) == upgraded
+    print("028 supplement upgrade and replay preserved existing records and grants")
+    verify_additive_upgrade(db, "029_interview_option.sql", ["t_interview_option"])
+    verify_additive_upgrade(db, "030_portal_withdrawal.sql", ["t_portal_withdrawal"])
+    responses = db.execute("SELECT offer_id,decision,recorded_by FROM t_offer_response ORDER BY 1").fetchall()
+    online = (HERE / "migrations/031_online_offer.sql").read_text(encoding="utf-8")
+    db.execute(online)
+    assert responses == db.execute("SELECT offer_id,decision,recorded_by FROM t_offer_response ORDER BY 1").fetchall()
+    after_online = snapshot(db)
+    db.execute(online)
+    assert snapshot(db) == after_online
+    verify_additive_upgrade(db,"032_screening.sql",["t_screen_round","t_screen_task"])
+    verify_additive_upgrade(db,"033_talent.sql",["t_talent_member","t_talent_access","t_talent_invite"])
+    old = db.execute("SELECT * FROM t_menu ORDER BY menu_id").fetchall()
+    migration = (HERE / "migrations/034_referral.sql").read_text(encoding="utf-8")
+    db.execute(migration)
+    assert old == db.execute("SELECT * FROM t_menu WHERE menu_id NOT BETWEEN 304 AND 308 ORDER BY menu_id").fetchall()
+    assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 304 AND 308").fetchone()[0] == 5
+    verify_additive_upgrade(db,"034_referral.sql",["t_referral","t_referral_decision","t_referral_reward"])
+    old = db.execute("SELECT * FROM t_menu ORDER BY menu_id").fetchall()
+    migration = (HERE / "migrations/035_report.sql").read_text(encoding="utf-8")
+    db.execute(migration)
+    assert old == db.execute("SELECT * FROM t_menu WHERE menu_id NOT BETWEEN 314 AND 317 ORDER BY menu_id").fetchall()
+    assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 314 AND 317").fetchone()[0] == 4
+    verify_additive_upgrade(db,"035_report.sql",["t_report_snapshot"])
     verify_v02_recovery(db, owner, archive, before)
+
+
+def verify_additive_upgrade(db, filename, tables):
+    prior = snapshot(db)
+    migration = (HERE / "migrations" / filename).read_text(encoding="utf-8")
+    for attempt in range(2):
+        db.execute(migration)
+        for name in tables:
+            assert db.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(name))).fetchone() == (0,)
+        current = snapshot(db)
+        for name, value in prior.items():
+            if isinstance(value, list):
+                assert set(value).issubset(current[name]), name
+            else:
+                assert current[name] == value, name
+        if attempt == 0:
+            installed = current
+        else:
+            assert installed == current
+    print(filename, "upgrade and replay preserved all previous records.")
 
 
 def restore_fixture(owner, db, database, dump, expected):
@@ -1076,19 +1143,19 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 60
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 674
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 76
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 831
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'
                          AND column_name='actions' AND data_type='text' AND is_nullable='NO'""") == 1
-        assert scalar("SELECT count(*) FROM t_menu") == 121
-        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 19
+        assert scalar("SELECT count(*) FROM t_menu") == 130
+        assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 21
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 42
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 52
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):

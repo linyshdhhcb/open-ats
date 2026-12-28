@@ -32,7 +32,7 @@
     <header>
       <div>
         <h2>录用单</h2>
-        <span>草稿不占名额。确认发放并核实占用后，再线下交付。</span>
+        <span>草稿不占名额。发放后请通知候选人，可通过本人自助或线下答复。</span>
       </div>
       <a-space wrap>
         <a-select v-if="selected" class="company" aria-label="选择公司" :options="companies" :value="selected.value"

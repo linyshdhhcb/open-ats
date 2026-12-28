@@ -44,7 +44,10 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     private final ApplicationAccess openings;
     private final CandidateMaterials materials;
     private final ApplicationMapper mapper;
+    private final org.openats.modules.application.mapper.PortalMapper portal;
     private final FlowMapper flows;
+    private final org.openats.modules.application.mapper.ScreenMapper screens;
+    private final org.openats.modules.application.mapper.IntakeMapper intake;
     private final VisitFacts facts;
     private final org.springframework.beans.factory.ObjectProvider<DynamicIntake> dynamic;
 
@@ -58,8 +61,7 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
 
     private org.openats.modules.application.entity.FlowEntity intakeFlow(Scope scope) {
         if (!scope.accepting() || scope.flowRevisionId() == null) return null;
-        var flow = flows.detail(scope.companyId(), scope.flowRevisionId());
-        return flow != null && "PUBLISHED".equals(flow.getStatus()) && enabled(flow.getFlowVersion()) ? flow : null;
+        return publicFlow(scope.companyId(), scope.flowRevisionId());
     }
 
     @Override
@@ -112,6 +114,11 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         var scope = openings.applicationScope(input.getOpeningId(), Operation.REGISTER);
         if (scope == null || !scope.contact() || !identity.has("application:query")) return denied();
         if (intakeFlow(scope) == null) return invalid("职位当前未开放收件");
+        return stagePdf(input, scope.companyId(), scope.assignmentId(), scope.actorId(), null);
+    }
+
+    ApiResponse<java.util.Map<String, String>> stagePdf(org.openats.modules.application.dto.ResumeUploadDTO input,
+                                                         Long company, Long assignment, Long actor, Long accessId) {
         if (!input.getName().matches("(?i)[^/\\\\\\p{Cntrl}]+\\.pdf")) return invalid("请选择 PDF 简历");
         byte[] pdf;
         String extracted;
@@ -130,9 +137,9 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
             return invalid("无法读取 PDF，请检查文件或改用手录");
         }
         String id = java.util.UUID.randomUUID().toString();
-        materials.stage(new CandidateMaterials.Upload(id, scope.companyId(), input.getOpeningId(), scope.assignmentId(),
-                scope.actorId(), input.getName(), pdf, extracted));
-        return ApiResponse.ok(java.util.Map.of("assetId", id, "text", identity.has("application:preview") ? extracted : ""));
+        materials.stage(new CandidateMaterials.Upload(id, company, input.getOpeningId(), assignment,
+                actor, input.getName(), pdf, extracted, accessId));
+        return ApiResponse.ok(java.util.Map.of("assetId", id, "text", accessId == null && identity.has("application:preview") ? extracted : ""));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -206,13 +213,56 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         key.setVersion(1L);
         if (input.getAssetId() != null && !materials.available(input.getAssetId(), scope.companyId(),
                 input.getOpeningId(), scope.assignmentId(), scope.actorId())) return invalid("原件已过期或不可用，请重新上传");
-        var saved = materials.append(scope.companyId(), scope.actorId(), candidate,
-                new CandidateMaterials.Submission(input.getName().strip(), phone, email, input.getResumeText(), input.getBodyFormat(), input.getAssetId()));
+        return persist(input, key, candidate, resolvedCandidate == null);
+    }
+
+    org.openats.modules.application.entity.FlowEntity publicFlow(Long company, Long revision) {
+        if (revision == null) return null;
+        var flow = flows.detail(company, revision);
+        return flow != null && "PUBLISHED".equals(flow.getStatus()) && enabled(flow.getFlowVersion()) ? flow : null;
+    }
+
+    ApiResponse<RegistrationVO> acceptTalent(Scope scope,
+            org.openats.modules.application.mapper.TalentMapper.Member member,
+            org.openats.modules.application.mapper.TalentMapper.Invite invite) {
+        var flow = intakeFlow(scope);
+        if (flow == null) return invalid("职位当前未开放收件");
+        var snapshot = materials.snapshots(scope.companyId(), List.of(member.resume()), true).get(member.resume());
+        if (snapshot == null || snapshot.resumeText() == null && !snapshot.attached())
+            return invalid("请先补充简历");
+        var input = new RegisterDTO();
+        input.setOpeningId(invite.opening());
+        input.setName(snapshot.name());
+        input.setEmail(member.email());
+        input.setPhone(snapshot.phone());
+        input.setSourceCode(member.source());
+        input.setEvidenceRef(invite.evidence());
+        input.setAppliedDate(invite.verifiedAt().atZone(BUSINESS_ZONE).toLocalDate());
+        input.setPrecision("INSTANT");
+        input.setAppliedAt(invite.verifiedAt());
+        input.setResumeText(snapshot.resumeText());
+        input.setBodyFormat(snapshot.format());
+        if (snapshot.attached()) input.setAssetId(materials.copyOriginal(scope.companyId(),member.resume(),
+                invite.opening(),scope.assignmentId(),scope.actorId()));
+        var key = new RegistrationEntity();
+        key.setCompanyId(scope.companyId());
+        key.setAssignmentId(scope.assignmentId());
+        key.setActorId(scope.actorId());
+        key.setFlowVersion(flow.getFlowVersion());
+        key.setStage(new BoardDefinition(flow).first());
+        key.setVersion(1L);
+        return persist(input,key,member.candidate(),false);
+    }
+
+    ApiResponse<RegistrationVO> persist(RegisterDTO input, RegistrationEntity key, Long candidate, boolean staffReceipt) {
+        var saved = materials.append(key.getCompanyId(), key.getActorId(), candidate,
+                new CandidateMaterials.Submission(input.getName().strip(), clean(input.getPhone()), clean(input.getEmail()),
+                        clean(input.getResumeText()), input.getBodyFormat(), input.getAssetId(), key.getPortalAccessId()));
         if (saved == null) return denied();
         if (mapper.register(input, key, saved.candidateId(), saved.resumeId()) != 1)
             throw new IllegalStateException("应聘记录不完整");
         key.setResultVisitId(mapper.startVisit(key));
-        if (key.getResultVisitId() == null || resolvedCandidate == null && mapper.remember(key) != 1)
+        if (key.getResultVisitId() == null || staffReceipt && mapper.remember(key) != 1)
             throw new IllegalStateException("应聘首访或回执写入失败");
         return receipt(key);
     }
@@ -252,6 +302,15 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         if (row == null) return denied();
         var material = materials.snapshots(scope.companyId(), List.of(row.getResumeId()), scope.contact());
         var result = view(row, material.get(row.getResumeId()), scope);
+        if (scope.contact()) {
+            if ("CAREERS".equals(row.getEntryMode())) result.setFormSnapshot(intake.snapshot(scope.companyId(), id));
+            String contact = portal.contact(id);
+            if (contact != null) {
+                result.setEmail(contact);
+                String status = portal.reviewStatus(id);
+                result.setPortalReview("REVIEW_REQUEST".equals(status) || "DELIVERY_FAILED".equals(status));
+            }
+        }
         result.setHistory(mapper.history(scope, id));
         var pauses = mapper.pauses(scope, id).stream().collect(java.util.stream.Collectors.groupingBy(
                 org.openats.modules.application.vo.PauseVO::getVisitId));
@@ -421,6 +480,9 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         var interviews = facts.interviews(scope.companyId(), List.of(current.getVisitId()));
         var targets = returning ? definition.returns(current.getStage(), interviews, current.getVisitId())
                 : definition.targets(current.getStage(), interviews, current.getVisitId());
+        if (!returning && definition.screening(current.getStage())
+                && screens.blocked(current.getVisitId(),input.getApplicationId()))
+            return invalid("请先完成当前材料的筛选复核并确认通过");
         var edge = targets.stream()
                 .filter(t -> t.targetStage().equals(input.getTargetStage())).findFirst().orElse(null);
         if (edge == null) return invalid("当前访问不允许此推进路径");

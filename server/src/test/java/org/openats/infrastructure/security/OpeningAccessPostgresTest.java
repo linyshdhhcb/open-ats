@@ -73,7 +73,7 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void clearOpenings() {
-        db.batchUpdate("UPDATE t_opening SET jd_revision_no=NULL", "DELETE FROM t_opening_jd_revision",
+        db.batchUpdate("DELETE FROM t_opening_publication", "UPDATE t_opening SET jd_revision_no=NULL", "DELETE FROM t_opening_jd_revision",
                 "DELETE FROM t_opening_jd_template", "DELETE FROM t_opening_receipt", "DELETE FROM t_opening_handoff",
                 "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43003", "DELETE FROM t_role_menu WHERE role_id=43003",
@@ -99,6 +99,63 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
     private JsonNode page(long actor, int number) throws Exception {
         return success(write(actor, "queryPage", Map.of("pageNum", number, "pageSize", 1,
                 "keyword", "Analyst", "companyId", main)));
+    }
+
+    private JsonNode publicJobs() throws Exception {
+        var result = mvc.perform(get("/careers/jobs")).andReturn().getResponse();
+        assertEquals(200, result.getStatus());
+        return success(json.readTree(result.getContentAsByteArray()));
+    }
+
+    @Test
+    void publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields() throws Exception {
+        long id = success(write(HR, "create", create(HR, "career"))).required("openingId").asLong();
+        success(write(HR, "reviseJD", Map.of("openingId", id, "expectedVersion", 1,
+                "responsibilities", "Build", "requirements", "SQL", "bodyFormat", "PLAIN", "requestId", "career-jd")));
+        var content = new HashMap<String, Object>(Map.of("title", "数据分析", "englishTitle", "Analyst",
+                "location", "Shanghai", "description", "岗位职责", "englishDescription", "Build",
+                "category", "CAMPUS", "requiredFields", List.of("EDUCATION"), "currency", "CNY", "payPeriod", "MONTH"));
+        var body = Map.of("openingId", id, "expectedVersion", 2, "startsAt", "2020-01-01T00:00:00Z",
+                "endsAt", "2099-01-01T00:00:00Z", "content", content);
+        denied(write(EAST_HR, "publish", body));
+        content.put("disclosePay", true);
+        assertNotEquals(0, write(HR, "publish", body).required("code").asInt());
+        content.put("minimum", 8000);
+        content.put("maximum", 12000);
+        var publication = success(audited(HR, post("/opening/publish").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(body)), null, "数据分析", "岗位职责", "12000"));
+        assertNotEquals(0, write(HR, "publish", body).required("code").asInt());
+        var jobs = publicJobs();
+        assertEquals(1, jobs.size());
+        assertEquals(publication.asLong(), jobs.get(0).required("publicationId").asLong());
+        assertFalse(jobs.toString().contains("ownerEmployeeId"));
+        assertTrue(jobs.toString().contains("EDUCATION"));
+        db.update("UPDATE t_opening_period SET closed_at=statement_timestamp(), closed_by=?, "
+                + "closed_assignment_id=?,close_reason='closed' WHERE opening_id=?", HR, originalAssignment, id);
+        assertTrue(publicJobs().isEmpty());
+        db.update("UPDATE t_opening_period SET closed_at=NULL,closed_by=NULL,closed_assignment_id=NULL,"
+                + "close_reason=NULL WHERE opening_id=?", id);
+        db.update("UPDATE t_opening SET intake_status='STOPPED' WHERE opening_id=?", id);
+        assertTrue(publicJobs().isEmpty());
+        db.update("UPDATE t_opening SET intake_status='ACCEPTING' WHERE opening_id=?", id);
+        assertEquals(1, publicJobs().size());
+        assertEquals(publication.asLong(), success(perform(HR, get("/opening/publication/" + id)))
+                .required("publicationId").asLong());
+        denied(perform(EAST_HR, get("/opening/publication/" + id)));
+        denied(write(EAST_HR, "withdrawPublication/" + id + "/3", Map.of()));
+        success(write(HR, "withdrawPublication/" + id + "/3", Map.of()));
+        assertTrue(publicJobs().isEmpty());
+        var next = new HashMap<String, Object>(body);
+        next.put("expectedVersion", 4);
+        success(write(HR, "publish", next));
+        success(write(HR, "setConfidentiality", Map.of("openingId", id, "expectedVersion", 5,
+                "confidential", true, "reason", "Private", "requestId", "hide")));
+        assertTrue(publicJobs().isEmpty());
+        next.put("expectedVersion", 6);
+        assertNotEquals(0, write(HR, "publish", next).required("code").asInt());
+        success(write(HR, "setConfidentiality", Map.of("openingId", id, "expectedVersion", 6,
+                "confidential", false, "reason", "Normal", "requestId", "restore")));
+        assertTrue(publicJobs().isEmpty());
     }
 
     @Test

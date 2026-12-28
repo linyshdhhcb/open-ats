@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OpeningService implements ApplicationAccess, FlowUsage, org.openats.modules.opening.api.OfferTerms {
     private final OpeningMapper mapper;
+    private final org.openats.modules.opening.mapper.PublicationMapper publications;
     private final SeatService capacity;
     private final FlowCatalog flows;
     private static final String BIND = "OPENING_BIND_FLOW";
@@ -82,6 +83,23 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
         row.setJdHistory(jd.history(row.getCompanyId(), id));
         capacity.describe(row.getCompanyId(), List.of(row), true);
         return ApiResponse.ok(row);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public List<ReportJob> reportJobs() {
+        var actor = identity.currentStaffId();
+        var grants = new java.util.HashMap<Long,List<Grant>>();
+        var jobs = new java.util.ArrayList<ReportJob>();
+        for (var row : mapper.reportJobs(actor)) {
+            var visible = grants.computeIfAbsent(row.getCompanyId(), c -> access.grants(c,actor))
+                    .stream().filter(g -> visible(row,g)).toList();
+            if (visible.isEmpty()) continue;
+            boolean detail = identity.has("report:detail") && identity.has("application:board")
+                    && visible.stream().anyMatch(g -> !g.manager() && g.actions().contains("APPLICATION_READ"));
+            jobs.add(new ReportJob(row.getOpeningId(),row.getCompanyId(),row.getDepartmentId(),row.getTitle(),detail));
+        }
+        return jobs;
     }
 
     @Override
@@ -480,6 +498,7 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
             row.setIntakeStatus(status);
         }
         requireCount(mapper.updateStatus(row), 1);
+        if (row.isConfidential()) publications.withdraw(row.getOpeningId(), actor);
         return remember(key, row.getOpeningId(), row.getVersion() + 1);
     }
 

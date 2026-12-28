@@ -62,6 +62,7 @@ export default ({ mode }) => {
         },
       },
       rollupOptions: {
+        input: { main: pathResolve('index.html'), careers: pathResolve('careers.html') },
         output: {
           //配置这个是让不同类型文件放在不同文件夹，不会显得太乱
           chunkFileNames: 'js/[name]-[hash].js',

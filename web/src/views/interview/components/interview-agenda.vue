@@ -28,7 +28,7 @@
   const { data, loading, ready, refresh } = useAuthorizedQuery(() => key.value, async body =>
     (await interviewApi.queryPage(body)).data
   );
-  const labels = { PENDING: '待登记', PRESENT: '已出席', ABSENT: '缺席' };
+  const labels = { INVITED: '待候选人选时', PENDING: '待登记', PRESENT: '已出席', ABSENT: '缺席' };
   const status = (row: Interview) => labels[row.attendance];
   watch([key, () => props.result], () => { target.value = undefined; }, { flush: 'sync' });
 

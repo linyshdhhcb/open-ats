@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".runtime"
-NAME = "OpenATS-v0.2-preview.zip"
+NAME = "OpenATS-v0.3-preview.zip"
 
 
 def digest(path):
@@ -18,6 +18,8 @@ def digest(path):
 
 def package():
     files = [
+        "docs/STATUS.md", "docs/versions/v0.3/delivery.md", "docs/versions/v0.3/acceptance.md",
+        "docs/versions/v0.3/tasks.md", "docs/versions/v0.3/technical-design.md",
         "LICENSE", "README.md", "THIRD-PARTY-NOTICES.txt", "server/target/openats-server.jar",
         "database/baseline.sql", "database/create_local_admin.py", "database/verify_postgres.py",
         "database/preview_demo_data.py", "database/README.md", "database/requirements.txt", "scripts/preview.py",

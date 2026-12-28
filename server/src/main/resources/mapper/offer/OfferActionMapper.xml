@@ -15,10 +15,17 @@
         UPDATE t_offer SET status=#{status},version=#{k.version} WHERE company_id=#{k.companyId}
           AND offer_id=#{k.offerId} AND version=#{k.version}-1
     </update>
+    <select id="issued" resultType="long">
+        SELECT offer_id FROM t_offer WHERE application_id=#{application} AND status='ISSUED'
+    </select>
+    <select id="onlineDecision" resultType="string">
+        SELECT decision FROM t_offer_response WHERE offer_id=#{offer} AND portal_access_id=#{access}
+    </select>
     <insert id="respond">
         INSERT INTO t_offer_response(offer_id,company_id,decision,responded_at,recorded_at,recorded_by,
-            evidence,handler_assignment_id,handler_employee_id)
-        VALUES(#{k.offerId},#{k.companyId},#{input.decision},#{input.respondedAt},#{k.recordedAt},#{k.actorId},
+            portal_access_id,evidence,handler_assignment_id,handler_employee_id)
+        VALUES(#{k.offerId},#{k.companyId},#{decision},#{at},#{k.recordedAt},
+            <choose><when test="access == null">#{k.actorId}</when><otherwise>NULL</otherwise></choose>,#{access},
             #{k.evidence},#{k.assignmentId},#{k.actorId})
     </insert>
     <insert id="onboard">

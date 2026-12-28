@@ -10,6 +10,16 @@ import org.openats.modules.interview.entity.InterviewReceiptEntity;
 
 @Mapper
 public interface InterviewMapper {
+    void addOption(Long interview, java.time.Instant start);
+    record Slot(Long optionId, java.time.Instant startsAt, java.time.Instant endsAt, String zoneId,
+                String location, boolean selected) {}
+    List<Slot> options(Long application);
+    Long lockBooking(Long application, Long option);
+    Long selected(Long interview);
+    boolean conflict(Long interview, Long option);
+    int clearBooking(Long interview);
+    int selectBooking(Long option);
+    int reschedule(Long interview, Long option);
     record ClosureRow(String type, Long id, Long version, String state, Long assignment, String action,
                       boolean finished, Long caseId, String detail) {}
     List<ClosureRow> closure(@Param("company") Long company, @Param("opening") Long opening, @Param("owner") Long owner);

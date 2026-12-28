@@ -18,6 +18,7 @@
   const cardPage = shallowRef(1);
   const jobId = shallowRef<number>();
   const applicationId = shallowRef<number>();
+  const alternatives = shallowRef('');
   const interviewer = shallowRef('');
   const draft = reactive({ startLocal: '', endLocal: '', zoneId: 'Asia/Shanghai', startOffset: '', endOffset: '', location: '' });
   const { data: jobs, loading: jobLoading, ready: jobReady, refresh: reloadJobs } = useAuthorizedQuery(
@@ -48,7 +49,10 @@
     const employeeId = positiveId(interviewer.value);
     if (!employeeId) return '请填写已获准的面试官';
     const body = scheduleBody(draft, selected.value, job.value.value, employeeId, requestId());
-    return typeof body === 'string' ? body : () => interviewApi.schedule(body);
+    if (typeof body === 'string') return body;
+    const slots = alternatives.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    const request = { ...body, alternatives: slots };
+    return () => interviewApi.schedule(request);
   }, () => props.access.schedule, emit);
 </script>
 
@@ -79,6 +83,9 @@
         </a-form-item>
         <a-form-item label="开始时间" required>
           <a-input v-model:value="draft.startLocal" placeholder="开始时间" :maxlength="19" />
+        </a-form-item>
+        <a-form-item label="备选开始时间" extra="每行一个，如 2030-09-01T14:00:00。沿用面试时区和时长，留空则固定排期。">
+          <a-textarea v-model:value="alternatives" :rows="3" />
         </a-form-item>
         <a-form-item label="结束时间" required>
           <a-input v-model:value="draft.endLocal" placeholder="结束时间" :maxlength="19" />

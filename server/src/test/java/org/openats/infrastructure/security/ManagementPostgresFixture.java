@@ -77,6 +77,7 @@ abstract class ManagementPostgresFixture {
         // MockEnvironment has no system or process properties. Never inherit developer connections.
         var env = new MockEnvironment()
                 .withProperty("spring.profiles.active", "test")
+                .withProperty("spring.mail.username", "test@example.invalid")
                 .withProperty("spring.datasource.url", source.getUrl())
                 .withProperty("spring.datasource.username", source.getUsername())
                 .withProperty("spring.datasource.password", source.getPassword())

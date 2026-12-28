@@ -79,7 +79,9 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     @AfterEach
     void cleanOffers() {
         bean(OfferProperties.class).setRules(List.of());
-        db.batchUpdate("DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response",
+        db.batchUpdate("DELETE FROM t_referral_reward","DELETE FROM t_referral_decision","DELETE FROM t_referral",
+                "DELETE FROM t_opening_publication","UPDATE t_opening SET jd_revision_no=NULL","DELETE FROM t_opening_jd_revision",
+                "DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response", "DELETE FROM t_portal_access",
                 "DELETE FROM t_offer_issue", "DELETE FROM t_seat_occupation",
                 "DELETE FROM t_offer_content", "DELETE FROM t_offer", "DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
@@ -851,6 +853,96 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void onlineResponse() throws Exception {
+        verifyOnline("ACCEPT");
+    }
+
+    @Test
+    void onlineRejection() throws Exception {
+        verifyOnline("REJECT");
+    }
+
+    @Test
+    void competingReplies() throws Exception {
+        verifyOnline("RACE");
+    }
+
+    @Test
+    void portalWithdrawalBlocksAcceptance() throws Exception {
+        verifyOnline("WITHDRAW");
+    }
+
+    private void verifyOnline(String decision) throws Exception {
+        var issued = issued("online");
+        long access = db.queryForObject("""
+                INSERT INTO t_portal_access(company_id,application_id,email,reference_hash)
+                VALUES (?,?,'fixture@example.invalid',repeat('a',64)) RETURNING access_id
+                """,Long.class,company,application);
+        var api = bean(org.openats.modules.application.api.OnlineOffer.class);
+        var offer = api.current(application);
+        var reply = new org.openats.modules.application.api.OnlineOffer.Reply(offer.offerId(),offer.version(),
+                offer.contentVersion(),offer.occupationId(),decision);
+        if ("RACE".equals(decision)) {
+            var online = new org.openats.modules.application.api.OnlineOffer.Reply(offer.offerId(),offer.version(),
+                    offer.contentVersion(),offer.occupationId(),"ACCEPT");
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            try {
+                var results = pool.<Boolean>invokeAll(List.of(
+                        () -> api.respond(company,application,access,online),
+                        () -> respond(reply(issued,"REJECT")).required("code").asInt()==0));
+                boolean accepted = results.get(0).get();
+                assertNotEquals(accepted,results.get(1).get());
+                responseFacts(accepted);
+            } finally {
+                pool.shutdownNow();
+            }
+            return;
+        }
+        if ("WITHDRAW".equals(decision)) {
+            var token = java.util.UUID.randomUUID().toString();
+            var digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            db.update("UPDATE t_portal_access SET session_hash=?,session_until=now()+interval '1 minute' WHERE access_id=?",digest,access);
+            long version = db.queryForObject("SELECT version FROM t_application WHERE application_id=?",Long.class,application);
+            var portal = bean(org.openats.modules.application.service.PortalService.class);
+            assertEquals("PENDING",portal.withdraw(token,version).getData().withdrawal());
+            rejected(respond(reply(issued,"ACCEPT")));
+            assertFalse(api.respond(company,application,access,new org.openats.modules.application.api.OnlineOffer.Reply(
+                    offer.offerId(),offer.version(),offer.contentVersion(),offer.occupationId(),"ACCEPT")));
+            assertEquals(0,count("SELECT count(*) FROM t_offer_response"));
+            return;
+        }
+        assertFalse(api.respond(company,application+1,access,reply));
+        assertFalse(api.respond(company,application,access,new org.openats.modules.application.api.OnlineOffer.Reply(
+                offer.offerId(),offer.version(),offer.contentVersion()+1,offer.occupationId(),decision)));
+        assertTrue(api.respond(company,application,access,reply));
+        assertTrue(api.respond(company,application,access,reply));
+        assertNull(api.current(application));
+        responseFacts("ACCEPT".equals(decision));
+        rejected(respond(reply(issued,"ACCEPT".equals(decision) ? "REJECT" : "ACCEPT")));
+        var timeline = bean(org.openats.modules.application.mapper.PortalMapper.class);
+        assertTrue(timeline.progress(-1L).isEmpty());
+        if ("ACCEPT".equals(decision)) {
+            var before = timeline.progress(access);
+            assertEquals("待到岗",before.get(before.size()-1).label());
+            var form = arrival(issued,success(detail(HR,offer.offerId())));
+            success(submit(HR,"/offer/confirmArrival",form));
+            var after = timeline.progress(access);
+            assertEquals(before.size()+1,after.size());
+            assertEquals("已到岗",after.get(before.size()).label());
+            assertNotNull(after.get(before.size()).enteredAt());
+        }
+        if ("REJECT".equals(decision)) {
+            var ended = timeline.progress(access);
+            assertEquals("应聘已结束",ended.get(ended.size()-1).label());
+            var form = release(issued,success(detail(HR,offer.offerId())));
+            var receipt = success(submit(HR,"/offer/confirmRelease",form));
+            assertEquals(receipt,success(submit(HR,"/offer/confirmRelease",form)));
+            assertEquals(1,count("SELECT count(*) FROM t_seat_occupation WHERE released_at IS NOT NULL"));
+        }
+    }
+
+    @Test
     void offlineAuthorityAndVersion() throws Exception {
         var issued = issued("authorize");
         var request = reply(issued, "ACCEPT");
@@ -1069,6 +1161,35 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void reportRepeatedFill() throws Exception {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43007,315),(43007,316)");
+        long replacement=register("second-fill");
+        advance(replacement,"next-visit");
+        var first=issued("original-fill");
+        success(respond(reply(first,"REJECT")));
+        success(submit(HR,"/offer/confirmRelease",release(first,success(detail(HR,first.get("offerId").asLong())))));
+        var next=success(issue(command("next-fill",replacement,seat)));
+        success(respond(reply(next,"ACCEPT")));
+        // Reproduce historical acceptance followed by release in a disposable reporting fixture.
+        db.update("UPDATE t_opening_seat SET opened_at='2025-01-01 00:00+08'");
+        db.update("UPDATE t_seat_occupation SET occupied_at='2025-01-05 00:00+08',released_at='2025-01-10 00:00+08' WHERE released_at IS NOT NULL");
+        db.update("UPDATE t_offer_response SET decision='ACCEPT',released_at=NULL,responded_at='2025-01-08 00:00+08' WHERE decision='REJECT'");
+        db.update("UPDATE t_offer_response SET responded_at='2025-01-12 00:00+08' WHERE offer_id=?",next.get("offerId").asLong());
+        db.update("UPDATE t_onboarding SET actual_date='2025-01-15',verified_at='2025-01-16 00:00+08',verified_by=?",HR);
+        var q=Map.of("company",company,"openings",List.of(opening),"start","2025-01-01","end","2025-01-31");
+        var fills=success(submit(HR,"/application/report/detail",q)).required("fills");
+        assertEquals(2,fills.size());
+        assertEquals(7,fills.get(0).get("days").asInt());
+        assertEquals(11,fills.get(1).get("days").asInt());
+        assertEquals(fills.get(0).get("seat"),fills.get(1).get("seat"));
+        for(int day:List.of(15,16)) {
+            var date="2025-01-"+day;
+            var filter=Map.of("company",company,"openings",List.of(opening),"start",date,"end",date);
+            assertEquals(day==15?1:0,success(submit(HR,"/application/report/query",filter)).get("result").get("arrivals").asInt());
+        }
+    }
+
+    @Test
     void versionChangeInvalidatesDraftWithoutChangingVisit() throws Exception {
         allowIssue();
         var request = command("stale-version", application, seat);
@@ -1084,6 +1205,47 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         assertFalse(success(page(HR, company)).required("list").required(0).required("canIssue").asBoolean());
         rejected(issue(request));
         assertEquals(0, count("SELECT count(*) FROM t_offer_issue"));
+    }
+
+    @Test
+    void referralReward() throws Exception {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43007,308)");
+        var approval=bean(RecruitingApprovalProperties.class).getApprovals().get(0);
+        approval.setFields(List.of("SALARY","CONTACT"));
+        db.update("UPDATE t_recruiting_assignment SET fields='CONTACT,SALARY' WHERE assignment_id=?",backupAssignment);
+
+        db.update("""
+                INSERT INTO t_opening_jd_revision(company_id,opening_id,revision_no,body_format,responsibilities,requirements,created_by,created_assignment_id)
+                SELECT company_id,opening_id,1,'MARKDOWN','Job','SQL',owner_employee_id,owner_assignment_id FROM t_opening WHERE opening_id=?
+                """, opening);
+        db.update("UPDATE t_opening SET jd_revision_no=1 WHERE opening_id=?", opening);
+        long pub = db.queryForObject("""
+                INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content)
+                SELECT company_id,opening_id,period_id,1,?,now()-interval '1 hour',now()+interval '10 days',
+                '{"title":"分析师","englishTitle":"Analyst","description":"工作","englishDescription":"Work","location":"上海","category":"SOCIAL","requiredFields":["EDUCATION"],"resumeOptional":true,"currency":"CNY","payPeriod":"MONTH"}'::jsonb
+                FROM t_opening_period WHERE opening_id=? RETURNING publication_id
+                """, Long.class, HR, opening);
+        long id=db.queryForObject("""
+            INSERT INTO t_referral(company_id,opening_id,publication_id,employee_id,request_id,name,email,
+                application_id,status,verified_at,verified_by,protected_until,evidence)
+            VALUES(?,?,?,41004,gen_random_uuid(),'Example','test@example.invalid',?,'CONFIRMED',now(),?,now()+interval '90 days','confirmed')
+            RETURNING referral_id""",Long.class,company,opening,pub,application,HR);
+        db.update("INSERT INTO t_referral_decision VALUES(?,1,?,false,'first',?,now())",application,id,HR);
+        var form=new HashMap<String,Object>(Map.of("id",id,"version",1,"action","ELIGIBLE","amount",100,"currency","CNY","receipt","eligible"));
+        String path="/application/referral/reward";
+        rejected(submit(BACKUP,path,form));
+        var issue=issued("reward");
+        success(respond(reply(issue,"ACCEPT")));
+        success(submit(HR,"/offer/confirmArrival",arrival(issue,success(detail(HR,issue.required("offerId").asLong())))));
+        denied(submit(HR,path,form));
+        for(String action:List.of("ELIGIBLE","PAID","REVERSED")) {
+            form.put("action",action);
+            form.put("receipt","receipt-"+action);
+            var replies = concurrently(() -> submit(BACKUP,path,form), () -> submit(BACKUP,path,form));
+            success(replies.get(0));
+            success(replies.get(1));
+        }
+        assertEquals(3,count("SELECT count(*) FROM t_referral_reward"));
     }
 
     @Test
@@ -1118,6 +1280,18 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1, count("SELECT count(*) FROM t_opening_seat WHERE status='FILLED'"));
         assertEquals(1, count("SELECT count(*) FROM t_application WHERE stage='ARRIVED'"));
         assertEquals(1, filtered(HR, "ARRIVED").required("total").asInt());
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43007,315),(43007,316)");
+        db.update("UPDATE t_opening_seat SET opened_at='2025-01-01 00:00+08'");
+        db.update("UPDATE t_offer_response SET responded_at='2025-01-08 00:00+08'");
+        db.update("UPDATE t_onboarding SET actual_date='2025-01-15',verified_at='2025-01-16 00:00+08'");
+        var q=Map.of("company",company,"openings",List.of(opening),"start","2025-01-01","end","2025-01-31");
+        var stats=success(submit(HR,"/application/report/query",q)).required("result");
+        assertEquals(1,stats.required("arrivals").asInt());
+        assertEquals(1,stats.required("fills").asInt());
+        assertEquals(6,stats.required("averageAcceptDays").asInt());
+        var cycle=success(submit(HR,"/application/report/detail",q)).required("fills").get(0);
+        assertEquals("2025-01-15",cycle.required("arrived").asText());
+        assertTrue(cycle.hasNonNull("verified"));
         assertEquals(1, count("SELECT count(*) FROM t_offer WHERE status='ACCEPTED'"));
     }
 

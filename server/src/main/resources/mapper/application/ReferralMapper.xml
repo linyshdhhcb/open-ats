@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.ReferralMapper">
+    <select id="submit" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO t_referral(company_id,opening_id,publication_id,employee_id,request_id,name,email)
+        SELECT p.company_id,p.opening_id,p.publication_id,#{actor},CAST(#{input.request} AS uuid),#{input.name},lower(#{input.email})
+        FROM t_opening_publication p JOIN t_recruiting_member m USING(company_id)
+        WHERE m.employee_id=#{actor} AND p.publication_id=#{input.publication} AND p.withdrawn_at IS NULL
+          AND p.starts_at&lt;=statement_timestamp() AND p.ends_at>statement_timestamp()
+        ON CONFLICT(employee_id,request_id) DO UPDATE SET request_id=excluded.request_id
+        WHERE t_referral.publication_id=excluded.publication_id AND t_referral.name=excluded.name AND t_referral.email=excluded.email
+        RETURNING referral_id
+    </select>
+    <select id="mine" resultType="org.openats.modules.application.mapper.ReferralMapper$Progress">
+        SELECT r.referral_id,o.title,r.name,CASE WHEN r.status='PENDING' AND (p.withdrawn_at IS NOT NULL OR p.ends_at&lt;=now()
+            OR o.intake_status!='ACCEPTING' OR period.closed_at IS NOT NULL) THEN 'EXPIRED'
+            WHEN r.application_id IS NOT NULL AND n.terminal THEN 'FINISHED' ELSE r.status END AS status,r.created_at
+        FROM t_referral r JOIN t_opening o USING(opening_id) JOIN t_opening_publication p ON p.publication_id=r.publication_id
+        JOIN t_opening_period period ON period.period_id=p.period_id
+        LEFT JOIN t_application a ON a.application_id=r.application_id
+        LEFT JOIN v_flow_node n ON n.company_id=a.company_id AND n.flow_version=a.flow_version AND n.stage=a.stage
+        WHERE r.employee_id=#{actor} AND NOT o.confidential ORDER BY r.referral_id DESC
+    </select>
+    <sql id="projection">
+        SELECT r.referral_id,r.company_id,r.opening_id,o.department_id,r.publication_id,o.title,
+               r.employee_id,e.actual_name,r.name,r.email,r.status,r.created_at,r.application_id,r.verified_by,r.evidence,
+               r.verified_at,r.protected_until,coalesce(r.protected_until>clock_timestamp(),false) AS live,
+               r.rule_version,coalesce(d.version,0) AS version,d.referral_id AS winner,coalesce(d.disputed,false) AS disputed,d.reason,
+               EXISTS(SELECT FROM t_offer f JOIN t_onboarding b USING(offer_id) WHERE f.application_id=r.application_id
+                    AND b.verified_at IS NOT NULL AND b.actual_date IS NOT NULL) AS arrived,
+               (p.withdrawn_at IS NOT NULL OR p.ends_at&lt;=now() OR o.intake_status!='ACCEPTING' OR period.closed_at IS NOT NULL) AS expired
+        FROM t_referral r JOIN t_opening o USING(opening_id) JOIN t_employee e USING(employee_id)
+        JOIN t_opening_publication p ON p.publication_id=r.publication_id JOIN t_opening_period period ON period.period_id=p.period_id
+        LEFT JOIN LATERAL (SELECT * FROM t_referral_decision WHERE application_id=r.application_id ORDER BY version DESC LIMIT 1) d ON true
+        WHERE NOT o.confidential
+    </sql>
+    <select id="rows" resultType="org.openats.modules.application.mapper.ReferralMapper$Row" flushCache="true">
+        <include refid="projection"/> <if test="id!=null">AND r.referral_id=#{id}</if> ORDER BY r.referral_id DESC
+    </select>
+    <select id="lock" resultType="long">
+        SELECT opening_id FROM t_opening WHERE opening_id=(SELECT opening_id FROM t_referral WHERE referral_id=#{id}) FOR UPDATE
+    </select>
+    <update id="verify">
+        UPDATE t_referral SET status=#{status},verified_by=#{actor},verified_at=statement_timestamp(),evidence=#{input.evidence},
+            application_id=#{application},protected_until=CASE WHEN #{status}='CONFIRMED' THEN
+            timezone('Asia/Shanghai',timezone('Asia/Shanghai',coalesce(CAST(#{origin} AS timestamptz),statement_timestamp()))+interval '90 days') END
+        WHERE referral_id=#{input.id} AND status='PENDING'
+    </update>
+    <select id="sameOpening" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application a JOIN v_flow_node n USING(company_id,flow_version,stage)
+            WHERE a.application_id=#{application} AND a.opening_id=#{opening} AND NOT n.terminal)
+    </select>
+    <select id="conflicts" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application a JOIN t_resume r USING(resume_id) JOIN v_flow_node n
+          ON n.company_id=a.company_id AND n.stage=a.stage AND n.flow_version=a.flow_version
+          WHERE a.opening_id=#{opening} AND NOT n.terminal AND lower(r.email)=lower(#{email}))
+    </select>
+    <select id="first" resultType="org.openats.modules.application.mapper.ReferralMapper$Row">
+        <include refid="projection"/> AND r.application_id=#{application} AND r.status='CONFIRMED'
+        ORDER BY r.verified_at,r.referral_id LIMIT 1
+    </select>
+    <select id="ended" resultType="boolean">
+        SELECT n.terminal FROM t_application a JOIN v_flow_node n USING(company_id,flow_version,stage)
+        WHERE a.application_id=#{application}
+    </select>
+    <select id="participant" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_referral WHERE application_id=#{application} AND (employee_id=#{actor} OR verified_by=#{actor}))
+    </select>
+    <insert id="decide">
+        INSERT INTO t_referral_decision(application_id,version,referral_id,disputed,reason,actor)
+        VALUES(#{application},#{version},#{winner},#{disputed},#{reason},#{actor})
+    </insert>
+    <select id="entries" resultType="org.openats.modules.application.mapper.ReferralMapper$Entry">
+        SELECT action,amount,currency,receipt,created_at FROM t_referral_reward WHERE application_id=#{application} ORDER BY created_at
+    </select>
+    <insert id="record">
+        INSERT INTO t_referral_reward(application_id,version,action,amount,currency,receipt,actor)
+        VALUES(#{application},#{input.version},#{input.action},#{input.amount},#{input.currency},#{input.receipt},#{actor})
+        ON CONFLICT DO NOTHING
+    </insert>
+</mapper>

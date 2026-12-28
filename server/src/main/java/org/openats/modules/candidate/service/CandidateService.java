@@ -23,8 +23,26 @@ public class CandidateService implements CandidateMaterials {
     }
 
     @Override
+    public List<Long> matchingResumes(Long company, String email) {
+        return mapper.matchingResumes(company, email);
+    }
+
+    @Override
+    public String portalFile(Long access, String asset, boolean bind) {
+        return asset == null ? null : mapper.portalFile(access, asset, bind);
+    }
+
+    @Override
     public boolean available(String asset, Long company, Long opening, Long assignment, Long actor) {
         return mapper.available(asset, company, opening, assignment, actor) != null;
+    }
+
+    @Override
+    public String copyOriginal(Long company, Long resume, Long opening, Long assignment, Long actor) {
+        String asset = java.util.UUID.randomUUID().toString();
+        if (mapper.copyOriginal(company,resume,opening,assignment,actor,asset)!=1)
+            throw new IllegalStateException("原件快照失败");
+        return asset;
     }
 
     @Override

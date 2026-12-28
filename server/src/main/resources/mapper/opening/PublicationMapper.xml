@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.opening.mapper.PublicationMapper">
+    <sql id="projection">
+        SELECT p.publication_id,c.company_name,p.revision_no,p.starts_at,p.ends_at,p.content::text AS content
+        FROM t_opening_publication p JOIN t_recruiting_company c ON c.company_id=p.company_id
+    </sql>
+    <sql id="eligible">
+        JOIN t_opening o ON o.opening_id=p.opening_id AND o.company_id=p.company_id
+        JOIN t_opening_period r ON r.period_id=p.period_id
+        WHERE NOT o.confidential AND o.intake_status='ACCEPTING' AND r.closed_at IS NULL
+          AND p.withdrawn_at IS NULL AND p.starts_at &lt;= statement_timestamp() AND p.ends_at > statement_timestamp()
+    </sql>
+    <select id="openingFor" resultType="long">
+        SELECT opening_id FROM t_opening_publication WHERE company_id=#{company} AND publication_id=#{publication}
+    </select>
+    <select id="latest" resultType="org.openats.modules.opening.vo.PublicationVO">
+        <include refid="projection"/>
+        <include refid="eligible"/>
+        AND p.period_id=(SELECT period_id FROM t_opening_publication WHERE publication_id=#{publication})
+    </select>
+    <select id="acceptingCompany" resultType="long">
+        SELECT p.company_id FROM t_opening_publication p
+        <include refid="eligible"/> AND p.publication_id=#{id}
+    </select>
+    <select id="visible" resultType="org.openats.modules.opening.vo.PublicationVO">
+        <include refid="projection"/>
+        <include refid="eligible"/>
+        <if test="id != null">AND p.publication_id=#{id}</if>
+        ORDER BY p.publication_id DESC
+    </select>
+    <select id="current" resultType="org.openats.modules.opening.vo.PublicationVO">
+        <include refid="projection"/>
+        WHERE p.opening_id=#{opening} AND p.withdrawn_at IS NULL
+    </select>
+    <update id="withdraw">
+        UPDATE t_opening_publication SET withdrawn_at=statement_timestamp(),withdrawn_by=#{actor}
+        WHERE opening_id=#{opening} AND withdrawn_at IS NULL
+    </update>
+    <insert id="publish" useGeneratedKeys="true" keyProperty="row.publicationId" keyColumn="publication_id">
+        INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content)
+        SELECT o.company_id,o.opening_id,r.period_id,o.jd_revision_no,#{actor},#{row.startsAt},#{row.endsAt},CAST(#{row.content} AS jsonb)
+        FROM t_opening o JOIN t_opening_period r ON r.opening_id=o.opening_id AND r.closed_at IS NULL
+        WHERE o.opening_id=#{opening} AND NOT o.confidential AND o.intake_status='ACCEPTING'
+    </insert>
+    <update id="advanceVersion">
+        UPDATE t_opening SET version=version+1 WHERE opening_id=#{opening}
+    </update>
+    <select id="referralJobs" resultType="org.openats.modules.opening.api.PublicOpenings$Job">
+        SELECT p.publication_id,c.company_name,p.content->>'title' AS title
+        FROM t_opening_publication p JOIN t_recruiting_company c USING(company_id)
+        JOIN t_recruiting_member m USING(company_id)
+        <include refid="eligible"/> AND m.employee_id=#{actor} ORDER BY p.publication_id DESC
+    </select>
+</mapper>

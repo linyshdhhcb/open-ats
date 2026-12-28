@@ -129,6 +129,44 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
                 "startOffset", "-04:00", "endOffset", "-05:00", "location", "West", "requestId", "plan"));
     }
 
+    @Test
+    void booking() throws Exception {
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        long another = candidate("second-booking");
+        for (long id : List.of(application,another)) {
+            var form = plan(OTHER);
+            form.put("applicationId",id);
+            form.put("requestId","slots-"+id);
+            form.put("startLocal","2038-03-01T10:00:00");
+            form.put("endLocal","2038-03-01T11:00:00");
+            form.remove("startOffset");
+            form.remove("endOffset");
+            form.put("alternatives",List.of("2038-03-02T10:00:00","2038-03-03T10:00:00"));
+            success(schedule(form));
+        }
+        var one = booking.options(application);
+        var two = booking.options(another);
+        assertEquals(3,one.size());
+        assertFalse(booking.choose(application,two.get(0).optionId(),null));
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var results = pool.<Boolean>invokeAll(List.of(
+                () -> booking.choose(application,one.get(0).optionId(),null),
+                () -> booking.choose(another,two.get(0).optionId(),null)));
+            boolean won = results.get(0).get();
+            assertNotEquals(won,results.get(1).get());
+            var options = won ? two : one;
+            long loser = won ? another : application;
+            assertTrue(booking.choose(loser,options.get(1).optionId(),null));
+            assertFalse(booking.choose(loser,options.get(0).optionId(),options.get(1).optionId()));
+            assertTrue(booking.options(loser).get(1).selected());
+            assertTrue(booking.choose(loser,options.get(2).optionId(),options.get(1).optionId()));
+            assertTrue(booking.options(loser).get(2).selected());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     private JsonNode schedule(Map<String, Object> command) throws Exception {
         return submit(HR, "/interview/schedule", command);
     }

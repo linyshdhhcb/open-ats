@@ -11,7 +11,10 @@ public interface OfferActionMapper {
     OfferActionEntity prior(OfferActionEntity key);
     int record(OfferActionEntity key);
     int change(@Param("k") OfferActionEntity key, @Param("status") String status);
-    int respond(@Param("k") OfferActionEntity key, @Param("input") OfferRespondOfflineDTO input);
+    Long issued(Long application);
+    String onlineDecision(Long offer, Long access);
+    int respond(@Param("k") OfferActionEntity key, @Param("decision") String decision,
+                @Param("at") java.time.Instant at, @Param("access") Long access);
     int onboard(@Param("id") Long id, @Param("planned") LocalDate date);
     int reassign(@Param("k") OfferActionEntity key, @Param("employee") Long employee);
     int release(OfferActionEntity key);

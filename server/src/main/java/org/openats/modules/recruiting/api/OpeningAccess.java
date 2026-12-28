@@ -9,6 +9,7 @@ public interface OpeningAccess {
             return (department == null || department.equals(dept)) && actions.contains(action);
         }
     }
+    boolean lockIntakeOwner(Long company, Long department, Long owner);
     java.util.Map<Long, Grant> activeAssignments(Long company, List<Long> ids);
     List<Grant> grants(Long company, Long employee);
     boolean lockForWrite(Long company, Long department, Long actor, Long owner);

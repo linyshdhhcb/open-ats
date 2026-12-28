@@ -180,6 +180,30 @@
 | POST | /opening/resumeIntake | opening:resumeIntake | 372 | OpeningController.resumeIntake | 按范围和版本恢复收件，不增加名额 | 数据库 | OpeningAccessPostgresTest#confidentialScopeAndIntakeControl |
 | POST | /opening/templatePage | opening:templateQuery | 373 | OpeningController.templatePage | R02 查询核准范围模板，业务人员仅按授权职位查询适用版本 | 数据库 | OpeningAccessPostgresTest#templateScopeAndSnapshots |
 | POST | /opening/saveTemplate | opening:templateSave | 374 | OpeningController.saveTemplate | 独立配置授权，按范围和版本追加修订或停用 | 数据库 | OpeningAccessPostgresTest#templateScopeAndSnapshots |
+| POST | /application/portal/{id} | application:register | 332 | ApplicationController.issuePortal | 须具备查询权、有效经办分工和联系方式权限 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/intake | PUBLIC | - | PortalController.intake | 读取已核验申请，限定本人核验范围 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /portal/save | PUBLIC | - | PortalController.save | 保存本人草稿，限定本人核验范围 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /portal/submit | PUBLIC | - | PortalController.submit | 正式提交本人申请，限定本人核验范围 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /portal/supplement | PUBLIC | - | PortalController.supplement | 核验本人单份在办应聘 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/withdraw/{version} | PUBLIC | - | PortalController.withdraw | 本人当前应聘 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/respond | PUBLIC | - | PortalController.respond | 本人有效录用版 | 数据库 | OfferAccessPostgresTest#onlineResponse |
+| POST | /portal/book | PUBLIC | - | PortalController.book | 本人当前面试访问 | 数据库 | InterviewAccessPostgresTest#booking |
+| POST | /portal/upload | PUBLIC | - | PortalController.upload | 上传本人草稿原件，限定本人核验范围 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /application/intakeQueue/{id} | application:register | 332 | ApplicationController.intakeQueue | 查询待核实投递，须有应聘查询与联系方式权限 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /application/resolveIntake | application:register | 332 | ApplicationController.resolveIntake | 处理待核实投递，须有应聘查询与联系方式权限 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /portal/draft | PUBLIC | - | PortalController.draft | 创建独立草稿核验范围，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/review | PUBLIC | - | PortalController.review | 按访问码登记人工核实请求，不授予访问权 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/request | PUBLIC | - | PortalController.request | 发送本人核验邮件，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/verify | PUBLIC | - | PortalController.verify | 一次兑换核验凭据，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/profile | PUBLIC | - | PortalController.profile | 查看单份本人记录，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/change | PUBLIC | - | PortalController.change | 请求变更联系邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/confirm | PUBLIC | - | PortalController.confirm | 确认新旧邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/consent | PUBLIC | - | PortalController.consent | 授予或撤销储备用途，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/logout | PUBLIC | - | PortalController.logout | 退出本人访问，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| GET | /careers/jobs | PUBLIC | - | PublicationController.jobs | 仅有效公开快照 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
+| GET | /opening/publication/{id} | opening:reviseJD | 375 | PublicationController.current | 额外核对停收权限与职位分工 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
+| POST | /opening/publish | opening:reviseJD | 375 | PublicationController.publish | 额外核对停收权限、职位范围和版本 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
+| POST | /opening/withdrawPublication/{id}/{version} | opening:reviseJD | 375 | PublicationController.withdraw | 核对停收权限与版本后撤下 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
 | POST | /opening/reviseJD | opening:reviseJD | 375 | OpeningController.reviseJD | 按职位及来源模板版本核权后追加独立快照 | 数据库 | OpeningAccessPostgresTest#templateScopeAndSnapshots |
 | POST | /application/flow/queryPage | application:flowRead | 376 | FlowController.queryPage | 按公司核准范围列出流程，业务岗只可选适用版本 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
 | POST | /application/flow/detail | application:flowRead | 376 | FlowController.detail | 按公司和用途限制流程版本详情 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
@@ -200,6 +224,32 @@
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | /application/screen/panel/{id} | application:advance | 342 | ScreenController.panel | 筛选轮次，校验当前分工和访问 | 数据库 | ApplicationAccessPostgresTest#screening |
+| POST | /application/screen/dispatch | application:advance | 342 | ScreenController.dispatch | 派发或改派评估，校验当前分工和访问 | 数据库 | ApplicationAccessPostgresTest#screening |
+| POST | /application/report/filters | report:query | 315 | ReportController.filters | 仅返回有效分工内的筛选项 | 数据库 | ApplicationAccessPostgresTest#report |
+| POST | /application/report/query | report:query | 315 | ReportController.query | 授权汇总与历史对照 | 数据库 | ApplicationAccessPostgresTest#report |
+| POST | /application/report/publish | report:publish | 317 | ReportController.publish | 保存本人口径快照 | 数据库 | ApplicationAccessPostgresTest#report |
+| POST | /application/report/detail | report:detail | 316 | ReportController.detail | 按职位重核明细权限 | 数据库 | ApplicationAccessPostgresTest#report |
+| POST | /application/referral/home | referral:submit | 305 | ReferralController.home | 可推荐职位及本人进度 | 数据库 | ApplicationAccessPostgresTest#referral |
+| POST | /application/referral/submit | referral:submit | 305 | ReferralController.submit | 登录员工提交推荐 | 数据库 | ApplicationAccessPostgresTest#referral |
+| POST | /application/referral/queue | referral:submit | 305 | ReferralController.queue | 按分工与专属权限过滤办理队列 | 数据库 | ApplicationAccessPostgresTest#referral |
+| POST | /application/referral/verify | referral:verify | 306 | ReferralController.verify | 负责人核实意向 | 数据库 | ApplicationAccessPostgresTest#referral |
+| POST | /application/referral/decide | referral:decide | 307 | ReferralController.decide | 非经办人裁定撞单 | 数据库 | ApplicationAccessPostgresTest#referral |
+| POST | /application/referral/reward | referral:finance | 308 | ReferralController.reward | 核实到岗与奖励凭据 | 数据库 | OfferAccessPostgresTest#referralReward |
+| POST | /application/talent/list | application:query | 331 | TalentController.list | 本人及获分享的储备摘要 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/detail | application:query | 331 | TalentController.detail | 按当前授权读取单份材料 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/add | application:register | 332 | TalentController.add | 核对本人授权并入私库 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/classify | application:register | 332 | TalentController.classify | 维护本人私库标签 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/favorite | application:query | 331 | TalentController.favorite | 本人收藏获权材料 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/share | application:register | 332 | TalentController.share | 限期只读共享 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/unshare | application:register | 332 | TalentController.unshare | 撤销单人共享 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/download | application:download | 334 | TalentController.download | 联合校验共享和原件下载权限 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/invite | application:register | 332 | TalentController.invite | 建立限期联系计划 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/verify | application:register | 332 | TalentController.verify | 核实当次岗位意向 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/talent/convert | application:register | 332 | TalentController.convert | 已核实的储备转应聘 | 数据库 | ApplicationAccessPostgresTest#talent |
+| POST | /application/screen/mine | application:board | 341 | ScreenController.mine | 本人评估待办，校验当前分工和访问 | 数据库 | ApplicationAccessPostgresTest#screening |
+| POST | /application/screen/rate | application:board | 341 | ScreenController.rate | 暂存或提交评分，校验当前分工和访问 | 数据库 | ApplicationAccessPostgresTest#screening |
+| POST | /application/screen/review | application:advance | 342 | ScreenController.review | 复核筛选结论，校验当前分工和访问 | 数据库 | ApplicationAccessPostgresTest#screening |
 | POST | /application/queryPage | application:board | 341 | ApplicationController.queryPage | 按当前负责人或单条协助授权筛选后分列计数、排序和分页，看板不含简历正文和联系方式 | 数据库 | ApplicationAccessPostgresTest#boardFiltersAndOrdersBeforePaging, ApplicationAccessPostgresTest#readerSeesOnlyOneSubmission, ApplicationAccessPostgresTest#readerWithoutResumeAccessLosesBoardAfterOwnerRevocation |
 | POST | /application/boardFlows | application:board | 341 | ApplicationController.boardFlows | 只返回获权岗位当前及在用版本的节点摘要，不暴露配置正文 | 数据库 | FlowAccessPostgresTest#dynamicBoardAndFirstVisit |
 | POST | /application/advance | application:advance | 342 | ApplicationController.advance | 仅有效负责人按当前版本推进初筛到面试，重试时复核原分工，阶段访问与回执一同提交 | 数据库 | ApplicationAccessPostgresTest#simultaneousAdvances, ApplicationAccessPostgresTest#retryRequiresCurrentAssignment, ApplicationAccessPostgresTest#invalidAdvanceAndVisitFailure, ApplicationAccessPostgresTest#historyUsesVisitTimes |

@@ -51,7 +51,7 @@ def launch(args, work, env, name):
                     proc.wait()
 
 
-def run(secret, check, demo_data=False):
+def run(secret, check, demo_data=False, mail_port=None):
     if not __debug__:
         raise SystemExit("Run without Python optimization so checks are enabled.")
     if not JAR.is_file() or not (DIST / "index.html").is_file():
@@ -60,6 +60,14 @@ def run(secret, check, demo_data=False):
            if not k.upper().startswith(("OPENATS_", "SPRING_", "SERVER_", "PG", "REDIS_", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"))}
     with temporary_database() as db, tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as tmp:
         names = seed(db, secret, env, check)
+        if mail_port is not None:
+            if not 1024 <= mail_port <= 65535:
+                raise ValueError("Expected a local SMTP test port between 1024 and 65535")
+            config = json.loads(env["SPRING_APPLICATION_JSON"])
+            config["spring"] = {"mail": {"host": HOST, "port": mail_port, "username": "preview@example.invalid",
+                "password": "", "properties": {"mail.smtp.auth": "false", "mail.smtp.ssl.enable": "false",
+                                              "mail.smtp.ssl.socketFactory.class": ""}}}
+            env["SPRING_APPLICATION_JSON"] = json.dumps(config)
         if demo_data:
             populate_demo(db, BUSINESS)
         work = Path(tmp)
@@ -92,7 +100,7 @@ def run(secret, check, demo_data=False):
                     time.sleep(.5)
                 else:
                     raise RuntimeError("Packaged server not ready")
-                serve(port, names, check)
+                serve(port, names, check, demo_data)
 
 
 LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官"]
@@ -101,10 +109,10 @@ LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "�
 # Disposable demo identities only. Business assignments still require R02 approval in the UI.
 DEMO_MENUS = {
     2: ("manager", [50, 310, 311, 312, 313, 320, 340, 373, 374, 376, 377, 378, 379]),
-    3: ("recruiter", [50, 310, 320, 321, 322, 330, 331, 332, 333, 334, 340, 341, 342,
+    3: ("recruiter", [50, 304, 305, 306, 307, 308, 314, 315, 316, 317, 310, 320, 321, 322, 330, 331, 332, 333, 334, 340, 341, 342,
                        350, 351, 352, 353, 360, 361, 362, 363, 364, 365, 367, 368,
                        369, 370, 371, 372, 373, 375, 376, *range(380, 397)]),
-    4: ("lead", [50, 310, 320, 321, 323, 360, 361, 362, 366, 369, 397]),
+    4: ("lead", [50, 304, 305, 314, 315, 310, 320, 321, 323, 340, 341, 360, 361, 362, 366, 369, 397]),
     5: ("successor", [50, 310, 320, 321, 330, 331, 332, 340, 341, 342, 360, 361, 362,
                        367, 368, *range(381, 387), *range(390, 395), 396]),
     6: ("reviewer", [50, 350, 351, 353]),
@@ -149,6 +157,10 @@ def check_demo(c, env):
     for employee in (3, 4, 5, 6):
         assert actual[employee].isdisjoint({311, 312, 313, 374, 377, 378, 379})
     assert all((397 in menus) == (n == 4) for n, menus in actual.items())
+    assert {304, 305, 306, 307, 308, 314, 315, 316, 317} <= actual[3]
+    assert {304, 305, 314, 315} <= actual[4]
+    for employee in (2, 4, 5, 6):
+        assert actual[employee].isdisjoint({306, 307, 308, 316, 317})
     assert actual[5].isdisjoint({333, 334, 363, 364, 366}) and actual[6] == {50, 350, 351, 353}
     assert c.execute("SELECT count(*) FROM t_recruiting_assignment").fetchone() == (0,)
 
@@ -183,7 +195,7 @@ def seed(db, secret, env, check=False):
     return names
 
 
-def serve(port, names, check):
+def serve(port, names, check, demo_data):
     class Handler(SimpleHTTPRequestHandler):
         extensions_map = {".js": "application/javascript", ".css": "text/css", ".mjs": "application/javascript"}
 
@@ -208,6 +220,8 @@ def serve(port, names, check):
                 return self.send_error(413)
             headers = {k: self.headers[k] for k in ("Authorization", "Content-Type", "User-Agent")
                        if k in self.headers}
+            if self.path.startswith("/api/portal/") and "X-Portal-Session" in self.headers:
+                headers["X-Portal-Session"] = self.headers["X-Portal-Session"]
             upstream = http.client.HTTPConnection(HOST, port, timeout=30)
             try:
                 upstream.request(self.command, self.path[4:], self.rfile.read(int(size)), headers)
@@ -243,9 +257,18 @@ def serve(port, names, check):
             with opener.open(url + "/api/login/getCaptcha", timeout=15) as response:
                 assert json.load(response)["data"]
             if check:
-                print("PASS ephemeral database, six identities, v0.2 scoped menus and approvals, packaged web and captcha")
+                with opener.open(url + "/careers.html", timeout=10) as page:
+                    assert page.read() == (DIST / "careers.html").read_bytes()
+                with opener.open(url + "/api/careers/jobs", timeout=15) as response:
+                    result = json.load(response)
+                    assert result["code"] == 0
+                    assert len(result["data"]) == int(demo_data)
+                    if demo_data:
+                        assert json.loads(result["data"][0]["content"])["title"] == "数据分析师"
+                print("PASS ephemeral database, six identities, v0.3 menus, packaged web, captcha and careers")
                 return
             print(url)
+            print("招聘官网", url + "/careers.html")
             for n, name in names.items():
                 print(n, LABELS[n], name)
             input("按回车停止演示并清理本次数据。")
@@ -255,15 +278,16 @@ def serve(port, names, check):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mail-port", type=int, help="optional loopback-only SMTP test inbox port (no relay)")
     parser.add_argument("--check", action="store_true", help="verify startup and exit")
     parser.add_argument("--demo-data", action="store_true", help="add fictional openings, candidates and one interview")
     args = parser.parse_args()
     if args.check:
-        run("Aa1!" + secrets.token_hex(16), True, args.demo_data)
+        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port)
     elif sys.stdin.isatty():
         secret = getpass.getpass("本次本机演示专用临时密码（至少12位，含大小写、数字和特殊字符） ")
         if secret != getpass.getpass("再次输入 "):
             sys.exit("两次输入不一致")
-        run(secret, False, args.demo_data)
+        run(secret, False, args.demo_data, args.mail_port)
     else:
         sys.exit("Use an interactive terminal or --check")
