@@ -1,10 +1,12 @@
 # OpenATS
 
-单工程模块化管理后台。v0.1 支持本机演示招聘分工至到岗流程，不含企业级租户隔离和候选人门户。参阅[预览部署与回退](docs/preview-deployment.md)。请使用虚构数据，勿直接公网部署。
+**v0.2 开源预览版**是一套供招聘团队本机体验的 ATS。招聘员可以登记应聘、推进阶段、安排面试、拟定和发放 Offer，再登记候选人的线下答复和实际到岗。系统支持职位改派、名额占用、跨岗转荐、错投更正和按角色查看材料。
+
+**首次体验**请使用虚构数据。按[从源码启动预览](docs/preview-deployment.md#从源码启动预览)构建并运行，可选载入三个职位、四位候选人和一场待评价面试。六个角色的登录名和本机地址由终端给出。本机预览使用临时数据库，退出即清理。当前版本的范围为内部招聘办理，候选人门户、对外通知和公网生产部署在预览范围之外。
 
 [基础工程结构与依赖](docs/foundation-normalization.md) · [迁移清单](docs/migration.md) · [裁剪与命名规范](docs/smart-admin-review.md) · [迁移结果](docs/migration-result.md) · [认证与权限](docs/spring-security.md) · [产品定义](docs/product-definition.md)
 
-## 本机快速启动
+## 持久化开发环境
 
 需要 JDK 17 或 21、Maven 3.9、Node.js 22 或更高版本与 npm、PostgreSQL 和隔离 Redis 实例。首次创建开发管理员需 Python 3.12。所有命令从本项目根目录开始。不要把连接信息写到代码或版本库。
 

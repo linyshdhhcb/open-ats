@@ -1,4 +1,5 @@
 """Packaged OpenATS local demonstration on disposable PostgreSQL and Redis."""
+import argparse
 import os
 import secrets
 import socket
@@ -19,6 +20,7 @@ import psycopg
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "database"))
+from preview_demo_data import populate_demo
 from verify_postgres import temporary_database
 from create_local_admin import create_admin, PasswordHasher
 
@@ -49,7 +51,7 @@ def launch(args, work, env, name):
                     proc.wait()
 
 
-def run(secret, check):
+def run(secret, check, demo_data=False):
     if not __debug__:
         raise SystemExit("Run without Python optimization so checks are enabled.")
     if not JAR.is_file() or not (DIST / "index.html").is_file():
@@ -58,6 +60,8 @@ def run(secret, check):
            if not k.upper().startswith(("OPENATS_", "SPRING_", "SERVER_", "PG", "REDIS_", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"))}
     with temporary_database() as db, tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as tmp:
         names = seed(db, secret, env, check)
+        if demo_data:
+            populate_demo(db, BUSINESS)
         work = Path(tmp)
         redis_port = free_port()
         password = secrets.token_hex(24)
@@ -250,12 +254,16 @@ def serve(port, names, check):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--check"]:
-        run("Aa1!" + secrets.token_hex(16), True)
-    elif len(sys.argv) == 1 and sys.stdin.isatty():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="verify startup and exit")
+    parser.add_argument("--demo-data", action="store_true", help="add fictional openings, candidates and one interview")
+    args = parser.parse_args()
+    if args.check:
+        run("Aa1!" + secrets.token_hex(16), True, args.demo_data)
+    elif sys.stdin.isatty():
         secret = getpass.getpass("本次本机演示专用临时密码（至少12位，含大小写、数字和特殊字符） ")
         if secret != getpass.getpass("再次输入 "):
             sys.exit("两次输入不一致")
-        run(secret, False)
+        run(secret, False, args.demo_data)
     else:
         sys.exit("Use an interactive terminal or --check")

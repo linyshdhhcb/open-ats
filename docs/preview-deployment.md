@@ -1,6 +1,30 @@
-# OpenATS v0.2 本机内部验收包部署与回退
+# OpenATS v0.2 开源预览版部署与回退
 
 适用于单人本机、虚构数据和开发分支隔离测试库。请勿连接现有业务库、共享 Redis 或对公网开放。启动器只绑定 IPv4 回环地址。没有租户级隔离、候选人门户或对外通知。本包不包含运行时和依赖安装器。
+
+## 从源码启动预览
+
+在 Windows PowerShell 安装 Git、JDK 21、Maven 3.9、Node.js 22、Python 3.12、PostgreSQL 16 的服务端及客户端工具，以及提供 redis-server 命令的 Redis。确保这些工具在 PATH 中，从新的目录执行以下命令。预览启动器在项目的 .runtime 中新建数据库集群，自动分配服务端口。
+
+~~~powershell
+git clone --branch release/v0.2-preview https://github.com/linyshdhhcb/open-ats.git
+cd open-ats
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r database/requirements.txt
+mvn -f server/pom.xml -DskipTests package
+cd web
+npm ci
+npm run build:preview
+cd ..
+.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data --check
+.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data
+~~~
+
+按提示设置本次临时密码，并使用终端打印的登录名、角色和地址。省略 --demo-data 可从空业务表开始。按回车结束预览会清理本轮数据库。
+
+### 从应聘走到实际到岗
+
+选择 Example 公司。产品经理职位已有周宁的初筛记录。也可在“候选人档案”手录一份新的虚构应聘。从招聘员的“招聘看板”将应聘推进到面试，在“线下面试”安排面试官、时间和地点，开始后登记出席。切换面试官填写评价，再以招聘员打开“录用草稿”，选中该应聘和空闲名额，输入报价，保存草稿并在详情确认发放。登记模拟的接受答复、核验时间和依据，最后核实实际到岗日。录用详情应显示“已接受 · 已到岗”，职位的已到岗席位随之增加。要直接体验评价环节，可以选择数据分析师职位下已出席的陈宇。
 
 ## 直接使用压缩包
 

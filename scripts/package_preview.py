@@ -20,7 +20,7 @@ def package():
     files = [
         "LICENSE", "THIRD-PARTY-NOTICES.txt", "server/target/openats-server.jar",
         "database/baseline.sql", "database/create_local_admin.py", "database/verify_postgres.py",
-        "database/README.md", "database/requirements.txt", "scripts/preview.py",
+        "database/preview_demo_data.py", "database/README.md", "database/requirements.txt", "scripts/preview.py",
         "docs/preview-demo.md", "docs/preview-deployment.md", "docs/preview-acceptance.md",
         "docs/migration-result.md", "docs/ats/v0.2-web-delivery.md", "docs/ats/v0.2-field-verification.md",
         "docs/ats/v0.2-acceptance.md", "docs/ats/v0.2-compatibility.md", "docs/ats/v0.2-field-components.md",
