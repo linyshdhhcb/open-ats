@@ -1,0 +1,245 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ats-api",
+    "version": "1.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.recruitee.com"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "oauth2",
+        "flows": {}
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/c/{company_id}/custom_fields/candidates/{id}/fields": {
+      "post": {
+        "summary": "/custom_fields/candidates/:id/fields",
+        "description": "Allows to add profile fields to a candidate with provided ID.",
+        "operationId": "custom_fieldscandidatesidfields-post",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "description": "Company ID",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Candidate ID",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "Content-Type",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "application/json"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Profile field name"
+                      },
+                      "values": {
+                        "type": "array",
+                        "description": "Profile field values",
+                        "items": {
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "flag": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "date": {
+                              "type": "string"
+                            },
+                            "country_code": {
+                              "type": "string"
+                            },
+                            "language_code": {
+                              "type": "string"
+                            },
+                            "level": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "description": "Input type. Possible values: single_line, multi_line, boolean, address, gender, date_of_birth, nationality, language_skill, skills"
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"field\": {\n        \"fixed\": null,\n        \"id\": 50282189,\n        \"kind\": \"single_line\",\n        \"name\": \"Example field name\",\n        \"origin\": \"manual\",\n        \"values\": [\n            {\n                \"text\": \"Example value\"\n            }\n        ],\n        \"visibility\": {\n            \"admin_ids\": [],\n            \"level\": \"public\",\n            \"role_ids\": []\n        },\n        \"visible\": true\n    }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "object",
+                      "properties": {
+                        "fixed": {},
+                        "id": {
+                          "type": "integer",
+                          "example": 50282189,
+                          "default": 0
+                        },
+                        "kind": {
+                          "type": "string",
+                          "example": "single_line"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Example field name"
+                        },
+                        "origin": {
+                          "type": "string",
+                          "example": "manual"
+                        },
+                        "values": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "example": "Example value"
+                              }
+                            }
+                          }
+                        },
+                        "visibility": {
+                          "type": "object",
+                          "properties": {
+                            "admin_ids": {
+                              "type": "array"
+                            },
+                            "level": {
+                              "type": "string",
+                              "example": "public"
+                            },
+                            "role_ids": {
+                              "type": "array"
+                            }
+                          }
+                        },
+                        "visible": {
+                          "type": "boolean",
+                          "example": true,
+                          "default": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"error\": [\n        \"Kind can't be blank\"\n    ],\n    \"error_fields\": {\n        \"kind\": [\n            \"can't be blank\"\n        ]\n    }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "example": "Kind can't be blank"
+                      }
+                    },
+                    "error_fields": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "example": "can't be blank"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "x-readme": {
+          "code-samples": [
+            {
+              "language": "curl",
+              "code": "curl -X POST 'https://api.recruitee.com/c/{company_id}/custom_fields/candidates/{id}/fields' \\\n-H 'Authorization: Bearer {token}' \\\n-H 'Content-Type: application/json' \\\n-d '{\n    \"field\": {\n        \"name\": \"Example field name\",\n        \"values\": [\n            {\n                \"text\": \"Example value\"\n            }\n        ],\n        \"kind\": \"single_line\"\n    }\n}'"
+            }
+          ],
+          "samples-languages": [
+            "curl"
+          ]
+        }
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

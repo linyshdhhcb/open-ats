@@ -1,0 +1,1722 @@
+[
+  {
+    "file": "hr/create-employee.json",
+    "url": "https://workable.readme.io/reference/create-employee.md",
+    "page": "https://workable.readme.io/reference/create-employee",
+    "title": "/employees",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/create-employee.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employee_fields.json",
+    "url": "https://workable.readme.io/reference/employee_fields.md",
+    "page": "https://workable.readme.io/reference/employee_fields",
+    "title": "/employee_fields",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/employee_fields.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employees-orgchart.json",
+    "url": "https://workable.readme.io/reference/employees-orgchart.md",
+    "page": "https://workable.readme.io/reference/employees-orgchart",
+    "title": "/employees/orgchart",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/employees-orgchart.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employees.json",
+    "url": "https://workable.readme.io/reference/employees.md",
+    "page": "https://workable.readme.io/reference/employees",
+    "title": "/employees",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/employees.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employeesid.json",
+    "url": "https://workable.readme.io/reference/employeesid.md",
+    "page": "https://workable.readme.io/reference/employeesid",
+    "title": "/employees/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/employeesid.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employeesiddocuments-1.json",
+    "url": "https://workable.readme.io/reference/employeesiddocuments-1.md",
+    "page": "https://workable.readme.io/reference/employeesiddocuments-1",
+    "title": "/employees/:id/documents",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/employeesiddocuments-1.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employeesiddocuments.json",
+    "url": "https://workable.readme.io/reference/employeesiddocuments.md",
+    "page": "https://workable.readme.io/reference/employeesiddocuments",
+    "title": "/employees/:id/documents",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/employeesiddocuments.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-answers-get.json",
+    "url": "https://workable.readme.io/reference/performance-review-answers-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-answers-get",
+    "title": "/review-cycles/:reviewCycleId/reviews/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-answers-get.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-answers-submit.json",
+    "url": "https://workable.readme.io/reference/performance-review-answers-submit.md",
+    "page": "https://workable.readme.io/reference/performance-review-answers-submit",
+    "title": "/review-cycles/:reviewCycleId/reviews/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-answers-submit.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-cycles-answers.json",
+    "url": "https://workable.readme.io/reference/performance-review-cycles-answers.md",
+    "page": "https://workable.readme.io/reference/performance-review-cycles-answers",
+    "title": "/review-cycles/:reviewCycleId/answers",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-cycles-answers.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-cycles-get.json",
+    "url": "https://workable.readme.io/reference/performance-review-cycles-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-cycles-get",
+    "title": "/review-cycles/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-cycles-get.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-cycles-list.json",
+    "url": "https://workable.readme.io/reference/performance-review-cycles-list.md",
+    "page": "https://workable.readme.io/reference/performance-review-cycles-list",
+    "title": "/review-cycles",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-cycles-list.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-employee-aggregate.json",
+    "url": "https://workable.readme.io/reference/performance-review-employee-aggregate.md",
+    "page": "https://workable.readme.io/reference/performance-review-employee-aggregate",
+    "title": "/review-cycles/:reviewCycleId/employees/:employeeId",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-employee-aggregate.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-form-get.json",
+    "url": "https://workable.readme.io/reference/performance-review-form-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-form-get",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/forms/:reviewType",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-form-get.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-form-update.json",
+    "url": "https://workable.readme.io/reference/performance-review-form-update.md",
+    "page": "https://workable.readme.io/reference/performance-review-form-update",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/forms/:reviewType",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-form-update.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-share.json",
+    "url": "https://workable.readme.io/reference/performance-review-share.md",
+    "page": "https://workable.readme.io/reference/performance-review-share",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/share",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-share.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-sign.json",
+    "url": "https://workable.readme.io/reference/performance-review-sign.md",
+    "page": "https://workable.readme.io/reference/performance-review-sign",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/sign",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-sign.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-task-update.json",
+    "url": "https://workable.readme.io/reference/performance-review-task-update.md",
+    "page": "https://workable.readme.io/reference/performance-review-task-update",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-task-update.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-tasks-list.json",
+    "url": "https://workable.readme.io/reference/performance-review-tasks-list.md",
+    "page": "https://workable.readme.io/reference/performance-review-tasks-list",
+    "title": "/review-cycles/:reviewCycleId/tasks",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-tasks-list.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-templates-create.json",
+    "url": "https://workable.readme.io/reference/performance-review-templates-create.md",
+    "page": "https://workable.readme.io/reference/performance-review-templates-create",
+    "title": "/review-cycles/templates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-templates-create.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-templates-get.json",
+    "url": "https://workable.readme.io/reference/performance-review-templates-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-templates-get",
+    "title": "/review-cycles/templates/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-templates-get.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/performance-review-templates-list.json",
+    "url": "https://workable.readme.io/reference/performance-review-templates-list.md",
+    "page": "https://workable.readme.io/reference/performance-review-templates-list",
+    "title": "/review-cycles/templates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/performance-review-templates-list.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/survey-templates-create.json",
+    "url": "https://workable.readme.io/reference/survey-templates-create.md",
+    "page": "https://workable.readme.io/reference/survey-templates-create",
+    "title": "/surveys/templates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/survey-templates-create.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/survey-templates-get.json",
+    "url": "https://workable.readme.io/reference/survey-templates-get.md",
+    "page": "https://workable.readme.io/reference/survey-templates-get",
+    "title": "/surveys/templates/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/survey-templates-get.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/survey-templates-list.json",
+    "url": "https://workable.readme.io/reference/survey-templates-list.md",
+    "page": "https://workable.readme.io/reference/survey-templates-list",
+    "title": "/surveys/templates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/survey-templates-list.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/surveys-answers.json",
+    "url": "https://workable.readme.io/reference/surveys-answers.md",
+    "page": "https://workable.readme.io/reference/surveys-answers",
+    "title": "/surveys/:id/answers",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/surveys-answers.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/surveys-get.json",
+    "url": "https://workable.readme.io/reference/surveys-get.md",
+    "page": "https://workable.readme.io/reference/surveys-get",
+    "title": "/surveys/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/surveys-get.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/surveys-list.json",
+    "url": "https://workable.readme.io/reference/surveys-list.md",
+    "page": "https://workable.readme.io/reference/surveys-list",
+    "title": "/surveys",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/surveys-list.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/surveys-outcomes.json",
+    "url": "https://workable.readme.io/reference/surveys-outcomes.md",
+    "page": "https://workable.readme.io/reference/surveys-outcomes",
+    "title": "/surveys/:id/outcomes",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/surveys-outcomes.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/time-tracking-archive-entry.json",
+    "url": "https://workable.readme.io/reference/time-tracking-archive-entry.md",
+    "page": "https://workable.readme.io/reference/time-tracking-archive-entry",
+    "title": "/time-tracking/employees/:id/time-entries/:uuid",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/time-tracking-archive-entry.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/time-tracking-bulk-create.json",
+    "url": "https://workable.readme.io/reference/time-tracking-bulk-create.md",
+    "page": "https://workable.readme.io/reference/time-tracking-bulk-create",
+    "title": "/time-tracking/time-entries",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/time-tracking-bulk-create.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/time-tracking-create-entry.json",
+    "url": "https://workable.readme.io/reference/time-tracking-create-entry.md",
+    "page": "https://workable.readme.io/reference/time-tracking-create-entry",
+    "title": "/time-tracking/employees/:id/time-entries",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/time-tracking-create-entry.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/time-tracking-list-entries.json",
+    "url": "https://workable.readme.io/reference/time-tracking-list-entries.md",
+    "page": "https://workable.readme.io/reference/time-tracking-list-entries",
+    "title": "/time-tracking/time-entries",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/time-tracking-list-entries.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/time-tracking-update-entry.json",
+    "url": "https://workable.readme.io/reference/time-tracking-update-entry.md",
+    "page": "https://workable.readme.io/reference/time-tracking-update-entry",
+    "title": "/time-tracking/employees/:id/time-entries/:uuid",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/time-tracking-update-entry.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/timeoffapprovals.json",
+    "url": "https://workable.readme.io/reference/timeoffapprovals.md",
+    "page": "https://workable.readme.io/reference/timeoffapprovals",
+    "title": "/timeoff/approvals/:key",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/timeoffapprovals.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/timeoffbalances.json",
+    "url": "https://workable.readme.io/reference/timeoffbalances.md",
+    "page": "https://workable.readme.io/reference/timeoffbalances",
+    "title": "/timeoff/balances",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/timeoffbalances.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/timeoffcategories.json",
+    "url": "https://workable.readme.io/reference/timeoffcategories.md",
+    "page": "https://workable.readme.io/reference/timeoffcategories",
+    "title": "/timeoff/categories",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/timeoffcategories.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/timeoffrequests-1.json",
+    "url": "https://workable.readme.io/reference/timeoffrequests-1.md",
+    "page": "https://workable.readme.io/reference/timeoffrequests-1",
+    "title": "/timeoff/requests",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/timeoffrequests-1.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/timeoffrequests.json",
+    "url": "https://workable.readme.io/reference/timeoffrequests.md",
+    "page": "https://workable.readme.io/reference/timeoffrequests",
+    "title": "/timeoff/requests",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/timeoffrequests.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/update-employee.json",
+    "url": "https://workable.readme.io/reference/update-employee.md",
+    "page": "https://workable.readme.io/reference/update-employee",
+    "title": "/employees/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/update-employee.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/work_schedules.json",
+    "url": "https://workable.readme.io/reference/work_schedules.md",
+    "page": "https://workable.readme.io/reference/work_schedules",
+    "title": "/work_schedules",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/work_schedules.md",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "llms.txt",
+    "url": "https://workable.readme.io/llms.txt",
+    "page": "https://workable.readme.io/llms.txt",
+    "title": "官方文档目录",
+    "note": "文本目录，非 OAS",
+    "group": "文档导航"
+  },
+  {
+    "file": "oas/accounts.json",
+    "url": "https://workable.readme.io/reference/accounts.md",
+    "page": "https://workable.readme.io/reference/accounts",
+    "title": "/accounts",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/accounts.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/accountssubdomain.json",
+    "url": "https://workable.readme.io/reference/accountssubdomain.md",
+    "page": "https://workable.readme.io/reference/accountssubdomain",
+    "title": "/accounts/:subdomain",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/accountssubdomain.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/candidate-activities.json",
+    "url": "https://workable.readme.io/reference/candidate-activities.md",
+    "page": "https://workable.readme.io/reference/candidate-activities",
+    "title": "/candidates/:id/activities",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/candidate-activities.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/candidate-files.json",
+    "url": "https://workable.readme.io/reference/candidate-files.md",
+    "page": "https://workable.readme.io/reference/candidate-files",
+    "title": "/candidates/:id/files",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/candidate-files.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/candidatesidoffer.json",
+    "url": "https://workable.readme.io/reference/candidatesidoffer.md",
+    "page": "https://workable.readme.io/reference/candidatesidoffer",
+    "title": "/candidates/:id/offer",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/candidatesidoffer.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/candidatesidupdate_custom_attribute_value.json",
+    "url": "https://workable.readme.io/reference/candidatesidupdate_custom_attribute_value.md",
+    "page": "https://workable.readme.io/reference/candidatesidupdate_custom_attribute_value",
+    "title": "/candidates/:id/update_custom_attribute_value",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/candidatesidupdate_custom_attribute_value.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/collaboration_permissions.json",
+    "url": "https://workable.readme.io/reference/collaboration_permissions.md",
+    "page": "https://workable.readme.io/reference/collaboration_permissions",
+    "title": "/collaboration_permissions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/collaboration_permissions.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/comment-on-candidate.json",
+    "url": "https://workable.readme.io/reference/comment-on-candidate.md",
+    "page": "https://workable.readme.io/reference/comment-on-candidate",
+    "title": "/candidates/:id/comments",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/comment-on-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/copy-candidate.json",
+    "url": "https://workable.readme.io/reference/copy-candidate.md",
+    "page": "https://workable.readme.io/reference/copy-candidate",
+    "title": "/candidates/:id/copy",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/copy-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/custom_attributes.json",
+    "url": "https://workable.readme.io/reference/custom_attributes.md",
+    "page": "https://workable.readme.io/reference/custom_attributes",
+    "title": "/custom_attributes",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/custom_attributes.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/departments-delete.json",
+    "url": "https://workable.readme.io/reference/departments-delete.md",
+    "page": "https://workable.readme.io/reference/departments-delete",
+    "title": "/departments/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/departments-delete.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/departments-merge.json",
+    "url": "https://workable.readme.io/reference/departments-merge.md",
+    "page": "https://workable.readme.io/reference/departments-merge",
+    "title": "/departments/:id/merge",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/departments-merge.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/departments-post.json",
+    "url": "https://workable.readme.io/reference/departments-post.md",
+    "page": "https://workable.readme.io/reference/departments-post",
+    "title": "/departments",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/departments-post.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/departments-put.json",
+    "url": "https://workable.readme.io/reference/departments-put.md",
+    "page": "https://workable.readme.io/reference/departments-put",
+    "title": "/departments",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/departments-put.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/departments.json",
+    "url": "https://workable.readme.io/reference/departments.md",
+    "page": "https://workable.readme.io/reference/departments",
+    "title": "/departments",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/departments.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/disqualification_reasons.json",
+    "url": "https://workable.readme.io/reference/disqualification_reasons.md",
+    "page": "https://workable.readme.io/reference/disqualification_reasons",
+    "title": "/disqualification_reasons",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/disqualification_reasons.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/disqualify-candidate.json",
+    "url": "https://workable.readme.io/reference/disqualify-candidate.md",
+    "page": "https://workable.readme.io/reference/disqualify-candidate",
+    "title": "/candidates/:id/disqualify",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/disqualify-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/events-show.json",
+    "url": "https://workable.readme.io/reference/events-show.md",
+    "page": "https://workable.readme.io/reference/events-show",
+    "title": "/events/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/events-show.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/events.json",
+    "url": "https://workable.readme.io/reference/events.md",
+    "page": "https://workable.readme.io/reference/events",
+    "title": "/events",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/events.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-activities.json",
+    "url": "https://workable.readme.io/reference/job-activities.md",
+    "page": "https://workable.readme.io/reference/job-activities",
+    "title": "/jobs/:shortcode/activities",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-activities.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-candidates-create.json",
+    "url": "https://workable.readme.io/reference/job-candidates-create.md",
+    "page": "https://workable.readme.io/reference/job-candidates-create",
+    "title": "/jobs/:shortcode/candidates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-candidates-create.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-candidates-index.json",
+    "url": "https://workable.readme.io/reference/job-candidates-index.md",
+    "page": "https://workable.readme.io/reference/job-candidates-index",
+    "title": "/candidates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-candidates-index.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-candidates-show.json",
+    "url": "https://workable.readme.io/reference/job-candidates-show.md",
+    "page": "https://workable.readme.io/reference/job-candidates-show",
+    "title": "/candidates/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-candidates-show.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-custom-attributes.json",
+    "url": "https://workable.readme.io/reference/job-custom-attributes.md",
+    "page": "https://workable.readme.io/reference/job-custom-attributes",
+    "title": "/jobs/:shortcode/custom_attributes",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-custom-attributes.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-members.json",
+    "url": "https://workable.readme.io/reference/job-members.md",
+    "page": "https://workable.readme.io/reference/job-members",
+    "title": "/jobs/:shortcode/members",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-members.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-questions.json",
+    "url": "https://workable.readme.io/reference/job-questions.md",
+    "page": "https://workable.readme.io/reference/job-questions",
+    "title": "/jobs/:shortcode/questions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-questions.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/job-stages.json",
+    "url": "https://workable.readme.io/reference/job-stages.md",
+    "page": "https://workable.readme.io/reference/job-stages",
+    "title": "/jobs/:shortcode/stages",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/job-stages.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/jobs-1.json",
+    "url": "https://workable.readme.io/reference/jobs-1.md",
+    "page": "https://workable.readme.io/reference/jobs-1",
+    "title": "api/accounts/:subdomain",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/jobs-1.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/jobs.json",
+    "url": "https://workable.readme.io/reference/jobs.md",
+    "page": "https://workable.readme.io/reference/jobs",
+    "title": "/jobs",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/jobs.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/jobsshortcode.json",
+    "url": "https://workable.readme.io/reference/jobsshortcode.md",
+    "page": "https://workable.readme.io/reference/jobsshortcode",
+    "title": "/jobs/:shortcode",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/jobsshortcode.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/jobsshortcodeapplication_form.json",
+    "url": "https://workable.readme.io/reference/jobsshortcodeapplication_form.md",
+    "page": "https://workable.readme.io/reference/jobsshortcodeapplication_form",
+    "title": "/jobs/:shortcode/application_form",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/jobsshortcodeapplication_form.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/legal_entities.json",
+    "url": "https://workable.readme.io/reference/legal_entities.md",
+    "page": "https://workable.readme.io/reference/legal_entities",
+    "title": "/legal_entities",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/legal_entities.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/members-delete.json",
+    "url": "https://workable.readme.io/reference/members-delete.md",
+    "page": "https://workable.readme.io/reference/members-delete",
+    "title": "/members/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/members-delete.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/members-enable.json",
+    "url": "https://workable.readme.io/reference/members-enable.md",
+    "page": "https://workable.readme.io/reference/members-enable",
+    "title": "/members/:id/enable",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/members-enable.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/members-invite.json",
+    "url": "https://workable.readme.io/reference/members-invite.md",
+    "page": "https://workable.readme.io/reference/members-invite",
+    "title": "/members/invite",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/members-invite.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/members-put.json",
+    "url": "https://workable.readme.io/reference/members-put.md",
+    "page": "https://workable.readme.io/reference/members-put",
+    "title": "/members",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/members-put.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/members.json",
+    "url": "https://workable.readme.io/reference/members.md",
+    "page": "https://workable.readme.io/reference/members",
+    "title": "/members",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/members.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/move-candidate.json",
+    "url": "https://workable.readme.io/reference/move-candidate.md",
+    "page": "https://workable.readme.io/reference/move-candidate",
+    "title": "/candidates/:id/move",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/move-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/new-jobsshortcoderecruiters.json",
+    "url": "https://workable.readme.io/reference/new-jobsshortcoderecruiters.md",
+    "page": "https://workable.readme.io/reference/new-jobsshortcoderecruiters",
+    "title": "/jobs/:shortcode/recruiters",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/new-jobsshortcoderecruiters.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offersidapprove-copy-1.json",
+    "url": "https://workable.readme.io/reference/offersidapprove-copy-1.md",
+    "page": "https://workable.readme.io/reference/offersidapprove-copy-1",
+    "title": "/offers/:id/reject",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offersidapprove-copy-1.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offersidapprove-copy.json",
+    "url": "https://workable.readme.io/reference/offersidapprove-copy.md",
+    "page": "https://workable.readme.io/reference/offersidapprove-copy",
+    "title": "/offers/:id/approve",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offersidapprove-copy.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/permission-sets.json",
+    "url": "https://workable.readme.io/reference/permission-sets.md",
+    "page": "https://workable.readme.io/reference/permission-sets",
+    "title": "/permission_sets",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/permission-sets.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/rate-candidate.json",
+    "url": "https://workable.readme.io/reference/rate-candidate.md",
+    "page": "https://workable.readme.io/reference/rate-candidate",
+    "title": "/candidates/:id/ratings",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/rate-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/recruiters.json",
+    "url": "https://workable.readme.io/reference/recruiters.md",
+    "page": "https://workable.readme.io/reference/recruiters",
+    "title": "/recruiters",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/recruiters.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/relocate-candidates.json",
+    "url": "https://workable.readme.io/reference/relocate-candidates.md",
+    "page": "https://workable.readme.io/reference/relocate-candidates",
+    "title": "/candidates/:id/relocate",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/relocate-candidates.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions-approve.json",
+    "url": "https://workable.readme.io/reference/requisitions-approve.md",
+    "page": "https://workable.readme.io/reference/requisitions-approve",
+    "title": "/requisitions/:code/approve",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions-approve.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions-custom-attributes-choices.json",
+    "url": "https://workable.readme.io/reference/requisitions-custom-attributes-choices.md",
+    "page": "https://workable.readme.io/reference/requisitions-custom-attributes-choices",
+    "title": "/requisitions/custom_attributes/:id/choices",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions-custom-attributes-choices.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions-custom-attributes.json",
+    "url": "https://workable.readme.io/reference/requisitions-custom-attributes.md",
+    "page": "https://workable.readme.io/reference/requisitions-custom-attributes",
+    "title": "/requisitions/custom_attributes",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions-custom-attributes.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions-patch.json",
+    "url": "https://workable.readme.io/reference/requisitions-patch.md",
+    "page": "https://workable.readme.io/reference/requisitions-patch",
+    "title": "/requisitions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions-patch.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions-post.json",
+    "url": "https://workable.readme.io/reference/requisitions-post.md",
+    "page": "https://workable.readme.io/reference/requisitions-post",
+    "title": "/requisitions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions-post.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions-reject.json",
+    "url": "https://workable.readme.io/reference/requisitions-reject.md",
+    "page": "https://workable.readme.io/reference/requisitions-reject",
+    "title": "/requisitions/:code/reject",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions-reject.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitions.json",
+    "url": "https://workable.readme.io/reference/requisitions.md",
+    "page": "https://workable.readme.io/reference/requisitions",
+    "title": "/requisitions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitions.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitionscode-copy-1.json",
+    "url": "https://workable.readme.io/reference/requisitionscode-copy-1.md",
+    "page": "https://workable.readme.io/reference/requisitionscode-copy-1",
+    "title": "/offers/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitionscode-copy-1.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/requisitionscode.json",
+    "url": "https://workable.readme.io/reference/requisitionscode.md",
+    "page": "https://workable.readme.io/reference/requisitionscode",
+    "title": "/requisitions/:code",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/requisitionscode.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/revert-disqualification-candidate.json",
+    "url": "https://workable.readme.io/reference/revert-disqualification-candidate.md",
+    "page": "https://workable.readme.io/reference/revert-disqualification-candidate",
+    "title": "/candidates/:id/revert",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/revert-disqualification-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/stages.json",
+    "url": "https://workable.readme.io/reference/stages.md",
+    "page": "https://workable.readme.io/reference/stages",
+    "title": "/stages",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/stages.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/subscriptions.json",
+    "url": "https://workable.readme.io/reference/subscriptions.md",
+    "page": "https://workable.readme.io/reference/subscriptions",
+    "title": "/subscriptions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/subscriptions.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/subscriptionsid.json",
+    "url": "https://workable.readme.io/reference/subscriptionsid.md",
+    "page": "https://workable.readme.io/reference/subscriptionsid",
+    "title": "/subscriptions/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/subscriptionsid.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/tag-candidate.json",
+    "url": "https://workable.readme.io/reference/tag-candidate.md",
+    "page": "https://workable.readme.io/reference/tag-candidate",
+    "title": "/candidates/:id/tags",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/tag-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/talent-pool-candidates-create.json",
+    "url": "https://workable.readme.io/reference/talent-pool-candidates-create.md",
+    "page": "https://workable.readme.io/reference/talent-pool-candidates-create",
+    "title": "/talent_pool/candidates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/talent-pool-candidates-create.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/update-candidate-rating.json",
+    "url": "https://workable.readme.io/reference/update-candidate-rating.md",
+    "page": "https://workable.readme.io/reference/update-candidate-rating",
+    "title": "/candidates/:id/ratings",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/update-candidate-rating.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/update-candidate.json",
+    "url": "https://workable.readme.io/reference/update-candidate.md",
+    "page": "https://workable.readme.io/reference/update-candidate",
+    "title": "/candidates/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/update-candidate.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/webhook-subscriptions.json",
+    "url": "https://workable.readme.io/reference/webhook-subscriptions.md",
+    "page": "https://workable.readme.io/reference/webhook-subscriptions",
+    "title": "/subscriptions",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/webhook-subscriptions.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "pages/accounts.md",
+    "url": "https://workable.readme.io/reference/accounts.md",
+    "page": "https://workable.readme.io/reference/accounts",
+    "title": "/accounts",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/accountssubdomain.md",
+    "url": "https://workable.readme.io/reference/accountssubdomain.md",
+    "page": "https://workable.readme.io/reference/accountssubdomain",
+    "title": "/accounts/:subdomain",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/candidate-activities.md",
+    "url": "https://workable.readme.io/reference/candidate-activities.md",
+    "page": "https://workable.readme.io/reference/candidate-activities",
+    "title": "/candidates/:id/activities",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/candidate-events.md",
+    "url": "https://workable.readme.io/reference/candidate-events.md",
+    "page": "https://workable.readme.io/reference/candidate-events",
+    "title": "Candidate Events",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/candidate-files.md",
+    "url": "https://workable.readme.io/reference/candidate-files.md",
+    "page": "https://workable.readme.io/reference/candidate-files",
+    "title": "/candidates/:id/files",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/candidatesidoffer.md",
+    "url": "https://workable.readme.io/reference/candidatesidoffer.md",
+    "page": "https://workable.readme.io/reference/candidatesidoffer",
+    "title": "/candidates/:id/offer",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/candidatesidupdate_custom_attribute_value.md",
+    "url": "https://workable.readme.io/reference/candidatesidupdate_custom_attribute_value.md",
+    "page": "https://workable.readme.io/reference/candidatesidupdate_custom_attribute_value",
+    "title": "/candidates/:id/update_custom_attribute_value",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/collaboration_permissions.md",
+    "url": "https://workable.readme.io/reference/collaboration_permissions.md",
+    "page": "https://workable.readme.io/reference/collaboration_permissions",
+    "title": "/collaboration_permissions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/comment-on-candidate.md",
+    "url": "https://workable.readme.io/reference/comment-on-candidate.md",
+    "page": "https://workable.readme.io/reference/comment-on-candidate",
+    "title": "/candidates/:id/comments",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/copy-candidate.md",
+    "url": "https://workable.readme.io/reference/copy-candidate.md",
+    "page": "https://workable.readme.io/reference/copy-candidate",
+    "title": "/candidates/:id/copy",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/create-employee.md",
+    "url": "https://workable.readme.io/reference/create-employee.md",
+    "page": "https://workable.readme.io/reference/create-employee",
+    "title": "/employees",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/custom_attributes.md",
+    "url": "https://workable.readme.io/reference/custom_attributes.md",
+    "page": "https://workable.readme.io/reference/custom_attributes",
+    "title": "/custom_attributes",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/departments-delete.md",
+    "url": "https://workable.readme.io/reference/departments-delete.md",
+    "page": "https://workable.readme.io/reference/departments-delete",
+    "title": "/departments/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/departments-merge.md",
+    "url": "https://workable.readme.io/reference/departments-merge.md",
+    "page": "https://workable.readme.io/reference/departments-merge",
+    "title": "/departments/:id/merge",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/departments-post.md",
+    "url": "https://workable.readme.io/reference/departments-post.md",
+    "page": "https://workable.readme.io/reference/departments-post",
+    "title": "/departments",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/departments-put.md",
+    "url": "https://workable.readme.io/reference/departments-put.md",
+    "page": "https://workable.readme.io/reference/departments-put",
+    "title": "/departments",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/departments.md",
+    "url": "https://workable.readme.io/reference/departments.md",
+    "page": "https://workable.readme.io/reference/departments",
+    "title": "/departments",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/disqualification_reasons.md",
+    "url": "https://workable.readme.io/reference/disqualification_reasons.md",
+    "page": "https://workable.readme.io/reference/disqualification_reasons",
+    "title": "/disqualification_reasons",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/disqualify-candidate.md",
+    "url": "https://workable.readme.io/reference/disqualify-candidate.md",
+    "page": "https://workable.readme.io/reference/disqualify-candidate",
+    "title": "/candidates/:id/disqualify",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employee-events.md",
+    "url": "https://workable.readme.io/reference/employee-events.md",
+    "page": "https://workable.readme.io/reference/employee-events",
+    "title": "Employee Events",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employee_fields.md",
+    "url": "https://workable.readme.io/reference/employee_fields.md",
+    "page": "https://workable.readme.io/reference/employee_fields",
+    "title": "/employee_fields",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employees-orgchart.md",
+    "url": "https://workable.readme.io/reference/employees-orgchart.md",
+    "page": "https://workable.readme.io/reference/employees-orgchart",
+    "title": "/employees/orgchart",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employees.md",
+    "url": "https://workable.readme.io/reference/employees.md",
+    "page": "https://workable.readme.io/reference/employees",
+    "title": "/employees",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employeesid.md",
+    "url": "https://workable.readme.io/reference/employeesid.md",
+    "page": "https://workable.readme.io/reference/employeesid",
+    "title": "/employees/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employeesiddocuments-1.md",
+    "url": "https://workable.readme.io/reference/employeesiddocuments-1.md",
+    "page": "https://workable.readme.io/reference/employeesiddocuments-1",
+    "title": "/employees/:id/documents",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/employeesiddocuments.md",
+    "url": "https://workable.readme.io/reference/employeesiddocuments.md",
+    "page": "https://workable.readme.io/reference/employeesiddocuments",
+    "title": "/employees/:id/documents",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/events-show.md",
+    "url": "https://workable.readme.io/reference/events-show.md",
+    "page": "https://workable.readme.io/reference/events-show",
+    "title": "/events/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/events.md",
+    "url": "https://workable.readme.io/reference/events.md",
+    "page": "https://workable.readme.io/reference/events",
+    "title": "/events",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/generate-an-access-token.md",
+    "url": "https://workable.readme.io/reference/generate-an-access-token.md",
+    "page": "https://workable.readme.io/reference/generate-an-access-token",
+    "title": "Getting started",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-activities.md",
+    "url": "https://workable.readme.io/reference/job-activities.md",
+    "page": "https://workable.readme.io/reference/job-activities",
+    "title": "/jobs/:shortcode/activities",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-candidates-create.md",
+    "url": "https://workable.readme.io/reference/job-candidates-create.md",
+    "page": "https://workable.readme.io/reference/job-candidates-create",
+    "title": "/jobs/:shortcode/candidates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-candidates-index.md",
+    "url": "https://workable.readme.io/reference/job-candidates-index.md",
+    "page": "https://workable.readme.io/reference/job-candidates-index",
+    "title": "/candidates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-candidates-show.md",
+    "url": "https://workable.readme.io/reference/job-candidates-show.md",
+    "page": "https://workable.readme.io/reference/job-candidates-show",
+    "title": "/candidates/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-custom-attributes.md",
+    "url": "https://workable.readme.io/reference/job-custom-attributes.md",
+    "page": "https://workable.readme.io/reference/job-custom-attributes",
+    "title": "/jobs/:shortcode/custom_attributes",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-members.md",
+    "url": "https://workable.readme.io/reference/job-members.md",
+    "page": "https://workable.readme.io/reference/job-members",
+    "title": "/jobs/:shortcode/members",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-questions.md",
+    "url": "https://workable.readme.io/reference/job-questions.md",
+    "page": "https://workable.readme.io/reference/job-questions",
+    "title": "/jobs/:shortcode/questions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/job-stages.md",
+    "url": "https://workable.readme.io/reference/job-stages.md",
+    "page": "https://workable.readme.io/reference/job-stages",
+    "title": "/jobs/:shortcode/stages",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/jobs-1.md",
+    "url": "https://workable.readme.io/reference/jobs-1.md",
+    "page": "https://workable.readme.io/reference/jobs-1",
+    "title": "api/accounts/:subdomain",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/jobs.md",
+    "url": "https://workable.readme.io/reference/jobs.md",
+    "page": "https://workable.readme.io/reference/jobs",
+    "title": "/jobs",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/jobsshortcode.md",
+    "url": "https://workable.readme.io/reference/jobsshortcode.md",
+    "page": "https://workable.readme.io/reference/jobsshortcode",
+    "title": "/jobs/:shortcode",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/jobsshortcodeapplication_form.md",
+    "url": "https://workable.readme.io/reference/jobsshortcodeapplication_form.md",
+    "page": "https://workable.readme.io/reference/jobsshortcodeapplication_form",
+    "title": "/jobs/:shortcode/application_form",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/legal_entities.md",
+    "url": "https://workable.readme.io/reference/legal_entities.md",
+    "page": "https://workable.readme.io/reference/legal_entities",
+    "title": "/legal_entities",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/members-delete.md",
+    "url": "https://workable.readme.io/reference/members-delete.md",
+    "page": "https://workable.readme.io/reference/members-delete",
+    "title": "/members/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/members-enable.md",
+    "url": "https://workable.readme.io/reference/members-enable.md",
+    "page": "https://workable.readme.io/reference/members-enable",
+    "title": "/members/:id/enable",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/members-invite.md",
+    "url": "https://workable.readme.io/reference/members-invite.md",
+    "page": "https://workable.readme.io/reference/members-invite",
+    "title": "/members/invite",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/members-put.md",
+    "url": "https://workable.readme.io/reference/members-put.md",
+    "page": "https://workable.readme.io/reference/members-put",
+    "title": "/members",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/members.md",
+    "url": "https://workable.readme.io/reference/members.md",
+    "page": "https://workable.readme.io/reference/members",
+    "title": "/members",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/move-candidate.md",
+    "url": "https://workable.readme.io/reference/move-candidate.md",
+    "page": "https://workable.readme.io/reference/move-candidate",
+    "title": "/candidates/:id/move",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/new-jobsshortcoderecruiters.md",
+    "url": "https://workable.readme.io/reference/new-jobsshortcoderecruiters.md",
+    "page": "https://workable.readme.io/reference/new-jobsshortcoderecruiters",
+    "title": "/jobs/:shortcode/recruiters",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offersidapprove-copy-1.md",
+    "url": "https://workable.readme.io/reference/offersidapprove-copy-1.md",
+    "page": "https://workable.readme.io/reference/offersidapprove-copy-1",
+    "title": "/offers/:id/reject",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offersidapprove-copy.md",
+    "url": "https://workable.readme.io/reference/offersidapprove-copy.md",
+    "page": "https://workable.readme.io/reference/offersidapprove-copy",
+    "title": "/offers/:id/approve",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-answers-get.md",
+    "url": "https://workable.readme.io/reference/performance-review-answers-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-answers-get",
+    "title": "/review-cycles/:reviewCycleId/reviews/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-answers-submit.md",
+    "url": "https://workable.readme.io/reference/performance-review-answers-submit.md",
+    "page": "https://workable.readme.io/reference/performance-review-answers-submit",
+    "title": "/review-cycles/:reviewCycleId/reviews/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-cycles-answers.md",
+    "url": "https://workable.readme.io/reference/performance-review-cycles-answers.md",
+    "page": "https://workable.readme.io/reference/performance-review-cycles-answers",
+    "title": "/review-cycles/:reviewCycleId/answers",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-cycles-get.md",
+    "url": "https://workable.readme.io/reference/performance-review-cycles-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-cycles-get",
+    "title": "/review-cycles/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-cycles-list.md",
+    "url": "https://workable.readme.io/reference/performance-review-cycles-list.md",
+    "page": "https://workable.readme.io/reference/performance-review-cycles-list",
+    "title": "/review-cycles",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-employee-aggregate.md",
+    "url": "https://workable.readme.io/reference/performance-review-employee-aggregate.md",
+    "page": "https://workable.readme.io/reference/performance-review-employee-aggregate",
+    "title": "/review-cycles/:reviewCycleId/employees/:employeeId",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-form-get.md",
+    "url": "https://workable.readme.io/reference/performance-review-form-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-form-get",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/forms/:reviewType",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-form-update.md",
+    "url": "https://workable.readme.io/reference/performance-review-form-update.md",
+    "page": "https://workable.readme.io/reference/performance-review-form-update",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/forms/:reviewType",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-share.md",
+    "url": "https://workable.readme.io/reference/performance-review-share.md",
+    "page": "https://workable.readme.io/reference/performance-review-share",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/share",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-sign.md",
+    "url": "https://workable.readme.io/reference/performance-review-sign.md",
+    "page": "https://workable.readme.io/reference/performance-review-sign",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id/sign",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-task-update.md",
+    "url": "https://workable.readme.io/reference/performance-review-task-update.md",
+    "page": "https://workable.readme.io/reference/performance-review-task-update",
+    "title": "/review-cycles/:reviewCycleId/tasks/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-tasks-list.md",
+    "url": "https://workable.readme.io/reference/performance-review-tasks-list.md",
+    "page": "https://workable.readme.io/reference/performance-review-tasks-list",
+    "title": "/review-cycles/:reviewCycleId/tasks",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-templates-create.md",
+    "url": "https://workable.readme.io/reference/performance-review-templates-create.md",
+    "page": "https://workable.readme.io/reference/performance-review-templates-create",
+    "title": "/review-cycles/templates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-templates-get.md",
+    "url": "https://workable.readme.io/reference/performance-review-templates-get.md",
+    "page": "https://workable.readme.io/reference/performance-review-templates-get",
+    "title": "/review-cycles/templates/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/performance-review-templates-list.md",
+    "url": "https://workable.readme.io/reference/performance-review-templates-list.md",
+    "page": "https://workable.readme.io/reference/performance-review-templates-list",
+    "title": "/review-cycles/templates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/permission-sets.md",
+    "url": "https://workable.readme.io/reference/permission-sets.md",
+    "page": "https://workable.readme.io/reference/permission-sets",
+    "title": "/permission_sets",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/rate-candidate.md",
+    "url": "https://workable.readme.io/reference/rate-candidate.md",
+    "page": "https://workable.readme.io/reference/rate-candidate",
+    "title": "/candidates/:id/ratings",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/recruiters.md",
+    "url": "https://workable.readme.io/reference/recruiters.md",
+    "page": "https://workable.readme.io/reference/recruiters",
+    "title": "/recruiters",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/relocate-candidates.md",
+    "url": "https://workable.readme.io/reference/relocate-candidates.md",
+    "page": "https://workable.readme.io/reference/relocate-candidates",
+    "title": "/candidates/:id/relocate",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions-approve.md",
+    "url": "https://workable.readme.io/reference/requisitions-approve.md",
+    "page": "https://workable.readme.io/reference/requisitions-approve",
+    "title": "/requisitions/:code/approve",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions-custom-attributes-choices.md",
+    "url": "https://workable.readme.io/reference/requisitions-custom-attributes-choices.md",
+    "page": "https://workable.readme.io/reference/requisitions-custom-attributes-choices",
+    "title": "/requisitions/custom_attributes/:id/choices",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions-custom-attributes.md",
+    "url": "https://workable.readme.io/reference/requisitions-custom-attributes.md",
+    "page": "https://workable.readme.io/reference/requisitions-custom-attributes",
+    "title": "/requisitions/custom_attributes",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions-patch.md",
+    "url": "https://workable.readme.io/reference/requisitions-patch.md",
+    "page": "https://workable.readme.io/reference/requisitions-patch",
+    "title": "/requisitions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions-post.md",
+    "url": "https://workable.readme.io/reference/requisitions-post.md",
+    "page": "https://workable.readme.io/reference/requisitions-post",
+    "title": "/requisitions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions-reject.md",
+    "url": "https://workable.readme.io/reference/requisitions-reject.md",
+    "page": "https://workable.readme.io/reference/requisitions-reject",
+    "title": "/requisitions/:code/reject",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitions.md",
+    "url": "https://workable.readme.io/reference/requisitions.md",
+    "page": "https://workable.readme.io/reference/requisitions",
+    "title": "/requisitions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitionscode-copy-1.md",
+    "url": "https://workable.readme.io/reference/requisitionscode-copy-1.md",
+    "page": "https://workable.readme.io/reference/requisitionscode-copy-1",
+    "title": "/offers/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/requisitionscode.md",
+    "url": "https://workable.readme.io/reference/requisitionscode.md",
+    "page": "https://workable.readme.io/reference/requisitionscode",
+    "title": "/requisitions/:code",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/revert-disqualification-candidate.md",
+    "url": "https://workable.readme.io/reference/revert-disqualification-candidate.md",
+    "page": "https://workable.readme.io/reference/revert-disqualification-candidate",
+    "title": "/candidates/:id/revert",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/stackone.md",
+    "url": "https://workable.readme.io/reference/stackone.md",
+    "page": "https://workable.readme.io/reference/stackone",
+    "title": "StackOne",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/stages.md",
+    "url": "https://workable.readme.io/reference/stages.md",
+    "page": "https://workable.readme.io/reference/stages",
+    "title": "/stages",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/subscriptions.md",
+    "url": "https://workable.readme.io/reference/subscriptions.md",
+    "page": "https://workable.readme.io/reference/subscriptions",
+    "title": "/subscriptions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/subscriptionsid.md",
+    "url": "https://workable.readme.io/reference/subscriptionsid.md",
+    "page": "https://workable.readme.io/reference/subscriptionsid",
+    "title": "/subscriptions/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/survey-templates-create.md",
+    "url": "https://workable.readme.io/reference/survey-templates-create.md",
+    "page": "https://workable.readme.io/reference/survey-templates-create",
+    "title": "/surveys/templates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/survey-templates-get.md",
+    "url": "https://workable.readme.io/reference/survey-templates-get.md",
+    "page": "https://workable.readme.io/reference/survey-templates-get",
+    "title": "/surveys/templates/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/survey-templates-list.md",
+    "url": "https://workable.readme.io/reference/survey-templates-list.md",
+    "page": "https://workable.readme.io/reference/survey-templates-list",
+    "title": "/surveys/templates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/surveys-answers.md",
+    "url": "https://workable.readme.io/reference/surveys-answers.md",
+    "page": "https://workable.readme.io/reference/surveys-answers",
+    "title": "/surveys/:id/answers",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/surveys-get.md",
+    "url": "https://workable.readme.io/reference/surveys-get.md",
+    "page": "https://workable.readme.io/reference/surveys-get",
+    "title": "/surveys/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/surveys-list.md",
+    "url": "https://workable.readme.io/reference/surveys-list.md",
+    "page": "https://workable.readme.io/reference/surveys-list",
+    "title": "/surveys",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/surveys-outcomes.md",
+    "url": "https://workable.readme.io/reference/surveys-outcomes.md",
+    "page": "https://workable.readme.io/reference/surveys-outcomes",
+    "title": "/surveys/:id/outcomes",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/tag-candidate.md",
+    "url": "https://workable.readme.io/reference/tag-candidate.md",
+    "page": "https://workable.readme.io/reference/tag-candidate",
+    "title": "/candidates/:id/tags",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/talent-pool-candidates-create.md",
+    "url": "https://workable.readme.io/reference/talent-pool-candidates-create.md",
+    "page": "https://workable.readme.io/reference/talent-pool-candidates-create",
+    "title": "/talent_pool/candidates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/time-tracking-archive-entry.md",
+    "url": "https://workable.readme.io/reference/time-tracking-archive-entry.md",
+    "page": "https://workable.readme.io/reference/time-tracking-archive-entry",
+    "title": "/time-tracking/employees/:id/time-entries/:uuid",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/time-tracking-bulk-create.md",
+    "url": "https://workable.readme.io/reference/time-tracking-bulk-create.md",
+    "page": "https://workable.readme.io/reference/time-tracking-bulk-create",
+    "title": "/time-tracking/time-entries",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/time-tracking-create-entry.md",
+    "url": "https://workable.readme.io/reference/time-tracking-create-entry.md",
+    "page": "https://workable.readme.io/reference/time-tracking-create-entry",
+    "title": "/time-tracking/employees/:id/time-entries",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/time-tracking-list-entries.md",
+    "url": "https://workable.readme.io/reference/time-tracking-list-entries.md",
+    "page": "https://workable.readme.io/reference/time-tracking-list-entries",
+    "title": "/time-tracking/time-entries",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/time-tracking-update-entry.md",
+    "url": "https://workable.readme.io/reference/time-tracking-update-entry.md",
+    "page": "https://workable.readme.io/reference/time-tracking-update-entry",
+    "title": "/time-tracking/employees/:id/time-entries/:uuid",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/timeoffapprovals.md",
+    "url": "https://workable.readme.io/reference/timeoffapprovals.md",
+    "page": "https://workable.readme.io/reference/timeoffapprovals",
+    "title": "/timeoff/approvals/:key",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/timeoffbalances.md",
+    "url": "https://workable.readme.io/reference/timeoffbalances.md",
+    "page": "https://workable.readme.io/reference/timeoffbalances",
+    "title": "/timeoff/balances",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/timeoffcategories.md",
+    "url": "https://workable.readme.io/reference/timeoffcategories.md",
+    "page": "https://workable.readme.io/reference/timeoffcategories",
+    "title": "/timeoff/categories",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/timeoffrequests-1.md",
+    "url": "https://workable.readme.io/reference/timeoffrequests-1.md",
+    "page": "https://workable.readme.io/reference/timeoffrequests-1",
+    "title": "/timeoff/requests",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/timeoffrequests.md",
+    "url": "https://workable.readme.io/reference/timeoffrequests.md",
+    "page": "https://workable.readme.io/reference/timeoffrequests",
+    "title": "/timeoff/requests",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/update-candidate-rating.md",
+    "url": "https://workable.readme.io/reference/update-candidate-rating.md",
+    "page": "https://workable.readme.io/reference/update-candidate-rating",
+    "title": "/candidates/:id/ratings",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/update-candidate.md",
+    "url": "https://workable.readme.io/reference/update-candidate.md",
+    "page": "https://workable.readme.io/reference/update-candidate",
+    "title": "/candidates/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/update-employee.md",
+    "url": "https://workable.readme.io/reference/update-employee.md",
+    "page": "https://workable.readme.io/reference/update-employee",
+    "title": "/employees/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/webhook-subscriptions-candidates-employees.md",
+    "url": "https://workable.readme.io/reference/webhook-subscriptions-candidates-employees.md",
+    "page": "https://workable.readme.io/reference/webhook-subscriptions-candidates-employees",
+    "title": "Webhook Subscriptions - Candidates & Employees",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/webhook-subscriptions.md",
+    "url": "https://workable.readme.io/reference/webhook-subscriptions.md",
+    "page": "https://workable.readme.io/reference/webhook-subscriptions",
+    "title": "/subscriptions",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/work_schedules.md",
+    "url": "https://workable.readme.io/reference/work_schedules.md",
+    "page": "https://workable.readme.io/reference/work_schedules",
+    "title": "/work_schedules",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/workable-mcp-server.md",
+    "url": "https://workable.readme.io/reference/workable-mcp-server.md",
+    "page": "https://workable.readme.io/reference/workable-mcp-server",
+    "title": "Workable MCP Server",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  }
+]

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>REST API for Oracle Fusion Cloud HCM - Action to confirm a job application on behalf of a candidate</title>
+		<link rel="schema.dcterms" href="http://purl.org/dc/terms/">
+		<meta name="dcterms.dateCopyrighted" content="2014, 2027">
+		<meta name="dcterms.category" content="cloud">
+		<meta name="dcterms.identifier" content="G29489-07">
+		<meta name="dcterms.isVersionOf" content="FARWS">
+		
+        <link rel="stylesheet" href="/sp_common/rest-template/ohc-rest-template/css/rest.css">
+        <script>
+            document.write('<style type="text/css">');
+            document.write('body > .noscript, body > .noscript ~ * { opacity: 0; }');
+            document.write('</style>');
+        </script>
+        <script data-main="/sp_common/rest-template/ohc-rest-template/js/rest-config" src="/sp_common/rest-template/requirejs/require.js"></script>
+        <script>
+            if(window.require === undefined) {
+                document.write('<script data-main="sp_common/rest-template/ohc-rest-template/js/rest-config" src="sp_common/rest-template/requirejs/require.js"><\/script>');
+                document.write('<link href="sp_common/rest-template/ohc-rest-template/css/rest.css" rel="stylesheet">');
+            }
+        </script>
+
+        	
+
+        <meta name="description" content="Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.">
+        <meta property="og:site_name" content="Oracle Help Center">
+        <meta property="og:title" content="REST API for Oracle Fusion Cloud HCM">
+        <meta property="og:description" content="Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.">
+        <meta name="generator" content="Oracle REST API Publisher 1.4.0">
+		<meta name="date" content="2026-12-15 07:00:55 UTC">
+        <link rel="shortcut icon" href="/sp_common/rest-template/ohc-common/img/favicon.ico">
+        <meta name="application-name" content="REST API for Oracle Fusion Cloud HCM">
+        <link type="application/swagger+json" title="OpenAPI 3.0" href="openapi.json" rel="alternate">
+        <link rel="prev" href="api-recruiting-job-applications.html" title="Previous" type="text/html">
+        <link rel="next" href="op-recruitingjobapplications-jobapplicationid-action-move-post.html" title="Next" type="text/html">
+    
+    <meta name="dcterms.created" content="2026-12-15T07:53:42+00:00">
+    <meta name="dcterms.title" content="REST API for Oracle Fusion Cloud HCM">
+    <meta name="dcterms.product" content="en/cloud/saas/human-resources">
+    <meta name="dcterms.release" content="FA Latest">
+  <script id="ssot-metadata" type="application/json">{"primary":{"category":{"short_name":"cloud","element_name":"Cloud","display_in_url":true},"suite":{"short_name":"saas","element_name":"Cloud Applications","display_in_url":true},"product_group":{"short_name":"human-capital-management","element_name":"Human Capital Management","display_in_url":false},"product":{"short_name":"human-resources","element_name":"Human Resources","display_in_url":true},"release":{"short_name":"latest","element_name":"FA Latest","display_in_url":false}}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"REST API for Oracle Fusion Cloud HCM - Action to confirm a job application on behalf of a candidate","description":"Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.","datePublished":"2026-12-16 CST","dateModified":"2026-12-16 CST"}</script>
+    <script>window.ohcglobal || document.write('<script src="/en/dcommon/js/global.js">\x3C/script>')</script></head>
+    <body>
+        <div class="noscript alert alert-danger text-center" role="alert">
+            <a class="pull-left" href="api-recruiting-job-applications.html"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span>Previous</a>
+            <a class="pull-right" href="op-recruitingjobapplications-jobapplicationid-action-move-post.html">Next<span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span></a>
+            <span class="fa fa-exclamation-triangle" aria-hidden="true"></span> JavaScript must be enabled to correctly display this content
+        </div>
+        <article>
+
+            
+            <header id="top">
+
+                <ol class="breadcrumb">
+                    <li><a href="index.html">REST API for Oracle Fusion Cloud HCM</a></li>
+                    <li>Tasks</li>
+                    
+                    <li class="active">
+                        
+                        <a href="api-recruiting-job-applications.html">Recruiting Job Applications</a>
+                        
+                    </li>
+                    
+                </ol>
+                
+                <p class="draftsubtitle"></p>
+                
+
+                <div>
+                	<div class="dropdown btn-group pull-right" style="clear: right;">
+                		<button id="dLabel" class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Jump to <span class="caret"></span>
+                		</button>
+      					<ul class="dropdown-menu" aria-labelledby="dLabel">
+          					<li><a href="#request" data-toggle="ignore">Request</a></li>
+          					<li><a href="#response" data-toggle="ignore">Response</a></li>
+          					
+          					
+      					</ul>
+    				</div>
+                    
+                        <h2>Action to confirm a job application on behalf of a candidate</h2>
+                    
+     			</div>
+
+                <div>
+                    <div class="label label-post text-uppercase">post</div>
+                    <p><strong>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/confirm</strong></p>
+                </div>
+            </header>
+            <section>
+
+                <div class="description">Allows a member of the hiring team to confirm a job application on behalf of a candidate.</div>
+                
+                <h3 id="request">Request</h3>
+                
+
+                  
+
+                
+                <div class="h5">Path Parameters</div>
+                <div class="schema-container">
+                <ul class="schema-properties">
+                
+                    <li><a role="button" data-toggle="collapse" href="#request-path-param-0" aria-expanded="false" aria-controls="request-path-param-0">
+                    JobApplicationId(required):  integer(int64)
+                    </a>
+                    <div class="collapse" id="request-path-param-0">
+                            
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div>The value of this parameter could be a hash of the key that is used to uniquely identify the resource item. The client should not generate the hash key value.  Instead, the client should query on the collection resource with a filter to navigate to a specific resource item. For example: products?q=InventoryItemId=<value1></value1></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                    </div>
+                    </li>
+                
+                </ul>
+
+                
+                </div>
+                
+
+
+
+                
+
+                
+                    <div class="h5">Header Parameters</div>
+                    <div class="schema-container">
+                        <ul class="schema-properties">
+                            
+                            <li><a role="button" data-toggle="collapse" href="#request-header-param-0" aria-expanded="false" aria-controls="request-header-param-0">
+                            Metadata-Context: string 
+                            </a>
+                            <div class="collapse" id="request-header-param-0">
+                                
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div>If the REST API supports runtime customizations, the shape of the service may change during runtime. The REST client may isolate itself from these changes or choose to interact with the latest version of the API by specifying this header. For example: Metadata-Context:sandbox="TrackEmployeeFeature".</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                            </div>
+                            </li>
+                            
+                            <li><a role="button" data-toggle="collapse" href="#request-header-param-1" aria-expanded="false" aria-controls="request-header-param-1">
+                            REST-Framework-Version: string 
+                            </a>
+                            <div class="collapse" id="request-header-param-1">
+                                
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div>The protocol version between a REST client and service. If the client does not specify this header in the request the server will pick a default version for the API.</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                            </div>
+                            </li>
+                            
+                        </ul>
+                        
+                    </div>
+                  
+
+                
+
+                  
+
+                
+
+                
+                    
+                        
+                            <div class="h5">Supported Media Types</div>
+                            <ul class="media-types">
+                        
+                            <li>application/vnd.oracle.adf.action+json</li>
+                        
+                            </ul>
+                        
+                    
+                
+
+                
+
+                    
+
+                        <div class="entity">
+                        <div class="h5 hidden-print">Request Body - application/vnd.oracle.adf.action+json (<span class="schema-path"></span>)</div>
+
+                        
+                            
+                        
+
+                           <div class="schema-container">
+                            
+                              <div id="request-bodyparam-paths--recruitingJobApplications-{JobApplicationId}-action-confirm-post-requestBody-content-application-vnd.oracle.adf.action+json-schema" class="swagger-schema">
+    <div class="panel-heading">Root Schema : schema</div>
+    
+    	<div class="schema-type">Type: <code>object</code></div>
+    	
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    
+    
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+
+    
+
+
+
+    
+
+    
+
+
+</div>
+
+                            
+                            </div>
+
+                        </div>
+
+                    
+
+                    
+
+
+
+                    
+
+                
+
+                
+
+                 <a style="float: right" href="#top">Back to Top</a>
+
+                <h3 id="response">Response</h3>
+
+				
+
+
+
+                
+                    <div class="response">
+                        <h4 class="response-code ">Default Response</h4>
+                        <div class="response-body">
+                            <div>The following table describes the default response for this task.</div>
+                            
+
+                            
+
+                            
+
+                            
+                        </div>
+                    </div>
+                
+
+				
+
+				 <a style="float: right" href="#top">Back to Top</a>
+
+                
+
+            </section>
+
+            
+        </article>
+    </body>
+</html>

@@ -1,0 +1,110 @@
+[
+  {
+    "file": "api-recruiting-job-applications.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Recruiting Job Applications REST Endpoints",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/api-recruiting-job-applications.html.txt"
+  },
+  {
+    "file": "Recruiting__Recruiting_Job_Requisitions.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/Recruiting__Recruiting_Job_Requisitions.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/Recruiting__Recruiting_Job_Requisitions.html",
+    "title": "Recruiting Job Requisitions",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/Recruiting__Recruiting_Job_Requisitions.html.txt"
+  },
+  {
+    "file": "Access_Metadata.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/Access_Metadata.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/Access_Metadata.html",
+    "title": "Access Metadata",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/Access_Metadata.html.txt"
+  },
+  {
+    "file": "op-recruitingcejobapplications-get.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-get.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-get.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Get all job applications",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingcejobapplications-get.html.txt"
+  },
+  {
+    "file": "op-recruitingcejobapplications-post.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-post.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-post.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Create a job application",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingcejobapplications-post.html.txt"
+  },
+  {
+    "file": "op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-get.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-get.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-get.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Get a job application",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-get.html.txt"
+  },
+  {
+    "file": "op-recruitingjobapplications-get.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-get.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-get.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Get all job applications for recruiting",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingjobapplications-get.html.txt"
+  },
+  {
+    "file": "op-recruitingjobapplications-jobapplicationid-action-confirm-post.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-confirm-post.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-confirm-post.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Action to confirm a job application on behalf of a candidate",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingjobapplications-jobapplicationid-action-confirm-post.html.txt"
+  },
+  {
+    "file": "op-recruitingjobapplications-jobapplicationid-action-move-post.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-move-post.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-move-post.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Action to move a job application to a specific phase and state",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingjobapplications-jobapplicationid-action-move-post.html.txt"
+  },
+  {
+    "file": "op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Action to resend a notification to a candidate requesting them to confirm their job application",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html.txt"
+  },
+  {
+    "file": "op-recruitingjobapplications-jobapplicationid-action-withdraw-post.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-withdraw-post.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-withdraw-post.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Action to withdraw a job application on behalf of the candidate",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingjobapplications-jobapplicationid-action-withdraw-post.html.txt"
+  },
+  {
+    "file": "op-recruitingjobapplications-jobapplicationid-get.html",
+    "url": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-get.html",
+    "page": "https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-get.html",
+    "title": "REST API for Oracle Fusion Cloud HCM - Get a job application for recruiting",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/op-recruitingjobapplications-jobapplicationid-get.html.txt"
+  }
+]

@@ -1,0 +1,34 @@
+# Recruitee Documentation
+
+> Documentation for Recruitee
+
+## Guides: Webhooks
+- [Webhooks](https://docs.recruitee.com/docs/webhooks.md)
+
+## Guides: XML offers feed for job board partners
+- [Feed documentation](https://docs.recruitee.com/docs/feed.md): This documentation describes how Recruitee structures data for publishing job offers on job boards.
+- [XML feed example](https://docs.recruitee.com/docs/example-xml-feed.md)
+
+## Guides: Audit logs
+- [Audit logs](https://docs.recruitee.com/docs/audit-logs.md)
+
+## API Reference: CAREERS SITE API
+- [Intro to Careers Site API](https://docs.recruitee.com/reference/intro-to-careers-site-api.md)
+- [Authentication](https://docs.recruitee.com/reference/authentication-1.md): Careers Site API access to your Tellent Recruitee data.
+- [/offers/](https://docs.recruitee.com/reference/offers.md): Returns a collection of published company jobs. Offers can be filtered by department or tag.
+- [/offers/:offer_slug/candidates](https://docs.recruitee.com/reference/offersoffer_idcandidates.md): Apply for the job offer (create candidate). By default, these fields are required: ```name```, ```phone```, ```email```, ```cv```. However, you can turn off the requirements for all of them (besides…
+
+## API Reference: ATS API
+- [Getting Started](https://docs.recruitee.com/reference/getting-started.md): API access to your Recruitee data with most commonly used endpoints.
+- Candidates
+  - [/candidates](https://docs.recruitee.com/reference/candidates-post.md): Manually add candidate to your account. Watch out when testing the endpoint here! It will create a candidate in your company!
+- [/search/new/candidates](https://docs.recruitee.com/reference/searchnewcandidates.md): Calling this endpoint will return a collection of the company's candidates.
+- [/offers](https://docs.recruitee.com/reference/offers-get.md): Calling the `/offers` endpoint will return a collection of the company's offers (jobs)
+- [/offers/:id](https://docs.recruitee.com/reference/offersid-get.md): Show company offer (job or talent pool) with provided ID.
+- [/offers](https://docs.recruitee.com/reference/offersid-post.md): Create a company offer (job or talent pool).  Watch out when testing the endpoint here! It will create new resources!
+- [/locations](https://docs.recruitee.com/reference/locations.md)
+- [/departments](https://docs.recruitee.com/reference/departments-get.md): Show company departments.
+- [/custom_fields/candidates/:id/fields](https://docs.recruitee.com/reference/custom_fieldscandidatesidfields-post.md): Allows to add profile fields to a candidate with provided ID.
+
+## API Reference: Partners API
+- [Quickstart](https://docs.recruitee.com/reference/quickstart.md)

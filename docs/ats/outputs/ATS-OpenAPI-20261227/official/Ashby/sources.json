@@ -1,0 +1,130 @@
+[
+  {
+    "file": "ashby-api.json",
+    "url": "https://developers.ashbyhq.com/openapi/ashby-api.json",
+    "page": "https://developers.ashbyhq.com/openapi",
+    "title": "Ashby API",
+    "note": "官方独立规范",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "llms.txt",
+    "url": "https://developers.ashbyhq.com/llms.txt",
+    "page": "https://developers.ashbyhq.com/llms.txt",
+    "title": "官方文档目录",
+    "note": "文本目录，非 OAS",
+    "group": "文档导航"
+  },
+  {
+    "file": "ashby-api-assessments-partner-implemented-endpoints.json",
+    "url": "https://developers.ashbyhq.com/openapi/ashby-api-assessments-partner-implemented-endpoints.json",
+    "page": "https://developers.ashbyhq.com/openapi",
+    "title": "Ashby Assessments Partner",
+    "note": "官方目录中的空分册，paths 为空。合作方实现的 4 项见 ashby-api.json。",
+    "group": "空分册"
+  },
+  {
+    "file": "guides/getting-started.md",
+    "url": "https://developers.ashbyhq.com/docs/getting-started.md",
+    "page": "https://developers.ashbyhq.com/docs/getting-started",
+    "title": "Getting Started with Ashby",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/creating-a-custom-careers-page.md",
+    "url": "https://developers.ashbyhq.com/docs/creating-a-custom-careers-page.md",
+    "page": "https://developers.ashbyhq.com/docs/creating-a-custom-careers-page",
+    "title": "Creating a Custom Careers Page",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/dedicated-partner-job-feeds.md",
+    "url": "https://developers.ashbyhq.com/docs/dedicated-partner-job-feeds.md",
+    "page": "https://developers.ashbyhq.com/docs/dedicated-partner-job-feeds",
+    "title": "Dedicated Partner Job Feeds",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/public-job-posting-api.md",
+    "url": "https://developers.ashbyhq.com/docs/public-job-posting-api.md",
+    "page": "https://developers.ashbyhq.com/docs/public-job-posting-api",
+    "title": "Ashby Job Postings API",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/creating-an-assessments-integration.md",
+    "url": "https://developers.ashbyhq.com/docs/creating-an-assessments-integration.md",
+    "page": "https://developers.ashbyhq.com/docs/creating-an-assessments-integration",
+    "title": "Creating an Assessments Integration",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/pagination-and-incremental-sync.md",
+    "url": "https://developers.ashbyhq.com/docs/pagination-and-incremental-sync.md",
+    "page": "https://developers.ashbyhq.com/docs/pagination-and-incremental-sync",
+    "title": "Pagination and Incremental Synchronization",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/api-versions.md",
+    "url": "https://developers.ashbyhq.com/docs/api-versions.md",
+    "page": "https://developers.ashbyhq.com/docs/api-versions",
+    "title": "API Versions",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/integration-partners.md",
+    "url": "https://developers.ashbyhq.com/docs/integration-partners.md",
+    "page": "https://developers.ashbyhq.com/docs/integration-partners",
+    "title": "Integration Partners",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/setting-up-webhooks.md",
+    "url": "https://developers.ashbyhq.com/docs/setting-up-webhooks.md",
+    "page": "https://developers.ashbyhq.com/docs/setting-up-webhooks",
+    "title": "Setting up Webhooks",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/common-payload-data.md",
+    "url": "https://developers.ashbyhq.com/docs/common-payload-data.md",
+    "page": "https://developers.ashbyhq.com/docs/common-payload-data",
+    "title": "Common Payload Data",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/authenticating-webhooks.md",
+    "url": "https://developers.ashbyhq.com/docs/authenticating-webhooks.md",
+    "page": "https://developers.ashbyhq.com/docs/authenticating-webhooks",
+    "title": "Authenticating Webhooks",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/retries.md",
+    "url": "https://developers.ashbyhq.com/docs/retries.md",
+    "page": "https://developers.ashbyhq.com/docs/retries",
+    "title": "Retries",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/related-webhooks.md",
+    "url": "https://developers.ashbyhq.com/docs/related-webhooks.md",
+    "page": "https://developers.ashbyhq.com/docs/related-webhooks",
+    "title": "Related Webhooks",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  }
+]

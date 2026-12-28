@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Access Metadata</title><style>body{max-width:1060px;margin:2rem auto;padding:0 1.4rem;font:16px/1.6 system-ui;color:#223847;overflow-wrap:anywhere}h1,h2,h3{color:#104b53;line-height:1.25}h2{border-top:1px solid #c5d9dd;padding-top:1em;margin-top:2em}a{color:#075fb0}pre{white-space:pre-wrap;padding:1em;background:#eff5f7;font-size:14px}code{font-size:.94em}table{border-collapse:collapse}td,th{border:1px solid #ccd7d9;text-align:left;vertical-align:top;padding:.5em}header{border-bottom:2px solid #0b656e;padding-bottom:1rem;margin-bottom:1rem}header a{margin-right:20px}</style></head><body><header>Access Metadata<br><a href='https://docs.oracle.com/en/cloud/saas/human-resources/farws/Access_Metadata.html'>Official page</a><a href='original/Access_Metadata.html.txt'>Original HTML source</a>Offline reading copy</header><main>
+<h2>Access Metadata</h2>
+<p></p>
+<div>
+<div id="reference-248-2A24759D">
+<div>
+<p id="reference-188-C8AEF1C6">You can use the GET method to retrieve metadata about REST resources
+from their <code id="concept-100-B99DCF47">/describe</code> endpoints.
+Each resource's metadata contains a comprehensive description, including
+the object resource URIs, attributes, supported actions, child resources,
+and list-of-value (LOV) resources. The metadata also includes attribute
+properties such as name, type, mandatory, updatable, queryable, and
+so on.
+                  </p>
+</div>
+<div id="MetadataCatalog-2A2470C1__reference-258-2A2475A5">
+<p id="MetadataCatalog-2A2470C1__reference-190-C8AEF1C8"><span id="MetadataCatalog-2A2470C1__reference-192-C8AEF1C8">How You Retrieve Metadata for a Specific
+Resource</span></p>
+<p id="MetadataCatalog-2A2470C1__reference-244-2A24759D">Perform a GET operation
+on the resource using this request URL syntax:</p>
+<div id="MetadataCatalog-2A2470C1__reference-268-2A272428"><pre id="MetadataCatalog-2A2470C1__reference-278-346609AC"><code>https://&lt;host&gt;:&lt;port&gt;/hcmRestApi/resources/&lt;version&gt;/&lt;resource&gt;/describe
+Content-Type: application/vnd.oracle.adf.resourceitem+json</code></pre></div>
+<p id="MetadataCatalog-2A2470C1__reference-100-6CE1A36A">You can make many types of HTTP
+requests using Oracle Applications Cloud REST APIs to view, create,
+update, or delete records. As an example, let's look at how to send
+a simple REST HTTP request to find out the structure of a workers
+object.</p>
+<p id="MetadataCatalog-2A2470C1__reference-194-C8B01C72">To retrieve metadata for
+the <code id="MetadataCatalog-2A2470C1__reference-196-C8B01C72">workers</code> resource,
+perform a GET operation using this request URL:
+                  </p>
+<div id="MetadataCatalog-2A2470C1__reference-198-C8B01C72"><pre id="MetadataCatalog-2A2470C1__reference-282-3466199D"><code>https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/workers/describe
+Content-Type: application/vnd.oracle.adf.resourceitem+json</code></pre></div>
+<p id="MetadataCatalog-2A2470C1__reference-206-C8B09139">You can also use this cURL command
+to perform the operation:</p>
+<div id="MetadataCatalog-2A2470C1__reference-208-C8B09139"><pre id="MetadataCatalog-2A2470C1__concept-122-A6331D4A"><code>curl -X GET -u &lt;username:password&gt; https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/workers/describe HTTP/1.1 -H 'Content-Type: application/vnd.oracle.adf.resourceitem+json'  | json_pp</code></pre></div>
+</div>
+<div id="MetadataCatalog-2A2470C1__reference-302-C8C92B53">
+<p id="MetadataCatalog-2A2470C1__reference-260-2A2475A6"><span id="MetadataCatalog-2A2470C1__reference-214-C8B0DC41">How You Retrieve Metadata for All
+Resources</span></p>
+<div id="MetadataCatalog-2A2470C1__concept-100-53E20BA9">
+<p>Caution:</p>Use this method only when you want to retrieve the full metadata
+for all resources hosted in an application, because it can overload
+your application and increase the response time.
+                  </div>
+<p id="MetadataCatalog-2A2470C1__reference-200-C8B01C72">To retrieve the metadata for all resources
+hosted in the application, perform a GET operation using this request
+URL: </p>
+<div id="MetadataCatalog-2A2470C1__reference-202-C8B01C72"><pre id="MetadataCatalog-2A2470C1__reference-106-713CEC54"><code>https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe
+Content-Type: application/vnd.oracle.adf.resourceitem+json
+</code></pre></div>
+<p id="MetadataCatalog-2A2470C1__concept-172-BA4072FE">You can also use this
+cURL command to perform the operation:</p>
+<div id="MetadataCatalog-2A2470C1__reference-216-C8B0DC42"><pre id="MetadataCatalog-2A2470C1__concept-132-A633943D"><code>curl -X GET -u &lt;username:password&gt; https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe HTTP/1.1 -H 'Content-Type: application/vnd.oracle.adf.resourceitem+json'  | json_pp</code></pre></div>
+<p id="MetadataCatalog-2A2470C1__concept-130-A633949B">Such a request might return a very
+large result, but there might be times when you need to inventory
+all available resources.</p>
+</div>
+<div id="MetadataCatalog-2A2470C1__reference-122-F67D4225">
+<p id="MetadataCatalog-2A2470C1__reference-124-F67D422A"><span id="MetadataCatalog-2A2470C1__reference-126-F67D422F">How You Retrieve Minimal Metadata
+for All Resources</span></p>
+<p id="MetadataCatalog-2A2470C1__reference-128-F67D4232">To limit the amount of metadata retrieved
+for an application, use the <code id="MetadataCatalog-2A2470C1__reference-130-F67D4236">metadataMode</code> parameter. Perform a GET operation using this request URL:
+                  </p>
+<div id="MetadataCatalog-2A2470C1__reference-132-F67D423B"><pre id="MetadataCatalog-2A2470C1__reference-134-F67D423E"><code>https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe?metadataMode=minimal</code></pre></div>
+<p id="MetadataCatalog-2A2470C1__reference-136-F67D4241">You can use this cURL command
+to return only the resources:</p>
+<div id="MetadataCatalog-2A2470C1__reference-138-F67D4243"><pre id="MetadataCatalog-2A2470C1__reference-140-F67D4244"><code>curl -X GET -u &lt;username:password&gt; https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe?metadataMode=minimal HTTP/1.1 -H 'Content-Type: application/vnd.oracle.adf.resourceitem+json'  | json_pp</code></pre></div>
+<div id="MetadataCatalog-2A2470C1__reference-142-F67D4248">
+<p>Note:</p>You can't use the <code id="MetadataCatalog-2A2470C1__reference-144-F67D4248">metadataMode</code> parameter to access
+the metadata for a specific resource.
+                  </div>
+<p id="MetadataCatalog-2A2470C1__reference-146-F67D4249">If your application has a large number
+of custom objects, you can use the <code id="MetadataCatalog-2A2470C1__reference-100-97CC8CFD">metadataMode</code> parameter to retrieve a smaller response much
+faster. 
+                  </p>
+</div>
+<div id="MetadataCatalog-2A2470C1__reference-264-2A2475A8">
+<p id="MetadataCatalog-2A2470C1__reference-210-C8B0913B"><span id="MetadataCatalog-2A2470C1__reference-212-C8B0913C">Examples</span></p>
+<p id="MetadataCatalog-2A2470C1__reference-400-E94F6C41">Here are some examples of attributes,
+LOVs, and finders in the <code id="MetadataCatalog-2A2470C1__reference-204-C8B01C73">/describe</code> endpoint response of the <span id="MetadataCatalog-2A2470C1__reference-114-DDDC882A">workers</span> resource.
+                  </p><div id="MetadataCatalog-2A2470C1__reference-286-2A29DA94">
+</div><div id="MetadataCatalog-2A2470C1__reference-294-2A29DA95">
+</div>
+</div>
+</div>
+</div>
+</main></body></html>

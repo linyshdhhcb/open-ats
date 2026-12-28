@@ -1,0 +1,135 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/timeoff/balances": {
+      "get": {
+        "summary": "/timeoff/balances",
+        "description": "Returns a collection of your time off balances concerning all time off categories. Required scope: `r_timeoff`.",
+        "operationId": "timeoffbalances",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "query",
+            "description": "The employee to retrieve time off requests for. Required for account tokens. Optional for user tokens — when omitted, defaults to the authenticated user's employee.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n\t\"balances\": [\n\t\t{\n\t\t\t\"units_available\": \"13.00\",\n\t\t\t\"units_carry_over_available\": \"0.00\",\n\t\t\t\"units_used\": \"0.00\",\n\t\t\t\"has_unlimited_timeoff\": false,\n\t\t\t\"category_id\": \"76f\",\n\t\t\t\"time_off_tracking_unit\": \"full_days\",\n\t\t\t\"name\": \"Sick leave\",\n\t\t\t\"description\": \"For paid time away from work due to illness or sickness.\"\n\t\t},\n\t\t{\n\t\t\t\"units_available\": \"1.62\",\n\t\t\t\"units_carry_over_available\": \"0.00\",\n\t\t\t\"units_used\": \"0.00\",\n\t\t\t\"has_unlimited_timeoff\": false,\n\t\t\t\"category_id\": \"76e\",\n\t\t\t\"time_off_tracking_unit\": \"half_days\",\n\t\t\t\"name\": \"Paid time off \",\n\t\t\t\"description\": \"For vacations, holidays and other paid time away from work.\"\n\t\t}\n\t]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "balances": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "units_available": {
+                            "type": "string",
+                            "example": "13.00"
+                          },
+                          "units_carry_over_available": {
+                            "type": "string",
+                            "example": "0.00"
+                          },
+                          "units_used": {
+                            "type": "string",
+                            "example": "0.00"
+                          },
+                          "has_unlimited_timeoff": {
+                            "type": "boolean",
+                            "example": false,
+                            "default": true
+                          },
+                          "category_id": {
+                            "type": "string",
+                            "example": "76f"
+                          },
+                          "time_off_tracking_unit": {
+                            "type": "string",
+                            "example": "full_days"
+                          },
+                          "name": {
+                            "type": "string",
+                            "example": "Sick leave"
+                          },
+                          "description": {
+                            "type": "string",
+                            "example": "For paid time away from work due to illness or sickness."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

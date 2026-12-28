@@ -1,0 +1,108 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/timeoff/categories": {
+      "get": {
+        "summary": "/timeoff/categories",
+        "description": "Lists the time off categories configured for your account. Required scope: `r_timeoff`.",
+        "operationId": "timeoffcategories",
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n\t\"categories\": [\n\t\t{\n\t\t\t\"id\": \"76e\",\n\t\t\t\"name\": \"Paid time off \",\n\t\t\t\"type\": \"paid\",\n\t\t\t\"description\": \"For vacations, holidays and other paid time away from work.\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"76f\",\n\t\t\t\"name\": \"Sick leave\",\n\t\t\t\"type\": \"paid\",\n\t\t\t\"description\": \"For paid time away from work due to illness or sickness.\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"770\",\n\t\t\t\"name\": \"Unpaid leave\",\n\t\t\t\"type\": \"unpaid\",\n\t\t\t\"description\": \"For unpaid time away from work.\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7f1\",\n\t\t\t\"name\": \"Maternity leave\",\n\t\t\t\"type\": \"paid\",\n\t\t\t\"description\": \"\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"809\",\n\t\t\t\"name\": \"rrewrew\",\n\t\t\t\"type\": \"paid\",\n\t\t\t\"description\": \"\"\n\t\t}\n\t]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "76e"
+                          },
+                          "name": {
+                            "type": "string",
+                            "example": "Paid time off "
+                          },
+                          "type": {
+                            "type": "string",
+                            "example": "paid"
+                          },
+                          "description": {
+                            "type": "string",
+                            "example": "For vacations, holidays and other paid time away from work."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

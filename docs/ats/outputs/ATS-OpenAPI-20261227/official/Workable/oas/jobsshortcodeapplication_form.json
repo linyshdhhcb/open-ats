@@ -1,0 +1,166 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/jobs/{shortcode}/application_form": {
+      "get": {
+        "summary": "/jobs/:shortcode/application_form",
+        "description": "Returns the application form details for the specified job. Required scope: `r_jobs`. Accessible with all token types.",
+        "operationId": "jobsshortcodeapplication_form",
+        "parameters": [
+          {
+            "name": "shortcode",
+            "in": "path",
+            "description": "The job's shortcode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"form_fields\": [\n    {\n      \"key\": \"headline\",\n      \"label\": \"Headline\",\n      \"type\": \"string\",\n      \"required\": true\n    },\n    {\n      \"key\": \"address\",\n      \"label\": \"Address\",\n      \"type\": \"string\",\n      \"required\": false\n    },\n    {\n      \"key\": \"avatar\",\n      \"label\": \"Photo\",\n      \"type\": \"file\",\n      \"supported_file_types\": [\n        \"jpg\",\n        \"jpeg\",\n        \"gif\",\n        \"png\"\n      ],\n      \"max_file_size\": 5242880,\n      \"required\": true\n    },\n    {\n      \"key\": \"experience\",\n      \"label\": \"Experience\",\n      \"type\": \"complex\",\n      \"multiple\": true,\n      \"required\": false,\n      \"fields\": [\n        {\n          \"key\": \"title\",\n          \"label\": \"Title\",\n          \"type\": \"string\",\n          \"required\": true\n        },\n        {\n          \"key\": \"company\",\n          \"label\": \"Company\",\n          \"type\": \"string\",\n          \"required\": false\n        },\n        {\n          \"key\": \"industry\",\n          \"label\": \"Industry\",\n          \"type\": \"string\",\n          \"required\": false\n        },\n        {\n          \"key\": \"summary\",\n          \"label\": \"Summary\",\n          \"type\": \"free_text\",\n          \"required\": false\n        },\n        {\n          \"key\": \"current\",\n          \"label\": \"I currently work here\",\n          \"type\": \"boolean\",\n          \"required\": true\n        },\n        {\n          \"key\": \"start_date\",\n          \"type\": \"date\",\n          \"required\": false\n        },\n        {\n          \"key\": \"end_date\",\n          \"type\": \"date\",\n          \"required\": false\n        }\n      ]\n    },\n    {\n      \"key\": \"summary\",\n      \"label\": \"Summary\",\n      \"type\": \"free_text\",\n      \"required\": false\n    },\n    {\n      \"key\": \"resume\",\n      \"label\": \"Resume\",\n      \"type\": \"file\",\n      \"supported_file_types\": [\n        \"pdf\",\n        \"doc\",\n        \"docx\",\n        \"odt\",\n        \"rtf\",\n        \"html\",\n        \"htm\",\n        \"txt\"\n      ],\n      \"max_file_size\": 5242880,\n      \"required\": false\n    },\n    {\n      \"key\": \"cover_letter\",\n      \"label\": \"Cover letter\",\n      \"type\": \"free_text\",\n      \"required\": false\n    }\n  ],\n  \"questions\": [\n    {\n      \"id\": \"4da\",\n      \"body\": \"Describe a win situation\",\n      \"type\": \"free_text\"\n    }\n  ]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "form_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "example": "headline"
+                          },
+                          "label": {
+                            "type": "string",
+                            "example": "Headline"
+                          },
+                          "type": {
+                            "type": "string",
+                            "example": "string"
+                          },
+                          "required": {
+                            "type": "boolean",
+                            "example": true,
+                            "default": true
+                          }
+                        }
+                      }
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "4da"
+                          },
+                          "body": {
+                            "type": "string",
+                            "example": "Describe a win situation"
+                          },
+                          "type": {
+                            "type": "string",
+                            "example": "free_text"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not found\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

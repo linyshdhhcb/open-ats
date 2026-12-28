@@ -1,0 +1,219 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/timeoff/approvals/{key}": {
+      "patch": {
+        "summary": "/timeoff/approvals/:key",
+        "description": "Approves or rejects a pending time off approval. Required scope: `w_timeoff`.",
+        "operationId": "timeoffapprovals",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "SPI key of the approval (`id` from the `pending_approvals` array)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state"
+                ],
+                "properties": {
+                  "approver_id": {
+                    "type": "string",
+                    "description": "Identifier of the approver whose pending step is being acted upon. Optional for user tokens — when omitted, defaults to the member represented by the token. Required for account tokens."
+                  },
+                  "member_id": {
+                    "type": "string",
+                    "description": "Identifier of the member performing the action, retrieved from `GET /members`. Required for account tokens; must belong to the account. Not needed for user tokens (the token's member is used as the actor). When the actor and the approver are the same member, supply both `member_id` and `approver_id` with that member's id."
+                  },
+                  "state": {
+                    "type": "string",
+                    "description": "New approval state. One of: `approved`, `rejected`"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"id\": \"4d3\",\n  \"employee_id\": \"4d3\",\n  \"from_date\": \"2026-03-03T00:00:00.000\",\n  \"to_date\": \"2026-03-03T00:00:00.000\",\n  \"formatted_period\": \"03 March 2026\",\n  \"state\": \"pending\",\n  \"requesting_total\": 1,\n  \"timeoff_tracking_unit\": \"full_days\",\n  \"half_days\": [],\n  \"updated_by\": \"Foo Bar\",\n  \"category_name\": \"Sick Leave\",\n  \"pending_approvals\": [\n    {\n      \"id\": \"4d4\",\n      \"approver_id\": \"1839d70f-7caa-4f02-9e3f-c46cced76f5b\"\n    }\n  ]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "example": "4d3"
+                    },
+                    "employee_id": {
+                      "type": "string",
+                      "description": "SPI key of the employee the request belongs to",
+                      "example": "4d3"
+                    },
+                    "from_date": {
+                      "type": "string",
+                      "example": "2026-03-03T00:00:00.000"
+                    },
+                    "to_date": {
+                      "type": "string",
+                      "example": "2026-03-03T00:00:00.000"
+                    },
+                    "formatted_period": {
+                      "type": "string",
+                      "example": "03 March 2026"
+                    },
+                    "state": {
+                      "type": "string",
+                      "example": "pending"
+                    },
+                    "requesting_total": {
+                      "type": "integer",
+                      "example": 1,
+                      "default": 0
+                    },
+                    "timeoff_tracking_unit": {
+                      "type": "string",
+                      "enum": [
+                        "full_days",
+                        "half_days",
+                        "hours"
+                      ],
+                      "example": "full_days"
+                    },
+                    "half_days": {
+                      "type": "array"
+                    },
+                    "updated_by": {
+                      "type": "string",
+                      "example": "Foo Bar"
+                    },
+                    "category_name": {
+                      "type": "string",
+                      "example": "Sick Leave"
+                    },
+                    "pending_approvals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "4d4"
+                          },
+                          "approver_id": {
+                            "type": "string",
+                            "example": "1839d70f-7caa-4f02-9e3f-c46cced76f5b"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"message\": \"approval not found\", \"code\": \"approval.notExists\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"message\": \"Timeoff request is already approved\", \"code\": \"approval.alreadyProcessed\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

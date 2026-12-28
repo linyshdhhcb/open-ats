@@ -1,0 +1,167 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/jobs": {
+      "get": {
+        "summary": "/jobs",
+        "description": "Returns a collection of your account jobs. Required scope: `r_jobs`. Accessible with all token types.",
+        "operationId": "jobs",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Returns jobs with the current state. Possible values (draft, published, archived & closed).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Specifies the number of jobs to try and retrieve per page (optional)",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "since_id",
+            "in": "query",
+            "description": "Returns results with an ID greater than or equal to the specified ID. (optional)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_id",
+            "in": "query",
+            "description": "Returns results with an ID less than or equal to the specified ID. (optional)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_after",
+            "in": "query",
+            "description": "Returns results created after the specified timestamp. (optional)",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "updated_after",
+            "in": "query",
+            "description": "Returns results updated after the specified timestamp.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "include_fields",
+            "in": "query",
+            "description": "Includes additional fields in each job (description, full_description, requirements and benefits).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{  \n  \"jobs\": [\n    {\n      \"id\": \"61884e2\",\n      \"title\": \"Sales Intern\",\n      \"full_title\": \"Sales Intern - US/3/SI\",\n      \"shortcode\": \"GROOV003\",\n      \"code\": \"US/3/SI\",\n      \"state\": \"draft\",\n      \"confidential\": false,\n      \"department\": \"Sales\",\n      \"department_hierarchy\": [\n        {\n        \t\"id: 792289334,\n          \"name\": \"Sales\"\n        }\n      ],\n      \"url\": \"https://groove-tech.workable.com/jobs/102268944\",\n      \"application_url\": \"https://groove-tech.workable.com/jobs/102268944/candidates/new\",\n      \"shortlink\": \"https://groove-tech.workable.com/j/GROOV003\",\n      \"workplace_type\": \"on_site\",\n      \"location\": {\n        \"location_str\": \"Portland, Oregon, United States\",\n        \"country\": \"United States\",\n        \"country_code\": \"US\",\n        \"region\": \"Oregon\",\n        \"region_code\": \"OR\",\n        \"city\": \"Portland\",\n        \"zip_code\": \"97201\",\n        \"telecommuting\": false\n      },\n      \"salary\": {\n        \"salary_from\": 10000,\n        \"salary_to\": 20000,\n        \"salary_currency\": \"eur\"\n      },\n      \"created_at\": \"2015-07-01T00:00:00Z\"\n    },\n    {\n      \"id\": \"1166bf8c\",\n      \"title\": \"Operations Manager\",\n      \"full_title\": \"Operations Manager - US/02/CM\",\n      \"shortcode\": \"GROOV001\",\n      \"code\": \"US/02/CM\",\n      \"state\": \"archived\",\n      \"confidential\": false,\n      \"department\": \"Operations\",\n      \"url\": \"https://groove-tech.workable.com/jobs/291945146\",\n      \"application_url\": \"https://groove-tech.workable.com/jobs/291945146/candidates/new\",\n      \"shortlink\": \"https://groove-tech.workable.com/j/GROOV001\",\n      \"location\": {\n        \"location_str\": \"Chicago, Illinois, United States\",\n        \"country\": \"United States\",\n        \"country_code\": \"US\",\n        \"region\": \"Illinois\",\n        \"region_code\": \"IL\",\n        \"city\": \"Chicago\",\n        \"zip_code\": \"60290\",\n        \"telecommuting\": false\n      },\n      \"created_at\": \"2015-05-07T00:00:00Z\"\n    },\n    {\n      \"id\": \"167636b1\",\n      \"title\": \"Office Manager\",\n      \"full_title\": \"Office Manager - US/4/OM\",\n      \"shortcode\": \"GROOV005\",\n      \"code\": \"US/4/OM\",\n      \"state\": \"published\",\n      \"confidential\": false,\n      \"department\": \"Administration\",\n      \"url\": \"https://groove-tech.workable.com/jobs/376844767\",\n      \"application_url\": \"https://groove-tech.workable.com/jobs/376844767/candidates/new\",\n      \"shortlink\": \"https://groove-tech.workable.com/j/GROOV005\",\n      \"location\": {\n        \"location_str\": \"Chicago, Illinois, United States\",\n        \"country\": \"United States\",\n        \"country_code\": \"US\",\n        \"region\": \"Illinois\",\n        \"region_code\": \"IL\",\n        \"city\": \"Chicago\",\n        \"zip_code\": \"60290\",\n        \"telecommuting\": false\n      },\n      \"created_at\": \"2015-06-06T00:00:00Z\"\n    }\n  ],\n  \"paging\": {\n    \"next\": \"https://www.workable.com/spi/v3/accounts/groove-tech/jobs?limit=3&since_id=2700d6df\"\n  }\n}"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not found\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

@@ -1,0 +1,212 @@
+[
+  {
+    "file": "apply-api.json",
+    "url": "https://api.smartrecruiters.com/postings/swagger.json",
+    "page": "https://developers.smartrecruiters.com/reference/apply-api",
+    "title": "Apply API",
+    "note": "招聘站投递、投递表单配置和进度查询。"
+  },
+  {
+    "file": "approvals-api.json",
+    "url": "https://api.smartrecruiters.com/approvals-api/v201910/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/approvals-api",
+    "title": "Approvals API",
+    "note": "审批请求、评论、待审批列表及通过与驳回。"
+  },
+  {
+    "file": "apps-integrations-api.json",
+    "url": "https://api.smartrecruiters.com/apps-integrations/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/apps-integrations-api",
+    "title": "Apps Integrations API",
+    "note": "合作伙伴为客户启用集成。"
+  },
+  {
+    "file": "assessment-partner-application.yaml",
+    "url": "https://api.smartrecruiters.com/assessment-api/v202107/partner-app-spec",
+    "page": "https://developers.smartrecruiters.com/reference/assessment-partner-app-overview",
+    "title": "Assessment Partner Application",
+    "note": "测评合作伙伴需实现的回调、测评套餐、授权与下单接口。"
+  },
+  {
+    "file": "assessment-partner-api.yaml",
+    "url": "https://api.smartrecruiters.com/assessment-api/v202107/partner-api-spec",
+    "page": "https://developers.smartrecruiters.com/reference/assessment-partner-overview",
+    "title": "Assessment Partner API",
+    "note": "测评平台配置、企业启用、结果和附件回传。"
+  },
+  {
+    "file": "assessments-api.json",
+    "url": "https://api.smartrecruiters.com/assessment-api/v202107/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/assessments-api",
+    "title": "Assessments API",
+    "note": "按职位申请查询测评订单。"
+  },
+  {
+    "file": "audit-api.json",
+    "url": "https://api.smartrecruiters.com/audit-api/v201910/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/audit-api",
+    "title": "Audit API",
+    "note": "管理员审计事件。区分档案删除和因合并而删除，支持时间窗筛选。"
+  },
+  {
+    "file": "candidates-api.json",
+    "url": "https://api.smartrecruiters.com/candidates/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/candidate-api",
+    "title": "Candidates API",
+    "note": "候选人档案、标签、简历、同意记录及职位关联。搜索只返回至少有一份申请的人。"
+  },
+  {
+    "file": "candidate-status-api.json",
+    "url": "https://api.smartrecruiters.com/candidate-status-api/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/overview-1",
+    "title": "Candidate status API",
+    "note": "按申请 UUID 返回候选人可见的状态和子状态。"
+  },
+  {
+    "file": "configuration-api.json",
+    "url": "https://api.smartrecruiters.com/configuration/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/configuration-api",
+    "title": "Configuration API",
+    "note": "访问组、公司信息、职位和候选人字段等组织配置。"
+  },
+  {
+    "file": "event-management-api.json",
+    "url": "https://api.smartrecruiters.com/event-management-api/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/event-management-api",
+    "title": "Event management API",
+    "note": "招聘活动、场次、面试官和申请人安排。"
+  },
+  {
+    "file": "feed.json",
+    "url": "https://api.smartrecruiters.com/feed/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/feed-api",
+    "title": "Feed",
+    "note": "发布数据列表、查询与更新。"
+  },
+  {
+    "file": "interviews.json",
+    "url": "https://api.smartrecruiters.com/interviews-api/v201904/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/interview-api",
+    "title": "Interviews",
+    "note": "面试类型及面试安排的查询与管理。"
+  },
+  {
+    "file": "job-applications-api.json",
+    "url": "https://api.smartrecruiters.com/job-applications-api/v202112/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/job-applications-api",
+    "title": "Job Applications API",
+    "note": "按申请 ID 查询、删除申请，发起同意请求和查询决定。"
+  },
+  {
+    "file": "interview-templates-api.json",
+    "url": "https://api.smartrecruiters.com/interview-templates/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/overview",
+    "title": "Interview Templates API",
+    "note": "面试模板、岗位面试流程及面试官池。"
+  },
+  {
+    "file": "jobs-api.json",
+    "url": "https://api.smartrecruiters.com/jobs/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/job-api",
+    "title": "Jobs API",
+    "note": "职位、名额、职位广告、发布和招聘团队。"
+  },
+  {
+    "file": "messages-api.json",
+    "url": "https://api.smartrecruiters.com/messages/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/messages-api",
+    "title": "Messages API",
+    "note": "消息分享、删除与查询。分享动作可触发邮件。"
+  },
+  {
+    "file": "message-templates-api.json",
+    "url": "https://api.smartrecruiters.com/message-templates-api/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/message-templates-api",
+    "title": "Message templates API",
+    "note": "消息模板管理，含多个接口版本。"
+  },
+  {
+    "file": "offers-api.json",
+    "url": "https://api.smartrecruiters.com/offers/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/offers-api",
+    "title": "Offers API",
+    "note": "录用通知、最新审批记录和已发文件查询。"
+  },
+  {
+    "file": "partners-public-api-deprecated.json",
+    "url": "https://api.smartrecruiters.com/v1/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/partners-public-api",
+    "title": "Partners public API (deprecated)",
+    "note": "官方已标记废弃。仅供历史兼容研究。"
+  },
+  {
+    "file": "posting-api.yaml",
+    "url": "https://api.smartrecruiters.com/posting-api/v1/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/posting-api-1",
+    "title": "Posting API",
+    "note": "公开招聘站的在招职位、职位详情和部门列表。"
+  },
+  {
+    "file": "reviews.json",
+    "url": "https://api.smartrecruiters.com/reviews-api/v201910/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/reviews-api",
+    "title": "Reviews",
+    "note": "职位评价标准和候选人评价的增删改查。"
+  },
+  {
+    "file": "reporting-api.json",
+    "url": "https://api.smartrecruiters.com/reporting-api/v201804/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/reporting-api",
+    "title": "Reporting API",
+    "note": "报表生成、文件列表、最新文件及下载。"
+  },
+  {
+    "file": "self-scheduling-api.json",
+    "url": "https://api.smartrecruiters.com/self-scheduling/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/copy-of-overview",
+    "title": "Self Scheduling API",
+    "note": "候选人自助预约、可用时间段与重新安排面试。"
+  },
+  {
+    "file": "smartonboard.json",
+    "url": "https://api.smartrecruiters.com/smartonboard-api/v202205/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/smartonboard-api",
+    "title": "SmartOnboard",
+    "note": "新员工、入职流程、任务和表单。"
+  },
+  {
+    "file": "users-api.json",
+    "url": "https://api.smartrecruiters.com/user-api/v201804/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/users-api",
+    "title": "Users API",
+    "note": "企业用户、账户激活和用户信息维护。"
+  },
+  {
+    "file": "url-shortener-api.json",
+    "url": "https://api.smartrecruiters.com/url-shortener/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/copy-of-overview-1",
+    "title": "Url shortener API",
+    "note": "短链接生成。"
+  },
+  {
+    "file": "users-api-deprecated.json",
+    "url": "https://api.smartrecruiters.com/users/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/users-api-deprecated",
+    "title": "Users API (Deprecated)",
+    "note": "官方已标记废弃。当前用户接口见 users-api.json。"
+  },
+  {
+    "file": "webhooks.json",
+    "url": "https://api.smartrecruiters.com/webhooks-api/v201907/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/webhooks-subscriptions-api",
+    "title": "Webhooks",
+    "note": "订阅与回调契约。EventName 枚举含 54 个事件，含 candidate.deleted，未列出 application.deleted。"
+  },
+  {
+    "file": "notifications-api.json",
+    "url": "https://api.smartrecruiters.com/notification-preferences/api-docs",
+    "page": "https://developers.smartrecruiters.com/reference/copy-of-overview-2",
+    "title": "Notifications API",
+    "note": "员工及全局通知偏好、招聘角色和通知渠道。"
+  }
+]

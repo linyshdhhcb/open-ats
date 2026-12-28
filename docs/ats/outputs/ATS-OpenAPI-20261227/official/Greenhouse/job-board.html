@@ -1,0 +1,1827 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Job Board API | Greenhouse</title><style>body{max-width:1060px;margin:2rem auto;padding:0 1.4rem;font:16px/1.6 system-ui;color:#223847;overflow-wrap:anywhere}h1,h2,h3{color:#104b53;line-height:1.25}h2{border-top:1px solid #c5d9dd;padding-top:1em;margin-top:2em}a{color:#075fb0}pre{white-space:pre-wrap;padding:1em;background:#eff5f7;font-size:14px}code{font-size:.94em}table{border-collapse:collapse}td,th{border:1px solid #ccd7d9;text-align:left;vertical-align:top;padding:.5em}header{border-bottom:2px solid #0b656e;padding-bottom:1rem;margin-bottom:1rem}header a{margin-right:20px}</style></head><body><header>Job Board API | Greenhouse<br><a href='https://docs.greenhouse.io/job-board'>Official page</a><a href='original/job-board.html.txt'>Original HTML source</a>Offline reading copy</header><main>
+<div></div>
+<div>
+<h1 id="introduction">Introduction</h1>
+<p>With our Job Board API, you will have easy access to a simple JSON representation of your company's offices, departments, and published jobs. Since we give you access to the raw data, you can build careers pages with a unique look and feel, construct department-level pages, and more!</p>
+<p>We support JSONP callbacks, and have a POST method which can be used to build your own online job application form.</p>
+<h2 id="jsonp">JSONP</h2><div><pre><code><span>&lt;script
+  </span><span>type=</span><span>"text/javascript"</span>
+  <span>src=</span><span>"https://boards-api.greenhouse.io/v1/example/method/url?callback="</span><span>&gt;</span>
+<span>&lt;/script&gt;</span>
+</code></pre></div>
+<p>To call a method via JSONP (http://en.wikipedia.org/wiki/JSONP), insert the script tag below into your HTML document with an appropriate method URL and provide your own method name in the "callback" querystring parameter. NOTE: The callback name may only contain numbers, letters, underscore, and period.</p>
+<h2 id="authentication">Authentication</h2>
+<aside>
+Requests may be rate limited for security and traffic reasons.
+</aside>
+<p>Only the application submission endpoint
+(<code>POST https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs/{id}</code>) requires Basic Auth. The Job Board API Key must be <strong>Base64 encoded</strong> before it can be used to post applications.
+<a href="#submit-an-application">Read more</a>.</p>
+<h1 id="jobs">Jobs</h1><h2 id="list-jobs">List jobs</h2><div><pre><code><span>{</span><span>
+  </span><span>"jobs"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>127817</span><span>,</span><span>
+      </span><span>"internal_job_id"</span><span>:</span><span>144381</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Vault Designer"</span><span>,</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2016-01-14T10:55:28-05:00"</span><span>,</span><span>
+      </span><span>"requisition_id"</span><span>:</span><span> </span><span>"50"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"NYC"</span><span>
+      </span><span>},</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"https://boards.greenhouse.io/vaulttec/jobs/127817"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>,</span><span>
+      </span><span>"metadata"</span><span>:</span><span>null</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"meta"</span><span>:</span><span> </span><span>{</span><span>
+    </span><span>"total"</span><span>:</span><span> </span><span>1</span><span>
+  </span><span>}</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<blockquote>
+<p>When <code>?content=true</code>:</p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"jobs"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>127817</span><span>,</span><span>
+      </span><span>"internal_job_id"</span><span>:</span><span>144381</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Vault Designer"</span><span>,</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2016-01-14T10:55:28-05:00"</span><span>,</span><span>
+      </span><span>"requisition_id"</span><span>:</span><span> </span><span>"50"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"NYC"</span><span>
+      </span><span>},</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"https://boards.greenhouse.io/vaulttec/jobs/127817"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>,</span><span>
+      </span><span>"metadata"</span><span>:</span><span>null</span><span>,</span><span>
+      </span><span>"content"</span><span>:</span><span>"This is the job description. &amp;amp;lt;p&amp;amp;gt;Any HTML included through the hosted job application editor will be automatically converted into corresponding HTML entities.&amp;amp;lt;/p&amp;amp;gt;"</span><span>,</span><span>
+      </span><span>"departments"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>13583</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"Department of Departments"</span><span>,</span><span>
+          </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+          </span><span>"child_ids"</span><span>:[</span><span>
+            </span><span>13585</span><span>
+          </span><span>]</span><span>
+        </span><span>}</span><span>
+      </span><span>],</span><span>
+      </span><span>"offices"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>8304</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"East Coast"</span><span>,</span><span>
+          </span><span>"location"</span><span>:</span><span>"United States"</span><span>,</span><span>
+          </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+          </span><span>"child_ids"</span><span>:[</span><span>
+            </span><span>8787</span><span>
+          </span><span>]</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>8787</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"New York City"</span><span>,</span><span>
+          </span><span>"location"</span><span>:</span><span>"New York, NY, United States"</span><span>,</span><span>
+          </span><span>"parent_id"</span><span>:</span><span>8304</span><span>,</span><span>
+          </span><span>"child_ids"</span><span>:[</span><span>
+          </span><span>]</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"meta"</span><span>:</span><span> </span><span>{</span><span>
+    </span><span>"total"</span><span>:</span><span> </span><span>1</span><span>
+  </span><span>}</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns the list of all job posts. The <code>id</code> field contains the unique identifier for the job post, while <code>internal_job_id</code> contains the unique identifier for the job itself. Any job custom fields you have selected to be exposed in the job board API will be shown in the <code>metadata</code> attribute.</p>
+<aside>
+When submitting a job application, you will use the <code>id</code> field to specify the application's target job post.
+</aside>
+<p>Prospect posts include a null value for <code>internal_job_id</code></p>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs</code></p>
+<h3 id="url-parameters">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h3 id="optional-querystring-parameters">Optional Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>content</td>
+<td>If set to <code>true</code>, include the full post description, department, and office of each job post.</td>
+</tr>
+</tbody></table>
+<h2 id="retrieve-a-job">Retrieve a job</h2><div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+  </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+  </span><span>"company_name"</span><span>:</span><span>"Greenhouse"</span><span>,</span><span>
+  </span><span>"first_published"</span><span>:</span><span>"2013-08-01T20:00:00Z"</span><span>,</span><span>
+  </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+  </span><span>"application_deadline"</span><span>:</span><span>"2026-08-01T20:00:00Z"</span><span>,</span><span>
+  </span><span>"requisition_id"</span><span>:</span><span> </span><span>"50"</span><span>,</span><span>
+  </span><span>"location"</span><span>:{</span><span>
+    </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+  </span><span>},</span><span>
+  </span><span>"content"</span><span>:</span><span>"This is the job description. &amp;amp;lt;p&amp;amp;gt;Any HTML included through the hosted job application editor will be automatically converted into corresponding HTML entities.&amp;amp;lt;/p&amp;amp;gt;"</span><span>,</span><span>
+  </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+  </span><span>"language"</span><span>:</span><span>"en"</span><span>,</span><span>
+  </span><span>"internal_job_id"</span><span>:</span><span>55555</span><span>,</span><span>
+  </span><span>"include_ai_disclaimer"</span><span>:</span><span> </span><span>true</span><span>,</span><span>
+  </span><span>"ai_disclaimer"</span><span>:</span><span>"&lt;p&gt;We use Greenhouse’s AI-powered Talent Matching tool to compare your application against our job requirements.&lt;/p&gt;"</span><span>,</span><span>
+  </span><span>"ai_opt_out_request_url"</span><span>:</span><span>"https://app.greenhouse.io/job_post/55555/ai_opt_out"</span><span>,</span><span>
+  </span><span>"location_questions"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"label"</span><span>:</span><span> </span><span>"Location"</span><span>,</span><span>
+      </span><span>"fields"</span><span>:</span><span> </span><span>[</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span> </span><span>"location"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span> </span><span>"input_text"</span><span>,</span><span>
+          </span><span>"values"</span><span>:</span><span> </span><span>[]</span><span>
+        </span><span>}</span><span>
+      </span><span>],</span><span>
+      </span><span>"required"</span><span>:</span><span> </span><span>true</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"label"</span><span>:</span><span> </span><span>"Latitude"</span><span>,</span><span>
+      </span><span>"fields"</span><span>:</span><span> </span><span>[</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span> </span><span>"latitude"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span> </span><span>"input_hidden"</span><span>,</span><span>
+          </span><span>"values"</span><span>:</span><span> </span><span>[]</span><span>
+        </span><span>}</span><span>
+      </span><span>],</span><span>
+      </span><span>"required"</span><span>:</span><span> </span><span>true</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"label"</span><span>:</span><span> </span><span>"Longitude"</span><span>,</span><span>
+      </span><span>"fields"</span><span>:</span><span> </span><span>[</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span> </span><span>"longitude"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span> </span><span>"input_hidden"</span><span>,</span><span>
+          </span><span>"values"</span><span>:</span><span> </span><span>[]</span><span>
+        </span><span>}</span><span>
+      </span><span>],</span><span>
+      </span><span>"required"</span><span>:</span><span> </span><span>true</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"questions"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"required"</span><span>:</span><span>true</span><span>,</span><span>
+      </span><span>"label"</span><span>:</span><span>"First Name"</span><span>,</span><span>
+      </span><span>"fields"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span>"first_name"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span>"input_text"</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"required"</span><span>:</span><span>true</span><span>,</span><span>
+      </span><span>"label"</span><span>:</span><span>"Resume"</span><span>,</span><span>
+      </span><span>"fields"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span>"resume"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span>"input_file"</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span>"resume_text"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span>"textarea"</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"required"</span><span>:</span><span>false</span><span>,</span><span>
+      </span><span>"label"</span><span>:</span><span>"Do you like apples?"</span><span>,</span><span>
+      </span><span>"fields"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"name"</span><span>:</span><span>"question_2222"</span><span>,</span><span>
+          </span><span>"type"</span><span>:</span><span>"multi_value_single_select"</span><span>,</span><span>
+          </span><span>"values"</span><span>:[</span><span>
+            </span><span>{</span><span>
+              </span><span>"value"</span><span>:</span><span>0</span><span>,</span><span>
+              </span><span>"label"</span><span>:</span><span>"No"</span><span>
+            </span><span>},</span><span>
+            </span><span>{</span><span>
+              </span><span>"value"</span><span>:</span><span>1</span><span>,</span><span>
+              </span><span>"label"</span><span>:</span><span>"Yes"</span><span>
+            </span><span>}</span><span>
+          </span><span>]</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"metadata"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>12345</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Field Name"</span><span>,</span><span>
+      </span><span>"value_type"</span><span>:</span><span>"text"</span><span>,</span><span>
+      </span><span>"value"</span><span>:</span><span>"Some value"</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"data_compliance"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"type"</span><span>:</span><span> </span><span>"gdpr"</span><span>,</span><span>
+      </span><span>"requires_consent"</span><span>:</span><span> </span><span>true</span><span>,</span><span>
+      </span><span>//</span><span> </span><span>To</span><span> </span><span>be</span><span> </span><span>deprecated.</span><span> </span><span>Use</span><span> </span><span>if</span><span> </span><span>your</span><span> </span><span>organization</span><span> </span><span>doesn't</span><span> </span><span>have</span><span> </span><span>single-purpose</span><span> </span><span>consent</span><span> </span><span>configured</span><span>,</span><span> </span><span>otherwise</span><span> </span><span>use</span><span> </span><span>separate</span><span> </span><span>values</span><span> </span><span>for</span><span> </span><span>processing</span><span> </span><span>and</span><span> </span><span>retention</span><span>
+      </span><span>"requires_processing_consent"</span><span>:</span><span> </span><span>true</span><span>,</span><span>
+      </span><span>"requires_retention_consent"</span><span>:</span><span> </span><span>true</span><span>,</span><span>
+      </span><span>"retention_period"</span><span>:</span><span> </span><span>12345</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"pay_input_ranges"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"min_cents"</span><span>:</span><span>5000000</span><span>,</span><span>
+      </span><span>"max_cents"</span><span>:</span><span>7500000</span><span>,</span><span>
+      </span><span>"currency_type"</span><span>:</span><span>"USD"</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"NYC Salary Range"</span><span>,</span><span>
+      </span><span>"blurb"</span><span>:</span><span>"In order to provide transparency..."</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<blockquote>
+<p>When demographic questions are enabled:</p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span> </span><span>44444</span><span>,</span><span>
+  </span><span>"title"</span><span>:</span><span> </span><span>"Product Engineer"</span><span>,</span><span>
+  </span><span>...</span><span>
+  </span><span>"demographic_questions"</span><span>:</span><span> </span><span>{</span><span>
+    </span><span>"header"</span><span>:</span><span> </span><span>"Diversity and Inclusion at Acme Corp."</span><span>,</span><span>
+    </span><span>"description"</span><span>:</span><span> </span><span>"&lt;p&gt;Acme Corp. is dedicated to...&lt;/p&gt;"</span><span>,</span><span>
+    </span><span>"questions"</span><span>:</span><span> </span><span>[</span><span>
+      </span><span>{</span><span>
+        </span><span>"id"</span><span>:</span><span> </span><span>1</span><span>,</span><span>
+        </span><span>"label"</span><span>:</span><span> </span><span>"Favorite Color"</span><span>,</span><span>
+        </span><span>"required"</span><span>:</span><span> </span><span>false</span><span>,</span><span>
+        </span><span>"type"</span><span>:</span><span>"multi_value_multi_select"</span><span>,</span><span>
+        </span><span>"answer_options"</span><span>:</span><span> </span><span>[</span><span>
+          </span><span>{</span><span>
+            </span><span>"id"</span><span>:</span><span> </span><span>100</span><span>,</span><span>
+            </span><span>"label"</span><span>:</span><span> </span><span>"Red"</span><span>,</span><span>
+            </span><span>"free_form"</span><span>:</span><span> </span><span>false</span><span>
+          </span><span>},</span><span>
+          </span><span>{</span><span>
+            </span><span>"id"</span><span>:</span><span> </span><span>101</span><span>,</span><span>
+            </span><span>"label"</span><span>:</span><span> </span><span>"Green"</span><span>,</span><span>
+            </span><span>"free_form"</span><span>:</span><span> </span><span>false</span><span>
+          </span><span>},</span><span>
+          </span><span>{</span><span>
+            </span><span>"id"</span><span>:</span><span> </span><span>102</span><span>,</span><span>
+            </span><span>"label"</span><span>:</span><span> </span><span>"Blue"</span><span>,</span><span>
+            </span><span>"free_form"</span><span>:</span><span> </span><span>false</span><span>
+          </span><span>},</span><span>
+          </span><span>{</span><span>
+            </span><span>"id"</span><span>:</span><span> </span><span>102</span><span>,</span><span>
+            </span><span>"label"</span><span>:</span><span> </span><span>"Prefer to Type My Own"</span><span>,</span><span>
+            </span><span>"free_form"</span><span>:</span><span> </span><span>true</span><span>
+          </span><span>}</span><span>
+        </span><span>]</span><span>
+      </span><span>}</span><span>
+    </span><span>]</span><span>
+  </span><span>}</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a job post. Setting the questions querystring parameter to
+<code>"true"</code> will include the list of job application fields; these fields
+can be used to dynamically construct your own job application form.</p>
+<p>Any job custom fields you have selected to be exposed in the job board API will be shown in the <code>metadata</code> attribute.</p>
+<h3 id="http-request-2">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs/{job_id}</code></p>
+<h3 id="url-parameters-2">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+<tr>
+<td>job_id</td>
+<td>ID of the job to retrieve</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>*questions</td>
+<td>If set to <code>true</code>, include additional fields in the response:<br/><br/>- <code>questions</code>: An array of custom questions defined for this job post<br/>- <code>location_questions</code>: An array of questions used to capture the applicant's location (included only if the job post has the location configured as "optional" or "required")<br/>- <code>compliance</code>: An array of questions used by government contractors to capture applicant information to comply with EEOC regulations (included only if the job post has EEOC questions enabled)<br/>- <code>demographic_questions</code>: An object containing demographic questions and related information (included only if your organization has Greenhouse Inclusion, and the job post has demographic questions enabled)</td>
+</tr>
+<tr>
+<td>*pay_transparency</td>
+<td>If set to <code>true</code>, include an array of <code>pay_input_ranges</code> with the pay range information defined for this job post.</td>
+</tr>
+</tbody></table>
+<h3 id="questions-location-questions-compliance">Questions / Location Questions / Compliance</h3>
+<p>Possible field types:</p>
+<table><thead>
+<tr>
+<th>Type</th>
+<th>How to represent</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>input_file</td>
+<td>Represent with an input of type file</td>
+</tr>
+<tr>
+<td>input_text</td>
+<td>Represent with an input of type text</td>
+</tr>
+<tr>
+<td>input_hidden</td>
+<td>Represent with an input of type hidden</td>
+</tr>
+<tr>
+<td>textarea</td>
+<td>Represent with a textarea</td>
+</tr>
+<tr>
+<td>multi_value_single_select</td>
+<td>Can be represented as either a set of radio buttons or a select</td>
+</tr>
+<tr>
+<td>multi_value_multi_select</td>
+<td>Can be represented as either a set of checkboxes or a multi-select</td>
+</tr>
+</tbody></table>
+<p>Please note that it is possible for multiple fields to be aggregated beneath a single question. The "Resume" field is a prime example, with both an input_file and textarea type accepted. If marked as required, then we expect at least one of these fields to contain a valid value when your form is submitted to the <a href="#applications">application submission</a> endpoint.</p>
+<h3 id="demographic-questions">Demographic Questions</h3>
+<table><thead>
+<tr>
+<th>Type</th>
+<th>How to represent</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>multi_value_single_select</td>
+<td>Can be represented as either a set of radio buttons or a select</td>
+</tr>
+<tr>
+<td>multi_value_multi_select</td>
+<td>Can be represented as either a set of checkboxes or a multi-select</td>
+</tr>
+</tbody></table>
+<p>For organizations using Greenhouse Inclusion, the response may contain demographic questions. Each question contains an array of answer options that may be rendered based on the question 'type' defined in the table above. The candidate must select an answer option for questions with <code>required</code> set to <code>true</code>. If an answer option is selected that has <code>free_form</code> set to <code>true</code>, the candidate must be allowed to type a free-form response. This free-form response is only required if no other answer options have been selected by the candidate.</p>
+<h3 id="data-compliance">Data Compliance</h3>
+<p>Responses may include <code>data_compliance</code> objects if your organization is using GDPR rules and 'explicit consent' legal basis. The object includes whether a response is required, and configured data retention period (in days) for the associated rule.</p>
+<h3 id="board-level-introductions-and-conclusions">Board-level Introductions and Conclusions</h3>
+<p>For organizations with Default Descriptions authored on the Job Board, the <code>content</code> field will include the Board-level Introduction, Post-level Description, and Board-level Conclusion as a single concatenated string.</p>
+<h1 id="offices">Offices</h1><h2 id="list-offices">List offices</h2>
+<blockquote>
+<p>With <code>render_as=list</code> (default)</p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"offices"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>10201</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"West Coast"</span><span>,</span><span>
+      </span><span>"departments"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"child_ids"</span><span>:[</span><span>
+        </span><span>11111</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>11111</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"San Francisco"</span><span>,</span><span>
+      </span><span>"departments"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+          </span><span>"jobs"</span><span>:[</span><span>
+            </span><span>{</span><span>
+              </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+              </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+              </span><span>"location"</span><span>:{</span><span>
+                </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+              </span><span>},</span><span>
+              </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+              </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+              </span><span>"language"</span><span>:</span><span>"en"</span><span>
+            </span><span>},</span><span>
+            </span><span>{</span><span>
+              </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+              </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+              </span><span>"location"</span><span>:{</span><span>
+                </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+              </span><span>},</span><span>
+              </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+              </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+              </span><span>"language"</span><span>:</span><span>"en"</span><span>
+            </span><span>}</span><span>
+          </span><span>],</span><span>
+          </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+          </span><span>"child_ids"</span><span>:[</span><span>
+          </span><span>]</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>22222</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"Account Management"</span><span>,</span><span>
+          </span><span>"jobs"</span><span>:[</span><span>
+
+          </span><span>],</span><span>
+          </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+          </span><span>"child_ids"</span><span>:[</span><span>
+          </span><span>]</span><span>
+        </span><span>}</span><span>
+      </span><span>],</span><span>
+      </span><span>"parent_id"</span><span>:</span><span>10201</span><span>,</span><span>
+      </span><span>"child_ids"</span><span>:[</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<blockquote>
+<p>With <code>render_as=tree</code></p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"offices"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>10201</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"West Coast"</span><span>,</span><span>
+      </span><span>"departments"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"children"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>11111</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"San Francisco"</span><span>,</span><span>
+          </span><span>"departments"</span><span>:[</span><span>
+            </span><span>{</span><span>
+              </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+              </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+              </span><span>"jobs"</span><span>:[</span><span>
+                </span><span>{</span><span>
+                  </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+                  </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+                  </span><span>"location"</span><span>:{</span><span>
+                    </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+                  </span><span>},</span><span>
+                  </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+                  </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+                  </span><span>"language"</span><span>:</span><span>"en"</span><span>
+                </span><span>},</span><span>
+                </span><span>{</span><span>
+                  </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+                  </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+                  </span><span>"location"</span><span>:{</span><span>
+                    </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+                  </span><span>},</span><span>
+                  </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+                  </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+                  </span><span>"language"</span><span>:</span><span>"en"</span><span>
+                </span><span>}</span><span>
+              </span><span>],</span><span>
+              </span><span>"children"</span><span>:[</span><span>
+              </span><span>]</span><span>
+            </span><span>},</span><span>
+            </span><span>{</span><span>
+              </span><span>"id"</span><span>:</span><span>22222</span><span>,</span><span>
+              </span><span>"name"</span><span>:</span><span>"Account Management"</span><span>,</span><span>
+              </span><span>"jobs"</span><span>:[</span><span>
+
+              </span><span>],</span><span>
+              </span><span>"children"</span><span>:[</span><span>
+              </span><span>]</span><span>
+            </span><span>}</span><span>
+          </span><span>],</span><span>
+          </span><span>"children"</span><span>:[</span><span>
+          </span><span>]</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of all of your organization's departments and jobs, grouped by office.</p>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/offices</code></p>
+<h3 id="url-parameters">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>render_as</td>
+<td>No</td>
+<td>string</td>
+<td>This parameter defines how to represent the list of offices. The default value is 'list'.</td>
+</tr>
+</tbody></table>
+<p>Allowed <code>render_as</code> values:</p>
+<table><thead>
+<tr>
+<th>Value</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>list</td>
+<td>(Default). The offices are returned as a list of objects and they include <code>parent_id</code> and <code>child_ids</code>.</td>
+</tr>
+<tr>
+<td>tree</td>
+<td>The offices are returned as a list of trees with <code>children</code>.</td>
+</tr>
+</tbody></table>
+<h2 id="retrieve-an-office">Retrieve an office</h2>
+<blockquote>
+<p>With <code>render_as=list</code> (default)</p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span>11111</span><span>,</span><span>
+  </span><span>"name"</span><span>:</span><span>"San Francisco"</span><span>,</span><span>
+  </span><span>"departments"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>22222</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Account Management"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[]</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"parent_id"</span><span>:</span><span>10201</span><span>,</span><span>
+  </span><span>"child_ids"</span><span>:[</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<blockquote>
+<p>With <code>render_as=tree</code></p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span>11111</span><span>,</span><span>
+  </span><span>"name"</span><span>:</span><span>"San Francisco"</span><span>,</span><span>
+  </span><span>"departments"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>22222</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Account Management"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[]</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"children"</span><span>:[</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of your organization's departments and jobs for the given <code>office_id</code>.</p>
+<h3 id="http-request-2">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/offices/{office_id}</code></p>
+<h3 id="url-parameters-2">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+<tr>
+<td>office_id</td>
+<td>ID of the office to retrieve</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters-2">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>render_as</td>
+<td>No</td>
+<td>string</td>
+<td>This parameter defines how to represent the list of offices. The default value is 'list'.</td>
+</tr>
+</tbody></table>
+<p>Allowed <code>render_as</code> values:</p>
+<table><thead>
+<tr>
+<th>Value</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>list</td>
+<td>(Default).</td>
+</tr>
+<tr>
+<td>tree</td>
+<td>The children offices are returned as a tree.</td>
+</tr>
+</tbody></table>
+<h1 id="departments">Departments</h1><h2 id="list-departments">List departments</h2>
+<blockquote>
+<p>With <code>render_as=list</code> (default)</p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"departments"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>77777</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"R &amp; D"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+      </span><span>"child_ids"</span><span>:[</span><span>
+        </span><span>33333</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>}</span><span>
+      </span><span>],</span><span>
+      </span><span>"parent_id"</span><span>:</span><span>77777</span><span>,</span><span>
+      </span><span>"child_ids"</span><span>:[</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>22222</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Account Management"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+      </span><span>"child_ids"</span><span>:[</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<blockquote>
+<p>With <code>render_as=tree</code></p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"departments"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>77777</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"R &amp; D"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"children"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+          </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+          </span><span>"jobs"</span><span>:[</span><span>
+            </span><span>{</span><span>
+              </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+              </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+              </span><span>"location"</span><span>:{</span><span>
+                </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+              </span><span>},</span><span>
+              </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+              </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+              </span><span>"language"</span><span>:</span><span>"en"</span><span>
+            </span><span>},</span><span>
+            </span><span>{</span><span>
+              </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+              </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+              </span><span>"location"</span><span>:{</span><span>
+                </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+              </span><span>},</span><span>
+              </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+              </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+              </span><span>"language"</span><span>:</span><span>"en"</span><span>
+            </span><span>}</span><span>
+          </span><span>],</span><span>
+          </span><span>"children"</span><span>:[</span><span>
+          </span><span>]</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>22222</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Account Management"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"children"</span><span>:[</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of your organization's departments and jobs.</p>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/departments</code></p>
+<h3 id="url-parameters">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>render_as</td>
+<td>No</td>
+<td>string</td>
+<td>This parameter defines how to represent the list of departments. The default value is 'list'.</td>
+</tr>
+</tbody></table>
+<p>Allowed <code>render_as</code> values:</p>
+<table><thead>
+<tr>
+<th>Value</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>list</td>
+<td>(Default). The departments are returned as a list of objects and they include <code>parent_id</code> and <code>child_ids</code>.</td>
+</tr>
+<tr>
+<td>tree</td>
+<td>The departments are returned as a list of trees with <code>children</code>.</td>
+</tr>
+</tbody></table>
+<h2 id="retrieve-a-department">Retrieve a department</h2>
+<blockquote>
+<p>With <code>render_as=list</code> (default)</p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+  </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+  </span><span>"jobs"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+      </span><span>},</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+      </span><span>},</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"parent_id"</span><span>:</span><span>null</span><span>,</span><span>
+  </span><span>"child_ids"</span><span>:[</span><span>
+    </span><span>77777</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<blockquote>
+<p>With <code>render_as=tree</code></p>
+</blockquote>
+<div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span>33333</span><span>,</span><span>
+  </span><span>"name"</span><span>:</span><span>"Engineering"</span><span>,</span><span>
+  </span><span>"jobs"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Product Engineer"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+      </span><span>},</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Mobile Engineer - iOS"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+      </span><span>},</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"children"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>77777</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Mobile Development"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+      </span><span>],</span><span>
+      </span><span>"children"</span><span>:[</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of jobs for a given <code>department_id</code>.</p>
+<h3 id="http-request-2">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/departments/{department_id}</code></p>
+<h3 id="url-parameters-2">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+<tr>
+<td>department_id</td>
+<td>ID of the department to retrieve</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters-2">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>render_as</td>
+<td>No</td>
+<td>string</td>
+<td>This parameter defines how to represent the list of departments. The default value is 'list'.</td>
+</tr>
+</tbody></table>
+<p>Allowed <code>render_as</code> values:</p>
+<table><thead>
+<tr>
+<th>Value</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>list</td>
+<td>(Default).</td>
+</tr>
+<tr>
+<td>tree</td>
+<td>The children departments are returned as a tree.</td>
+</tr>
+</tbody></table>
+<h1 id="prospect-post-sections">Prospect Post Sections</h1><h2 id="list-sections">List sections</h2><div><pre><code><span>{</span><span>
+  </span><span>"sections"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>14128</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"Don't see a job you like?"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Engineer"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>},</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Product Manager"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>},</span><span>
+  </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>85764</span><span>,</span><span>
+      </span><span>"name"</span><span>:</span><span>"General Application"</span><span>,</span><span>
+      </span><span>"jobs"</span><span>:[</span><span>
+        </span><span>{</span><span>
+          </span><span>"id"</span><span>:</span><span>888888</span><span>,</span><span>
+          </span><span>"title"</span><span>:</span><span>"Prospect"</span><span>,</span><span>
+          </span><span>"location"</span><span>:{</span><span>
+            </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+          </span><span>},</span><span>
+          </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+          </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=888888"</span><span>,</span><span>
+          </span><span>"language"</span><span>:</span><span>"en"</span><span>
+        </span><span>}</span><span>
+      </span><span>]</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of your organization’s sections and prospect posts. Prospect posts can be listed under a specific department or section. To view all prospect posts, list jobs and filter results by null <code>internal_job_id</code></p>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/sections</code></p>
+<h3 id="url-parameters">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h2 id="retrieve-a-section">Retrieve a section</h2><div><pre><code><span>{</span><span>
+  </span><span>"id"</span><span>:</span><span>14128</span><span>,</span><span>
+  </span><span>"name"</span><span>:</span><span>"Don't see a job you like?"</span><span>,</span><span>
+  </span><span>"jobs"</span><span>:[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>44444</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Engineer"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+      </span><span>},</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=444444"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span>55555</span><span>,</span><span>
+      </span><span>"title"</span><span>:</span><span>"Product Manager"</span><span>,</span><span>
+      </span><span>"location"</span><span>:{</span><span>
+        </span><span>"name"</span><span>:</span><span>"San Francisco, CA"</span><span>
+      </span><span>},</span><span>
+      </span><span>"updated_at"</span><span>:</span><span>"2013-07-02T19:39:23Z"</span><span>,</span><span>
+      </span><span>"absolute_url"</span><span>:</span><span>"http://your.co/careers?gh_jid=55555"</span><span>,</span><span>
+      </span><span>"language"</span><span>:</span><span>"en"</span><span>
+    </span><span>}</span><span>
+  </span><span>]</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of prospect posts for a given <code>section_id</code></p>
+<h3 id="http-request-2">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/sections/{section_id}</code></p>
+<h3 id="url-parameters-2">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+<tr>
+<td>section_id</td>
+<td>ID of the section to retrieve</td>
+</tr>
+</tbody></table>
+<h1 id="educations">Educations</h1>
+<p>This is a list of endpoints which can be used to populate Education data for candidate applications. Instructions for posting applications that include Education information can be found under <a href="#submit-an-application">Applications</a>.</p>
+<h2 id="list-degrees">List Degrees</h2><div><pre><code><span>{</span><span>
+  </span><span>"items"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494452</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"High School"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494478</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Associate's Degree"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494516</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Bachelor's Degree"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494551</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Master's Degree"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494580</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Master of Business Administration (M.B.A.)"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494607</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Juris Doctor (J.D.)"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494638</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Doctor of Medicine (M.D.)"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494662</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Doctor of Philosophy (Ph.D.)"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494689</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Engineer's Degree"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494710</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Other"</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"meta"</span><span>:</span><span> </span><span>{</span><span>
+    </span><span>"total_count"</span><span>:</span><span> </span><span>10</span><span>,</span><span>
+    </span><span>"per_page"</span><span>:</span><span> </span><span>100</span><span>
+  </span><span>}</span><span>
+</span><span>}</span><span>
+
+</span></code></pre></div>
+<p>Returns a list of all of your organization's degrees.</p>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/education/degrees</code></p>
+<h3 id="url-parameters">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>term</td>
+<td>No</td>
+<td>string</td>
+<td>Returns any degrees containing this string in their name.</td>
+</tr>
+<tr>
+<td>page</td>
+<td>No</td>
+<td>string</td>
+<td>A cursor for use in pagination. Returns the n-th chunk of objects (100 per page).</td>
+</tr>
+</tbody></table>
+<h2 id="list-disciplines">List Disciplines</h2><div><pre><code><span>{</span><span>
+  </span><span>"items"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494865</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Accounting"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494892</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"African Studies"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494917</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Agriculture"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494940</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Anthropology"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5494964</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Applied Health Services"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5495009</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Architecture"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5495033</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Art"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5495051</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Asian Studies"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5495074</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Biology"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5495101</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Business"</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"meta"</span><span>:</span><span> </span><span>{</span><span>
+    </span><span>"total_count"</span><span>:</span><span> </span><span>71</span><span>,</span><span>
+    </span><span>"per_page"</span><span>:</span><span> </span><span>100</span><span>
+  </span><span>}</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of all of your organization's disciplines.</p>
+<h3 id="http-request-2">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/education/disciplines</code></p>
+<h3 id="url-parameters-2">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters-2">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>term</td>
+<td>No</td>
+<td>string</td>
+<td>Returns any disciplines containing this string in their name.</td>
+</tr>
+<tr>
+<td>page</td>
+<td>No</td>
+<td>string</td>
+<td>A cursor for use in pagination. Returns the n-th chunk of objects (100 per page).</td>
+</tr>
+</tbody></table>
+<h2 id="list-schools">List Schools</h2><div><pre><code><span>{</span><span>
+  </span><span>"items"</span><span>:</span><span> </span><span>[</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417077</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Abraham Baldwin Agricultural College"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417117</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Academy of Art University"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417156</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Acadia University"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417194</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Adams State University"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417217</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Adelphi University"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417245</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Adrian College"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417295</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Adventist University of Health Sciences"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417331</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Agnes Scott College"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417366</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"AIB College of Business"</span><span>
+    </span><span>},</span><span>
+    </span><span>{</span><span>
+      </span><span>"id"</span><span>:</span><span> </span><span>5417384</span><span>,</span><span>
+      </span><span>"text"</span><span>:</span><span> </span><span>"Alaska Pacific University"</span><span>
+    </span><span>}</span><span>
+  </span><span>],</span><span>
+  </span><span>"meta"</span><span>:</span><span> </span><span>{</span><span>
+    </span><span>"total_count"</span><span>:</span><span> </span><span>2464</span><span>,</span><span>
+    </span><span>"per_page"</span><span>:</span><span> </span><span>100</span><span>
+  </span><span>}</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns a list of all of your organization's schools.</p>
+<h3 id="http-request-3">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}/education/schools</code></p>
+<h3 id="url-parameters-3">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h3 id="querystring-parameters-3">Querystring Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Required</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>term</td>
+<td>No</td>
+<td>string</td>
+<td>Returns any schools containing this string in their name.</td>
+</tr>
+<tr>
+<td>page</td>
+<td>No</td>
+<td>string</td>
+<td>A cursor for use in pagination. Returns the n-th chunk of objects (100 per page).</td>
+</tr>
+</tbody></table>
+<h1 id="job-boards">Job Boards</h1><h2 id="retrieve-job-board">Retrieve job board</h2><div><pre><code><span>{</span><span>
+  </span><span>"name"</span><span>:</span><span> </span><span>"Your Organization"</span><span>,</span><span>
+  </span><span>"content"</span><span>:</span><span> </span><span>"&lt;p&gt;...&lt;/p&gt;"</span><span>
+</span><span>}</span><span>
+</span></code></pre></div>
+<p>Returns your organization's name and job board content. </p>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>GET https://boards-api.greenhouse.io/v1/boards/{board_token}</code></p>
+<h3 id="url-parameters">URL Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token</td>
+</tr>
+</tbody></table>
+<h1 id="applications">Applications</h1><h2 id="submit-an-application">Submit an application</h2>
+<blockquote>
+<p>This endpoint can take a multipart form-data POST. You should use this if you need to upload a resume or cover letter.</p>
+</blockquote>
+<div><pre><code><span>&lt;!--
+EXAMPLE FORM BELOW (simplified):
+
+Please keep in mind that the HTTP Basic Auth API token is a secret key.  Any form posts should be proxied by your own servers.  Any direct post to the /applications POST method would reveal your secret key to anybody that views source--which would be a very bad thing.
+--&gt;</span>
+<span>&lt;form</span> <span>method=</span><span>"POST"</span> <span>action=</span><span>"!!REQUEST MUST BE PROXIED ON YOUR SERVERS!!"</span> <span>enctype=</span><span>'multipart/form-data'</span><span>&gt;</span>
+  <span>&lt;!-- represents the ID of the job post --&gt;</span>
+  <span>&lt;input</span> <span>type=</span><span>"hidden"</span> <span>name=</span><span>"id"</span> <span>value=</span><span>"55555"</span> <span>/&gt;</span>
+  <span>&lt;!-- place the value of the gh_src URL parameter in the field below --&gt;</span>
+  <span>&lt;input</span> <span>type=</span><span>"hidden"</span> <span>name=</span><span>"mapped_url_token"</span> <span>value=</span><span>"token12345"</span> <span>/&gt;</span>
+  <span>&lt;label&gt;</span>First Name <span>&lt;input</span> <span>type=</span><span>"text"</span> <span>name=</span><span>"first_name"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Last Name <span>&lt;input</span> <span>type=</span><span>"text"</span> <span>name=</span><span>"last_name"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Email <span>&lt;input</span> <span>type=</span><span>"text"</span> <span>name=</span><span>"email"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Phone <span>&lt;input</span> <span>type=</span><span>"text"</span> <span>name=</span><span>"phone"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Resume <span>&lt;input</span> <span>type=</span><span>"file"</span> <span>name=</span><span>"resume"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Cover Letter <span>&lt;input</span> <span>type=</span><span>"file"</span> <span>name=</span><span>"cover_letter"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>LinkedIn Profile <span>&lt;input</span> <span>type=</span><span>"text"</span> <span>name=</span><span>"question_5555"</span> <span>/&gt;&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Some dropdown
+    <span>&lt;select</span> <span>name=</span><span>"question_3333"</span><span>&gt;</span>
+      <span>&lt;option&gt;&lt;/option&gt;</span>
+      <span>&lt;option</span> <span>value=</span><span>"1"</span><span>&gt;</span>Yes<span>&lt;/option&gt;</span>
+      <span>&lt;option</span> <span>value=</span><span>"0"</span><span>&gt;</span>No<span>&lt;/option&gt;</span>
+    <span>&lt;/select&gt;</span>
+  <span>&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>Multi select with checkboxes<span>&lt;br/&gt;</span>
+    <span>&lt;label&gt;&lt;input</span> <span>type=</span><span>"checkbox"</span> <span>name=</span><span>"question_2222[]"</span> <span>value=</span><span>"2"</span> <span>/&gt;</span> Red<span>&lt;/label&gt;&lt;br/&gt;</span>
+    <span>&lt;label&gt;&lt;input</span> <span>type=</span><span>"checkbox"</span> <span>name=</span><span>"question_2222[]"</span> <span>value=</span><span>"5"</span> <span>/&gt;</span> Orange<span>&lt;/label&gt;</span>
+  <span>&lt;/label&gt;&lt;br/&gt;</span>
+  <span>&lt;label&gt;</span>
+    <span>&lt;input</span> <span>type=</span><span>"checkbox"</span> <span>name=</span><span>"data_compliance[gdpr_consent_given]"</span> <span>value=</span><span>"1"</span> <span>/&gt;</span>
+    <span>&lt;!-- `gdpr_consent_given` to be deprecated. Use if your organization doesn't have single-purpose consent configured, otherwise use separate checkboxes for processing and retention --&gt;</span>
+    <span>&lt;input</span> <span>type=</span><span>"checkbox"</span> <span>name=</span><span>"data_compliance[gdpr_processing_consent_given]"</span> <span>value=</span><span>"1"</span> <span>/&gt;</span>
+    <span>&lt;input</span> <span>type=</span><span>"checkbox"</span> <span>name=</span><span>"data_compliance[gdpr_retention_consent_given]"</span> <span>value=</span><span>"1"</span> <span>/&gt;</span>
+    {{ORGANIZATION}} has my consent to collect, store, and process my data for the purpose
+    of considering me for employment.
+  <span>&lt;/label&gt;</span>
+  <span>&lt;label&gt;</span>
+    <span>&lt;input</span> <span>type=</span><span>"checkbox"</span> <span>name=</span><span>"data_compliance[gdpr_demographic_data_consent_given]"</span> <span>value=</span><span>"1"</span> <span>/&gt;</span>
+    By checking this box, I consent to {{ORGANIZATION}} collecting, storing, and processing my responses to the demographic data surveys above.
+  <span>&lt;/label&gt;</span>
+  <span>&lt;input</span> <span>type=</span><span>"submit"</span> <span>/&gt;</span>
+<span>&lt;/form&gt;</span>
+</code></pre></div>
+<blockquote>
+<p>cURL equivalent:</p>
+</blockquote>
+<div><pre><code>curl -X POST \
+  -H "Content-Type: multipart/form-data" \
+  -H "Authorization: Basic MGQwMzFkODIyN2VhZmE2MWRjMzc1YTZjMmUwNjdlMjQ6" \
+  -F "first_name=Sammy" \
+  -F "last_name=McSamson" \
+  -F "email=sammy@example.com" \
+  -F "phone=3337778888" \
+  -F "location=110 5th Ave New York, NY, 10011" \
+  -F "latitude=40.7376671" \
+  -F "longitude=-73.9929196" \
+  -F "country_short_name=US" \
+  -F "resume=@/path/to/resume/ADA084551.pdf" \
+  -F "cover_letter=@/path/to/coverletter/blah.pdf" \
+  -F "educations[][school_name_id]=5417077" \
+  -F "educations[][degree_id]=5494452"\
+  -F "educations[][discipline_id]=5494865" \
+  -F "educations[][start_date][month]=8" \
+  -F "educations[][start_date][year]=2012" \
+  -F "educations[][end_date][month]=5" \
+  -F "educations[][end_date][year]=2016" \
+  -F "employments[][company_name]=Business Co" \
+  -F "employments[][title]=Sales Manager" \
+  -F "employments[][start_date][month]=1" \
+  -F "employments[][start_date][year]=2016" \
+  -F "employments[][end_date][month]=2" \
+  -F "employments[][end_date][year]=2018" \
+  -F "employments[][current]=false"
+  -F "mapped_url_token=token12345" \
+  -F "question_12349_url=http://dropbox.com/dl/attachment.pdf" \
+  -F "question_12349_url_filename=attachment.pdf" \
+  -F "question_12350_content=SGVsbG8sIHdvcmxkIQo=" \
+  -F "question_12350_content_filename=something_else.txt" \
+  -F "demographic_answers[][question_id]=87" \
+  -F "demographic_answers[][answer_options][][answer_option_id]=194" \
+  -F "demographic_answers[][question_id]=88" \
+  -F "demographic_answers[][answer_options][][answer_option_id]=212" \
+  -F "demographic_answers[][answer_options][][text]=Free-form Answer" \
+  -F "data_compliance[gdpr_consent_given]=true" \ # `gdpr_consent_given` to be deprecated. Use if your organization doesn't have single-purpose consent configured, otherwise use separate values for processing and retention
+  -F "data_compliance[gdpr_processing_consent_given]=true" \
+  -F "data_compliance[gdpr_retention_consent_given]=true" \
+  -F "data_compliance[gdpr_demographic_data_consent_given]=true" \
+  -F "applicant_ip=203.0.113.47" \
+  "https://boards-api.greenhouse.io/v1/boards/very_awesome_inc/jobs/127817"
+</code></pre></div>
+<blockquote>
+<p>or, you can POST a JSON encoded body (with <code>Content-Type: application/json</code>):</p>
+</blockquote>
+<div><pre><code>curl -X POST \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Basic MGQwMzFkODIyN2VhZmE2MWRjMzc1YTZjMmUwNjdlMjQ6" \
+  -d '{
+    "first_name": "Sammy",
+    "last_name": "McSamson",
+    "email": "sammy@example.com",
+    "phone": "3337778888",
+    "location": "110 5th Ave New York, NY, 10011",
+    "latitude": "40.7376671",
+    "longitude": "-73.9929196",
+    "country_short_name": "US",
+    "resume_text": "I have many years of experience as an expert basket weaver...",
+    "cover_letter_text": "I have a very particular set of skills, skills I have acquired over a very long career. Skills that make me...",
+    "gender": 2,
+    "race": 4,
+    "veteran_status": 3,
+    "disability_status": 3,
+    "question_12345": "Here is some short text for the first question",
+    "question_12346": 1,
+    "question_12347": 5869311,
+    "question_12348": [5869319,5869317],
+    "question_12349_url": "http://dropbox.com/dl/attachment.pdf",
+    "question_12349_url_filename": "attachment.pdf",
+    "question_12350_content": "SGVsbG8sIHdvcmxkIQo=",
+    "question_12350_content_filename": "something_else.txt",
+    "educations": [
+      {
+        "school_name_id" : "1403524",
+        "degree_id": "1403534",
+        "discipline_id": "1403605",
+        "start_date": { "month": "1", "year": "1989"},
+        "end_date": { "month": "2", "year": "1990"}
+      },
+      {
+        "school_name_id" : "1401063",
+        "degree_id": "1403525",
+        "discipline_id": "1403608",
+        "start_date": { "month": "1", "year": "2011"},
+        "end_date": { "month": "2", "year": "2012"}
+      }
+    ],
+    "employments": [
+      {
+        "company_name": "Business Co.",
+        "title": "Sales Manager",
+        "start_date": {
+          "month": "1",
+          "year": "2016"
+        },
+        "end_date": {
+          "month": "2",
+          "year": "2018"
+        },
+        "current": "false"
+      }
+    ],
+    "mapped_url_token":"token12345",
+    "demographic_answers":[
+      {
+        "question_id": 87,
+        "answer_options": [
+          {
+            "answer_option_id": 194
+          }
+        ]
+      },
+      {
+        "question_id": 88,
+        "answer_options": [
+          {
+            "answer_option_id": 212,
+            "text": "Free-form Answer"
+          }
+        ]
+      }
+    ]
+  },
+  "data_compliance": {
+    "gdpr_consent_given": true, // To be deprecated. Use if your organization doesn't have single-purpose consent configured, otherwise use separate values for processing and retention
+    "gdpr_processing_consent_given": true
+    "gdpr_retention_consent_given": true
+    "gdpr_demographic_data_consent_given": true
+  },
+  "applicant_ip":"203.0.113.47"' \
+  "https://boards-api.greenhouse.io/v1/boards/very_awesome_inc/jobs/127817"
+</code></pre></div>
+<p>Use this endpoint to submit a new application. This endpoint accepts a multipart form POST representing a job application. Application forms are job-specific and will be constructed via the "questions" array available via the <a href="#retrieve-a-job">Job method</a>. Please see the <a href="#retrieve-a-job">Job method</a> documentation for instructions on submitting location information through the API.</p>
+<p>Note that when submitting an application through this method, Greenhouse will not confirm the inclusion of required fields. Validation for required fields must be done on the client side, as Greenhouse will not reject applications that are missing required fields.</p>
+<aside>
+  This method requires HTTP Basic Auth over SSL/TLS: the Basic Auth username is your API key (found on the API Credentials page). No password is required.
+</aside>
+<aside>
+  In general, we would encourage customers to make use of the Embedded Job Application before going to the trouble of building their own form. Our application form is well tested, validated, battle-hardened, and has built-in spam protection measures. Building your own form can introduce a number of challenges which are typically not worth the additional effort.
+</aside>
+<h3 id="http-request">HTTP Request</h3>
+<p><code>POST https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs/{id}</code></p>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>board_token</td>
+<td>Job Board URL token.  If you're submitting an application for a job post on an internal job board, use <code>"internal"</code>.</td>
+</tr>
+<tr>
+<td>id</td>
+<td>Job post ID. Both internal and external job posts are allowed.</td>
+</tr>
+</tbody></table>
+<h3 id="request-headers">Request Headers</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>Authorization</td>
+<td>This header should include a basic authorization with a <strong>Base64 encoded</strong> API key</td>
+</tr>
+<tr>
+<td>Content-Type</td>
+<td>Required if the request contains an attachment</td>
+</tr>
+</tbody></table>
+<h3 id="request-parameters">Request Parameters</h3>
+<table><thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>*mapped_url_token</td>
+<td>If present, the <code>gh_src</code> URL parameter, which is used to indicate the referral source of this application.</td>
+</tr>
+<tr>
+<td>first_name</td>
+<td>Applicant's first name</td>
+</tr>
+<tr>
+<td>last_name</td>
+<td>Applicant's last name</td>
+</tr>
+<tr>
+<td>email</td>
+<td>Applicant's email address</td>
+</tr>
+<tr>
+<td>*phone</td>
+<td>Applicant's phone number</td>
+</tr>
+<tr>
+<td>*location</td>
+<td>Applicant's street address</td>
+</tr>
+<tr>
+<td>*latitude</td>
+<td>Applicant's home latitude. This is a <em>hidden</em> field and should not be exposed directly to the applicant.</td>
+</tr>
+<tr>
+<td>*longitude</td>
+<td>Applicant's home longitude. This is a <em>hidden</em> field and should not be exposed directly to the applicant.</td>
+</tr>
+<tr>
+<td>*country_short_name</td>
+<td>Applicant's home country.  This is a <em>hidden</em> field and should not be exposed directly to the applicant.</td>
+</tr>
+<tr>
+<td>*resume</td>
+<td><em>Please see below for details.</em></td>
+</tr>
+<tr>
+<td>*cover_letter</td>
+<td><em>Please see below for details.</em></td>
+</tr>
+<tr>
+<td>*educations</td>
+<td>An array of education objects. Each education object should have five fields: <code>school_name_id</code>, <code>degree_id</code>, <code>discipline_id</code>, <code>start_date</code>, and <code>end_date</code>. You can get the <code>school_name_id</code>, <code>degree_id</code>, <code>discipline_id</code> from our <a href="#list-schools">List Schools</a>, <a href="#list-degrees">List Degrees</a>, and <a href="#list-disciplines">List Disciplines</a> endpoints. <code>start_date</code> and <code>end_date</code> will use a hash of month and year.</td>
+</tr>
+<tr>
+<td>*employments</td>
+<td>An array of employments objects. Each employment object should have: <code>company_name</code>, <code>title</code>, <code>start_date</code>, and <code>current</code> (must be <code>true</code> or <code>false</code>). If <code>current</code> is <code>false</code>, must have <code>end_date</code>. <code>start_date</code> and <code>end_date</code> will use a hash of month and year.</td>
+</tr>
+<tr>
+<td>*demographic_answers</td>
+<td>An array of demographic answer objects, applicable only if your organization has Greenhouse Inclusion and demographic questions are enabled on the job post. Each object must have a <code>question_id</code> field. The <code>answer_options</code> field is an array of objects, one for each <code>answer_option_id</code> the candidate selected. For answer options which support free-form responses, a <code>text</code> field may also be supplied with the candidate's hand-typed answer. Note that these questions are always optional, so the <code>answer_options</code> array may be empty, null, or omitted if the candidate did not make any selections.</td>
+</tr>
+<tr>
+<td>*data_compliance</td>
+<td>An object representing a candidate’s answers to required data compliance questions. This field is dependent on your organization’s <a href="https://support.greenhouse.io/hc/en-us/articles/360061849112-GDPR-features-overview">privacy and compliance configuration</a>. If your organization doesn't have single-purpose consent configured, use <code>{"gdpr_consent_given": true}</code>. Otherwise use separate consent values, like <code>{"gdpr_processing_consent_given":true}</code> or <code>{gdpr_retention_consent_given":false.}</code>.</td>
+</tr>
+<tr>
+<td>*applicant_ip</td>
+<td>Applicant's IP address</td>
+</tr>
+</tbody></table>
+<h3 id="submitting-attachments">Submitting Attachments</h3>
+<p>We support 4 methods of uploading attachments when submitting a candidate application:</p>
+<ol>
+<li>Submit the attachment via direct upload using multipart/form-data.</li>
+<li>Submit the attachment via direct upload using application/json.</li>
+<li>Submit a path to the attachment on an external server.</li>
+<li>Submit the plaintext file contents.</li>
+</ol>
+<p><br/></p>
+<p><strong>Resume Attachments</strong></p>
+<table><thead>
+<tr>
+<th>Method</th>
+<th>Content-Type</th>
+<th>Required Fields</th>
+<th>Example</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>Direct upload</td>
+<td>multipart/form-data</td>
+<td>"resume"</td>
+<td>"resume": "@/Users/UserName/Documents/resume.pdf" <em>(this example is specific to cURL)</em></td>
+</tr>
+<tr>
+<td>Direct upload</td>
+<td>application/json</td>
+<td>"resume_content", "resume_content_filename"</td>
+<td>"resume_content": "SGVsbG8sIHdvcmxkIQo=", "resume_content_filename": "resume.pdf"</td>
+</tr>
+<tr>
+<td>Path to file on external server</td>
+<td>multipart/form-data <em>or</em> application/json</td>
+<td>"resume_url", "resume_url_filename"</td>
+<td>"resume_url": "https://example.com/resume.pdf", "resume_url_filename": "resume.pdf"</td>
+</tr>
+<tr>
+<td>Plaintext file contents</td>
+<td>multipart/form-data <em>or</em> application/json</td>
+<td>"resume_text"</td>
+<td>"resume_text": "This is my awesome resume!"</td>
+</tr>
+</tbody></table>
+<p><br/></p>
+<p><strong>Cover Letter Attachments</strong></p>
+<table><thead>
+<tr>
+<th>Method</th>
+<th>Content-Type</th>
+<th>Required Fields</th>
+<th>Example</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>Direct upload</td>
+<td>multipart/form-data</td>
+<td>"cover_letter"</td>
+<td>"cover_letter": "@/Users/UserName/Documents/coverletter.pdf" <em>(this example is specific to cURL)</em></td>
+</tr>
+<tr>
+<td>Direct upload</td>
+<td>application/json</td>
+<td>"cover_letter_content", "cover_letter_content_filename"</td>
+<td>"cover_letter_content": "SGVsbG8sIHdvcmxkIQo=", "cover_letter_content_filename": "coverletter.pdf"</td>
+</tr>
+<tr>
+<td>Path to file on external server</td>
+<td>multipart/form-data <em>or</em> application/json</td>
+<td>"cover_letter_url", "cover_letter_url_filename"</td>
+<td>"cover_letter_url": "https://example.com/coverletter.pdf", "cover_letter_url_filename": "coverletter.pdf"</td>
+</tr>
+<tr>
+<td>Plaintext file contents</td>
+<td>multipart/form-data <em>or</em> application/json</td>
+<td>"cover_letter_text"</td>
+<td>"cover_letter_text": "This is my awesome cover letter!"</td>
+</tr>
+</tbody></table>
+<p><br/></p>
+<p><strong>Custom Question Attachments</strong></p>
+<table><thead>
+<tr>
+<th>Method</th>
+<th>Content-Type</th>
+<th>Required Fields</th>
+<th>Example</th>
+</tr>
+</thead><tbody>
+<tr>
+<td>Direct upload</td>
+<td>multipart/form-data</td>
+<td>"question_12345"</td>
+<td>"question_12345": "@/Users/UserName/Documents/attachment.pdf" <em>(this example is specific to cURL)</em></td>
+</tr>
+<tr>
+<td>Direct upload</td>
+<td>application/json</td>
+<td>"question_12345_content", "question_12345_content_filename"</td>
+<td>"question_12345_content": "SGVsbG8sIHdvcmxkIQo=", "question_12345_content_filename": "attachment.pdf"</td>
+</tr>
+<tr>
+<td>Path to file on external server</td>
+<td>multipart/form-data <em>or</em> application/json</td>
+<td>"question_12345_url", "question_12345_url_filename"</td>
+<td>"question_12345_url": "https://example.com/attachment.pdf", "question_12345_url_filename": "attachment.pdf"</td>
+</tr>
+</tbody></table>
+<h3 id="collecting-applicant-location">Collecting Applicant Location</h3>
+<p>Here is the suggested workflow for populating <code>location</code>, <code>latitude</code>, <code>longitude</code>, and <code>country_short_name</code>:</p>
+<ol>
+<li>The applicant begins typing a location in your <code>location</code> text box.</li>
+<li>As the applicant types, your app makes a call to the <a href="https://developers.google.com/maps/documentation/javascript/places-autocomplete">Google Places Autocomplete API</a>
+to retrieve suggested location names (e.g. New York, NY, United States)
+and the <code>place_id</code> associated with each location (e.g. <code>ChIJOwg_06VPwokRYv534QaPC8g</code>).</li>
+<li>Your app displays the suggested location names to the applicant.</li>
+<li>The applicant selects a suggested location.</li>
+<li>Your app uses the <code>place_id</code> from the previous API call to retrieve the latitude,
+longitude, and address components for the selected location using the <a href="https://developers.google.com/maps/documentation/javascript/places#place_details">Google Place Details API</a>.</li>
+<li>Your app populates the hidden <code>latitude</code> and <code>longitude</code> fields with the result of
+this API call.</li>
+<li>Your app finds the address component where <code>types</code> includes <code>"country"</code> and populates the
+hidden <code>country_short_name</code> field with that component's <code>short_name</code> (e.g. <code>"US"</code>, <code>"FR"</code>)</li>
+</ol>
+<p>Note that <code>location</code>, <code>latitude</code>, and <code>longitude</code> must all be included. If only <code>location</code> is
+sent and <code>latitude</code> and <code>longitude</code> are omitted, <code>location</code> will be ignored entirely.
+Including <code>country_short_name</code> is strongly recommended - it enables fraud detection
+location checks for submitted applications.</p>
+<h3 id="validations-on-post-requests">Validations on POST Requests</h3>
+<p><strong>Job validations:</strong></p>
+<ul>
+<li>The job must be live and published</li>
+<li>The job board must be live and published</li>
+<li>The job post ID must exist on the job board with the supplied board_token</li>
+</ul>
+<p><strong>Field validations:</strong></p>
+<ul>
+<li><code>first_name</code>, <code>last_name</code>, and <code>email</code> fields are required</li>
+<li><code>first_name</code>, <code>last_name</code>, and <code>email</code> fields cannot be greater than 255 characters long</li>
+<li><code>first_name</code>, <code>last_name</code>, and <code>phone</code> fields must not contain a URL</li>
+<li><code>email</code> field must contain a valid email address</li>
+<li><code>educations</code> object must contain valid <code>school_name_id</code>, <code>degree_id</code>, <code>discipline_id</code>, <code>start_date</code>, and <code>end_date</code></li>
+<li><code>employments</code> object must contain <code>company_name</code>, <code>title</code>, <code>start_date</code> and <code>current</code> (must be <code>true</code> or <code>false</code>). If <em>current=false</em>, must contain <code>end_date</code></li>
+<li><code>start_date</code> must be before <code>end_date</code></li>
+<li>Field values must match the field type specified on the job post question</li>
+</ul>
+<p><strong>Attachments:</strong></p>
+<ul>
+<li>Must be a supported file type (pdf, doc, docx, txt, rtf)</li>
+<li>File size must be &gt; 0 bytes</li>
+</ul>
+</div>
+<div>
+<div>
+<a href="#">json</a>
+</div>
+</div>
+</main></body></html>

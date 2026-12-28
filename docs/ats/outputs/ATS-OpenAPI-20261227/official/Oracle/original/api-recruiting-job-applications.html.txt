@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>REST API for Oracle Fusion Cloud HCM - Recruiting Job Applications REST Endpoints</title>
+		<link rel="schema.dcterms" href="http://purl.org/dc/terms/">
+		<meta name="dcterms.dateCopyrighted" content="2014, 2027">
+		<meta name="dcterms.category" content="cloud">
+		<meta name="dcterms.identifier" content="G29489-07">
+		<meta name="dcterms.isVersionOf" content="FARWS">
+		
+		<link rel="stylesheet" href="/sp_common/rest-template/ohc-rest-template/css/rest.css">
+        <link rel="stylesheet" href="https://static.oracle.com/cdn/fnd/gallery/2501.0.0/images/iconfont/ojuxIconFont.min.css">
+        <script>
+            document.write('<style type="text/css">');
+            document.write('body > .noscript, body > .noscript ~ * { opacity: 0; }');
+            document.write('</style>');
+        </script>
+        <script data-main="/sp_common/rest-template/ohc-rest-template/js/rest-config" src="/sp_common/rest-template/requirejs/require.js"></script>
+        <script>
+            if(window.require === undefined) {
+                document.write('<script data-main="sp_common/rest-template/ohc-rest-template/js/rest-config" src="sp_common/rest-template/requirejs/require.js"><\/script>');
+                document.write('<link href="sp_common/rest-template/ohc-rest-template/css/rest.css" rel="stylesheet">');
+            }
+        </script>
+			
+
+        <meta name="description" content="Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.">
+        <meta property="og:site_name" content="Oracle Help Center">
+        <meta property="og:title" content="REST API for Oracle Fusion Cloud HCM">
+        <meta property="og:description" content="Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.">
+        <meta name="generator" content="Oracle REST API Publisher 1.4.0">
+		<meta name="date" content="2026-12-15 07:00:55 UTC">
+        <link rel="shortcut icon" href="/sp_common/rest-template/ohc-common/img/favicon.ico">
+        <meta name="application-name" content="REST API for Oracle Fusion Cloud HCM">
+        <link type="application/swagger+json" title="OpenAPI 3.0" href="openapi.json" rel="alternate">
+        <link rel="prev" href="op-recruitinguijobapplicationphasesstates-phaseid-child-states-stateid-child-reasons-get.html" title="Previous" type="text/html">
+        <link rel="next" href="op-recruitingjobapplications-jobapplicationid-action-confirm-post.html" title="Next" type="text/html">
+    
+    <meta name="dcterms.created" content="2026-12-15T07:44:16+00:00">
+    <meta name="dcterms.title" content="REST API for Oracle Fusion Cloud HCM">
+    <meta name="dcterms.product" content="en/cloud/saas/human-resources">
+    <meta name="dcterms.release" content="FA Latest">
+  <script id="ssot-metadata" type="application/json">{"primary":{"category":{"short_name":"cloud","element_name":"Cloud","display_in_url":true},"suite":{"short_name":"saas","element_name":"Cloud Applications","display_in_url":true},"product_group":{"short_name":"human-capital-management","element_name":"Human Capital Management","display_in_url":false},"product":{"short_name":"human-resources","element_name":"Human Resources","display_in_url":true},"release":{"short_name":"latest","element_name":"FA Latest","display_in_url":false}}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"REST API for Oracle Fusion Cloud HCM - Recruiting Job Applications REST Endpoints","description":"Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.","datePublished":"2026-12-16 CST","dateModified":"2026-12-16 CST"}</script>
+    <script>window.ohcglobal || document.write('<script src="/en/dcommon/js/global.js">\x3C/script>')</script></head>
+    <body>
+        <div class="noscript alert alert-danger text-center" role="alert">
+            <a class="pull-left" href="op-recruitinguijobapplicationphasesstates-phaseid-child-states-stateid-child-reasons-get.html"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span>Previous</a>
+            <a class="pull-right" href="op-recruitingjobapplications-jobapplicationid-action-confirm-post.html">Next<span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span></a>
+            <span class="fa fa-exclamation-triangle" aria-hidden="true"></span> JavaScript must be enabled to correctly display this content
+        </div>
+        <article>
+            <header>
+                <ol class="breadcrumb">
+                    <li><a href="index.html">REST API for Oracle Fusion Cloud HCM</a></li>
+                    <li>Tasks</li>
+                    
+                      
+                    
+                </ol>
+                <ul class="list-inline"><li>Subcategories:</li><li><a href="api-recruiting-job-applications-assessment-links.html">Assessment Links</a></li><li><a href="api-recruiting-job-applications-attachments.html">Attachments</a></li><li><a href="api-recruiting-job-applications-background-check-links.html">Background Check Links</a></li><li><a href="api-recruiting-job-applications-candidate-responses-questions.html">Candidate Responses to Questions</a></li><li><a href="api-recruiting-job-applications-education-details.html">Education Details</a></li><li><a href="api-recruiting-job-applications-experience-details.html">Experience Details</a></li><li><a href="api-recruiting-job-applications-language-information.html">Language Information</a></li><li><a href="api-recruiting-job-applications-large-object-lob-attributes-candidateworksummary.html">Large Object (LOB) Attributes - CandidateWorkSummary</a></li><li><a href="api-recruiting-job-applications-licenses-and-certificates-candidates.html">Licenses and Certificates of the Candidates</a></li><li><a href="api-recruiting-job-applications-preferred-job-locations.html">Preferred Job Locations</a></li><li><a href="api-recruiting-job-applications-recruiting-candidate-responses-regulatory-questions.html">Recruiting Candidate Responses to Regulatory Questions</a></li><li><a href="api-recruiting-job-applications-recruiting-work-preferences.html">Recruiting Work Preferences</a></li><li><a href="api-recruiting-job-applications-schedule-job-interviews.html">Schedule Job Interviews</a></li><li><a href="api-recruiting-job-applications-secondary-job-submissions.html">Secondary Job Submissions</a></li><li><a href="api-recruiting-job-applications-unscheduled-job-interviews.html">Unscheduled Job Interviews</a></li></ul>
+
+                
+				   <p class="draftsubtitle"></p>
+				
+                
+                    <h2>Recruiting Job Applications REST Endpoints</h2>
+                
+            </header>
+
+            <div class="clearfix">
+                <form class="form-inline endpoints pull-left">
+                    <label for="sortby" class="control-label">Sort by</label>
+
+                    <div id="sortby" class="btn-group" data-toggle="buttons">
+                        <label class="btn btn-primary active">
+                            <input type="radio" name="sort-radio" value="summary" autocomplete="off" checked> Task
+                        </label>
+                        <label class="btn btn-primary">
+                            <input type="radio" name="sort-radio" value="path" autocomplete="off"> Path
+                        </label>
+                        <label class="btn btn-primary">
+                            <input type="radio" name="sort-radio" value="method" autocomplete="off"> Method
+                        </label>
+                    </div>
+                </form>
+            </div>
+
+            <section>
+
+<div class="tab-content">
+<div role="tabpanel" class="tab-pane fade in active" id="summary-sort">
+    
+<div class="panel panel-default">
+<div class="panel-heading">
+    <div class="heading-content">
+        <div class="heading-title">
+            
+            Recruiting Job Applications
+            
+        </div>
+
+        
+    </div>
+
+</div>
+<div class="panel-body">
+<div>The recruitingJobApplications resource includes all details about the job applications.</div>
+<dl class="list-group schema-properties">
+<dt>
+    <a href="op-recruitingjobapplications-jobapplicationid-action-confirm-post.html">
+    
+        Action to confirm a job application on behalf of a candidate
+    
+</a>
+</dt><dd><div>Method: <span class="l-post">post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/confirm</code></div></dd>
+<dt>
+    <a href="op-recruitingjobapplications-jobapplicationid-action-move-post.html">
+    
+        Action to move a job application to a specific phase and state
+    
+</a>
+</dt><dd><div>Method: <span class="l-post">post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/move</code></div></dd>
+<dt>
+    <a href="op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html">
+    
+        Action to resend a notification to a candidate requesting them to confirm their job application
+    
+</a>
+</dt><dd><div>Method: <span class="l-post">post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/sendConfirmationRequest</code></div></dd>
+<dt>
+    <a href="op-recruitingjobapplications-jobapplicationid-action-withdraw-post.html">
+    
+        Action to withdraw a job application on behalf of the candidate
+    
+</a>
+</dt><dd><div>Method: <span class="l-post">post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/withdraw</code></div></dd>
+<dt>
+    <a href="op-recruitingcejobapplications-post.html">
+    
+        Create a job application
+    
+</a>
+</dt><dd><div>Method: <span class="l-post">post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications</code></div></dd>
+<dt>
+    <a href="op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-get.html">
+    
+        Get a job application
+    
+</a>
+</dt><dd><div>Method: <span class="l-get">get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}</code></div></dd>
+<dt>
+    <a href="op-recruitingjobapplications-jobapplicationid-get.html">
+    
+        Get a job application for recruiting
+    
+</a>
+</dt><dd><div>Method: <span class="l-get">get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}</code></div></dd>
+<dt>
+    <a href="op-recruitingcejobapplications-get.html">
+    
+        Get all job applications
+    
+</a>
+</dt><dd><div>Method: <span class="l-get">get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications</code></div></dd>
+<dt>
+    <a href="op-recruitingjobapplications-get.html">
+    
+        Get all job applications for recruiting
+    
+</a>
+</dt><dd><div>Method: <span class="l-get">get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications</code></div></dd>
+
+</dl>
+</div>
+</div>
+</div>
+<div role="tabpanel" class="tab-pane fade" id="path-sort"></div>
+<div role="tabpanel" class="tab-pane fade" id="method-sort"></div>
+</div>
+            </section>
+        </article>
+    </body>
+</html>

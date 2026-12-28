@@ -1,0 +1,223 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/timeoff/requests": {
+      "post": {
+        "summary": "/timeoff/requests",
+        "description": "Creates a new time off request. Required scope: `w_timeoff`. Supports both user and account level tokens.",
+        "operationId": "timeoffrequests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "category_id",
+                  "from_date",
+                  "to_date"
+                ],
+                "properties": {
+                  "employee_id": {
+                    "type": "string",
+                    "description": "SPI key of the employee. Required for account tokens, optional for user tokens."
+                  },
+                  "member_id": {
+                    "type": "string",
+                    "description": "Identifies the member context for the request. Required for account tokens, optional for user tokens."
+                  },
+                  "category_id": {
+                    "type": "string",
+                    "description": "The hex id retrieved by /timeoff/categories endpoint"
+                  },
+                  "from_date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-[01]\\d-[0-3]\\dT[0-2]\\d:[0-5]\\d:[0-5]\\d\\.\\d+$",
+                    "description": "ISO 8601 date-time without timezone, with milliseconds — format `YYYY-MM-DDTHH:mm:ss.SSS`. A trailing `Z` or `±HH:mm` offset is not accepted. Must be on or after the employee's start date (truncated to the start of day).",
+                    "example": "2024-04-15T00:00:00.000"
+                  },
+                  "to_date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-[01]\\d-[0-3]\\dT[0-2]\\d:[0-5]\\d:[0-5]\\d\\.\\d+$",
+                    "description": "ISO 8601 date-time without timezone, with milliseconds — format `YYYY-MM-DDTHH:mm:ss.SSS`. Must be on or after `from_date` (same day is allowed) and within less than 3 calendar years of it.",
+                    "example": "2024-04-20T00:00:00.000"
+                  },
+                  "half_days": {
+                    "type": "array",
+                    "items": {
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-[01]\\d-[0-3]\\dT[0-2]\\d:[0-5]\\d:[0-5]\\d\\.\\d+$",
+                          "description": "ISO 8601 date-time without timezone, with milliseconds — format `YYYY-MM-DDTHH:mm:ss.SSS`. A trailing `Z` or `±HH:mm` offset is not accepted.",
+                          "example": "2024-04-15T00:00:00.000"
+                        },
+                        "half": {
+                          "type": "string",
+                          "description": "first, second are valid options"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "half"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "note": {
+                    "type": "string",
+                    "description": "Note string max 140"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n\t\"id\": \"1374\",\n\t\"employee_id\": \"4d3\",\n\t\"from_date\": \"2024-04-15T00:00:00.000\",\n\t\"to_date\": \"2024-04-20T00:00:00.000\",\n\t\"formatted_period\": \"15 April 2024 - 20 April 2024\",\n\t\"state\": \"approved\",\n\t\"requesting_total\": 5,\n\t\"timeoff_tracking_unit\": \"half_days\",\n\t\"half_days\": [],\n\t\"updated_by\": \"Nikolaos Dimos\",\n\t\"category_name\": \"Paid time off \",\n\t\"pending_approvals\": []\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "example": "1374"
+                    },
+                    "employee_id": {
+                      "type": "string",
+                      "description": "SPI key of the employee the request belongs to",
+                      "example": "4d3"
+                    },
+                    "from_date": {
+                      "type": "string",
+                      "example": "2024-04-15T00:00:00.000"
+                    },
+                    "to_date": {
+                      "type": "string",
+                      "example": "2024-04-20T00:00:00.000"
+                    },
+                    "formatted_period": {
+                      "type": "string",
+                      "example": "15 April 2024 - 20 April 2024"
+                    },
+                    "state": {
+                      "type": "string",
+                      "example": "approved"
+                    },
+                    "requesting_total": {
+                      "type": "integer",
+                      "example": 5,
+                      "default": 0
+                    },
+                    "timeoff_tracking_unit": {
+                      "type": "string",
+                      "enum": [
+                        "full_days",
+                        "half_days",
+                        "hours"
+                      ],
+                      "example": "half_days"
+                    },
+                    "half_days": {
+                      "type": "array"
+                    },
+                    "updated_by": {
+                      "type": "string",
+                      "example": "Nikolaos Dimos"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "example": "2024-04-09T10:02:57.424Z"
+                    },
+                    "category_name": {
+                      "type": "string",
+                      "example": "Paid time off "
+                    },
+                    "pending_approvals": {
+                      "type": "array",
+                      "description": "List of approvals still awaiting action. Empty array when no approvals are pending.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "SPI key of the approval",
+                            "example": "4d3"
+                          },
+                          "approver_id": {
+                            "type": "string",
+                            "description": "Identifier of the member whose approval action is required",
+                            "example": "1839d70f-7caa-4f02-9e3f-c46cced76f5b"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

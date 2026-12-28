@@ -1,0 +1,115 @@
+[
+  {
+    "file": "auth-api.json",
+    "url": "https://harvestdocs.greenhouse.io/openapi/auth-api.json",
+    "page": "https://harvestdocs.greenhouse.io/openapi",
+    "title": "auth-api",
+    "note": "官方独立规范",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "harvest-api.json",
+    "url": "https://harvestdocs.greenhouse.io/openapi/harvest-api.json",
+    "page": "https://harvestdocs.greenhouse.io/openapi",
+    "title": "Harvest API",
+    "note": "官方独立规范",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "llms.txt",
+    "url": "https://harvestdocs.greenhouse.io/llms.txt",
+    "page": "https://harvestdocs.greenhouse.io/llms.txt",
+    "title": "官方文档目录",
+    "note": "文本目录，非 OAS",
+    "group": "文档导航"
+  },
+  {
+    "file": "guides/overview-and-philosophy.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/overview-and-philosophy.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/overview-and-philosophy",
+    "title": "Overview and philosophy",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/standardizations.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/standardizations.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/standardizations",
+    "title": "Standardizations",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/authentication.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/authentication.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/authentication",
+    "title": "Authentication",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/api-rate-limiting.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/api-rate-limiting.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/api-rate-limiting",
+    "title": "Rate Limiting",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/pagination.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/pagination.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/pagination",
+    "title": "Pagination",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/list-endpoints.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/list-endpoints.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/list-endpoints",
+    "title": "List endpoints",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/harvest-partner-oauth.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/harvest-partner-oauth.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/harvest-partner-oauth",
+    "title": "Integrating as a Greenhouse Harvest Partner (OAuth 2.0 Auth Code Grant Guide)",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/handling-scope-changes.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/handling-scope-changes.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/handling-scope-changes",
+    "title": "Handling scope changes",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/step-by-step-migration-instructions.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/step-by-step-migration-instructions.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/step-by-step-migration-instructions",
+    "title": "READ Endpoint Migration Guide",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "guides/write-endpoint-migration-guide.md",
+    "url": "https://harvestdocs.greenhouse.io/docs/write-endpoint-migration-guide.md",
+    "page": "https://harvestdocs.greenhouse.io/docs/write-endpoint-migration-guide",
+    "title": "WRITE Endpoint Migration Guide",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  },
+  {
+    "file": "job-board.html",
+    "url": "https://docs.greenhouse.io/job-board",
+    "page": "https://docs.greenhouse.io/job-board",
+    "title": "Job Board API | Greenhouse",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/job-board.html.txt"
+  }
+]

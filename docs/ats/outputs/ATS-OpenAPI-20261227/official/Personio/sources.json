@@ -1,0 +1,154 @@
+[
+  {
+    "file": "credentials-service-api-v2.yaml",
+    "url": "https://developer.personio.de/openapi/credentials-service-api-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Authentication",
+    "note": "官方独立规范",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "hr/absence-period-api-v2.yaml",
+    "url": "https://developer.personio.de/openapi/absence-period-api-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Absence Period API",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/attendance-period-service-v2.yaml",
+    "url": "https://developer.personio.de/openapi/attendance-period-service-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Attendances API",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/cost-centers-v2.yaml",
+    "url": "https://developer.personio.de/openapi/cost-centers-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Cost Centers",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/documents-contract-v2.yaml",
+    "url": "https://developer.personio.de/openapi/documents-contract-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Document Management",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employment-contract-v2.yaml",
+    "url": "https://developer.personio.de/openapi/employment-contract-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Employment",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/employment-write-api-v2.yaml",
+    "url": "https://developer.personio.de/openapi/employment-write-api-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Employment",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/holiday-calendar-service-v2.yaml",
+    "url": "https://developer.personio.de/openapi/holiday-calendar-service-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Holidays API",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/jobs-v2.yaml",
+    "url": "https://developer.personio.de/openapi/jobs-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Jobs and Salary Bands",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/org-management-service-v2.yaml",
+    "url": "https://developer.personio.de/openapi/org-management-service-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Legal Entities",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/org-units-v2.yaml",
+    "url": "https://developer.personio.de/openapi/org-units-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Organization Management",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/payroll-compensation-service-v2.yaml",
+    "url": "https://developer.personio.de/openapi/payroll-compensation-service-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Payroll Integrations API",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/person-write-api-v2.yaml",
+    "url": "https://developer.personio.de/openapi/person-write-api-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Person",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/persons-service-api-v2.yaml",
+    "url": "https://developer.personio.de/openapi/persons-service-api-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Person",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/reports-v2.yaml",
+    "url": "https://developer.personio.de/openapi/reports-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Public API - Reporting Engine Service",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "hr/workplaces-v2.yaml",
+    "url": "https://developer.personio.de/openapi/workplaces-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Workplaces",
+    "note": "官方独立规范",
+    "group": "扩展 HR"
+  },
+  {
+    "file": "llms.txt",
+    "url": "https://developer.personio.de/llms.txt",
+    "page": "https://developer.personio.de/llms.txt",
+    "title": "官方文档目录",
+    "note": "文本目录，非 OAS",
+    "group": "文档导航"
+  },
+  {
+    "file": "recruiting-service-v2.yaml",
+    "url": "https://developer.personio.de/openapi/recruiting-service-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Recruiting",
+    "note": "官方独立规范",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "webhooks-configuration-service-v2.yaml",
+    "url": "https://developer.personio.de/openapi/webhooks-configuration-service-v2.yaml",
+    "page": "https://developer.personio.de/openapi",
+    "title": "Webhooks Management API",
+    "note": "官方独立规范",
+    "group": "招聘与平台"
+  }
+]

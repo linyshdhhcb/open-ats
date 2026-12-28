@@ -1,0 +1,850 @@
+{
+  "validation": [
+    {
+      "file": "official/Ashby/ashby-api.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Ashby/ashby-api-assessments-partner-implemented-endpoints.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Greenhouse/auth-api.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Greenhouse/harvest-api.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/credentials-service-api-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/absence-period-api-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/attendance-period-service-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/cost-centers-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/documents-contract-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/employment-contract-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/employment-write-api-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/holiday-calendar-service-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/jobs-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/org-management-service-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/org-units-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/payroll-compensation-service-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/person-write-api-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/persons-service-api-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/reports-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/hr/workplaces-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/recruiting-service-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Personio/webhooks-configuration-service-v2.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/candidates-post.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/custom_fieldscandidatesidfields-post.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/departments-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/locations.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/offers-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/offers.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/offersid-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/offersid-post.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/offersoffer_idcandidates.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Recruitee/oas/searchnewcandidates.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/apply-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/approvals-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/apps-integrations-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/assessment-partner-application.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/assessment-partner-api.yaml",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/assessments-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/audit-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/candidates-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/candidate-status-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/configuration-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/event-management-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/feed.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/interviews.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/job-applications-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/interview-templates-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/jobs-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/messages-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/message-templates-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/offers-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/partners-public-api-deprecated.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/posting-api.yaml",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/reviews.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/reporting-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/self-scheduling-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/smartonboard.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/users-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/url-shortener-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/users-api-deprecated.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/webhooks.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/SmartRecruiters/notifications-api.json",
+      "schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/create-employee.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/employee_fields.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/employees-orgchart.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/employees.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/employeesid.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/employeesiddocuments-1.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/employeesiddocuments.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-answers-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-answers-submit.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-cycles-answers.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-cycles-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-cycles-list.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-employee-aggregate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-form-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-form-update.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-share.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-sign.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-task-update.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-tasks-list.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-templates-create.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-templates-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/performance-review-templates-list.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/survey-templates-create.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/survey-templates-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/survey-templates-list.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/surveys-answers.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/surveys-get.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/surveys-list.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/surveys-outcomes.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/time-tracking-archive-entry.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/time-tracking-bulk-create.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/time-tracking-create-entry.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/time-tracking-list-entries.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/time-tracking-update-entry.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/timeoffapprovals.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/timeoffbalances.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/timeoffcategories.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/timeoffrequests-1.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/timeoffrequests.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/update-employee.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/hr/work_schedules.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/accounts.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/accountssubdomain.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/candidate-activities.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/candidate-files.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/candidatesidoffer.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/candidatesidupdate_custom_attribute_value.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/collaboration_permissions.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/comment-on-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/copy-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/custom_attributes.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/departments-delete.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/departments-merge.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/departments-post.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/departments-put.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/departments.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/disqualification_reasons.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/disqualify-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/events-show.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/events.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-activities.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-candidates-create.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-candidates-index.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-candidates-show.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-custom-attributes.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-members.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-questions.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/job-stages.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/jobs-1.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/jobs.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/jobsshortcode.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/jobsshortcodeapplication_form.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/legal_entities.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/members-delete.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/members-enable.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/members-invite.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/members-put.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/members.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/move-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/new-jobsshortcoderecruiters.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/offersidapprove-copy-1.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/offersidapprove-copy.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/permission-sets.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/rate-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/recruiters.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/relocate-candidates.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions-approve.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions-custom-attributes-choices.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions-custom-attributes.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions-patch.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions-post.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions-reject.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitions.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitionscode-copy-1.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/requisitionscode.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/revert-disqualification-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/stages.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/subscriptions.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/subscriptionsid.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/tag-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/talent-pool-candidates-create.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/update-candidate-rating.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/update-candidate.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    },
+    {
+      "file": "official/Workable/oas/webhook-subscriptions.json",
+      "schema": "https://spec.openapis.org/oas/3.1/schema/2026-11-05",
+      "errors": []
+    }
+  ],
+  "structuralNotes": [
+    [
+      "official/SmartRecruiters/interview-templates-api.json",
+      "bad internal",
+      1,
+      [
+        "#/components/schemas/ObjectId"
+      ]
+    ],
+    [
+      "official/Workable/oas/offersidapprove-copy.json",
+      "/offers/{id}/approve (COPY)",
+      "patch",
+      "whitespace"
+    ]
+  ]
+}

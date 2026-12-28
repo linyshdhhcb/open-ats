@@ -1,0 +1,236 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/time-tracking/employees/{key}/time-entries/{uuid}": {
+      "patch": {
+        "summary": "/time-tracking/employees/:id/time-entries/:uuid",
+        "description": "Updates an existing time entry. At least one of `clock_in_time`, `clock_out_time`, or `note` must be provided. Supports both user and account tokens. Required scope: `w_time_tracking`.",
+        "operationId": "time-tracking-update-entry",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "SPI key of the employee",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "description": "UUID of the time entry",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clock_in_time": {
+                    "type": "string",
+                    "description": "Updated ISO 8601 clock-in timestamp with timezone designator (UTC `Z` or numeric offset). Stored in UTC. Seconds and milliseconds are truncated to the start of the minute."
+                  },
+                  "clock_out_time": {
+                    "type": "string",
+                    "description": "Updated ISO 8601 clock-out timestamp with timezone designator (UTC `Z` or numeric offset). Stored in UTC. Seconds and milliseconds are truncated to the start of the minute."
+                  },
+                  "note": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Updated note. Pass null to clear."
+                  },
+                  "override_overlapping": {
+                    "type": "boolean",
+                    "description": "When true, archives any overlapping time entries."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200. Returns the updated entry with its current fields. Time strings are in UTC (with `Z` suffix).",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"type\": \"clock-out\",\n  \"uuid\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"clock_in_time\": \"2024-09-27T10:00:00.000Z\",\n  \"clock_out_time\": \"2024-09-27T18:00:00.000Z\",\n  \"note\": null\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "example": "clock-out"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    },
+                    "clock_in_time": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Clock-in time in UTC (with `Z` suffix)",
+                      "example": "2024-09-27T10:00:00.000Z"
+                    },
+                    "clock_out_time": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Clock-out time in UTC (with `Z` suffix)",
+                      "example": "2024-09-27T18:00:00.000Z"
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"error\": \"Invalid request body\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"error\": \"Ergani restriction\", \"code\": \"timeTracking.erganiRestriction\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"error\": \"Employee not found\", \"code\": \"employee.notExists\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"error\": \"Conflicting entries exist\", \"code\": \"timeEntryUpdate.conflictingEntriesExist\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"error\": \"Clock-out time is before clock-in time\", \"code\": \"clockOut.isBeforeClockIn\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\"error\": \"Lock error\", \"code\": \"timeTracking.lockError\"}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

@@ -1,0 +1,19 @@
+[
+  {
+    "file": "data-api.html",
+    "url": "https://hire.lever.co/developer/documentation",
+    "page": "https://hire.lever.co/developer/documentation",
+    "title": "Lever Developer",
+    "note": "官方网页的静态阅读版，保留正文，移除脚本和在线资源。原文件另存为 original/*.html.txt。非 OAS。",
+    "group": "说明页",
+    "original": "original/data-api.html.txt"
+  },
+  {
+    "file": "postings-api.md",
+    "url": "https://raw.githubusercontent.com/lever/postings-api/master/README.md",
+    "page": "https://github.com/lever/postings-api",
+    "title": "Lever Postings API",
+    "note": "官方参考页，非独立 OAS。网页中的导航及外部资源可能需要网络。",
+    "group": "说明页"
+  }
+]

@@ -1,0 +1,4317 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>REST API for Oracle Fusion Cloud HCM - Create a job application</title><style>body{max-width:1060px;margin:2rem auto;padding:0 1.4rem;font:16px/1.6 system-ui;color:#223847;overflow-wrap:anywhere}h1,h2,h3{color:#104b53;line-height:1.25}h2{border-top:1px solid #c5d9dd;padding-top:1em;margin-top:2em}a{color:#075fb0}pre{white-space:pre-wrap;padding:1em;background:#eff5f7;font-size:14px}code{font-size:.94em}table{border-collapse:collapse}td,th{border:1px solid #ccd7d9;text-align:left;vertical-align:top;padding:.5em}header{border-bottom:2px solid #0b656e;padding-bottom:1rem;margin-bottom:1rem}header a{margin-right:20px}</style></head><body><header>REST API for Oracle Fusion Cloud HCM - Create a job application<br><a href='https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-post.html'>Official page</a><a href='original/op-recruitingcejobapplications-post.html.txt'>Original HTML source</a>Offline reading copy</header><main>
+<header id="top">
+<ol>
+<li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/index.html">REST API for Oracle Fusion Cloud HCM</a></li>
+<li>Tasks</li>
+<li>
+<a href="api-recruiting-job-applications.html">Recruiting Job Applications</a>
+</li>
+</ol>
+<p></p>
+<div>
+<div>
+
+<ul>
+<li><a href="#request">Request</a></li>
+<li><a href="#response">Response</a></li>
+</ul>
+</div>
+<h2>Create a job application</h2>
+</div>
+<div>
+<div>post</div>
+<p><strong>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications</strong></p>
+</div>
+</header>
+<section>
+<div></div>
+<h3 id="request">Request</h3>
+<div>Header Parameters</div>
+<div>
+<ul>
+<li><a href="#request-header-param-0">
+                            Metadata-Context: string 
+                            </a>
+<div id="request-header-param-0">
+<div>If the REST API supports runtime customizations, the shape of the service may change during runtime. The REST client may isolate itself from these changes or choose to interact with the latest version of the API by specifying this header. For example: Metadata-Context:sandbox="TrackEmployeeFeature".</div>
+</div>
+</li>
+<li><a href="#request-header-param-1">
+                            REST-Framework-Version: string 
+                            </a>
+<div id="request-header-param-1">
+<div>The protocol version between a REST client and service. If the client does not specify this header in the request the server will pick a default version for the API.</div>
+</div>
+</li>
+</ul>
+</div>
+<div>Supported Media Types</div>
+<ul>
+<li>application/json</li>
+</ul>
+<div>
+<div>Request Body - application/json (<span></span>)</div>
+<div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema">
+<div>Root Schema : schema</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Action-properties-Action-0">
+                    
+                    Action: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Action-properties-Action-0">
+<div>Action taken after each job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-APPDraftId-properties-APPDraftId-0">
+                    
+                    APPDraftId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-APPDraftId-properties-APPDraftId-0">
+<div>Unique identifier for each job application draft.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-assessmentLinks-properties-assessmentLinks-0">
+                    
+                    assessmentLinks: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-assessmentLinks">
+                    Assessment Links
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-assessmentLinks-properties-assessmentLinks-0">
+<div>Title: <code>Assessment Links</code></div>
+<div>The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-BackgroundCheckLinks-properties-BackgroundCheckLinks-0">
+                    
+                    BackgroundCheckLinks: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-BackgroundCheckLinks">
+                    Background Check Links
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-BackgroundCheckLinks-properties-BackgroundCheckLinks-0">
+<div>Title: <code>Background Check Links</code></div>
+<div>The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-CandidateNumber-properties-CandidateNumber-0">
+                    
+                    CandidateNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-CandidateNumber-properties-CandidateNumber-0">
+<div>Maximum Length: <code>255</code></div>
+<div>Number assigned to each candidate who submits a job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-CandidateWorkSummary-properties-CandidateWorkSummary-0">
+                    
+                    CandidateWorkSummary: string
+                    
+                    
+                     (byte) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-CandidateWorkSummary-properties-CandidateWorkSummary-0">
+<div>Candidate work summary.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ConfirmedFlag-properties-ConfirmedFlag-0">
+                    
+                    ConfirmedFlag: boolean
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ConfirmedFlag-properties-ConfirmedFlag-0">
+<div>Maximum Length: <code>255</code></div>
+<div>Indicates if the candidate is confirmed.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Email-properties-Email-0">
+                    
+                    Email: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Email-properties-Email-0">
+<div>Email of the candidate that submitted a job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-0">
+                    
+                    EsignDescriptionVersionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-0">
+<div>Version ID assigned to the electronic signature of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-FlowVersionId-properties-FlowVersionId-0">
+                    
+                    FlowVersionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-FlowVersionId-properties-FlowVersionId-0">
+<div>ID assigned to the job application work flow.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-JobLocation-properties-JobLocation-0">
+                    
+                    JobLocation: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-JobLocation-properties-JobLocation-0">
+<div>Job location of the candidate.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-JobTitle-properties-JobTitle-0">
+                    
+                    JobTitle: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-JobTitle-properties-JobTitle-0">
+<div>Job title of the candidate.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-LegalDescriptionVersionId-properties-LegalDescriptionVersionId-0">
+                    
+                    LegalDescriptionVersionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-LegalDescriptionVersionId-properties-LegalDescriptionVersionId-0">
+<div>ID assigned to the version legal description of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-MiscAttachmentIds-properties-MiscAttachmentIds-0">
+                    
+                    MiscAttachmentIds: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-MiscAttachmentIds-properties-MiscAttachmentIds-0">
+<div>IDs of the miscellaneous attachments uploaded by the candidate.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Name-properties-Name-0">
+                    
+                    Name: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Name-properties-Name-0">
+<div>Name of the candidate that submitted a job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-PreferredLanguage-properties-PreferredLanguage-0">
+                    
+                    PreferredLanguage: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-PreferredLanguage-properties-PreferredLanguage-0">
+<div>Preferred language in which the job application was submitted.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-preferredLocations-properties-preferredLocations-0">
+                    
+                    preferredLocations: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-preferredLocations">
+                    Preferred Job Locations
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-preferredLocations-properties-preferredLocations-0">
+<div>Title: <code>Preferred Job Locations</code></div>
+<div>The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-questionnaireResponses-properties-questionnaireResponses-0">
+                    
+                    questionnaireResponses: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-questionnaireResponses">
+                    Candidate Responses to Questions
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-questionnaireResponses-properties-questionnaireResponses-0">
+<div>Title: <code>Candidate Responses to Questions</code></div>
+<div>The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ReferralId-properties-ReferralId-0">
+                    
+                    ReferralId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ReferralId-properties-ReferralId-0">
+<div>ID assigned to each referral.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-regulatoryResponses-properties-regulatoryResponses-0">
+                    
+                    regulatoryResponses: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-regulatoryResponses">
+                    Recruiting Candidate Responses to Regulatory Questions
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-regulatoryResponses-properties-regulatoryResponses-0">
+<div>Title: <code>Recruiting Candidate Responses to Regulatory Questions</code></div>
+<div>The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-RemainingSubmissions-properties-RemainingSubmissions-0">
+                    
+                    RemainingSubmissions: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-RemainingSubmissions-properties-RemainingSubmissions-0">
+<div>Remaining job applications.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-RequisitionNumber-properties-RequisitionNumber-0">
+                    
+                    RequisitionNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-RequisitionNumber-properties-RequisitionNumber-0">
+<div>Number assigned to each job requisition.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ScheduleInterviews-properties-ScheduleInterviews-0">
+                    
+                    ScheduleInterviews: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ScheduleInterviews">
+                    Schedule Job Interviews
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ScheduleInterviews-properties-ScheduleInterviews-0">
+<div>Title: <code>Schedule Job Interviews</code></div>
+<div>The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-secondarySubmissions-properties-secondarySubmissions-0">
+                    
+                    secondarySubmissions: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-secondarySubmissions">
+                    Secondary Job Submissions
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-secondarySubmissions-properties-secondarySubmissions-0">
+<div>Title: <code>Secondary Job Submissions</code></div>
+<div>The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ShareId-properties-ShareId-0">
+                    
+                    ShareId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ShareId-properties-ShareId-0">
+<div>ID assigned to a shared job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SiteNumber-properties-SiteNumber-0">
+                    
+                    SiteNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SiteNumber-properties-SiteNumber-0">
+<div>Site number assigned to each job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SourceTrackingId-properties-SourceTrackingId-0">
+                    
+                    SourceTrackingId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SourceTrackingId-properties-SourceTrackingId-0">
+<div>Unique identifier assigned to the job application source tracking.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Status-properties-Status-0">
+                    
+                    Status: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-Status-properties-Status-0">
+<div>Status of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SubmissionDate-properties-SubmissionDate-0">
+                    
+                    SubmissionDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SubmissionDate-properties-SubmissionDate-0">
+<div>Date of submission of job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SubmissionId-properties-SubmissionId-0">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-SubmissionId-properties-SubmissionId-0">
+<div>ID assigned for each job application submitted.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-UnscheduledInterviewRequests-properties-UnscheduledInterviewRequests-0">
+                    
+                    UnscheduledInterviewRequests: array
+                    
+                    
+
+                </a>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-UnscheduledInterviewRequests">
+                    Unscheduled Job Interviews
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-UnscheduledInterviewRequests-properties-UnscheduledInterviewRequests-0">
+<div>Title: <code>Unscheduled Job Interviews</code></div>
+<div>The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "APPDraftId":{
+            "type":"integer",
+            "description":"Unique identifier for each job application draft.",
+            "nullable":true
+        },
+        "Action":{
+            "type":"string",
+            "description":"Action taken after each job application.",
+            "nullable":true
+        },
+        "BackgroundCheckLinks":{
+            "title":"Background Check Links",
+            "type":"array",
+            "description":"The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-BackgroundCheckLinks-item-post-request"
+            }
+        },
+        "CandidateNumber":{
+            "maxLength":255,
+            "type":"string",
+            "description":"Number assigned to each candidate who submits a job application.",
+            "nullable":true
+        },
+        "CandidateWorkSummary":{
+            "type":"string",
+            "description":"Candidate work summary.",
+            "format":"byte",
+            "nullable":true
+        },
+        "ConfirmedFlag":{
+            "maxLength":255,
+            "type":"boolean",
+            "description":"Indicates if the candidate is confirmed.",
+            "nullable":true
+        },
+        "Email":{
+            "type":"string",
+            "description":"Email of the candidate that submitted a job application.",
+            "nullable":true
+        },
+        "EsignDescriptionVersionId":{
+            "type":"integer",
+            "description":"Version ID assigned to the electronic signature of the job application.",
+            "nullable":true
+        },
+        "FlowVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the job application work flow.",
+            "nullable":true
+        },
+        "JobLocation":{
+            "type":"integer",
+            "description":"Job location of the candidate.",
+            "nullable":true
+        },
+        "JobTitle":{
+            "type":"string",
+            "description":"Job title of the candidate.",
+            "nullable":true
+        },
+        "LegalDescriptionVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the version legal description of the job application.",
+            "nullable":true
+        },
+        "MiscAttachmentIds":{
+            "type":"string",
+            "description":"IDs of the miscellaneous attachments uploaded by the candidate.",
+            "nullable":true
+        },
+        "Name":{
+            "type":"string",
+            "description":"Name of the candidate that submitted a job application.",
+            "nullable":true
+        },
+        "PreferredLanguage":{
+            "type":"string",
+            "description":"Preferred language in which the job application was submitted.",
+            "nullable":true
+        },
+        "ReferralId":{
+            "type":"integer",
+            "description":"ID assigned to each referral.",
+            "nullable":true
+        },
+        "RemainingSubmissions":{
+            "type":"integer",
+            "description":"Remaining job applications.",
+            "nullable":true
+        },
+        "RequisitionNumber":{
+            "type":"string",
+            "description":"Number assigned to each job requisition.",
+            "nullable":true
+        },
+        "ScheduleInterviews":{
+            "title":"Schedule Job Interviews",
+            "type":"array",
+            "description":"The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-ScheduleInterviews-item-post-request"
+            }
+        },
+        "ShareId":{
+            "type":"integer",
+            "description":"ID assigned to a shared job application.",
+            "nullable":true
+        },
+        "SiteNumber":{
+            "type":"string",
+            "description":"Site number assigned to each job application.",
+            "nullable":true
+        },
+        "SourceTrackingId":{
+            "type":"integer",
+            "description":"Unique identifier assigned to the job application source tracking.",
+            "nullable":true
+        },
+        "Status":{
+            "type":"string",
+            "description":"Status of the job application.",
+            "nullable":true
+        },
+        "SubmissionDate":{
+            "type":"string",
+            "description":"Date of submission of job application.",
+            "format":"date-time",
+            "nullable":true
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned for each job application submitted.",
+            "nullable":true
+        },
+        "UnscheduledInterviewRequests":{
+            "title":"Unscheduled Job Interviews",
+            "type":"array",
+            "description":"The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request"
+            }
+        },
+        "assessmentLinks":{
+            "title":"Assessment Links",
+            "type":"array",
+            "description":"The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-assessmentLinks-item-post-request"
+            }
+        },
+        "preferredLocations":{
+            "title":"Preferred Job Locations",
+            "type":"array",
+            "description":"The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-preferredLocations-item-post-request"
+            }
+        },
+        "questionnaireResponses":{
+            "title":"Candidate Responses to Questions",
+            "type":"array",
+            "description":"The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-questionnaireResponses-item-post-request"
+            }
+        },
+        "regulatoryResponses":{
+            "title":"Recruiting Candidate Responses to Regulatory Questions",
+            "type":"array",
+            "description":"The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-regulatoryResponses-item-post-request"
+            }
+        },
+        "secondarySubmissions":{
+            "title":"Secondary Job Submissions",
+            "type":"array",
+            "description":"The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-secondarySubmissions-item-post-request"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-assessmentLinks">
+<div>Nested Schema : Assessment Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Assessment Links</code></div>
+<div>The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema">schema</a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Assessment Links",
+    "type":"array",
+    "description":"The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-assessmentLinks-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-BackgroundCheckLinks">
+<div>Nested Schema : Background Check Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Background Check Links</code></div>
+<div>The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-post-request-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-post-request">recruitingCEJobApplications-BackgroundCheckLinks-item-post-request</a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-post-request-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Background Check Links",
+    "type":"array",
+    "description":"The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-BackgroundCheckLinks-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-preferredLocations">
+<div>Nested Schema : Preferred Job Locations</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Preferred Job Locations</code></div>
+<div>The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema">schema</a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Preferred Job Locations",
+    "type":"array",
+    "description":"The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-preferredLocations-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-questionnaireResponses">
+<div>Nested Schema : Candidate Responses to Questions</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Candidate Responses to Questions</code></div>
+<div>The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request">recruitingCEJobApplications-questionnaireResponses-item-post-request</a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Candidate Responses to Questions",
+    "type":"array",
+    "description":"The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-questionnaireResponses-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-regulatoryResponses">
+<div>Nested Schema : Recruiting Candidate Responses to Regulatory Questions</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Recruiting Candidate Responses to Regulatory Questions</code></div>
+<div>The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request">recruitingCEJobApplications-regulatoryResponses-item-post-request</a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Recruiting Candidate Responses to Regulatory Questions",
+    "type":"array",
+    "description":"The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-regulatoryResponses-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-ScheduleInterviews">
+<div>Nested Schema : Schedule Job Interviews</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Schedule Job Interviews</code></div>
+<div>The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema">schema</a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Schedule Job Interviews",
+    "type":"array",
+    "description":"The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-ScheduleInterviews-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-secondarySubmissions">
+<div>Nested Schema : Secondary Job Submissions</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Secondary Job Submissions</code></div>
+<div>The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request">recruitingCEJobApplications-secondarySubmissions-item-post-request</a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Secondary Job Submissions",
+    "type":"array",
+    "description":"The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-secondarySubmissions-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-item-post-request-content-application-json-schema-properties-UnscheduledInterviewRequests">
+<div>Nested Schema : Unscheduled Job Interviews</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Unscheduled Job Interviews</code></div>
+<div>The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request-items-0">
+            Array of: 
+                object </a> <a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request">recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request</a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Unscheduled Job Interviews",
+    "type":"array",
+    "description":"The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request"
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema">
+<div>Nested Schema : schema</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema-properties-PartnerName-properties-PartnerName-1">
+                    
+                    PartnerName: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema-properties-PartnerName-properties-PartnerName-1">
+<div>Partner name of the assessment link.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema-properties-ProvisioningId-properties-ProvisioningId-1">
+                    
+                    ProvisioningId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-assessmentLinks-item-post-request-content-application-json-schema-properties-ProvisioningId-properties-ProvisioningId-1">
+<div>Provisioning ID of the assessment link.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "PartnerName":{
+            "type":"string",
+            "description":"Partner name of the assessment link.",
+            "nullable":true
+        },
+        "ProvisioningId":{
+            "type":"integer",
+            "description":"Provisioning ID of the assessment link.",
+            "nullable":true
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-post-request">
+<div>Nested Schema : recruitingCEJobApplications-BackgroundCheckLinks-item-post-request</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema">
+<div>Nested Schema : schema</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-JaPreferredLocationId-properties-JaPreferredLocationId-1">
+                    
+                    JaPreferredLocationId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-JaPreferredLocationId-properties-JaPreferredLocationId-1">
+<div>ID assigned to the preferred location mentioned in the job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-LocationId-properties-LocationId-1">
+                    
+                    LocationId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-LocationId-properties-LocationId-1">
+<div>ID assigned to the preferred location.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-LocationType-properties-LocationType-1">
+                    
+                    LocationType: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-LocationType-properties-LocationType-1">
+<div>Maximum Length: <code>1</code></div>
+<div>Type of preferred location.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-SubmissionId-properties-SubmissionId-1">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-preferredLocations-item-post-request-content-application-json-schema-properties-SubmissionId-properties-SubmissionId-1">
+<div>ID assigned to each submission of the preferred location.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "JaPreferredLocationId":{
+            "type":"integer",
+            "description":"ID assigned to the preferred location mentioned in the job application.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "LocationId":{
+            "type":"integer",
+            "description":"ID assigned to the preferred location.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "LocationType":{
+            "maxLength":1,
+            "type":"string",
+            "description":"Type of preferred location.",
+            "nullable":false
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to each submission of the preferred location.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request">
+<div>Nested Schema : recruitingCEJobApplications-questionnaireResponses-item-post-request</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-QstnrVersionNumber-properties-QstnrVersionNumber-0">
+                    
+                    QstnrVersionNumber: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-QstnrVersionNumber-properties-QstnrVersionNumber-0">
+<div>Version number of the questionnaire for which the responses are provided.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-QuestionnaireId-properties-QuestionnaireId-0">
+                    
+                    QuestionnaireId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-QuestionnaireId-properties-QuestionnaireId-0">
+<div>ID of the questionnaire for which the responses are provided</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-QuestionResponses-properties-QuestionResponses-0">
+                    
+                    QuestionResponses: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-QuestionResponses-properties-QuestionResponses-0">
+<div>Responses provided by the candidate for the questionnaire.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-Type-properties-Type-0">
+                    
+                    Type: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-post-request-properties-Type-properties-Type-0">
+<div>Type of the questionnaire for which the responses are provided.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "QstnrVersionNumber":{
+            "type":"integer",
+            "description":"Version number of the questionnaire for which the responses are provided.",
+            "nullable":true
+        },
+        "QuestionResponses":{
+            "type":"string",
+            "description":"Responses provided by the candidate for the questionnaire.",
+            "nullable":true
+        },
+        "QuestionnaireId":{
+            "type":"integer",
+            "description":"ID of the questionnaire for which the responses are provided",
+            "nullable":true
+        },
+        "Type":{
+            "type":"string",
+            "description":"Type of the questionnaire for which the responses are provided.",
+            "nullable":true
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request">
+<div>Nested Schema : recruitingCEJobApplications-regulatoryResponses-item-post-request</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-properties-RegulatoryResponses-properties-RegulatoryResponses-0">
+                    
+                    RegulatoryResponses: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-properties-RegulatoryResponses-properties-RegulatoryResponses-0">
+<div>Response for a regulatory.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-properties-RequisitionNumber-properties-RequisitionNumber-0">
+                    
+                    RequisitionNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-properties-RequisitionNumber-properties-RequisitionNumber-0">
+<div>Maximum Length: <code>255</code></div>
+<div>Number specific to the requisition.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-properties-Status-properties-Status-0">
+                    
+                    Status: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-post-request-properties-Status-properties-Status-0">
+<div>Status of a regulatory response.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "RegulatoryResponses":{
+            "type":"string",
+            "description":"Response for a regulatory.",
+            "nullable":true
+        },
+        "RequisitionNumber":{
+            "maxLength":255,
+            "type":"string",
+            "description":"Number specific to the requisition.",
+            "nullable":true
+        },
+        "Status":{
+            "type":"string",
+            "description":"Status of a regulatory response.",
+            "nullable":true
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema">
+<div>Nested Schema : schema</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema-properties-IntrvwRequestsId-properties-IntrvwRequestsId-1">
+                    
+                    IntrvwRequestsId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema-properties-IntrvwRequestsId-properties-IntrvwRequestsId-1">
+<div>ID assigned to each scheduled interview request.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema-properties-SubmissionId-properties-SubmissionId-1">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-requestBodies-recruitingCEJobApplications-ScheduleInterviews-item-post-request-content-application-json-schema-properties-SubmissionId-properties-SubmissionId-1">
+<div>ID assigned to the submission of the interview schedules.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "IntrvwRequestsId":{
+            "type":"integer",
+            "description":"ID assigned to each scheduled interview request.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to the submission of the interview schedules.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request">
+<div>Nested Schema : recruitingCEJobApplications-secondarySubmissions-item-post-request</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-0">
+                    
+                    EsignDescriptionVersionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-0">
+<div>ID assigned to the description of the electronic signature version for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-FlowId-properties-FlowId-0">
+                    
+                    FlowId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-FlowId-properties-FlowId-0">
+<div>ID assigned to the work flow of the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-FlowVersionId-properties-FlowVersionId-0">
+                    
+                    FlowVersionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-FlowVersionId-properties-FlowVersionId-0">
+<div>ID assigned to the secondary job application work flow.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecFlowSubmDate-properties-SecFlowSubmDate-0">
+                    
+                    SecFlowSubmDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecFlowSubmDate-properties-SecFlowSubmDate-0">
+<div>Date when the secondary job application workflow was submitted.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecFlowTriggerDate-properties-SecFlowTriggerDate-0">
+                    
+                    SecFlowTriggerDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecFlowTriggerDate-properties-SecFlowTriggerDate-0">
+<div>Date when the secondary job application workflow was triggered.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecFlowTriggeredBy-properties-SecFlowTriggeredBy-0">
+                    
+                    SecFlowTriggeredBy: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecFlowTriggeredBy-properties-SecFlowTriggeredBy-0">
+<div>Maximum Length: <code>64</code></div>
+<div>Secondary workflow triggered by the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecondaryFlowId-properties-SecondaryFlowId-0">
+                    
+                    SecondaryFlowId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SecondaryFlowId-properties-SecondaryFlowId-0">
+<div>ID assigned to the secondary job application workflow.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-StatusCode-properties-StatusCode-0">
+                    
+                    StatusCode: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-StatusCode-properties-StatusCode-0">
+<div>Maximum Length: <code>32</code></div>
+<div>Code assigned to the status of the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-StepActionUsageId-properties-StepActionUsageId-0">
+                    
+                    StepActionUsageId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-StepActionUsageId-properties-StepActionUsageId-0">
+<div>ID assigned to the step action usage for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SubmissionId-properties-SubmissionId-0">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-post-request-properties-SubmissionId-properties-SubmissionId-0">
+<div>ID assigned to each secondary job application.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "EsignDescriptionVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the description of the electronic signature version for the secondary job application.",
+            "format":"int64",
+            "nullable":true,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "FlowId":{
+            "type":"integer",
+            "description":"ID assigned to the work flow of the secondary job application.",
+            "nullable":true
+        },
+        "FlowVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the secondary job application work flow.",
+            "format":"int64",
+            "nullable":true,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "SecFlowSubmDate":{
+            "type":"string",
+            "description":"Date when the secondary job application workflow was submitted.",
+            "format":"date-time",
+            "nullable":true
+        },
+        "SecFlowTriggerDate":{
+            "type":"string",
+            "description":"Date when the secondary job application workflow was triggered.",
+            "format":"date-time",
+            "nullable":false
+        },
+        "SecFlowTriggeredBy":{
+            "maxLength":64,
+            "type":"string",
+            "description":"Secondary workflow triggered by the secondary job application.",
+            "nullable":false
+        },
+        "SecondaryFlowId":{
+            "type":"integer",
+            "description":"ID assigned to the secondary job application workflow.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "StatusCode":{
+            "maxLength":32,
+            "type":"string",
+            "description":"Code assigned to the status of the secondary job application.",
+            "nullable":false
+        },
+        "StepActionUsageId":{
+            "type":"integer",
+            "description":"ID assigned to the step action usage for the secondary job application.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to each secondary job application.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="request-bodyparam-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request">
+<div>Nested Schema : recruitingCEJobApplications-UnscheduledInterviewRequests-item-post-request</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+    }
+}</code></pre>
+</div>
+</div>
+</div>
+<a href="#top">Back to Top</a>
+<h3 id="response">Response</h3>
+<div>Supported Media Types</div>
+<ul>
+<li>application/json</li>
+</ul>
+<div>
+<h4>Default Response</h4>
+<div>
+<div>The following table describes the default response for this task.</div>
+<div>Headers</div>
+<div>
+<ul>
+<li><a href="#default-response-header-Metadata-Context">
+                                        Metadata-Context: 
+                                        </a>
+<div id="default-response-header-Metadata-Context">
+<div>If the REST API supports runtime customizations, the shape of the service may change during runtime. The REST client may isolate itself from these changes or choose to interact with the latest version of the API by specifying this header. For example: Metadata-Context:sandbox="TrackEmployeeFeature".</div>
+</div>
+</li>
+<li><a href="#default-response-header-REST-Framework-Version">
+                                        REST-Framework-Version: 
+                                        </a>
+<div id="default-response-header-REST-Framework-Version">
+<div>The protocol version between a REST client and service. If the client does not specify this header in the request the server will pick a default version for the API.</div>
+</div>
+</li>
+</ul>
+</div>
+<div>
+<div>Body (<span></span>)</div>
+<div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response">
+<div>Root Schema : recruitingCEJobApplications-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-Action-properties-Action-2">
+                    
+                    Action: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-Action-properties-Action-2">
+<div>Action taken after each job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-ActiveFlag-properties-ActiveFlag-2">
+                    
+                    ActiveFlag: boolean
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-ActiveFlag-properties-ActiveFlag-2">
+<div>Read Only: <code>true</code></div>
+<div>Indicates if the job application is active.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-APPDraftId-properties-APPDraftId-2">
+                    
+                    APPDraftId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-APPDraftId-properties-APPDraftId-2">
+<div>Unique identifier for each job application draft.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-assessmentLinks-properties-assessmentLinks-2">
+                    
+                    assessmentLinks: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-assessmentLinks">
+                    Assessment Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-assessmentLinks-properties-assessmentLinks-2">
+<div>Title: <code>Assessment Links</code></div>
+<div>The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-AssessmentsFlag-properties-AssessmentsFlag-2">
+                    
+                    AssessmentsFlag: boolean
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-AssessmentsFlag-properties-AssessmentsFlag-2">
+<div>Read Only: <code>true</code></div>
+<div>Indicates if assessments are required on each job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-BackgroundCheckLinks-properties-BackgroundCheckLinks-2">
+                    
+                    BackgroundCheckLinks: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-BackgroundCheckLinks">
+                    Background Check Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-BackgroundCheckLinks-properties-BackgroundCheckLinks-2">
+<div>Title: <code>Background Check Links</code></div>
+<div>The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-CandidateNumber-properties-CandidateNumber-2">
+                    
+                    CandidateNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-CandidateNumber-properties-CandidateNumber-2">
+<div>Maximum Length: <code>255</code></div>
+<div>Number assigned to each candidate who submits a job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-CandidateWorkSummary-properties-CandidateWorkSummary-2">
+                    
+                    CandidateWorkSummary: string
+                    
+                    
+                     (byte) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-CandidateWorkSummary-properties-CandidateWorkSummary-2">
+<div>Candidate work summary.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-ConfirmedFlag-properties-ConfirmedFlag-2">
+                    
+                    ConfirmedFlag: boolean
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-ConfirmedFlag-properties-ConfirmedFlag-2">
+<div>Maximum Length: <code>255</code></div>
+<div>Indicates if the candidate is confirmed.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-CurrentPhaseId-properties-CurrentPhaseId-2">
+                    
+                    CurrentPhaseId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-CurrentPhaseId-properties-CurrentPhaseId-2">
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to the current phase of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-CurrentStateId-properties-CurrentStateId-2">
+                    
+                    CurrentStateId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-CurrentStateId-properties-CurrentStateId-2">
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to the current state of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-Email-properties-Email-2">
+                    
+                    Email: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-Email-properties-Email-2">
+<div>Email of the candidate that submitted a job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-2">
+                    
+                    EsignDescriptionVersionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-2">
+<div>Version ID assigned to the electronic signature of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-FlowVersionId-properties-FlowVersionId-2">
+                    
+                    FlowVersionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-FlowVersionId-properties-FlowVersionId-2">
+<div>ID assigned to the job application work flow.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-JobLocation-properties-JobLocation-2">
+                    
+                    JobLocation: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-JobLocation-properties-JobLocation-2">
+<div>Job location of the candidate.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-JobLocationName-properties-JobLocationName-2">
+                    
+                    JobLocationName: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-JobLocationName-properties-JobLocationName-2">
+<div>Read Only: <code>true</code></div>
+<div>Name of the job location where the candidate submitted the application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-JobTitle-properties-JobTitle-2">
+                    
+                    JobTitle: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-JobTitle-properties-JobTitle-2">
+<div>Job title of the candidate.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-LegalDescriptionVersionId-properties-LegalDescriptionVersionId-2">
+                    
+                    LegalDescriptionVersionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-LegalDescriptionVersionId-properties-LegalDescriptionVersionId-2">
+<div>ID assigned to the version legal description of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-links-properties-links-2">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-links-properties-links-2">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-MiscAttachmentIds-properties-MiscAttachmentIds-2">
+                    
+                    MiscAttachmentIds: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-MiscAttachmentIds-properties-MiscAttachmentIds-2">
+<div>IDs of the miscellaneous attachments uploaded by the candidate.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-Name-properties-Name-2">
+                    
+                    Name: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-Name-properties-Name-2">
+<div>Name of the candidate that submitted a job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-OfferId-properties-OfferId-2">
+                    
+                    OfferId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-OfferId-properties-OfferId-2">
+<div>Read Only: <code>true</code></div>
+<div>ID of the job offer extended for a specific job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-OfferTypeCode-properties-OfferTypeCode-2">
+                    
+                    OfferTypeCode: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-OfferTypeCode-properties-OfferTypeCode-2">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>255</code></div>
+<div>Code of the job offer type.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-PipelineRequisitionFlag-properties-PipelineRequisitionFlag-2">
+                    
+                    PipelineRequisitionFlag: boolean
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-PipelineRequisitionFlag-properties-PipelineRequisitionFlag-2">
+<div>Read Only: <code>true</code></div>
+<div>Indicates if the requisition is a pipeline requisition.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-PipelineSubmissionId-properties-PipelineSubmissionId-2">
+                    
+                    PipelineSubmissionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-PipelineSubmissionId-properties-PipelineSubmissionId-2">
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to the job application on a pipeline job requisition.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-PreferredLanguage-properties-PreferredLanguage-2">
+                    
+                    PreferredLanguage: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-PreferredLanguage-properties-PreferredLanguage-2">
+<div>Preferred language in which the job application was submitted.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-preferredLocations-properties-preferredLocations-2">
+                    
+                    preferredLocations: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-preferredLocations">
+                    Preferred Job Locations
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-preferredLocations-properties-preferredLocations-2">
+<div>Title: <code>Preferred Job Locations</code></div>
+<div>The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-questionnaireResponses-properties-questionnaireResponses-2">
+                    
+                    questionnaireResponses: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-questionnaireResponses">
+                    Candidate Responses to Questions
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-questionnaireResponses-properties-questionnaireResponses-2">
+<div>Title: <code>Candidate Responses to Questions</code></div>
+<div>The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-ReferralId-properties-ReferralId-2">
+                    
+                    ReferralId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-ReferralId-properties-ReferralId-2">
+<div>ID assigned to each referral.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-regulatoryResponses-properties-regulatoryResponses-2">
+                    
+                    regulatoryResponses: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-regulatoryResponses">
+                    Recruiting Candidate Responses to Regulatory Questions
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-regulatoryResponses-properties-regulatoryResponses-2">
+<div>Title: <code>Recruiting Candidate Responses to Regulatory Questions</code></div>
+<div>The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-RemainingSubmissions-properties-RemainingSubmissions-2">
+                    
+                    RemainingSubmissions: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-RemainingSubmissions-properties-RemainingSubmissions-2">
+<div>Remaining job applications.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-RequisitionNumber-properties-RequisitionNumber-2">
+                    
+                    RequisitionNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-RequisitionNumber-properties-RequisitionNumber-2">
+<div>Number assigned to each job requisition.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-ScheduleInterviews-properties-ScheduleInterviews-2">
+                    
+                    ScheduleInterviews: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-ScheduleInterviews">
+                    Schedule Job Interviews
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-ScheduleInterviews-properties-ScheduleInterviews-2">
+<div>Title: <code>Schedule Job Interviews</code></div>
+<div>The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-secondarySubmissions-properties-secondarySubmissions-2">
+                    
+                    secondarySubmissions: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-secondarySubmissions">
+                    Secondary Job Submissions
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-secondarySubmissions-properties-secondarySubmissions-2">
+<div>Title: <code>Secondary Job Submissions</code></div>
+<div>The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-ShareId-properties-ShareId-2">
+                    
+                    ShareId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-ShareId-properties-ShareId-2">
+<div>ID assigned to a shared job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-SiteNumber-properties-SiteNumber-2">
+                    
+                    SiteNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-SiteNumber-properties-SiteNumber-2">
+<div>Site number assigned to each job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-SourceTrackingId-properties-SourceTrackingId-2">
+                    
+                    SourceTrackingId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-SourceTrackingId-properties-SourceTrackingId-2">
+<div>Unique identifier assigned to the job application source tracking.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-Status-properties-Status-2">
+                    
+                    Status: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-Status-properties-Status-2">
+<div>Status of the job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-SubmissionDate-properties-SubmissionDate-2">
+                    
+                    SubmissionDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-SubmissionDate-properties-SubmissionDate-2">
+<div>Date of submission of job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-SubmissionId-properties-SubmissionId-2">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-SubmissionId-properties-SubmissionId-2">
+<div>ID assigned for each job application submitted.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-TaxCreditsFlag-properties-TaxCreditsFlag-2">
+                    
+                    TaxCreditsFlag: boolean
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-TaxCreditsFlag-properties-TaxCreditsFlag-2">
+<div>Read Only: <code>true</code></div>
+<div>Indicates if tax credits are required on each job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-UnscheduledInterviewRequests-properties-UnscheduledInterviewRequests-2">
+                    
+                    UnscheduledInterviewRequests: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-item-response-properties-UnscheduledInterviewRequests">
+                    Unscheduled Job Interviews
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-UnscheduledInterviewRequests-properties-UnscheduledInterviewRequests-2">
+<div>Title: <code>Unscheduled Job Interviews</code></div>
+<div>The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "APPDraftId":{
+            "type":"integer",
+            "description":"Unique identifier for each job application draft.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "Action":{
+            "type":"string",
+            "description":"Action taken after each job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "ActiveFlag":{
+            "type":"boolean",
+            "description":"Indicates if the job application is active.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "AssessmentsFlag":{
+            "type":"boolean",
+            "description":"Indicates if assessments are required on each job application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "BackgroundCheckLinks":{
+            "title":"Background Check Links",
+            "type":"array",
+            "description":"The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-BackgroundCheckLinks-item-response"
+            }
+        },
+        "CandidateNumber":{
+            "maxLength":255,
+            "type":"string",
+            "description":"Number assigned to each candidate who submits a job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "CandidateWorkSummary":{
+            "type":"string",
+            "description":"Candidate work summary.",
+            "format":"byte",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "ConfirmedFlag":{
+            "maxLength":255,
+            "type":"boolean",
+            "description":"Indicates if the candidate is confirmed.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "CurrentPhaseId":{
+            "type":"integer",
+            "description":"ID assigned to the current phase of the job application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "CurrentStateId":{
+            "type":"integer",
+            "description":"ID assigned to the current state of the job application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "Email":{
+            "type":"string",
+            "description":"Email of the candidate that submitted a job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "EsignDescriptionVersionId":{
+            "type":"integer",
+            "description":"Version ID assigned to the electronic signature of the job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "FlowVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the job application work flow.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "JobLocation":{
+            "type":"integer",
+            "description":"Job location of the candidate.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "JobLocationName":{
+            "type":"string",
+            "description":"Name of the job location where the candidate submitted the application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "JobTitle":{
+            "type":"string",
+            "description":"Job title of the candidate.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "LegalDescriptionVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the version legal description of the job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "MiscAttachmentIds":{
+            "type":"string",
+            "description":"IDs of the miscellaneous attachments uploaded by the candidate.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "Name":{
+            "type":"string",
+            "description":"Name of the candidate that submitted a job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "OfferId":{
+            "type":"integer",
+            "description":"ID of the job offer extended for a specific job application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "OfferTypeCode":{
+            "maxLength":255,
+            "type":"string",
+            "description":"Code of the job offer type.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "PipelineRequisitionFlag":{
+            "type":"boolean",
+            "description":"Indicates if the requisition is a pipeline requisition.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "PipelineSubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to the job application on a pipeline job requisition.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "PreferredLanguage":{
+            "type":"string",
+            "description":"Preferred language in which the job application was submitted.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "ReferralId":{
+            "type":"integer",
+            "description":"ID assigned to each referral.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "RemainingSubmissions":{
+            "type":"integer",
+            "description":"Remaining job applications.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "RequisitionNumber":{
+            "type":"string",
+            "description":"Number assigned to each job requisition.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "ScheduleInterviews":{
+            "title":"Schedule Job Interviews",
+            "type":"array",
+            "description":"The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-ScheduleInterviews-item-response"
+            }
+        },
+        "ShareId":{
+            "type":"integer",
+            "description":"ID assigned to a shared job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "SiteNumber":{
+            "type":"string",
+            "description":"Site number assigned to each job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "SourceTrackingId":{
+            "type":"integer",
+            "description":"Unique identifier assigned to the job application source tracking.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "Status":{
+            "type":"string",
+            "description":"Status of the job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "SubmissionDate":{
+            "type":"string",
+            "description":"Date of submission of job application.",
+            "format":"date-time",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned for each job application submitted.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "TaxCreditsFlag":{
+            "type":"boolean",
+            "description":"Indicates if tax credits are required on each job application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "UnscheduledInterviewRequests":{
+            "title":"Unscheduled Job Interviews",
+            "type":"array",
+            "description":"The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-UnscheduledInterviewRequests-item-response"
+            }
+        },
+        "assessmentLinks":{
+            "title":"Assessment Links",
+            "type":"array",
+            "description":"The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-assessmentLinks-item-response"
+            }
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        },
+        "preferredLocations":{
+            "title":"Preferred Job Locations",
+            "type":"array",
+            "description":"The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-preferredLocations-item-response"
+            }
+        },
+        "questionnaireResponses":{
+            "title":"Candidate Responses to Questions",
+            "type":"array",
+            "description":"The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-questionnaireResponses-item-response"
+            }
+        },
+        "regulatoryResponses":{
+            "title":"Recruiting Candidate Responses to Regulatory Questions",
+            "type":"array",
+            "description":"The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-regulatoryResponses-item-response"
+            }
+        },
+        "secondarySubmissions":{
+            "title":"Secondary Job Submissions",
+            "type":"array",
+            "description":"The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.",
+            "items":{
+                "$ref":"#/components/schemas/recruitingCEJobApplications-secondarySubmissions-item-response"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-assessmentLinks">
+<div>Nested Schema : Assessment Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Assessment Links</code></div>
+<div>The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response">recruitingCEJobApplications-assessmentLinks-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Assessment Links",
+    "type":"array",
+    "description":"The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-assessmentLinks-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-BackgroundCheckLinks">
+<div>Nested Schema : Background Check Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Background Check Links</code></div>
+<div>The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response">recruitingCEJobApplications-BackgroundCheckLinks-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Background Check Links",
+    "type":"array",
+    "description":"The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-BackgroundCheckLinks-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-preferredLocations">
+<div>Nested Schema : Preferred Job Locations</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Preferred Job Locations</code></div>
+<div>The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response">recruitingCEJobApplications-preferredLocations-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Preferred Job Locations",
+    "type":"array",
+    "description":"The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-preferredLocations-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-questionnaireResponses">
+<div>Nested Schema : Candidate Responses to Questions</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Candidate Responses to Questions</code></div>
+<div>The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response">recruitingCEJobApplications-questionnaireResponses-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Candidate Responses to Questions",
+    "type":"array",
+    "description":"The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-questionnaireResponses-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-regulatoryResponses">
+<div>Nested Schema : Recruiting Candidate Responses to Regulatory Questions</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Recruiting Candidate Responses to Regulatory Questions</code></div>
+<div>The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response">recruitingCEJobApplications-regulatoryResponses-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Recruiting Candidate Responses to Regulatory Questions",
+    "type":"array",
+    "description":"The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-regulatoryResponses-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-ScheduleInterviews">
+<div>Nested Schema : Schedule Job Interviews</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Schedule Job Interviews</code></div>
+<div>The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response">recruitingCEJobApplications-ScheduleInterviews-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Schedule Job Interviews",
+    "type":"array",
+    "description":"The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-ScheduleInterviews-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-secondarySubmissions">
+<div>Nested Schema : Secondary Job Submissions</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Secondary Job Submissions</code></div>
+<div>The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response">recruitingCEJobApplications-secondarySubmissions-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Secondary Job Submissions",
+    "type":"array",
+    "description":"The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-secondarySubmissions-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-item-response-properties-UnscheduledInterviewRequests">
+<div>Nested Schema : Unscheduled Job Interviews</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Unscheduled Job Interviews</code></div>
+<div>The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response">recruitingCEJobApplications-UnscheduledInterviewRequests-item-response</a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Unscheduled Job Interviews",
+    "type":"array",
+    "description":"The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.",
+    "items":{
+        "$ref":"#/components/schemas/recruitingCEJobApplications-UnscheduledInterviewRequests-item-response"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response">
+<div>Nested Schema : recruitingCEJobApplications-assessmentLinks-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-links-properties-links-5">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-links-properties-links-5">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-PartnerName-properties-PartnerName-5">
+                    
+                    PartnerName: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-PartnerName-properties-PartnerName-5">
+<div>Partner name of the assessment link.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-ProvisioningId-properties-ProvisioningId-5">
+                    
+                    ProvisioningId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-ProvisioningId-properties-ProvisioningId-5">
+<div>Provisioning ID of the assessment link.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "PartnerName":{
+            "type":"string",
+            "description":"Partner name of the assessment link.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "ProvisioningId":{
+            "type":"integer",
+            "description":"Provisioning ID of the assessment link.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-assessmentLinks-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-link">
+<div>Nested Schema : link</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-link-properties-href-properties-href-4238">
+                    
+                    href: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-link-properties-href-properties-href-4238">
+<div>Title: <code>hyperlink reference</code></div>
+<div>The URI to the related resource.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-link-properties-kind-properties-kind-4238">
+                    
+                    kind: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-link-properties-kind-properties-kind-4238">
+<div>Title: <code>kind</code></div>
+<div>Allowed Values: <code>[
+    "collection",
+    "item",
+    "describe",
+    "other"
+]</code></div>
+<div>The kind of the related resource.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-link-properties-name-properties-name-4238">
+                    
+                    name: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-link-properties-name-properties-name-4238">
+<div>Title: <code>name</code></div>
+<div>The name of the link to the related resource.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-link-properties-properties-properties-properties-4238">
+                    
+                    properties: object
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-link-properties-properties">
+                    properties
+                </a>
+<div id="default-components-schemas-link-properties-properties-properties-properties-4238">
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-link-properties-rel-properties-rel-4238">
+                    
+                    rel: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-link-properties-rel-properties-rel-4238">
+<div>Title: <code>relation</code></div>
+<div>Allowed Values: <code>[
+    "self",
+    "lov",
+    "parent",
+    "canonical",
+    "child",
+    "enclosure",
+    "action",
+    "custom"
+]</code></div>
+<div>The name of the relation to the resource instance.  Example: self.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "kind":{
+            "title":"kind",
+            "type":"string",
+            "description":"The kind of the related resource.",
+            "enum":[
+                "collection",
+                "item",
+                "describe",
+                "other"
+            ]
+        },
+        "rel":{
+            "title":"relation",
+            "type":"string",
+            "description":"The name of the relation to the resource instance.  Example: self.",
+            "enum":[
+                "self",
+                "lov",
+                "parent",
+                "canonical",
+                "child",
+                "enclosure",
+                "action",
+                "custom"
+            ]
+        },
+        "name":{
+            "title":"name",
+            "type":"string",
+            "description":"The name of the link to the related resource."
+        },
+        "href":{
+            "title":"hyperlink reference",
+            "type":"string",
+            "description":"The URI to the related resource."
+        },
+        "properties":{
+            "type":"object",
+            "properties":{
+                "changeIndicator":{
+                    "type":"string",
+                    "description":"Change indicator or the ETag value of the resource instance."
+                }
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-link-properties-properties">
+<div>Nested Schema : properties</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-link-properties-properties-properties-changeIndicator-properties-changeIndicator-4238">
+                    
+                    changeIndicator: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-link-properties-properties-properties-changeIndicator-properties-changeIndicator-4238">
+<div>Change indicator or the ETag value of the resource instance.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "changeIndicator":{
+            "type":"string",
+            "description":"Change indicator or the ETag value of the resource instance."
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response">
+<div>Nested Schema : recruitingCEJobApplications-BackgroundCheckLinks-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-links-properties-links-2">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-links-properties-links-2">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-PartnerName-properties-PartnerName-2">
+                    
+                    PartnerName: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-PartnerName-properties-PartnerName-2">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>300</code></div>
+<div>Partner name of the background check link.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-ProvisioningId-properties-ProvisioningId-2">
+                    
+                    ProvisioningId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-ProvisioningId-properties-ProvisioningId-2">
+<div>Read Only: <code>true</code></div>
+<div>Provisioning ID of the background check link.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "PartnerName":{
+            "maxLength":300,
+            "type":"string",
+            "description":"Partner name of the background check link.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "ProvisioningId":{
+            "type":"integer",
+            "description":"Provisioning ID of the background check link.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-BackgroundCheckLinks-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response">
+<div>Nested Schema : recruitingCEJobApplications-preferredLocations-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-JaPreferredLocationId-properties-JaPreferredLocationId-4">
+                    
+                    JaPreferredLocationId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-JaPreferredLocationId-properties-JaPreferredLocationId-4">
+<div>ID assigned to the preferred location mentioned in the job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-links-properties-links-4">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-links-properties-links-4">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-LocationId-properties-LocationId-4">
+                    
+                    LocationId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-LocationId-properties-LocationId-4">
+<div>ID assigned to the preferred location.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-LocationType-properties-LocationType-4">
+                    
+                    LocationType: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-LocationType-properties-LocationType-4">
+<div>Maximum Length: <code>1</code></div>
+<div>Type of preferred location.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-SubmissionId-properties-SubmissionId-4">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-SubmissionId-properties-SubmissionId-4">
+<div>ID assigned to each submission of the preferred location.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "JaPreferredLocationId":{
+            "type":"integer",
+            "description":"ID assigned to the preferred location mentioned in the job application.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "LocationId":{
+            "type":"integer",
+            "description":"ID assigned to the preferred location.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "LocationType":{
+            "maxLength":1,
+            "type":"string",
+            "description":"Type of preferred location.",
+            "nullable":false,
+            "x-queryable":true
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to each submission of the preferred location.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-preferredLocations-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response">
+<div>Nested Schema : recruitingCEJobApplications-questionnaireResponses-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-links-properties-links-2">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-links-properties-links-2">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-QstnrVersionNumber-properties-QstnrVersionNumber-2">
+                    
+                    QstnrVersionNumber: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-QstnrVersionNumber-properties-QstnrVersionNumber-2">
+<div>Version number of the questionnaire for which the responses are provided.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-QuestionnaireId-properties-QuestionnaireId-2">
+                    
+                    QuestionnaireId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-QuestionnaireId-properties-QuestionnaireId-2">
+<div>ID of the questionnaire for which the responses are provided</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-QuestionResponses-properties-QuestionResponses-2">
+                    
+                    QuestionResponses: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-QuestionResponses-properties-QuestionResponses-2">
+<div>Responses provided by the candidate for the questionnaire.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-Type-properties-Type-2">
+                    
+                    Type: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-Type-properties-Type-2">
+<div>Type of the questionnaire for which the responses are provided.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "QstnrVersionNumber":{
+            "type":"integer",
+            "description":"Version number of the questionnaire for which the responses are provided.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "QuestionResponses":{
+            "type":"string",
+            "description":"Responses provided by the candidate for the questionnaire.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "QuestionnaireId":{
+            "type":"integer",
+            "description":"ID of the questionnaire for which the responses are provided",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "Type":{
+            "type":"string",
+            "description":"Type of the questionnaire for which the responses are provided.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-questionnaireResponses-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response">
+<div>Nested Schema : recruitingCEJobApplications-regulatoryResponses-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-links-properties-links-3">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-links-properties-links-3">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-RegulatoryResponses-properties-RegulatoryResponses-3">
+                    
+                    RegulatoryResponses: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-RegulatoryResponses-properties-RegulatoryResponses-3">
+<div>Response for a regulatory.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-RequisitionNumber-properties-RequisitionNumber-3">
+                    
+                    RequisitionNumber: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-RequisitionNumber-properties-RequisitionNumber-3">
+<div>Maximum Length: <code>255</code></div>
+<div>Number specific to the requisition.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-Status-properties-Status-3">
+                    
+                    Status: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-Status-properties-Status-3">
+<div>Status of a regulatory response.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "RegulatoryResponses":{
+            "type":"string",
+            "description":"Response for a regulatory.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "RequisitionNumber":{
+            "maxLength":255,
+            "type":"string",
+            "description":"Number specific to the requisition.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "Status":{
+            "type":"string",
+            "description":"Status of a regulatory response.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-regulatoryResponses-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response">
+<div>Nested Schema : recruitingCEJobApplications-ScheduleInterviews-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-InterviewMode-properties-InterviewMode-4">
+                    
+                    InterviewMode: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-InterviewMode-properties-InterviewMode-4">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>32</code></div>
+<div>Interview format, such as in-person or virtual. Valid values are defined in the system.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-IntrvwRequestsId-properties-IntrvwRequestsId-4">
+                    
+                    IntrvwRequestsId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-IntrvwRequestsId-properties-IntrvwRequestsId-4">
+<div>ID assigned to each scheduled interview request.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-IsReschedulable-properties-IsReschedulable-4">
+                    
+                    IsReschedulable: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-IsReschedulable-properties-IsReschedulable-4">
+<div>Read Only: <code>true</code></div>
+<div>Indicates if the interview is rescheduled.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-IsScheduled-properties-IsScheduled-4">
+                    
+                    IsScheduled: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-IsScheduled-properties-IsScheduled-4">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>1</code></div>
+<div>Indicates if the interview is scheduled.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-links-properties-links-4">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-links-properties-links-4">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-ScheduleId-properties-ScheduleId-4">
+                    
+                    ScheduleId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-ScheduleId-properties-ScheduleId-4">
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to each interview schedule.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-ScheduleInterviewId-properties-ScheduleInterviewId-4">
+                    
+                    ScheduleInterviewId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-ScheduleInterviewId-properties-ScheduleInterviewId-4">
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to each scheduled interview.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-SubmissionId-properties-SubmissionId-4">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-SubmissionId-properties-SubmissionId-4">
+<div>ID assigned to the submission of the interview schedules.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "InterviewMode":{
+            "maxLength":32,
+            "type":"string",
+            "description":"Interview format, such as in-person or virtual. Valid values are defined in the system.",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "IntrvwRequestsId":{
+            "type":"integer",
+            "description":"ID assigned to each scheduled interview request.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "IsReschedulable":{
+            "type":"string",
+            "description":"Indicates if the interview is rescheduled.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "IsScheduled":{
+            "maxLength":1,
+            "type":"string",
+            "description":"Indicates if the interview is scheduled.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "ScheduleId":{
+            "type":"integer",
+            "description":"ID assigned to each interview schedule.",
+            "format":"int64",
+            "nullable":true,
+            "readOnly":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "ScheduleInterviewId":{
+            "type":"integer",
+            "description":"ID assigned to each scheduled interview.",
+            "format":"int64",
+            "nullable":false,
+            "readOnly":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to the submission of the interview schedules.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-ScheduleInterviews-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response">
+<div>Nested Schema : recruitingCEJobApplications-secondarySubmissions-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-CreatedBy-properties-CreatedBy-2">
+                    
+                    CreatedBy: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-CreatedBy-properties-CreatedBy-2">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>64</code></div>
+<div>Individual who created the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-CreationDate-properties-CreationDate-2">
+                    
+                    CreationDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-CreationDate-properties-CreationDate-2">
+<div>Read Only: <code>true</code></div>
+<div>Date of creation of the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-2">
+                    
+                    EsignDescriptionVersionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-EsignDescriptionVersionId-properties-EsignDescriptionVersionId-2">
+<div>ID assigned to the description of the electronic signature version for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-FlowId-properties-FlowId-2">
+                    
+                    FlowId: integer
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-FlowId-properties-FlowId-2">
+<div>ID assigned to the work flow of the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-FlowVersionId-properties-FlowVersionId-2">
+                    
+                    FlowVersionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-FlowVersionId-properties-FlowVersionId-2">
+<div>ID assigned to the secondary job application work flow.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-LastUpdateDate-properties-LastUpdateDate-2">
+                    
+                    LastUpdateDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-LastUpdateDate-properties-LastUpdateDate-2">
+<div>Read Only: <code>true</code></div>
+<div>Date of last update for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-LastUpdatedBy-properties-LastUpdatedBy-2">
+                    
+                    LastUpdatedBy: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-LastUpdatedBy-properties-LastUpdatedBy-2">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>64</code></div>
+<div>Last updated by information for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-LastUpdateLogin-properties-LastUpdateLogin-2">
+                    
+                    LastUpdateLogin: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-LastUpdateLogin-properties-LastUpdateLogin-2">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>32</code></div>
+<div>Last update login information for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-links-properties-links-2">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-links-properties-links-2">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecFlowSubmDate-properties-SecFlowSubmDate-2">
+                    
+                    SecFlowSubmDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecFlowSubmDate-properties-SecFlowSubmDate-2">
+<div>Date when the secondary job application workflow was submitted.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecFlowTriggerDate-properties-SecFlowTriggerDate-2">
+                    
+                    SecFlowTriggerDate: string
+                    
+                    
+                     (date-time) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecFlowTriggerDate-properties-SecFlowTriggerDate-2">
+<div>Date when the secondary job application workflow was triggered.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecFlowTriggeredBy-properties-SecFlowTriggeredBy-2">
+                    
+                    SecFlowTriggeredBy: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecFlowTriggeredBy-properties-SecFlowTriggeredBy-2">
+<div>Maximum Length: <code>64</code></div>
+<div>Secondary workflow triggered by the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecondaryFlowId-properties-SecondaryFlowId-2">
+                    
+                    SecondaryFlowId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SecondaryFlowId-properties-SecondaryFlowId-2">
+<div>ID assigned to the secondary job application workflow.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-StatusCode-properties-StatusCode-2">
+                    
+                    StatusCode: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-StatusCode-properties-StatusCode-2">
+<div>Maximum Length: <code>32</code></div>
+<div>Code assigned to the status of the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-StepActionUsageId-properties-StepActionUsageId-2">
+                    
+                    StepActionUsageId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-StepActionUsageId-properties-StepActionUsageId-2">
+<div>ID assigned to the step action usage for the secondary job application.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SubmissionId-properties-SubmissionId-2">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-SubmissionId-properties-SubmissionId-2">
+<div>ID assigned to each secondary job application.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "CreatedBy":{
+            "maxLength":64,
+            "type":"string",
+            "description":"Individual who created the secondary job application.",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "CreationDate":{
+            "type":"string",
+            "description":"Date of creation of the secondary job application.",
+            "format":"date-time",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "EsignDescriptionVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the description of the electronic signature version for the secondary job application.",
+            "format":"int64",
+            "nullable":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "FlowId":{
+            "type":"integer",
+            "description":"ID assigned to the work flow of the secondary job application.",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "FlowVersionId":{
+            "type":"integer",
+            "description":"ID assigned to the secondary job application work flow.",
+            "format":"int64",
+            "nullable":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "LastUpdateDate":{
+            "type":"string",
+            "description":"Date of last update for the secondary job application.",
+            "format":"date-time",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "LastUpdateLogin":{
+            "maxLength":32,
+            "type":"string",
+            "description":"Last update login information for the secondary job application.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "LastUpdatedBy":{
+            "maxLength":64,
+            "type":"string",
+            "description":"Last updated by information for the secondary job application.",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "SecFlowSubmDate":{
+            "type":"string",
+            "description":"Date when the secondary job application workflow was submitted.",
+            "format":"date-time",
+            "nullable":true,
+            "x-queryable":true
+        },
+        "SecFlowTriggerDate":{
+            "type":"string",
+            "description":"Date when the secondary job application workflow was triggered.",
+            "format":"date-time",
+            "nullable":false,
+            "x-queryable":true
+        },
+        "SecFlowTriggeredBy":{
+            "maxLength":64,
+            "type":"string",
+            "description":"Secondary workflow triggered by the secondary job application.",
+            "nullable":false,
+            "x-queryable":true
+        },
+        "SecondaryFlowId":{
+            "type":"integer",
+            "description":"ID assigned to the secondary job application workflow.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "StatusCode":{
+            "maxLength":32,
+            "type":"string",
+            "description":"Code assigned to the status of the secondary job application.",
+            "nullable":false,
+            "x-queryable":true
+        },
+        "StepActionUsageId":{
+            "type":"integer",
+            "description":"ID assigned to the step action usage for the secondary job application.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "SubmissionId":{
+            "type":"integer",
+            "description":"ID assigned to each secondary job application.",
+            "format":"int64",
+            "nullable":false,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-secondarySubmissions-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response">
+<div>Nested Schema : recruitingCEJobApplications-UnscheduledInterviewRequests-item-response</div>
+<div>Type: <code>object</code></div>
+<a href="#">Show Source</a>
+<ul>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-InterviewId-properties-InterviewId-4">
+                    
+                    InterviewId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-InterviewId-properties-InterviewId-4">
+<div>Title: <code>Interview ID</code></div>
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to each unscheduled interview.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IntrvwRequestsId-properties-IntrvwRequestsId-4">
+                    
+                    IntrvwRequestsId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IntrvwRequestsId-properties-IntrvwRequestsId-4">
+<div>Title: <code>Interview Request ID</code></div>
+<div>Read Only: <code>true</code></div>
+<div>ID assigned to each unscheduled interview request.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IntrvwRschldCount-properties-IntrvwRschldCount-4">
+                    
+                    IntrvwRschldCount: integer
+                    
+                    
+                     (int32) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IntrvwRschldCount-properties-IntrvwRschldCount-4">
+<div>Title: <code>Number of Interview Reschedules</code></div>
+<div>Read Only: <code>true</code></div>
+<div>Count of rescheduled interviews.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IsRschldRqsted-properties-IsRschldRqsted-4">
+                    
+                    IsRschldRqsted: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IsRschldRqsted-properties-IsRschldRqsted-4">
+<div>Title: <code>Reschedule Requested Flag</code></div>
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>1</code></div>
+<div>Indicates if a reschedule of the interview is requested.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IsSchedulable-properties-IsSchedulable-4">
+                    
+                    IsSchedulable: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-IsSchedulable-properties-IsSchedulable-4">
+<div>Title: <code>Can Schedule</code></div>
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>255</code></div>
+<div>Indicates if the unscheduled interview can be scheduled.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-links-properties-links-4">
+                    
+                    links: array
+                    
+                    
+
+                </a>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-links">
+                    Links
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-links-properties-links-4">
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-ScheduleId-properties-ScheduleId-4">
+                    
+                    ScheduleId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-ScheduleId-properties-ScheduleId-4">
+<div>Title: <code>Interview Schedule ID</code></div>
+<div>Read Only: <code>true</code></div>
+<div>Schedule ID assigned to each unscheduled interview request.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-ScheduleMode-properties-ScheduleMode-4">
+                    
+                    ScheduleMode: string
+                    
+                    
+                     
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-ScheduleMode-properties-ScheduleMode-4">
+<div>Read Only: <code>true</code></div>
+<div>Maximum Length: <code>32</code></div>
+<div>Indicates the mode of scheduling the interview. Valid values are manual and automatic. Default is manual.</div>
+</div>
+</li>
+<li>
+<a href="#default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-SubmissionId-properties-SubmissionId-4">
+                    
+                    SubmissionId: integer
+                    
+                    
+                     (int64) 
+                    
+                </a>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-SubmissionId-properties-SubmissionId-4">
+<div>Title: <code>Interview Submission ID</code></div>
+<div>Read Only: <code>true</code></div>
+<div>Job application ID assigned to each unscheduled interview request.</div>
+</div>
+</li>
+</ul>
+<pre><code>{
+    "type":"object",
+    "properties":{
+        "InterviewId":{
+            "title":"Interview ID",
+            "type":"integer",
+            "description":"ID assigned to each unscheduled interview.",
+            "format":"int64",
+            "nullable":true,
+            "readOnly":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "IntrvwRequestsId":{
+            "title":"Interview Request ID",
+            "type":"integer",
+            "description":"ID assigned to each unscheduled interview request.",
+            "format":"int64",
+            "nullable":false,
+            "readOnly":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "IntrvwRschldCount":{
+            "title":"Number of Interview Reschedules",
+            "type":"integer",
+            "description":"Count of rescheduled interviews.",
+            "format":"int32",
+            "nullable":false,
+            "readOnly":true,
+            "x-hints":{
+                "precision":9
+            },
+            "x-queryable":true
+        },
+        "IsRschldRqsted":{
+            "title":"Reschedule Requested Flag",
+            "maxLength":1,
+            "type":"string",
+            "description":"Indicates if a reschedule of the interview is requested.",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "IsSchedulable":{
+            "title":"Can Schedule",
+            "maxLength":255,
+            "type":"string",
+            "description":"Indicates if the unscheduled interview can be scheduled.",
+            "nullable":true,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "ScheduleId":{
+            "title":"Interview Schedule ID",
+            "type":"integer",
+            "description":"Schedule ID assigned to each unscheduled interview request.",
+            "format":"int64",
+            "nullable":false,
+            "readOnly":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "ScheduleMode":{
+            "maxLength":32,
+            "type":"string",
+            "description":"Indicates the mode of scheduling the interview. Valid values are manual and automatic. Default is manual.",
+            "nullable":false,
+            "readOnly":true,
+            "x-queryable":true
+        },
+        "SubmissionId":{
+            "title":"Interview Submission ID",
+            "type":"integer",
+            "description":"Job application ID assigned to each unscheduled interview request.",
+            "format":"int64",
+            "nullable":false,
+            "readOnly":true,
+            "x-hints":{
+                "precision":18
+            },
+            "x-queryable":true
+        },
+        "links":{
+            "title":"Links",
+            "type":"array",
+            "description":"The link relations associated with the resource instance.",
+            "items":{
+                "$ref":"#/components/schemas/link"
+            }
+        }
+    }
+}</code></pre>
+</div>
+<div id="default-components-schemas-recruitingCEJobApplications-UnscheduledInterviewRequests-item-response-properties-links">
+<div>Nested Schema : Links</div>
+<div>Type: <code>array</code></div>
+<div>Title: <code>Links</code></div>
+<div>The link relations associated with the resource instance.</div>
+<a href="#">Show Source</a>
+<ul>
+<li><a href="#default-components-schemas-link-items-0">
+            Array of: 
+                object </a> <a href="#default-components-schemas-link">link</a>
+<div id="default-components-schemas-link-items-0">
+</div>
+</li>
+</ul>
+<pre><code>{
+    "title":"Links",
+    "type":"array",
+    "description":"The link relations associated with the resource instance.",
+    "items":{
+        "$ref":"#/components/schemas/link"
+    }
+}</code></pre>
+</div>
+</div>
+</div>
+<div>
+<div>Links</div>
+<dl>
+<dt>BackgroundCheckLinks</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-backgroundchecklinks-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/BackgroundCheckLinks</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The backgroundCheckLinks resource is a child of recruitingCEJobApplications. It provides the links to go to background check partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</dd>
+<dt>ScheduleInterviews</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-scheduleinterviews-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/ScheduleInterviews</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The ScheduleInterviews resource is a child of recruitingCEJobApplications. It includes all details about the scheduled interviews. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</dd>
+<dt>UnscheduledInterviewRequests</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-unscheduledinterviewrequests-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/UnscheduledInterviewRequests</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The UnScheduleInterviewRequests resource is the child of the recruitingMyJobApplications resource in opportunity marketplace. It includes all the details about the unscheduled interview requests.</div>
+</dd>
+<dt>assessmentLinks</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-assessmentlinks-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/assessmentLinks</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The assessmentLinks resource is a child of recruitingCEJobApplications. It provides the links to go to assessment partner sites. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</dd>
+<dt>preferredLocations</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-preferredlocations-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/preferredLocations</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The preferredLocations resource is a child of recruitingCEJobApplications. It includes all the preferred locations of the job. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</dd>
+<dt>questionnaireResponses</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-questionnaireresponses-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/questionnaireResponses</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The questionnaireResponses resource provides the details of responses provided by the candidate for a questionnaire.</div>
+</dd>
+<dt>regulatoryResponses</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-regulatoryresponses-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/regulatoryResponses</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The recruitingCERegulatoryResponses resource includes the regulatory related response details. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</dd>
+<dt>secondarySubmissions</dt>
+<dd>
+<div>Operation: <a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-child-secondarysubmissions-get.html">/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}/child/secondarySubmissions</a></div>
+<div>Parameters:</div>
+<ul>
+<li> recruitingCEJobApplicationsUniqID:<code> $request.path.recruitingCEJobApplicationsUniqID</code></li>
+</ul>
+<div>The secondarySubmissions resource includes all the secondary job applications. Note that the service endpoints in this resource category are only for Oracle internal use.</div>
+</dd>
+</dl>
+</div>
+</div>
+</div>
+<a href="#top">Back to Top</a>
+</section>
+</main></body></html>

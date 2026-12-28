@@ -1,0 +1,234 @@
+[
+  {
+    "file": "llms.txt",
+    "url": "https://docs.recruitee.com/llms.txt",
+    "page": "https://docs.recruitee.com/llms.txt",
+    "title": "官方文档目录",
+    "note": "文本目录，非 OAS",
+    "group": "文档导航"
+  },
+  {
+    "file": "oas/candidates-post.json",
+    "url": "https://docs.recruitee.com/reference/candidates-post.md",
+    "page": "https://docs.recruitee.com/reference/candidates-post",
+    "title": "/candidates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/candidates-post.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/custom_fieldscandidatesidfields-post.json",
+    "url": "https://docs.recruitee.com/reference/custom_fieldscandidatesidfields-post.md",
+    "page": "https://docs.recruitee.com/reference/custom_fieldscandidatesidfields-post",
+    "title": "/custom_fields/candidates/:id/fields",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/custom_fieldscandidatesidfields-post.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/departments-get.json",
+    "url": "https://docs.recruitee.com/reference/departments-get.md",
+    "page": "https://docs.recruitee.com/reference/departments-get",
+    "title": "/departments",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/departments-get.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/locations.json",
+    "url": "https://docs.recruitee.com/reference/locations.md",
+    "page": "https://docs.recruitee.com/reference/locations",
+    "title": "/locations",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/locations.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offers-get.json",
+    "url": "https://docs.recruitee.com/reference/offers-get.md",
+    "page": "https://docs.recruitee.com/reference/offers-get",
+    "title": "/offers",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offers-get.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offers.json",
+    "url": "https://docs.recruitee.com/reference/offers.md",
+    "page": "https://docs.recruitee.com/reference/offers",
+    "title": "/offers/",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offers.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offersid-get.json",
+    "url": "https://docs.recruitee.com/reference/offersid-get.md",
+    "page": "https://docs.recruitee.com/reference/offersid-get",
+    "title": "/offers/:id",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offersid-get.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offersid-post.json",
+    "url": "https://docs.recruitee.com/reference/offersid-post.md",
+    "page": "https://docs.recruitee.com/reference/offersid-post",
+    "title": "/offers",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offersid-post.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/offersoffer_idcandidates.json",
+    "url": "https://docs.recruitee.com/reference/offersoffer_idcandidates.md",
+    "page": "https://docs.recruitee.com/reference/offersoffer_idcandidates",
+    "title": "/offers/:offer_slug/candidates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/offersoffer_idcandidates.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "oas/searchnewcandidates.json",
+    "url": "https://docs.recruitee.com/reference/searchnewcandidates.md",
+    "page": "https://docs.recruitee.com/reference/searchnewcandidates",
+    "title": "/search/new/candidates",
+    "note": "提取官方页面所嵌 JSON，原文见 pages/searchnewcandidates.md",
+    "group": "招聘与平台"
+  },
+  {
+    "file": "pages/audit-logs.md",
+    "url": "https://docs.recruitee.com/docs/audit-logs.md",
+    "page": "https://docs.recruitee.com/docs/audit-logs",
+    "title": "Audit logs",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/authentication-1.md",
+    "url": "https://docs.recruitee.com/reference/authentication-1.md",
+    "page": "https://docs.recruitee.com/reference/authentication-1",
+    "title": "Authentication",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/candidates-post.md",
+    "url": "https://docs.recruitee.com/reference/candidates-post.md",
+    "page": "https://docs.recruitee.com/reference/candidates-post",
+    "title": "/candidates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/custom_fieldscandidatesidfields-post.md",
+    "url": "https://docs.recruitee.com/reference/custom_fieldscandidatesidfields-post.md",
+    "page": "https://docs.recruitee.com/reference/custom_fieldscandidatesidfields-post",
+    "title": "/custom_fields/candidates/:id/fields",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/departments-get.md",
+    "url": "https://docs.recruitee.com/reference/departments-get.md",
+    "page": "https://docs.recruitee.com/reference/departments-get",
+    "title": "/departments",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/example-xml-feed.md",
+    "url": "https://docs.recruitee.com/docs/example-xml-feed.md",
+    "page": "https://docs.recruitee.com/docs/example-xml-feed",
+    "title": "XML feed example",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/feed.md",
+    "url": "https://docs.recruitee.com/docs/feed.md",
+    "page": "https://docs.recruitee.com/docs/feed",
+    "title": "Feed documentation",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/getting-started.md",
+    "url": "https://docs.recruitee.com/reference/getting-started.md",
+    "page": "https://docs.recruitee.com/reference/getting-started",
+    "title": "Getting Started",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/intro-to-careers-site-api.md",
+    "url": "https://docs.recruitee.com/reference/intro-to-careers-site-api.md",
+    "page": "https://docs.recruitee.com/reference/intro-to-careers-site-api",
+    "title": "Intro to Careers Site API",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/locations.md",
+    "url": "https://docs.recruitee.com/reference/locations.md",
+    "page": "https://docs.recruitee.com/reference/locations",
+    "title": "/locations",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offers-get.md",
+    "url": "https://docs.recruitee.com/reference/offers-get.md",
+    "page": "https://docs.recruitee.com/reference/offers-get",
+    "title": "/offers",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offers.md",
+    "url": "https://docs.recruitee.com/reference/offers.md",
+    "page": "https://docs.recruitee.com/reference/offers",
+    "title": "/offers/",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offersid-get.md",
+    "url": "https://docs.recruitee.com/reference/offersid-get.md",
+    "page": "https://docs.recruitee.com/reference/offersid-get",
+    "title": "/offers/:id",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offersid-post.md",
+    "url": "https://docs.recruitee.com/reference/offersid-post.md",
+    "page": "https://docs.recruitee.com/reference/offersid-post",
+    "title": "/offers",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/offersoffer_idcandidates.md",
+    "url": "https://docs.recruitee.com/reference/offersoffer_idcandidates.md",
+    "page": "https://docs.recruitee.com/reference/offersoffer_idcandidates",
+    "title": "/offers/:offer_slug/candidates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/quickstart.md",
+    "url": "https://docs.recruitee.com/reference/quickstart.md",
+    "page": "https://docs.recruitee.com/reference/quickstart",
+    "title": "Quickstart",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/searchnewcandidates.md",
+    "url": "https://docs.recruitee.com/reference/searchnewcandidates.md",
+    "page": "https://docs.recruitee.com/reference/searchnewcandidates",
+    "title": "/search/new/candidates",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  },
+  {
+    "file": "pages/webhooks.md",
+    "url": "https://docs.recruitee.com/docs/webhooks.md",
+    "page": "https://docs.recruitee.com/docs/webhooks",
+    "title": "Webhooks",
+    "note": "官方 Markdown，非独立 OAS",
+    "group": "说明页"
+  }
+]

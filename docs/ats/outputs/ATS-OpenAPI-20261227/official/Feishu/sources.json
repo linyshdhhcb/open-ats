@@ -1,0 +1,170 @@
+[
+  {
+    "file": "01-overview.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/recruitment-development-guide.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/recruitment-development-guide",
+    "title": "招聘概述",
+    "note": "飞书招聘官方 Markdown，非 OAS。人才、职位、投递及其关联。原文件保留线上图链接，实体关系图另存于同目录。"
+  },
+  {
+    "file": "02-job-requirement.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job_requirement/list_by_id.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job_requirement/list_by_id",
+    "title": "获取招聘需求信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。招聘需求。"
+  },
+  {
+    "file": "03-job.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job/get_detail.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job/get_detail",
+    "title": "获取职位详情",
+    "note": "飞书招聘官方 Markdown，非 OAS。职位及关联数据。"
+  },
+  {
+    "file": "04-job-process.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job_process/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job_process/list",
+    "title": "获取招聘流程信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。流程、阶段与标识。"
+  },
+  {
+    "file": "05-website-channel.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/website-channel/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/website-channel/list",
+    "title": "获取官网推广渠道列表",
+    "note": "飞书招聘官方 Markdown，非 OAS。招聘门户推广渠道。"
+  },
+  {
+    "file": "06-talent.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/talent/get.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/talent/get",
+    "title": "获取人才信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。人才 V1 已停止更新，仅供版本兼容比较，优先看 07 人才 V2。"
+  },
+  {
+    "file": "07-talent-v2.md",
+    "url": "https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/hire-v2/talent/get.md",
+    "page": "https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/hire-v2/talent/get",
+    "title": "获取人才详情",
+    "note": "飞书招聘官方 Markdown，非 OAS。人才档案 V2 和敏感字段范围。"
+  },
+  {
+    "file": "08-application-list.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/application/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/application/list",
+    "title": "获取投递列表",
+    "note": "飞书招聘官方 Markdown，非 OAS。更新时间范围、分页与投递标识。"
+  },
+  {
+    "file": "09-application-detail.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/application/get_detail.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/application/get_detail",
+    "title": "获取投递详情",
+    "note": "飞书招聘官方 Markdown，非 OAS。投递聚合查询、阶段时间、字段权限。"
+  },
+  {
+    "file": "10-termination-reasons.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/termination_reason/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/termination_reason/list",
+    "title": "获取终止投递原因",
+    "note": "飞书招聘官方 Markdown，非 OAS。终止投递原因。"
+  },
+  {
+    "file": "11-application-terminate.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/application/terminate.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/application/terminate",
+    "title": "终止投递",
+    "note": "飞书招聘官方 Markdown，非 OAS。终止投递。"
+  },
+  {
+    "file": "12-interview-task.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/interview_task/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/interview_task/list",
+    "title": "获取面试任务列表",
+    "note": "飞书招聘官方 Markdown，非 OAS。员工面试任务。"
+  },
+  {
+    "file": "13-interviews.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/interview/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/interview/list",
+    "title": "获取面试信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。面试信息与投递关系。"
+  },
+  {
+    "file": "14-interview-record.md",
+    "url": "https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/hire-v2/interview_record/get.md",
+    "page": "https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/hire-v2/interview_record/get",
+    "title": "获取面试评价信息（新版）",
+    "note": "飞书招聘官方 Markdown，非 OAS。面试评价详情。"
+  },
+  {
+    "file": "15-offer-create.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer/create.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer/create",
+    "title": "创建 Offer",
+    "note": "飞书招聘官方 Markdown，非 OAS。创建 Offer，必传字段也受租户申请表配置影响。"
+  },
+  {
+    "file": "16-offer-detail.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer/get.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer/get",
+    "title": "获取 Offer 详情",
+    "note": "飞书招聘官方 Markdown，非 OAS。Offer 明细与薪资信息字段授权。"
+  },
+  {
+    "file": "17-intern-offer-status.md",
+    "url": "https://open.feishu.cn/document/server-docs/hire-v1/candidate-management/delivery-process-management/offer/intern_offer_status.md",
+    "page": "https://open.feishu.cn/document/server-docs/hire-v1/candidate-management/delivery-process-management/offer/intern_offer_status",
+    "title": "更新实习 Offer 入/离职状态",
+    "note": "飞书招聘官方 Markdown，非 OAS。实习生入离职状态。"
+  },
+  {
+    "file": "18-onboarding.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/employee/get.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/employee/get",
+    "title": "通过员工 ID 获取入职信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。员工标识与入职信息。"
+  },
+  {
+    "file": "19-job-schema.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job_schema/list.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/job_schema/list",
+    "title": "获取职位模板",
+    "note": "飞书招聘官方 Markdown，非 OAS。职位模板与自定义字段。"
+  },
+  {
+    "file": "20-offer-form.md",
+    "url": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer_application_form/get.md",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer_application_form/get",
+    "title": "获取 Offer 申请表信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。Offer 申请表与字段配置。原文件保留线上图链接，产品示意图另存于同目录。"
+  },
+  {
+    "file": "21-referral.md",
+    "url": "https://open.feishu.cn/document/server-docs/hire-v1/get-candidates/referral/get_by_application.md",
+    "page": "https://open.feishu.cn/document/server-docs/hire-v1/get-candidates/referral/get_by_application",
+    "title": "获取内推信息",
+    "note": "飞书招聘官方 Markdown，非 OAS。投递关联的内推信息。"
+  },
+  {
+    "file": "22-tripartite-agreement.md",
+    "url": "https://open.feishu.cn/document/hire-v1/candidate-management/delivery-process-management/tripartite_agreement/create.md",
+    "page": "https://open.feishu.cn/document/hire-v1/candidate-management/delivery-process-management/tripartite_agreement/create",
+    "title": "创建三方协议",
+    "note": "飞书招聘官方 Markdown，非 OAS。校招三方协议。"
+  },
+  {
+    "file": "01-overview-ER.png",
+    "url": "https://sf3-cn.feishucdn.com/obj/open-platform-opendoc/fd1c5269f91079d33a0cbe8c8f39bac9_lMIL6FTww3.png?lazyload=true&width=3436&height=2415",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/recruitment-development-guide",
+    "title": "飞书招聘概述的实体关系图",
+    "note": "飞书招聘官方 Markdown 引用的原始 PNG 附图，非 OAS。"
+  },
+  {
+    "file": "20-offer-form-figure.png",
+    "url": "https://sf3-cn.feishucdn.com/obj/open-platform-opendoc/945f549ba9d2ad3e9e70474c576189ff_n7LaFh6hLs.png?maxWidth=500px",
+    "page": "https://open.feishu.cn/document/ukTMukTMukTM/uMzM1YjLzMTN24yMzUjN/hire-v1/offer_application_form/get",
+    "title": "飞书 Offer 申请表官方附图",
+    "note": "飞书招聘官方 Markdown 引用的原始 PNG 附图，非 OAS。"
+  }
+]

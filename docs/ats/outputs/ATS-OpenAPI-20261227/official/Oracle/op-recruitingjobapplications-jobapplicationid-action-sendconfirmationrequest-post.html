@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>REST API for Oracle Fusion Cloud HCM - Action to resend a notification to a candidate requesting them to confirm their job application</title><style>body{max-width:1060px;margin:2rem auto;padding:0 1.4rem;font:16px/1.6 system-ui;color:#223847;overflow-wrap:anywhere}h1,h2,h3{color:#104b53;line-height:1.25}h2{border-top:1px solid #c5d9dd;padding-top:1em;margin-top:2em}a{color:#075fb0}pre{white-space:pre-wrap;padding:1em;background:#eff5f7;font-size:14px}code{font-size:.94em}table{border-collapse:collapse}td,th{border:1px solid #ccd7d9;text-align:left;vertical-align:top;padding:.5em}header{border-bottom:2px solid #0b656e;padding-bottom:1rem;margin-bottom:1rem}header a{margin-right:20px}</style></head><body><header>REST API for Oracle Fusion Cloud HCM - Action to resend a notification to a candidate requesting them to confirm their job application<br><a href='https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html'>Official page</a><a href='original/op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html.txt'>Original HTML source</a>Offline reading copy</header><main>
+<header id="top">
+<ol>
+<li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/index.html">REST API for Oracle Fusion Cloud HCM</a></li>
+<li>Tasks</li>
+<li>
+<a href="api-recruiting-job-applications.html">Recruiting Job Applications</a>
+</li>
+</ol>
+<p></p>
+<div>
+<div>
+
+<ul>
+<li><a href="#request">Request</a></li>
+<li><a href="#response">Response</a></li>
+</ul>
+</div>
+<h2>Action to resend a notification to a candidate requesting them to confirm their job application</h2>
+</div>
+<div>
+<div>post</div>
+<p><strong>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/sendConfirmationRequest</strong></p>
+</div>
+</header>
+<section>
+<div>Allows a member of the hiring team to resend a notification to a candidate requesting them to confirm their job application.</div>
+<h3 id="request">Request</h3>
+<div>Path Parameters</div>
+<div>
+<ul>
+<li><a href="#request-path-param-0">
+                    JobApplicationId(required):  integer(int64)
+                    </a>
+<div id="request-path-param-0">
+<div>The value of this parameter could be a hash of the key that is used to uniquely identify the resource item. The client should not generate the hash key value.  Instead, the client should query on the collection resource with a filter to navigate to a specific resource item. For example: products?q=InventoryItemId=<value1></value1></div>
+</div>
+</li>
+</ul>
+</div>
+<div>Header Parameters</div>
+<div>
+<ul>
+<li><a href="#request-header-param-0">
+                            Metadata-Context: string 
+                            </a>
+<div id="request-header-param-0">
+<div>If the REST API supports runtime customizations, the shape of the service may change during runtime. The REST client may isolate itself from these changes or choose to interact with the latest version of the API by specifying this header. For example: Metadata-Context:sandbox="TrackEmployeeFeature".</div>
+</div>
+</li>
+<li><a href="#request-header-param-1">
+                            REST-Framework-Version: string 
+                            </a>
+<div id="request-header-param-1">
+<div>The protocol version between a REST client and service. If the client does not specify this header in the request the server will pick a default version for the API.</div>
+</div>
+</li>
+</ul>
+</div>
+<div>Supported Media Types</div>
+<ul>
+<li>application/vnd.oracle.adf.action+json</li>
+</ul>
+<div>
+<div>Request Body - application/vnd.oracle.adf.action+json (<span></span>)</div>
+<div>
+<div id="request-bodyparam-paths--recruitingJobApplications-{JobApplicationId}-action-sendConfirmationRequest-post-requestBody-content-application-vnd.oracle.adf.action+json-schema">
+<div>Root Schema : schema</div>
+<div>Type: <code>object</code></div>
+</div>
+</div>
+</div>
+<a href="#top">Back to Top</a>
+<h3 id="response">Response</h3>
+<div>
+<h4>Default Response</h4>
+<div>
+<div>The following table describes the default response for this task.</div>
+</div>
+</div>
+<a href="#top">Back to Top</a>
+</section>
+</main></body></html>

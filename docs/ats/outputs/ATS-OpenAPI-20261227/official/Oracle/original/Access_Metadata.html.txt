@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Access Metadata</title>
+		<link rel="schema.dcterms" href="http://purl.org/dc/terms/">
+		<meta name="dcterms.dateCopyrighted" content="2014, 2027">
+		<meta name="dcterms.category" content="cloud">
+		<meta name="dcterms.identifier" content="G29489-07">
+		<meta name="dcterms.isVersionOf" content="FARWS">
+		
+        <link rel="stylesheet" href="/sp_common/rest-template/ohc-rest-template/css/rest.css">
+        <script>
+            document.write('<style type="text/css">');
+            document.write('body > .noscript, body > .noscript ~ * { opacity: 0; }');
+            document.write('</style>');
+        </script>
+        <script data-main="/sp_common/rest-template/ohc-rest-template/js/rest-config" src="/sp_common/rest-template/requirejs/require.js"></script>
+        <script>
+            if(window.require === undefined) {
+                document.write('<script data-main="sp_common/rest-template/ohc-rest-template/js/rest-config" src="sp_common/rest-template/requirejs/require.js"><\/script>');
+                document.write('<link href="sp_common/rest-template/ohc-rest-template/css/rest.css" rel="stylesheet">');
+            }
+        </script>
+			
+
+        <meta name="description" content="Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.">
+        <meta property="og:site_name" content="Oracle Help Center">
+        <meta property="og:title" content="REST API for Oracle Fusion Cloud HCM">
+        <meta property="og:description" content="Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.">
+        <meta name="generator" content="Oracle REST API Publisher 1.4.0">
+		<meta name="date" content="2026-12-15 07:00:55 UTC">
+        <link rel="shortcut icon" href="/sp_common/rest-template/ohc-common/img/favicon.ico">
+        <meta name="application-name" content="REST API for Oracle Fusion Cloud HCM">
+        <link type="application/swagger+json" title="OpenAPI 3.0" href="openapi.json" rel="alternate">
+        <link rel="prev" href="Configure_for_CORS.html" title="Previous" type="text/html">
+        <link rel="next" href="configure_oauth.html" title="Next" type="text/html">
+    
+    <meta name="dcterms.created" content="2026-12-15T07:41:38+00:00">
+    <meta name="dcterms.title" content="REST API for Oracle Fusion Cloud HCM">
+    <meta name="dcterms.product" content="en/cloud/saas/human-resources">
+    <meta name="dcterms.release" content="FA Latest">
+  <script id="ssot-metadata" type="application/json">{"primary":{"category":{"short_name":"cloud","element_name":"Cloud","display_in_url":true},"suite":{"short_name":"saas","element_name":"Cloud Applications","display_in_url":true},"product_group":{"short_name":"human-capital-management","element_name":"Human Capital Management","display_in_url":false},"product":{"short_name":"human-resources","element_name":"Human Resources","display_in_url":true},"release":{"short_name":"latest","element_name":"FA Latest","display_in_url":false}}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Access Metadata","description":"Last Updated January 2027 You can use Oracle REST APIs to view and manage data stored in Oracle Fusion Cloud HCM.","datePublished":"2026-12-16 CST","dateModified":"2026-12-16 CST"}</script>
+    <script>window.ohcglobal || document.write('<script src="/en/dcommon/js/global.js">\x3C/script>')</script></head>
+    <body>
+        <div class="noscript alert alert-danger text-center" role="alert">
+            <a class="pull-left" href="Configure_for_CORS.html"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span>Previous</a>
+            <a class="pull-right" href="configure_oauth.html">Next<span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span></a>
+            <span class="fa fa-exclamation-triangle" aria-hidden="true"></span> JavaScript must be enabled to correctly display this content
+        </div>
+        <article>
+            <h2>Access Metadata</h2>
+		<p class="draftsubtitle"></p>
+            <div class="dita-content">
+            
+            
+            
+            <div id="reference-248-2A24759D">
+               <div>
+                  <p id="reference-188-C8AEF1C6">You can use the GET method to retrieve metadata about REST resources
+from their <code class="codeph" id="concept-100-B99DCF47">/describe</code> endpoints.
+Each resource's metadata contains a comprehensive description, including
+the object resource URIs, attributes, supported actions, child resources,
+and list-of-value (LOV) resources. The metadata also includes attribute
+properties such as name, type, mandatory, updatable, queryable, and
+so on.
+                  </p>
+               </div>
+               
+               <div class="section" id="MetadataCatalog-2A2470C1__reference-258-2A2475A5">
+                  <p class="subhead1" id="MetadataCatalog-2A2470C1__reference-190-C8AEF1C8"><span class="bold" id="MetadataCatalog-2A2470C1__reference-192-C8AEF1C8">How You Retrieve Metadata for a Specific
+Resource</span></p>
+                  <p id="MetadataCatalog-2A2470C1__reference-244-2A24759D">Perform a GET operation
+on the resource using this request URL syntax:</p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-268-2A272428"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__reference-278-346609AC"><code>https://&lt;host&gt;:&lt;port&gt;/hcmRestApi/resources/&lt;version&gt;/&lt;resource&gt;/describe
+Content-Type: application/vnd.oracle.adf.resourceitem+json</code></pre></div>
+                  <p id="MetadataCatalog-2A2470C1__reference-100-6CE1A36A">You can make many types of HTTP
+requests using Oracle Applications Cloud REST APIs to view, create,
+update, or delete records. As an example, let's look at how to send
+a simple REST HTTP request to find out the structure of a workers
+object.</p>
+                  <p id="MetadataCatalog-2A2470C1__reference-194-C8B01C72">To retrieve metadata for
+the <code class="codeph" id="MetadataCatalog-2A2470C1__reference-196-C8B01C72">workers</code> resource,
+perform a GET operation using this request URL:
+                  </p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-198-C8B01C72"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__reference-282-3466199D"><code>https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/workers/describe
+Content-Type: application/vnd.oracle.adf.resourceitem+json</code></pre></div>
+                  <p id="MetadataCatalog-2A2470C1__reference-206-C8B09139">You can also use this cURL command
+to perform the operation:</p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-208-C8B09139"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__concept-122-A6331D4A"><code>curl -X GET -u &lt;username:password&gt; https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/workers/describe HTTP/1.1 -H 'Content-Type: application/vnd.oracle.adf.resourceitem+json'  | json_pp</code></pre></div>
+               </div>
+               
+               <div class="section" id="MetadataCatalog-2A2470C1__reference-302-C8C92B53">
+                  <p class="subhead1" id="MetadataCatalog-2A2470C1__reference-260-2A2475A6"><span class="bold" id="MetadataCatalog-2A2470C1__reference-214-C8B0DC41">How You Retrieve Metadata for All
+Resources</span></p>
+                  <div class="infobox-caution" id="MetadataCatalog-2A2470C1__concept-100-53E20BA9">
+                     <p class="notep1">Caution:</p>Use this method only when you want to retrieve the full metadata
+for all resources hosted in an application, because it can overload
+your application and increase the response time.
+                  </div>
+                  <p id="MetadataCatalog-2A2470C1__reference-200-C8B01C72">To retrieve the metadata for all resources
+hosted in the application, perform a GET operation using this request
+URL: </p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-202-C8B01C72"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__reference-106-713CEC54"><code>https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe
+Content-Type: application/vnd.oracle.adf.resourceitem+json
+</code></pre></div>
+                  <p id="MetadataCatalog-2A2470C1__concept-172-BA4072FE">You can also use this
+cURL command to perform the operation:</p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-216-C8B0DC42"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__concept-132-A633943D"><code>curl -X GET -u &lt;username:password&gt; https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe HTTP/1.1 -H 'Content-Type: application/vnd.oracle.adf.resourceitem+json'  | json_pp</code></pre></div>
+                  <p id="MetadataCatalog-2A2470C1__concept-130-A633949B">Such a request might return a very
+large result, but there might be times when you need to inventory
+all available resources.</p>
+               </div>
+               
+               <div class="section" id="MetadataCatalog-2A2470C1__reference-122-F67D4225">
+                  <p class="subhead1" id="MetadataCatalog-2A2470C1__reference-124-F67D422A"><span class="bold" id="MetadataCatalog-2A2470C1__reference-126-F67D422F">How You Retrieve Minimal Metadata
+for All Resources</span></p>
+                  <p id="MetadataCatalog-2A2470C1__reference-128-F67D4232">To limit the amount of metadata retrieved
+for an application, use the <code class="codeph" id="MetadataCatalog-2A2470C1__reference-130-F67D4236">metadataMode</code> parameter. Perform a GET operation using this request URL:
+                  </p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-132-F67D423B"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__reference-134-F67D423E"><code>https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe?metadataMode=minimal</code></pre></div>
+                  <p id="MetadataCatalog-2A2470C1__reference-136-F67D4241">You can use this cURL command
+to return only the resources:</p>
+                  <div class="p" id="MetadataCatalog-2A2470C1__reference-138-F67D4243"><pre class="pre codeblock" id="MetadataCatalog-2A2470C1__reference-140-F67D4244"><code>curl -X GET -u &lt;username:password&gt; https://servername.fa.us2.oraclecloud.com/hcmRestApi/resources/11.13.18.05/describe?metadataMode=minimal HTTP/1.1 -H 'Content-Type: application/vnd.oracle.adf.resourceitem+json'  | json_pp</code></pre></div>
+                  <div class="infoboxnote" id="MetadataCatalog-2A2470C1__reference-142-F67D4248">
+                     <p class="notep1">Note:</p>You can't use the <code class="codeph" id="MetadataCatalog-2A2470C1__reference-144-F67D4248">metadataMode</code> parameter to access
+the metadata for a specific resource.
+                  </div>
+                  <p id="MetadataCatalog-2A2470C1__reference-146-F67D4249">If your application has a large number
+of custom objects, you can use the <code class="codeph" id="MetadataCatalog-2A2470C1__reference-100-97CC8CFD">metadataMode</code> parameter to retrieve a smaller response much
+faster. 
+                  </p>
+               </div>
+               
+               <div class="section" id="MetadataCatalog-2A2470C1__reference-264-2A2475A8">
+                  <p class="subhead1" id="MetadataCatalog-2A2470C1__reference-210-C8B0913B"><span class="bold" id="MetadataCatalog-2A2470C1__reference-212-C8B0913C">Examples</span></p>
+                  <p id="MetadataCatalog-2A2470C1__reference-400-E94F6C41">Here are some examples of attributes,
+LOVs, and finders in the <code class="codeph" id="MetadataCatalog-2A2470C1__reference-204-C8B01C73">/describe</code> endpoint response of the <span class="apiname" id="MetadataCatalog-2A2470C1__reference-114-DDDC882A" translate="no">workers</span> resource.
+                  </p><img id="MetadataCatalog-2A2470C1__reference-100-983A9E0A" height="635" width="507" src="images/Attributes.png" alt="The describe operation returns attributes of the workers resource, for example ,PersonId, PersonNumber, and so on." title="The describe operation returns attributes of the workers resource, for example ,PersonId, PersonNumber, and so on."><div class="figure" id="MetadataCatalog-2A2470C1__reference-286-2A29DA94">
+                     
+                     
+                  </div><img id="MetadataCatalog-2A2470C1__reference-104-983A9E0B" height="464" width="491" src="images/Finders.png" alt="The describe operation returns the finders and finder attributes of the workers resource, for example, PrimaryKey and its attributes DisabilityId, EffectiveEndDate, and EffectiveStartDate." title="The describe operation returns the finders and finder attributes of the workers resource, for example, PrimaryKey and its attributes DisabilityId, EffectiveEndDate, and EffectiveStartDate."><div class="figure" id="MetadataCatalog-2A2470C1__reference-294-2A29DA95">
+                     
+                     
+                  </div>
+               </div>
+               
+            </div>
+            
+         </div>
+        </article>
+    </body>
+</html>

@@ -1,0 +1,119 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/recruiters": {
+      "get": {
+        "summary": "/recruiters",
+        "description": "Returns a collection of your account external recruiters. Required scope: `r_jobs`. Accessible with account tokens and user tokens.",
+        "operationId": "recruiters",
+        "parameters": [
+          {
+            "name": "shortcode",
+            "in": "query",
+            "description": "The job's shortcode. If provided only recruiters collaborating on the correlated job will be returned.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"recruiters\": [\n    {\n      \"id\": \"19782abc\",\n      \"name\": \"Nadia Sawahla\",\n      \"email\": \"nadia.sawahla@name.com\"\n    },\n    {\n      \"id\": \"3c00c3ac\",\n      \"name\": \"David Bodello\",\n      \"email\": \"david.bodellos@gmail.com\"\n    }\n  ]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recruiters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "19782abc"
+                          },
+                          "name": {
+                            "type": "string",
+                            "example": "Nadia Sawahla"
+                          },
+                          "email": {
+                            "type": "string",
+                            "example": "nadia.sawahla@name.com"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

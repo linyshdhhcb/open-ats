@@ -1,0 +1,407 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/talent_pool/{stage}/candidates": {
+      "post": {
+        "summary": "/talent_pool/candidates",
+        "description": "Creates a candidate in the talent pool. Required scope: `w_candidates`. Accessible with all token types.",
+        "operationId": "talent-pool-candidates-create",
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "path",
+            "description": "Depending on the value of the `sourced` flag, candidates are put into the `sourced` or `applied` stage. But you can set this if you want to create a candidate directly in another stage. Values can be retrieved from the `jobs/:shortcode/stages` endpoint",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "candidate": {
+                    "type": "string",
+                    "description": "The candidate data",
+                    "format": "json"
+                  },
+                  "sourced": {
+                    "type": "boolean",
+                    "description": "Indication that a candidate is sourced (Uploaded) or not (Applied)",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"status\": \"created\",\n  \"candidate\": {\n    \"id\": \"3fc9a80f\",\n    \"name\": \"Jj Botha\",\n    \"firstname\": null,\n    \"lastname\": null,\n    \"headline\": \"Professional Administration Manager\",\n    \"account\": {\n      \"subdomain\": \"groove-tech\",\n      \"name\": \"Groove Tech\"\n    },\n    \"job\": {\n      \"shortcode\": \"GROOV005\",\n      \"title\": \"Office Manager\"\n    },\n    \"stage\": \"Sourced\",\n    \"disqualified\": false,\n    \"disqualified_at\": null,\n    \"disqualification_reason\": null,\n    \"sourced\": true,\n    \"profile_url\": \"https://groove-tech.workable.com/backend/jobs/376844767/candidates/1070179133\",\n    \"address\": \"25772 Gustave Shore, Iowa, USA\",\n    \"phone\": \"1-859-557-6573\",\n    \"email\": \"jj_botha@fakemail.com\",\n    \"outbound_mailbox\": \"b-6adwdc@outbound.dev-workable.mailgun.org\",\n    \"domain\": null,\n    \"uploader_id\": null,\n    \"created_at\": \"2015-07-09T10:55:53Z\",\n    \"updated_at\": \"2015-07-09T10:55:53Z\",\n    \"cover_letter\": \"Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.\",\n    \"summary\": \"A focussed, results-driven team player with many year experience in the field. Working my way up to management level, I have experience of every aspect of this role. I understand the challenges it brings, and have a proven track record of providing solutions.\",\n    \"education_entries\": [\n      {\n        \"id\": \"3fcbeedf\",\n        \"degree\": \"MBA\",\n        \"school\": \"University of Pennsylvania\",\n        \"field_of_study\": null,\n        \"start_date\": \"2008-03-01\",\n        \"end_date\": \"2011-03-30\"\n      },\n      {\n        \"id\": \"3fcbeee0\",\n        \"degree\": \"B.S.\",\n        \"school\": \"University of Chicago\",\n        \"field_of_study\": \"Marketing Communication & Economics\",\n        \"start_date\": \"2004-09-01\",\n        \"end_date\": \"2007-03-30\"\n      }\n    ],\n    \"experience_entries\": [\n      {\n        \"id\": \"3fdbfd0d\",\n        \"title\": \"Sales Director\",\n        \"summary\": null,\n        \"start_date\": \"2011-03-01\",\n        \"end_date\": \"2014-03-30\",\n        \"company\": \"Vox Mobile\",\n        \"industry\": \"Telecommunications\",\n        \"current\": false\n      }\n    ],\n    \"skills\": [\n      {\n        \"name\": \"travel planning\"\n      },\n      {\n        \"name\": \"problem solving\"\n      }\n    ],\n    \"answers\": [\n      {\n        \"question\": {\n          \"body\": \"Explain one aspect of this role you believe you will excel at.\"\n        },\n        \"answer\": {\n          \"body\": \"<p>Planning</p>\"\n        }\n      },\n      {\n        \"question\": {\n          \"body\": \"How many years administrative experience do you have?\"\n        },\n        \"answer\": {\n          \"choices\": [\n            {\n              \"body\": \"Over 5 years\"\n            }\n          ]\n        }\n      }\n    ],\n    \"resume_url\": null,\n    \"social_profiles\": [\n      {\n        \"type\": \"twitter\",\n        \"username\": \"jj_botha\",\n        \"url\": \"http://www.twitter.com/jj_botha\"\n      },\n      {\n        \"type\": \"linkedin\",\n        \"url\": \"http://www.linkedin.com/in/jj_botha\"\n      },\n      {\n        \"type\": \"googleplus\",\n        \"url\": \"https://plus.google.com/6908286706342698\"\n      }\n    ],\n    \"tags\": []\n  }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "created"
+                    },
+                    "candidate": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "example": "3fc9a80f"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Jj Botha"
+                        },
+                        "firstname": {},
+                        "lastname": {},
+                        "headline": {
+                          "type": "string",
+                          "example": "Professional Administration Manager"
+                        },
+                        "account": {
+                          "type": "object",
+                          "properties": {
+                            "subdomain": {
+                              "type": "string",
+                              "example": "groove-tech"
+                            },
+                            "name": {
+                              "type": "string",
+                              "example": "Groove Tech"
+                            }
+                          }
+                        },
+                        "job": {
+                          "type": "object",
+                          "properties": {
+                            "shortcode": {
+                              "type": "string",
+                              "example": "GROOV005"
+                            },
+                            "title": {
+                              "type": "string",
+                              "example": "Office Manager"
+                            }
+                          }
+                        },
+                        "stage": {
+                          "type": "string",
+                          "example": "Sourced"
+                        },
+                        "disqualified": {
+                          "type": "boolean",
+                          "example": false,
+                          "default": true
+                        },
+                        "disqualified_at": {},
+                        "disqualification_reason": {},
+                        "sourced": {
+                          "type": "boolean",
+                          "example": true,
+                          "default": true
+                        },
+                        "profile_url": {
+                          "type": "string",
+                          "example": "https://groove-tech.workable.com/backend/jobs/376844767/candidates/1070179133"
+                        },
+                        "address": {
+                          "type": "string",
+                          "example": "25772 Gustave Shore, Iowa, USA"
+                        },
+                        "phone": {
+                          "type": "string",
+                          "example": "1-859-557-6573"
+                        },
+                        "email": {
+                          "type": "string",
+                          "example": "jj_botha@fakemail.com"
+                        },
+                        "outbound_mailbox": {
+                          "type": "string",
+                          "example": "b-6adwdc@outbound.dev-workable.mailgun.org"
+                        },
+                        "domain": {},
+                        "uploader_id": {},
+                        "created_at": {
+                          "type": "string",
+                          "example": "2015-07-09T10:55:53Z"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "example": "2015-07-09T10:55:53Z"
+                        },
+                        "cover_letter": {
+                          "type": "string",
+                          "example": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+                        },
+                        "summary": {
+                          "type": "string",
+                          "example": "A focussed, results-driven team player with many year experience in the field. Working my way up to management level, I have experience of every aspect of this role. I understand the challenges it brings, and have a proven track record of providing solutions."
+                        },
+                        "education_entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "3fcbeedf"
+                              },
+                              "degree": {
+                                "type": "string",
+                                "example": "MBA"
+                              },
+                              "school": {
+                                "type": "string",
+                                "example": "University of Pennsylvania"
+                              },
+                              "field_of_study": {},
+                              "start_date": {
+                                "type": "string",
+                                "example": "2008-03-01"
+                              },
+                              "end_date": {
+                                "type": "string",
+                                "example": "2011-03-30"
+                              }
+                            }
+                          }
+                        },
+                        "experience_entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "3fdbfd0d"
+                              },
+                              "title": {
+                                "type": "string",
+                                "example": "Sales Director"
+                              },
+                              "summary": {},
+                              "start_date": {
+                                "type": "string",
+                                "example": "2011-03-01"
+                              },
+                              "end_date": {
+                                "type": "string",
+                                "example": "2014-03-30"
+                              },
+                              "company": {
+                                "type": "string",
+                                "example": "Vox Mobile"
+                              },
+                              "industry": {
+                                "type": "string",
+                                "example": "Telecommunications"
+                              },
+                              "current": {
+                                "type": "boolean",
+                                "example": false,
+                                "default": true
+                              }
+                            }
+                          }
+                        },
+                        "skills": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "example": "travel planning"
+                              }
+                            }
+                          }
+                        },
+                        "answers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "question": {
+                                "type": "object",
+                                "properties": {
+                                  "body": {
+                                    "type": "string",
+                                    "example": "Explain one aspect of this role you believe you will excel at."
+                                  }
+                                }
+                              },
+                              "answer": {
+                                "type": "object",
+                                "properties": {
+                                  "body": {
+                                    "type": "string",
+                                    "example": "<p>Planning</p>"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "resume_url": {},
+                        "social_profiles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "example": "twitter"
+                              },
+                              "username": {
+                                "type": "string",
+                                "example": "jj_botha"
+                              },
+                              "url": {
+                                "type": "string",
+                                "example": "http://www.twitter.com/jj_botha"
+                              }
+                            }
+                          }
+                        },
+                        "tags": {
+                          "type": "array"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\": \"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\": \"Not found\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\": \"Validation failed: Email candidate already exists\",\n  \"validation_errors\": {\n    \"email\": [\n      \"candidate already exists\"\n    ]\n  }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Validation failed: Email candidate already exists"
+                    },
+                    "validation_errors": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "example": "candidate already exists"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

@@ -1,0 +1,328 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/review-cycles/{reviewCycleId}/answers": {
+      "get": {
+        "summary": "/review-cycles/:reviewCycleId/answers",
+        "description": "Returns the individual question answers of the reviews in a cycle, paginated. Required scope: `r_reviews`. Requires a user token, or an account token with `member_id` (the request is then evaluated with that member's permissions); an account token without `member_id` gets `403`. The caller must be able to view review cycles: either the `View review cycles` permission (global or scoped), or `View employee directory` in an account with performance reviews enabled.\n\nAnswers are scoped to what the caller can see: members with the global `View review cycles` permission see all answers; scoped admins see answers of employees in their scope plus their own and their reports'; everyone else sees only submitted reviews they can access as an employee (manager reviews of their own become visible once shared). Reviewers of anonymous reviews are redacted.",
+        "operationId": "performance-review-cycles-answers",
+        "parameters": [
+          {
+            "name": "reviewCycleId",
+            "in": "path",
+            "required": true,
+            "description": "Review cycle SPI key (hexadecimal)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of answers to return (1-200).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Number of answers to skip.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "question_ids",
+            "in": "query",
+            "description": "Filter by one or more question ids (UUIDs), e.g. `question_ids[]=<uuid>`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "review_types",
+            "in": "query",
+            "description": "Filter by one or more review types, e.g. `review_types[]=manager`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "manager",
+                  "peer",
+                  "upwards"
+                ]
+              }
+            }
+          },
+          {
+            "name": "employee_ids",
+            "in": "query",
+            "description": "Filter by one or more reviewee employee SPI keys, e.g. `employee_ids[]=4d4`.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "include_drafts",
+            "in": "query",
+            "description": "Also include answers of reviews that are not yet submitted. Only effective for callers with the `View review cycles` permission (for scoped admins, only for employees within their scope).",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "description": "Required when using an account token: the member (SPI key, from `GET /members`) to act as. The request is evaluated with that member's permissions; without it the request gets `403`. Ignored for user tokens.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"total_count\": 2,\n    \"answers\": [\n        {\n            \"id\": \"5a1\",\n            \"review_id\": \"4d3\",\n            \"review_type\": \"self\",\n            \"question_id\": \"25012946-72fb-5069-8797-6b5ccc2912dd\",\n            \"question_type\": \"Paragraph\",\n            \"answer\": \"I delivered three major projects on time and improved our release process.\",\n            \"choices\": [],\n            \"created_at\": \"2024-11-05T09:30:00.000Z\",\n            \"updated_at\": \"2024-11-06T14:12:00.000Z\",\n            \"employee\": {\n                \"id\": \"4d4\",\n                \"name\": \"Doe, Jane\"\n            },\n            \"reviewer\": {\n                \"id\": \"4d4\",\n                \"name\": \"Doe, Jane\"\n            }\n        },\n        {\n            \"id\": \"5a2\",\n            \"review_id\": \"4d3\",\n            \"review_type\": \"self\",\n            \"question_id\": \"2501297b-1920-5e4c-b21b-fc3caf56b335\",\n            \"question_type\": \"NumericRated\",\n            \"answer\": null,\n            \"choices\": [\n                \"4\"\n            ],\n            \"created_at\": \"2024-11-05T09:30:00.000Z\",\n            \"updated_at\": \"2024-11-06T14:12:00.000Z\",\n            \"employee\": {\n                \"id\": \"4d4\",\n                \"name\": \"Doe, Jane\"\n            },\n            \"reviewer\": {\n                \"id\": \"4d4\",\n                \"name\": \"Doe, Jane\"\n            }\n        }\n    ]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total_count": {
+                      "type": "integer",
+                      "description": "Total number of answers matching the filters"
+                    },
+                    "answers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Answer SPI key"
+                          },
+                          "review_id": {
+                            "type": "string",
+                            "description": "Review SPI key"
+                          },
+                          "review_type": {
+                            "type": "string",
+                            "enum": [
+                              "self",
+                              "manager",
+                              "peer",
+                              "upwards"
+                            ]
+                          },
+                          "question_id": {
+                            "type": "string",
+                            "description": "Question id (UUID)"
+                          },
+                          "question_type": {
+                            "type": "string",
+                            "enum": [
+                              "Paragraph",
+                              "ParagraphStarRated",
+                              "ParagraphNumericRated",
+                              "ParagraphCustomRated",
+                              "SingleChoice",
+                              "MultipleChoice",
+                              "StarRated",
+                              "NumericRated",
+                              "CustomRated"
+                            ],
+                            "description": "Question type (PascalCase)"
+                          },
+                          "answer": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Free-text answer"
+                          },
+                          "choices": {
+                            "type": "array",
+                            "nullable": true,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Selected choice keys or rating values"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "employee": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Employee SPI key"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Employee name, formatted as `Lastname, Firstname`"
+                              }
+                            },
+                            "nullable": true,
+                            "description": "The reviewee"
+                          },
+                          "reviewer": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Reviewer SPI key; `null` for anonymous reviews"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Reviewer name, or `Anonymous`"
+                              }
+                            },
+                            "nullable": true,
+                            "description": "The reviewer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error: an object keyed by the invalid parameter, each entry holding the Joi error `code` and `message`",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"limit\": {\n        \"code\": \"number.max\",\n        \"message\": \"\\\"limit\\\" must be less than or equal to 200\"\n    }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing token (plain-text body)",
+            "content": {
+              "text/plain": {
+                "examples": {
+                  "Result": {
+                    "value": "No token found"
+                  }
+                },
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Plain-text body: `Required scopes missing: [\"r_reviews\"]`, `Account tokens need a member_id for this operation` for an account token without `member_id`, or `Forbidden` when the member is not allowed to access the resource",
+            "content": {
+              "text/plain": {
+                "examples": {
+                  "Result": {
+                    "value": "Forbidden"
+                  }
+                },
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"message\": \"Review cycle not found\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

@@ -1,0 +1,389 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/review-cycles/{reviewCycleId}/tasks/{id}/forms/{reviewType}": {
+      "get": {
+        "summary": "/review-cycles/:reviewCycleId/tasks/:id/forms/:reviewType",
+        "description": "Returns the review of the given type within a review task, together with its questionnaire (sections and questions, merged with any saved answers). Required scope: `r_reviews`. Requires a user token, or an account token with `member_id` (the request is then evaluated with that member's permissions); an account token without `member_id` gets `403`.\n\nThe caller must have the `View review cycles` permission, be the reviewee, be the task's reviewing manager, or be in the reviewee's reporting line. Task ids and available review types are discovered via the tasks list.",
+        "operationId": "performance-review-form-get",
+        "parameters": [
+          {
+            "name": "reviewCycleId",
+            "in": "path",
+            "required": true,
+            "description": "Review cycle SPI key (hexadecimal)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Review task (aggregate) SPI key, as returned by the tasks list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reviewType",
+            "in": "path",
+            "required": true,
+            "description": "Review type",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager",
+                "peer",
+                "upwards"
+              ]
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "description": "Required when using an account token: the member (SPI key, from `GET /members`) to act as. The request is evaluated with that member's permissions; without it the request gets `403`. Ignored for user tokens.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"review\": {\n        \"id\": \"4d6\",\n        \"type\": \"manager\",\n        \"status\": \"draft\",\n        \"master_template_id\": \"3001\",\n        \"follower_template_id\": null,\n        \"update_form_url\": \"/spi/v3/review-cycles/4d6/tasks/4d4/forms/manager\",\n        \"state\": \"not_started\",\n        \"submit_deadline\": \"2024-11-25T00:00:00.000Z\",\n        \"share_deadline\": \"2024-11-27T00:00:00.000Z\",\n        \"write_url\": \"/spi/v3/review-cycles/4d6/reviews/4d6\"\n    },\n    \"questionnaire\": {\n        \"template_id\": \"7\",\n        \"overall_rating\": null,\n        \"sections\": [\n            {\n                \"id\": \"25012962-fd35-5082-aaed-dafc65bb3c29\",\n                \"name\": \"<p>Job Performance</p>\",\n                \"rating\": null,\n                \"questions\": [\n                    {\n                        \"id\": \"25012920-c56d-5b70-b968-834e49ed95d4\",\n                        \"body\": \"<p>Are there any areas where the employee's performance could improve?</p>\",\n                        \"position\": 0,\n                        \"section_id\": \"25012962-fd35-5082-aaed-dafc65bb3c29\",\n                        \"type\": \"paragraph\"\n                    },\n                    {\n                        \"id\": \"2501297b-1920-5e4c-b21b-fc3caf56b265\",\n                        \"body\": \"<p>Section Rating</p>\",\n                        \"position\": 1,\n                        \"section_id\": \"25012962-fd35-5082-aaed-dafc65bb3c29\",\n                        \"type\": \"numeric_rated\",\n                        \"metadata\": {\n                            \"mandatory\": true,\n                            \"semantic_type\": \"section_rating\",\n                            \"rating_options\": {}\n                        }\n                    }\n                ]\n            },\n            {\n                \"id\": \"25012902-3adc-4a89-88a0-62a105b06fdd\",\n                \"name\": \"<p>Overall Rating</p>\",\n                \"rating\": null,\n                \"questions\": [\n                    {\n                        \"id\": \"2501297b-1920-5e4c-b21b-fc3caf56b335\",\n                        \"body\": \"<p>Overall Rating</p>\",\n                        \"position\": 0,\n                        \"section_id\": \"25012902-3adc-4a89-88a0-62a105b06fdd\",\n                        \"type\": \"custom_rated\",\n                        \"metadata\": {\n                            \"mandatory\": true,\n                            \"semantic_type\": \"overall_rating\",\n                            \"rating_options\": {\n                                \"1\": \"Meets expectations\",\n                                \"2\": \"Exceeds expectations\"\n                            }\n                        }\n                    }\n                ]\n            }\n        ]\n    }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Review SPI key"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "self",
+                            "manager",
+                            "peer",
+                            "upwards"
+                          ],
+                          "description": "Review type"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "draft"
+                          ],
+                          "description": "Form status: `ready` once the review's form has been finalized, otherwise `draft`"
+                        },
+                        "master_template_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Id of the master template configured for this review type in the cycle"
+                        },
+                        "follower_template_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Id of the follower (customized) template for this review, or `null` if the form has not been customized"
+                        },
+                        "update_form_url": {
+                          "type": "string",
+                          "description": "Relative URL of the form endpoint for this review (GET to read, PUT to customize)"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "not_started",
+                            "draft",
+                            "submitted"
+                          ],
+                          "description": "Answering state of the review"
+                        },
+                        "submit_deadline": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time",
+                          "description": "Deadline for submitting the review"
+                        },
+                        "share_deadline": {
+                          "type": "string",
+                          "nullable": true,
+                          "format": "date-time",
+                          "description": "Deadline for sharing the review"
+                        },
+                        "write_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Relative URL to submit answers. Present only when the caller is the reviewer and the review is not yet submitted; otherwise `null`"
+                        }
+                      }
+                    },
+                    "questionnaire": {
+                      "type": "object",
+                      "properties": {
+                        "template_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Id of the template the questionnaire was built from"
+                        },
+                        "overall_rating": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Overall rating, when one has been saved"
+                        },
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Section id"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Section title (may contain HTML)"
+                              },
+                              "rating": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "Section rating, when one has been saved"
+                              },
+                              "position": {
+                                "type": "integer",
+                                "description": "Section position"
+                              },
+                              "questions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "Question id (UUID)"
+                                    },
+                                    "body": {
+                                      "type": "string",
+                                      "description": "Question text (may contain HTML)"
+                                    },
+                                    "position": {
+                                      "type": "integer",
+                                      "description": "Position of the question within its section"
+                                    },
+                                    "section_id": {
+                                      "type": "string",
+                                      "description": "Id of the section the question belongs to"
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "paragraph",
+                                        "paragraph_star_rated",
+                                        "paragraph_numeric_rated",
+                                        "paragraph_custom_rated",
+                                        "single_choice",
+                                        "multiple_choice",
+                                        "star_rated",
+                                        "numeric_rated",
+                                        "custom_rated"
+                                      ],
+                                      "description": "Question type in snake_case"
+                                    },
+                                    "answer": {
+                                      "type": "string",
+                                      "nullable": true,
+                                      "description": "Free-text answer, when one has been saved"
+                                    },
+                                    "rating": {
+                                      "type": "number",
+                                      "nullable": true,
+                                      "description": "Rating, when one has been saved"
+                                    },
+                                    "choices": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Selected choices. For choice questions with answer options, the choice keys are replaced by their labels; for rating questions this is the selected rating value"
+                                    },
+                                    "metadata": {
+                                      "type": "object",
+                                      "properties": {
+                                        "mandatory": {
+                                          "type": "boolean",
+                                          "description": "Whether an answer is required"
+                                        },
+                                        "semantic_type": {
+                                          "type": "string",
+                                          "enum": [
+                                            "section_rating",
+                                            "overall_rating"
+                                          ],
+                                          "description": "Semantic role of the question"
+                                        },
+                                        "rating_options": {
+                                          "type": "object",
+                                          "additionalProperties": {
+                                            "type": "string"
+                                          },
+                                          "description": "Map of rating value to label"
+                                        },
+                                        "answer_options": {
+                                          "type": "object",
+                                          "properties": {
+                                            "choices": {
+                                              "type": "object",
+                                              "additionalProperties": {
+                                                "type": "string"
+                                              },
+                                              "description": "Map of choice key to label"
+                                            }
+                                          }
+                                        },
+                                        "has_conditional_navigation": {
+                                          "type": "boolean"
+                                        },
+                                        "navigation_config": {
+                                          "type": "object"
+                                        }
+                                      },
+                                      "description": "Optional question metadata"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "description": "The review's questionnaire (sections and questions) merged with any saved answers"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error: an object keyed by the invalid parameter, each entry holding the Joi error `code` and `message`",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"reviewType\": {\n        \"code\": \"any.only\",\n        \"message\": \"\\\"reviewType\\\" must be one of [manager, self, peer, upwards]\"\n    }\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing token (plain-text body)",
+            "content": {
+              "text/plain": {
+                "examples": {
+                  "Result": {
+                    "value": "No token found"
+                  }
+                },
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Plain-text body: `Required scopes missing: [\"r_reviews\"]`, `Account tokens need a member_id for this operation` for an account token without `member_id`, or `Forbidden` when the member is not allowed to access the resource",
+            "content": {
+              "text/plain": {
+                "examples": {
+                  "Result": {
+                    "value": "Forbidden"
+                  }
+                },
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"message\": \"Review aggregate not found\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

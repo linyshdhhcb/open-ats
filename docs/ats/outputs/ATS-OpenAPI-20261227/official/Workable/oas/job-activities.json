@@ -1,0 +1,191 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/jobs/{shortcode}/activities": {
+      "get": {
+        "summary": "/jobs/:shortcode/activities",
+        "description": "Returns the activity stream of the given job. Requires scope `r_candidates`. Accessible with all token types.",
+        "operationId": "job-activities",
+        "parameters": [
+          {
+            "name": "shortcode",
+            "in": "path",
+            "description": "The job's shortcode",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Specifies the number of members to try and retrieve per page (optional)",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "since_id",
+            "in": "query",
+            "description": "Returns results with an ID greater than or equal to the specified ID. (optional)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_id",
+            "in": "query",
+            "description": "Returns results with an ID less than or equal to the specified ID. (optional)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"activities\": [\n\t\t{\n      \"action\": \"event\",\n      \"stage_name\": null,\n      \"created_at\": \"2017-01-18T10:31:06.947Z\",\n      \"candidate\": {\n        \"id\": \"30290210\",\n        \"name\": \"Osvaldo Keel\"\n      },\n      \"member\": {\n        \"id\": \"3247e8c7\",\n        \"name\": \"Alexia Middleton\"\n      },\n      \"body\": null\n    },\n    {\n      \"action\": \"uploaded\",\n      \"stage_name\": \"Sourced\",\n      \"created_at\": \"2016-09-25T00:00:00.000Z\",\n      \"candidate\": {\n        \"id\": \"1289a448\",\n        \"name\": \"Harmon Carter\"\n      },\n      \"member\": {\n        \"id\": \"19782abc\",\n        \"name\": \"Nadia Sawahla\"\n      },\n      \"body\": null\n    },\n    {\n      \"action\": \"message\",\n      \"stage_name\": null,\n      \"created_at\": \"2016-11-01T00:00:00.000Z\",\n      \"candidate\": {\n        \"id\": \"1cccc872\",\n        \"name\": \"Manuel Stradford\"\n      },\n      \"body\": \"<p>Hi, Natalie</p>\\n<p>I'm thrilled to receive the offer for the position and really excited to accept. Please find attached the signed offer letter. I can't wait to get started.<p>\\n<p>Best,</p>\\nManuel Stradford\\n\"\n    },\n    {\n      \"action\": \"comment\",\n      \"stage_name\": null,\n      \"created_at\": \"2016-11-13T06:05:00.000Z\",\n      \"candidate\": {\n        \"id\": \"23c8811a\",\n        \"name\": \"Raphael Henley\"\n      },\n      \"member\": {\n        \"id\": \"3f8918be\",\n        \"name\": \"Natalie Sung\"\n      },\n      \"body\": \"Looks like a good candidate. @eduardo_vallente should we arrange a call?\"\n    }\n  ]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "example": "event"
+                          },
+                          "stage_name": {},
+                          "created_at": {
+                            "type": "string",
+                            "example": "2017-01-18T10:31:06.947Z"
+                          },
+                          "candidate": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "30290210"
+                              },
+                              "name": {
+                                "type": "string",
+                                "example": "Osvaldo Keel"
+                              }
+                            }
+                          },
+                          "member": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "3247e8c7"
+                              },
+                              "name": {
+                                "type": "string",
+                                "example": "Alexia Middleton"
+                              }
+                            }
+                          },
+                          "body": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not found\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

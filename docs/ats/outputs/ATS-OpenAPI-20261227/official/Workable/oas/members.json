@@ -1,0 +1,215 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/members": {
+      "get": {
+        "summary": "/members",
+        "description": "Returns a collection of your account members. Required scope: `r_jobs`. Accessible with account tokens and user tokens.",
+        "operationId": "members",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Specifies the number of members to try and retrieve per page. (optional)",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "since_id",
+            "in": "query",
+            "description": "Returns results with an ID greater than or equal to the specified ID. (optional)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_id",
+            "in": "query",
+            "description": "Returns results with an ID less than or equal to the specified ID. (optional)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Filters for members of the specified recruiting role. Can be `simple`, `admin` or `reviewer`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shortcode",
+            "in": "query",
+            "description": "Filters for a specific job, only collaborators will be returned.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Filters for members of the specified email.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Filters for members of the specified full name (exact match).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filters for members based on the status. Possible values: active, inactive and all",
+            "schema": {
+              "type": "string",
+              "default": "active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n    \"members\": [\n        {\n            \"id\": \"3dae6411\",\n            \"name\": \"John Doe\",\n            \"headline\": null,\n            \"email\": \"john.doe@workable.com\",\n            \"role\": \"admin\",\n            \"hris_role\": \"hris_admin\",\n            \"active\": false,\n          \t\"collaboration_rules\": []\n        }\n    ]\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "3dae6411"
+                          },
+                          "name": {
+                            "type": "string",
+                            "example": "John Doe"
+                          },
+                          "headline": {},
+                          "email": {
+                            "type": "string",
+                            "example": "john.doe@workable.com"
+                          },
+                          "roles": {
+                            "type": "array",
+                            "example": "hris_admin",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "active": {
+                            "type": "boolean",
+                            "example": false,
+                            "default": true
+                          },
+                          "collaboration_rules": {
+                            "type": "array"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Forbidden\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

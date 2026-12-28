@@ -1,0 +1,440 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account-root",
+    "version": "3.16.2"
+  },
+  "servers": [
+    {
+      "url": "https://{subdomain}.workable.com/spi/v3",
+      "variables": {
+        "subdomain": {
+          "default": "subdomain"
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sec0": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "x-bearer-format": "",
+        "x-default": "Bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "sec0": []
+    }
+  ],
+  "paths": {
+    "/collaboration_permissions": {
+      "get": {
+        "summary": "Copy of /stages",
+        "description": "Returns a collection of your recruitment pipeline stages. Required scope: r_jobs. Accessible with all token types.",
+        "operationId": "stages-1",
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": {
+                      "ats:collab:candidates:access_ai_recruiter": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:approve_reject_offer": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:block": [
+                        "admin"
+                      ],
+                      "ats:collab:candidates:bookmark": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:cancel_automation": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:comment": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:copy": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:create": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:create_tag": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:delete": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:disqualify": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:download": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:edit_any_event": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:edit_any_message": [
+                        "admin"
+                      ],
+                      "ats:collab:candidates:edit_any_visibility": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:evaluate": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:export_to_hris": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:manage_offer": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:manage_whitelist": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:message": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:move": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:print": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:read": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:revert": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:save_template": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:schedule_event": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:send_assessment": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:send_bg_check": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:send_e_signature": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:send_survey": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:share": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:snooze": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:tag": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:update": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:view_assessment_results": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:view_bg_check_results": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:view_e_signature": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:view_offer": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:candidates:view_other_evaluations": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:view_ref_check_results": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:candidates:view_siblings": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:collaboration:update": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:custom_fields:toggle": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:jobs:archive": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:jobs:delete": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:jobs:duplicate": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:jobs:edit": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:jobs:leave_hiring_team": [
+                        "admin"
+                      ],
+                      "ats:collab:jobs:publish": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:jobs:show": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiter",
+                        "recruiting_admin",
+                        "reviewer",
+                        "simple"
+                      ],
+                      "ats:collab:jobs:unarchive": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:jobs:unpublish": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:members:invite": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:premium_postings:manage": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:premium_postings:purchase": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:referrals:request": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin",
+                        "simple"
+                      ],
+                      "ats:collab:requisitions:create": [
+                        "admin",
+                        "hiring_manager",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:requisitions:edit_status": [
+                        "admin",
+                        "recruiting_admin"
+                      ],
+                      "ats:collab:requisitions:manage": [
+                        "admin",
+                        "recruiting_admin"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "all permissions": {
+                      "type": "object",
+                      "description": "All the above permissions",
+                      "properties": {
+                        "each permission": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Each permission includes the granted collaboration roles"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Result": {
+                    "value": "{\n  \"error\":\"Not authorized\"\n}"
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Not authorized"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "x-readme": {
+    "headers": [],
+    "explorer-enabled": true,
+    "proxy-enabled": true
+  },
+  "x-readme-fauxas": true
+}

@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>REST API for Oracle Fusion Cloud HCM - Recruiting Job Applications REST Endpoints</title><style>body{max-width:1060px;margin:2rem auto;padding:0 1.4rem;font:16px/1.6 system-ui;color:#223847;overflow-wrap:anywhere}h1,h2,h3{color:#104b53;line-height:1.25}h2{border-top:1px solid #c5d9dd;padding-top:1em;margin-top:2em}a{color:#075fb0}pre{white-space:pre-wrap;padding:1em;background:#eff5f7;font-size:14px}code{font-size:.94em}table{border-collapse:collapse}td,th{border:1px solid #ccd7d9;text-align:left;vertical-align:top;padding:.5em}header{border-bottom:2px solid #0b656e;padding-bottom:1rem;margin-bottom:1rem}header a{margin-right:20px}</style></head><body><header>REST API for Oracle Fusion Cloud HCM - Recruiting Job Applications REST Endpoints<br><a href='https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications.html'>Official page</a><a href='original/api-recruiting-job-applications.html.txt'>Original HTML source</a>Offline reading copy</header><main>
+<header>
+<ol>
+<li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/index.html">REST API for Oracle Fusion Cloud HCM</a></li>
+<li>Tasks</li>
+</ol>
+<ul><li>Subcategories:</li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-assessment-links.html">Assessment Links</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-attachments.html">Attachments</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-background-check-links.html">Background Check Links</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-candidate-responses-questions.html">Candidate Responses to Questions</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-education-details.html">Education Details</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-experience-details.html">Experience Details</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-language-information.html">Language Information</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-large-object-lob-attributes-candidateworksummary.html">Large Object (LOB) Attributes - CandidateWorkSummary</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-licenses-and-certificates-candidates.html">Licenses and Certificates of the Candidates</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-preferred-job-locations.html">Preferred Job Locations</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-recruiting-candidate-responses-regulatory-questions.html">Recruiting Candidate Responses to Regulatory Questions</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-recruiting-work-preferences.html">Recruiting Work Preferences</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-schedule-job-interviews.html">Schedule Job Interviews</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-secondary-job-submissions.html">Secondary Job Submissions</a></li><li><a href="https://docs.oracle.com/en/cloud/saas/human-resources/farws/api-recruiting-job-applications-unscheduled-job-interviews.html">Unscheduled Job Interviews</a></li></ul>
+<p></p>
+<h2>Recruiting Job Applications REST Endpoints</h2>
+</header>
+<div>
+
+</div>
+<section>
+<div>
+<div id="summary-sort">
+<div>
+<div>
+<div>
+<div>
+            
+            Recruiting Job Applications
+            
+        </div>
+</div>
+</div>
+<div>
+<div>The recruitingJobApplications resource includes all details about the job applications.</div>
+<dl>
+<dt>
+<a href="op-recruitingjobapplications-jobapplicationid-action-confirm-post.html">
+    
+        Action to confirm a job application on behalf of a candidate
+    
+</a>
+</dt><dd><div>Method: <span>post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/confirm</code></div></dd>
+<dt>
+<a href="op-recruitingjobapplications-jobapplicationid-action-move-post.html">
+    
+        Action to move a job application to a specific phase and state
+    
+</a>
+</dt><dd><div>Method: <span>post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/move</code></div></dd>
+<dt>
+<a href="op-recruitingjobapplications-jobapplicationid-action-sendconfirmationrequest-post.html">
+    
+        Action to resend a notification to a candidate requesting them to confirm their job application
+    
+</a>
+</dt><dd><div>Method: <span>post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/sendConfirmationRequest</code></div></dd>
+<dt>
+<a href="op-recruitingjobapplications-jobapplicationid-action-withdraw-post.html">
+    
+        Action to withdraw a job application on behalf of the candidate
+    
+</a>
+</dt><dd><div>Method: <span>post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}/action/withdraw</code></div></dd>
+<dt>
+<a href="op-recruitingcejobapplications-post.html">
+    
+        Create a job application
+    
+</a>
+</dt><dd><div>Method: <span>post</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications</code></div></dd>
+<dt>
+<a href="op-recruitingcejobapplications-recruitingcejobapplicationsuniqid-get.html">
+    
+        Get a job application
+    
+</a>
+</dt><dd><div>Method: <span>get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications/{recruitingCEJobApplicationsUniqID}</code></div></dd>
+<dt>
+<a href="op-recruitingjobapplications-jobapplicationid-get.html">
+    
+        Get a job application for recruiting
+    
+</a>
+</dt><dd><div>Method: <span>get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications/{JobApplicationId}</code></div></dd>
+<dt>
+<a href="op-recruitingcejobapplications-get.html">
+    
+        Get all job applications
+    
+</a>
+</dt><dd><div>Method: <span>get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingCEJobApplications</code></div></dd>
+<dt>
+<a href="op-recruitingjobapplications-get.html">
+    
+        Get all job applications for recruiting
+    
+</a>
+</dt><dd><div>Method: <span>get</span></div><div>Path: <code>/hcmRestApi/resources/11.13.18.05/recruitingJobApplications</code></div></dd>
+</dl>
+</div>
+</div>
+</div>
+<div id="path-sort"></div>
+<div id="method-sort"></div>
+</div>
+</section>
+</main></body></html>

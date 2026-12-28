@@ -1,0 +1,94 @@
+[
+  {
+    "file": "index.html",
+    "url": "https://www.mokahr.com/docs/api/",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 中文接口文档",
+    "note": "官方 HTML 全文离线存档，非 OAS。保留接口正文和本地导航，仅将第三方在线客服脚本设为不执行，避免打开时自动联网。",
+    "original": "original/index.html.txt"
+  },
+  {
+    "file": "stylesheets/screen.css",
+    "url": "https://www.mokahr.com/docs/api/stylesheets/screen.css",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 stylesheets/screen.css",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "stylesheets/print.css",
+    "url": "https://www.mokahr.com/docs/api/stylesheets/print.css",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 stylesheets/print.css",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "javascripts/all_nosearch.js",
+    "url": "https://www.mokahr.com/docs/api/javascripts/all_nosearch.js",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 javascripts/all_nosearch.js",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "images/navbar.png",
+    "url": "https://www.mokahr.com/docs/api/images/navbar.png",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 images/navbar.png",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "images/logo.png",
+    "url": "https://www.mokahr.com/docs/api/images/logo.png",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 images/logo.png",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "images/language.svg",
+    "url": "https://www.mokahr.com/docs/api/images/language.svg",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 images/language.svg",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "images/ehr.png",
+    "url": "https://www.mokahr.com/docs/api/images/ehr.png",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 images/ehr.png",
+    "note": "官方网页直接引用的本地阅读资源，非 OAS。"
+  },
+  {
+    "file": "fonts/slate.eot",
+    "url": "https://www.mokahr.com/docs/api/fonts/slate.eot?-syv14m",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 fonts/slate.eot",
+    "note": "官方页面样式表引用的阅读字体，非 OAS。"
+  },
+  {
+    "file": "fonts/slate.woff2",
+    "url": "https://www.mokahr.com/docs/api/fonts/slate.woff2?-syv14m",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 fonts/slate.woff2",
+    "note": "官方页面样式表引用的阅读字体，非 OAS。"
+  },
+  {
+    "file": "fonts/slate.woff",
+    "url": "https://www.mokahr.com/docs/api/fonts/slate.woff?-syv14m",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 fonts/slate.woff",
+    "note": "官方页面样式表引用的阅读字体，非 OAS。"
+  },
+  {
+    "file": "fonts/slate.ttf",
+    "url": "https://www.mokahr.com/docs/api/fonts/slate.ttf?-syv14m",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 fonts/slate.ttf",
+    "note": "官方页面样式表引用的阅读字体，非 OAS。"
+  },
+  {
+    "file": "fonts/slate.svg",
+    "url": "https://www.mokahr.com/docs/api/fonts/slate.svg?-syv14m#slate",
+    "page": "https://www.mokahr.com/docs/api/",
+    "title": "Moka ATS API 网页附属资源 fonts/slate.svg",
+    "note": "官方页面样式表引用的阅读字体，非 OAS。"
+  }
+]
