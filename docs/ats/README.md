@@ -8,7 +8,7 @@
 
 **v0.1 设计评审**　[评审结论与补充用例](v0.1-design-review.md) · [技术详细设计](v0.1-technical-design.md) · [三会话开发任务与验收清单](v0.1-tasks.md)
 
-先读[产品定义 V2.4](product-definition.md)和[版本开发计划](development-plan.md)，再按[项目开发清单](../ai-rules/coding-checklist.md)和[招聘开发规则](../ai-rules/recruiting.md)实施。第 10 节的待确认项不作为默认业务规则。
+先读[产品定义 V2.4](product-definition.md)和[版本开发计划](development-plan.md)，再按[编码入口](../../AGENTS.md)和[招聘开发规则](../ai-rules/recruiting.md)实施。第 10 节的待确认项不作为默认业务规则。
 
 ## 设计与验收
 

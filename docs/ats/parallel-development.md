@@ -20,7 +20,7 @@
 2. 正式开发获授权后，A 先准备三方都能读取的基线。优先将已确认、可入库的项目文档随共同基线交付。本地原始厂商资料保留在原目录，禁止整目录暂存。若文档尚未入库，由 A 提供只读文档路径和版本摘要，B、C 核对一致再开始。共享路径不作为写入位置。
 3. 计划使用三个独立 Git worktree。A 在集成分支 ats/v0.1/integration，按轮次从同一基线为 B、C 准备 ats/v0.1/Txx-web 和 ats/v0.1/Txx-qa。可沿用各自工作目录，但下一轮必须从上一轮验收点建立新任务分支。保留用户主目录和 main。当前文档不表示已经建分支、工作树或会话。
 4. A 分配每个环境的服务端口、前端代理目标、临时 PostgreSQL 实例或独立库、Redis 隔离实例、文件目录和浏览器配置。B 模拟阶段不连接共享库。C 使用可丢弃的虚构数据做竞争测试。集成验证只对当轮候选版本的独立环境操作，禁止重置共享 Redis、重灌旧库或写入生产。
-5. 所有会话读[开发清单](../ai-rules/coding-checklist.md)、[招聘规则](../ai-rules/recruiting.md)、[访问控制](../ai-rules/access.md)。A 另读[后端](../ai-rules/backend.md)和[数据库说明](../../database/README.md)，B 读[前端](../ai-rules/web.md)，C 读[验证规范](../ai-rules/verification.md)。保持单 Maven 模块化单体，跨域只经域级 api，禁止引用其他域的内部 Mapper、实体和 Service。
+5. 所有会话读[编码入口](../../AGENTS.md)、[招聘规则](../ai-rules/recruiting.md)、[访问控制](../ai-rules/access.md)。A 另读[后端](../ai-rules/backend.md)和[数据库说明](../../database/README.md)，B 读[前端](../ai-rules/web.md)，C 读[验证规范](../ai-rules/verification.md)。保持单 Maven 模块化单体，跨域只经域级 api，禁止引用其他域的内部 Mapper、实体和 Service。
 
 ## 3. 每轮执行顺序
 

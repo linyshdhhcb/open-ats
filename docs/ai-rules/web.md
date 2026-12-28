@@ -190,15 +190,7 @@ views/organization/employee/
 - 复用 [HTTP 客户端](../../web/src/api/http-client.ts)。`30005` 提示无权并保留会话，`10001` 通用错误也不退出。`30007`、`30008`、`30012` 按现有失效分支处理。旧请求、确认框、定时器只能结束原登录。多窗口换号时检查资料、路由、缓存和未完成的读写。
 - 文件下载要等待请求，识别 Blob 中的 JSON 业务错误，拒绝时不生成下载。区分带附件名的合法 JSON 文件。私有图片和本地预览在替换、卸载或退出时释放对象 URL。切换账号后旧响应不能触发下载或恢复旧预览。参考[会话测试](../../web/tests/login-session.test.mjs)和[私有图片测试](../../web/tests/private-images.test.mjs)。
 
-## 十一、交付检查
 
-代码改动按[验证清单](verification.md)执行。前端交付在 `web` 目录依次运行以下命令。
+登录页复用本次导航的验证码请求，离开时释放定时器；迟到的旧请求不能覆盖新验证码。见[登录挑战回归](../../web/tests/login-challenges.test.mjs)。
 
-```sh
-npm ci --ignore-scripts
-npm run typecheck
-node --test 'tests/*.test.mjs'
-npm run build
-```
-
-涉及目录迁移、菜单或权限时，在项目根目录运行 `python -X utf8 scripts/check_migration.py`。用隔离虚构数据验证受影响页面的成功、空结果、失败和拒绝场景。将实际检查过的页面、命令结果与未验收项记入[迁移记录](../migration-result.md)。纯文档改动核对路径、链接和命令即可。
+相关命令见[验证指南](verification.md)。

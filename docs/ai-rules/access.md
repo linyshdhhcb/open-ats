@@ -9,7 +9,7 @@
 1. 从 [员工认证配置](../../server/src/main/java/org/openats/modules/auth/config/StaffAuthenticationConfiguration.java) 和 [Spring Security 过滤链](../../server/src/main/java/org/openats/infrastructure/security/config/StaffSecurityConfiguration.java) 追踪公开路由、登录主体和方法鉴权。对照 [EmployeeController](../../server/src/main/java/org/openats/modules/organization/employee/controller/EmployeeController.java) 及对应 Service。逐个核实入口，不能从一处注解推断整类接口都受保护。
 2. 管理动作核对 `@PreAuthorize` 中的 `@permission.has(...)`、`@AdministratorOnly`、菜单动作权限串和前端调用。服务端还需验证对象归属、可操作范围、字段和状态。本人维护与管理他人分开测试。不能用前端传入的员工、部门或公司 ID 证明权限。
 3. 对修改角色、禁用员工、撤销权限等场景，检查事务提交后缓存和旧会话的实际行为。区分刷新授权与强制下线，依当前用例约定验收。校验操作者和目标员工不同的情形。
-4. 企业隔离和候选人入口尚未交付。接入前需确认真实范围来源、查询约束和失败策略。不能假定已有 JWT、租户插件、自动行过滤或字段级授权。范围缺失时禁止放宽成全量数据。
+4. 单企业部署内，查询按公司、部门、职位和有效分工收窄；范围缺失时拒绝访问。候选人门户等版本边界见[项目现状](../STATUS.md)。
 
 ## 身份、查询与撤权
 
@@ -45,3 +45,6 @@
 [文件控制器](../../server/src/main/java/org/openats/modules/file/controller/FileController.java)具有上传、取 URL 和下载入口。新增简历功能时分别核对业务对象授权和存储访问，不能只检查上传。文件限制大小、类型与实际内容，使用受控存储键，拒绝越界路径。外部请求限定目标、超时和重试次数，验证响应。接入凭据从受控配置注入，测试用模拟服务。
 
 安全检查遵循根约定与 linyi-app-security。仅用隔离虚构夹具，禁止真实投递、真实发信、生产数据或将源码送外部工具。区分单元测试、请求级授权测试与真实隔离存储验证，缺哪一层就明确标注。
+
+
+登录验证码在 Redis 原子消费；回归覆盖有效期内错码重试、过期拒绝及并发正确提交仅成功一次。
