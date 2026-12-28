@@ -1,32 +1,120 @@
 <script setup lang="ts">
-  import { computed, ref } from 'vue';
-  import { careersBase } from '/@/api/application/portal-api';
+  import { computed, ref, onUnmounted, watchEffect } from 'vue';
+  import { GlobalOutlined, EnvironmentOutlined, ArrowRightOutlined, CloseOutlined } from '@ant-design/icons-vue';
+  import { careersBase, post } from '/@/api/application/portal-api';
+  import CareerAction from './components/career-action.vue';
+  import { Select as LocationSelect } from 'ant-design-vue';
+  import CareerSearch from './components/career-search.vue';
   import PublicJob from './components/public-job.vue';
+  import CandidateAccount from './components/candidate-account.vue';
+  import CandidatePortal from '../application/candidate-portal.vue';
   import { categories, type Publication, type PublicationContent } from '/@/types/opening/publication-types';
+  import { publicUrl, brandColor, type Site } from './site-brand';
+  import './careers.css';
 
-  const params = new URLSearchParams(location.search);
-  const id = params.get('id');
-  const lang = ref(params.get('lang') === 'en' ? 1 : 0);
+  const query = () => new URLSearchParams(location.search);
+  const lang = ref(query().get('lang') === 'en' ? 1 : 0);
+  const en = computed(() => !!lang.value);
+  const id = ref(query().get('id'));
+  const mode = ref(query().has('portal') || query().has('draft') ? 'legacy' : query().has('login') ? 'account' : 'jobs');
+  const token = ref('');
   const keyword = ref('');
   const category = ref('');
+  const city = ref('');
+  const site = ref<Site>({});
+  const name = computed(() => (en.value && site.value.nameEn) || site.value.name || (en.value ? 'Careers' : '人才招聘'));
   const jobs = ref<(Publication & { job: PublicationContent })[]>([]);
-  const loading = ref(false);
+  const current = computed(() => jobs.value.find((row) => String(row.publicationId) === id.value));
+  const tabs = { home: ['首页', 'Home'], jobs: ['全部职位', 'All jobs'], campus: ['校园招聘', 'Graduates'], about: ['关于我们', 'About us'] };
+  type Page = keyof typeof tabs;
+  const page = ref<Page>('home');
+  const campus = computed(() => page.value === 'campus');
+  const scopedJobs = computed(() => (campus.value ? jobs.value.filter(({ job }) => job.category === 'CAMPUS') : jobs.value));
+  const cities = computed(() => Array.from(new Set(scopedJobs.value.map(({ job }) => job.location))));
+  const loading = ref(true);
   const failed = ref(false);
-  const visible = computed(() => jobs.value.filter(({ job }) =>
-    (!category.value || job.category === category.value) &&
-    [job.location, job.title, job.englishTitle].some(value => value.toLowerCase().includes(keyword.value.trim().toLowerCase()))));
+  const visible = computed(() =>
+    scopedJobs.value.filter(
+      ({ job }) =>
+        (!category.value || job.category === category.value) &&
+        (!city.value || job.location === city.value) &&
+        [job.location, job.title, job.englishTitle].some((value) => value.toLowerCase().includes(keyword.value.trim().toLowerCase()))
+    )
+  );
 
-  function link(publication?: number) {
-    const query = new URLSearchParams({ lang: lang.value ? 'en' : 'zh' });
-    if (publication) query.set('id', String(publication));
-    return '?' + query;
+  function path(target: Page, publication?: number, login = false, term = '') {
+    const params = new URLSearchParams();
+    if (target !== 'home') params.set('page', target);
+    if (en.value) params.set('lang', 'en');
+    if (term) params.set('q', term);
+    if (publication) params.set('id', String(publication));
+    if (login) params.set('login', '1');
+    return location.pathname + (params.size ? '?' + params : '');
   }
+  function visit(href: string) {
+    if (location.pathname + location.search !== href) history.pushState(null, '', href);
+    restore();
+  }
+  function follow(event: MouseEvent, href: string) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    visit(href);
+  }
+  function navigate(publication?: number, login = false) {
+    visit(path(campus.value ? 'campus' : 'jobs', publication, login, keyword.value.trim()));
+  }
+  function restore() {
+    const params = query();
+    const target = params.get('page');
+    id.value = params.get('id');
+    mode.value = params.has('login') ? 'account' : params.has('portal') || params.has('draft') ? 'legacy' : 'jobs';
+    page.value = target === 'campus' ? 'campus' : id.value || target === 'jobs' ? 'jobs' : target === 'about' ? 'about' : 'home';
+    lang.value = params.get('lang') === 'en' ? 1 : 0;
+    keyword.value = params.get('q') || '';
+    category.value = city.value = '';
+    window.scrollTo(0, 0);
+  }
+  function search() {
+    visit(path(campus.value ? 'campus' : 'jobs', undefined, false, keyword.value.trim()));
+  }
+  function reset() {
+    visit(path(page.value));
+  }
+  function switchLanguage() {
+    const params = query();
+    if (en.value) params.delete('lang');
+    else params.set('lang', 'en');
+    history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
+    lang.value = 1 - lang.value;
+  }
+  restore();
+  watchEffect(() => {
+    const title =
+      mode.value !== 'jobs'
+        ? en.value
+          ? 'Candidate center'
+          : '候选人中心'
+        : current.value
+        ? en.value
+          ? current.value.job.englishTitle
+          : current.value.job.title
+        : tabs[page.value][lang.value];
+    document.title = title + ' · ' + name.value;
+  });
+  function clear() {
+    token.value = '';
+  }
+  window.addEventListener('popstate', restore);
+  window.addEventListener('pagehide', clear);
+  onUnmounted(() => {
+    window.removeEventListener('popstate', restore);
+    window.removeEventListener('pagehide', clear);
+  });
   async function load() {
     loading.value = true;
     failed.value = false;
     try {
-      const response = await fetch(careersBase + '/careers/jobs' + (id ? '?id=' + encodeURIComponent(id) : ''),
-        { credentials: 'omit', cache: 'no-store' });
+      const response = await fetch(careersBase + '/careers/jobs', { credentials: 'omit', cache: 'no-store' });
       const result = await response.json();
       if (!response.ok || result.code !== 0) throw new Error();
       jobs.value = result.data.map((row: Publication) => ({ ...row, job: JSON.parse(row.content) }));
@@ -36,53 +124,143 @@
       loading.value = false;
     }
   }
-  load();
-  window.addEventListener('pageshow', event => { if (event.persisted) load(); });
+  void post<Site>('account/site', {})
+    .then((data) => {
+      site.value = data;
+    })
+    .catch(() => {
+      site.value = {};
+    });
+  void load();
 </script>
 
 <template>
-  <main :lang="lang ? 'en' : 'zh-CN'">
-    <header>
-      <a :href="link()">{{ jobs[0]?.companyName || 'OpenATS' }}</a>
-      <a href="?portal">{{ lang ? 'Candidate access' : '候选人自助' }}</a>
-      <button @click="lang = 1 - lang">{{ lang ? '中文' : 'English' }}</button>
+  <div class="careers" :lang="en ? 'en' : 'zh-CN'" :style="{ '--brand': brandColor(site.accent) }">
+    <header class="mast">
+      <div class="frame">
+        <a class="brand" :href="path('home')" @click="follow($event, path('home'))">
+          <img v-if="publicUrl(site.logo)" :src="publicUrl(site.logo)" alt="" referrerpolicy="no-referrer" />
+          <strong>{{ name }}</strong>
+        </a>
+        <nav>
+          <a
+            v-for="(labels, key) in tabs"
+            :key="key"
+            :href="path(key)"
+            @click="follow($event, path(key))"
+            :class="{ selected: mode === 'jobs' && page === key }"
+            :aria-current="mode === 'jobs' && page === key ? 'page' : undefined"
+            >{{ labels[lang] }}</a
+          >
+        </nav>
+        <button v-if="mode === 'jobs'" class="language" @click="switchLanguage"><GlobalOutlined /> {{ en ? '中文' : 'English' }}</button>
+        <CareerAction class="sign" @click="navigate(undefined, true)">{{ token ? (en ? 'My applications' : '我的申请') : en ? 'Log in' : '登录' }}</CareerAction>
+      </div>
     </header>
-    <h1>{{ lang ? 'Open positions' : '招聘职位' }}</h1>
-    <nav v-if="!id">
-      <input v-model="keyword" type="search" :aria-label="lang ? 'Find jobs' : '搜索职位'" :placeholder="lang ? 'Job title or location' : '搜索职位或工作地'" />
-      <select v-model="category" :aria-label="lang ? 'Category' : '招聘类型'">
-        <option value="">{{ lang ? 'All categories' : '全部类型' }}</option>
-        <option v-for="(label, key) in categories" :key="key" :value="key">{{ label[lang] }}</option>
-      </select>
-    </nav>
-    <a v-else :href="link()">{{ lang ? '← All positions' : '← 全部职位' }}</a>
-    <p v-if="loading" role="status">{{ lang ? 'Loading…' : '加载中…' }}</p>
-    <button v-else-if="failed" @click="load">{{ lang ? 'Retry' : '加载失败，重试' }}</button>
-    <p v-else-if="!visible.length" role="status">{{ lang ? 'No open positions found' : '暂无符合条件的在招职位' }}</p>
-    <section v-for="row in visible" v-else :key="row.publicationId">
-      <template v-if="id">
-        <PublicJob :job="row.job" :lang="lang" />
-        <a :href="'?draft=' + row.publicationId">{{ lang ? 'Apply' : '申请职位' }}</a>
+    <div v-if="mode !== 'jobs'" class="access-bg">
+      <CandidatePortal v-if="mode === 'legacy'" />
+      <CandidateAccount
+        v-else
+        :key="id || 'home'"
+        :publication="current?.publicationId"
+        :title="current?.job.title"
+        :token="token"
+        @login="token = $event"
+        @logout="
+          clear();
+          navigate();
+        "
+        @jobs="navigate()"
+      />
+    </div>
+    <main v-else-if="page === 'about'" class="frame about">
+      <div>
+        <h1>{{ tabs.about[lang] }}</h1>
+        <h2>{{ name }}</h2>
+        <p>{{ (en && site.aboutEn) || site.about || site.aboutEn || (en && site.introEn) || site.intro }}</p>
+        <CareerAction class="more" :href="path('jobs')" @click="follow($event, path('jobs'))"
+          >{{ en ? 'Explore positions' : '查看在招职位' }} <ArrowRightOutlined
+        /></CareerAction>
+      </div>
+      <img v-if="publicUrl(site.hero)" :src="publicUrl(site.hero)" alt="" referrerpolicy="no-referrer" />
+    </main>
+    <main v-else-if="page === 'home'" class="landing">
+      <section class="hero">
+        <img v-if="publicUrl(site.hero)" :src="publicUrl(site.hero)" alt="" fetchpriority="high" referrerpolicy="no-referrer" />
+        <div class="frame">
+          <h1>{{ (en && site.headlineEn) || site.headline || name }}</h1>
+          <p>{{ (en && site.introEn) || site.intro }}</p>
+          <CareerSearch v-model="keyword" :en="en" @search="search" />
+        </div>
+      </section>
+      <div class="frame shortcuts">
+        <a v-for="key in ['jobs', 'campus', 'about'] as const" :key="key" :href="path(key)" @click="follow($event, path(key))"
+          >{{ tabs[key][lang] }} <ArrowRightOutlined
+        /></a>
+      </div>
+    </main>
+    <main v-else-if="!id">
+      <section id="positions" class="frame positions">
+        <div class="list-head">
+          <h2>
+            {{ tabs[page][lang] }} <small>{{ visible.length }}</small>
+          </h2>
+        </div>
+        <div class="job-tools">
+          <CareerSearch class="listing-search" v-model="keyword" :en="en" @search="search" />
+          <div class="location-filter">
+            <EnvironmentOutlined aria-hidden="true" />
+            <LocationSelect v-model:value="city" :aria-label="en ? 'Location' : '工作地点'"
+              :options="[{ value: '', label: en ? 'All locations' : '全部工作地点' }, ...cities.map(value => ({value, label: value}))]"
+              :virtual="false" :get-popup-container="element => element.parentElement"
+              popup-class-name="career-locations" />
+          </div>
+        </div>
+        <div v-if="!campus" class="filters" role="group" :aria-label="en ? 'Categories' : '招聘类型'">
+          <button :aria-pressed="!category" @click="category = ''">{{ en ? 'All' : '全部' }}</button>
+          <button v-for="(label, key) in categories" :key="key" :aria-pressed="category === key" @click="category = key">{{ label[lang] }}</button>
+        </div>
+        <p v-if="loading" role="status">{{ en ? 'Loading…' : '加载中…' }}</p>
+        <button v-else-if="failed" @click="load">{{ en ? 'Retry' : '加载失败，重试' }}</button>
+        <p v-else-if="!visible.length" class="career-empty" role="status">
+          {{ en ? 'No open positions found' : '暂无符合条件的在招职位' }}
+          <button v-if="keyword || city || category" @click="reset"><CloseOutlined /> {{ en ? 'Clear filters' : '清除筛选' }}</button>
+        </p>
+        <a
+          v-for="row in visible"
+          v-else
+          :key="row.publicationId"
+          class="job"
+          :href="path(page, row.publicationId, false, keyword)"
+          @click.prevent="navigate(row.publicationId)"
+        >
+          <div>
+            <b>{{ en ? row.job.englishTitle : row.job.title }}</b>
+            <span><EnvironmentOutlined /> {{ row.job.location }}　/　{{ categories[row.job.category][lang] }}</span>
+          </div>
+          <span class="view">{{ en ? 'View job' : '查看详情' }} <ArrowRightOutlined /></span>
+        </a>
+      </section>
+    </main>
+    <main v-else class="frame detail">
+      <button @click="navigate()">← {{ tabs[page][lang] }}</button>
+      <p v-if="loading">{{ en ? 'Loading…' : '加载中…' }}</p>
+      <button v-else-if="failed" @click="load">{{ en ? 'Retry' : '重新加载' }}</button>
+      <template v-else-if="current">
+        <PublicJob :job="current.job" :lang="lang" />
+        <CareerAction class="apply" @click="navigate(current.publicationId, true)">{{ en ? 'Apply' : '申请职位' }} <ArrowRightOutlined /></CareerAction>
       </template>
-      <a v-else class="job" :href="link(row.publicationId)">
-        <b>{{ lang ? row.job.englishTitle : row.job.title }}</b>
-        <span>{{ categories[row.job.category][lang] }} · {{ row.job.location }} →</span>
-      </a>
-    </section>
-  </main>
+      <p v-else>{{ en ? 'Position no longer available' : '职位已下架或暂未开放' }}</p>
+    </main>
+    <footer>
+      <div class="frame">
+        <strong>{{ name }}</strong>
+        <a v-if="publicUrl(site.website)" :href="publicUrl(site.website)" rel="noreferrer">{{ en ? 'Website' : '企业官网' }}</a>
+        <a v-if="publicUrl(site.privacy)" :href="publicUrl(site.privacy)" rel="noreferrer">{{ en ? 'Privacy' : '隐私政策' }}</a>
+        <a v-if="site.contact" :href="'mailto:' + encodeURIComponent(site.contact)">{{ site.contact }}</a>
+        <button @click="navigate(undefined, true)">{{ en ? 'Candidate center' : '候选人中心' }}</button>
+        <small>{{ (en && site.footerEn) || site.footer || '© ' + new Date().getFullYear() + ' ' + name }}　{{ site.registration }}</small>
+      </div>
+    </footer>
+  </div>
 </template>
-
-<style scoped>
-  main { max-width: 880px; margin: auto; padding: 24px 4vw; color: #182944; font: 16px/1.6 system-ui, sans-serif; }
-  header, nav, .job { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-  header { border-bottom: 1px solid #dae2ed; padding-bottom: 16px; font-weight: 650; }
-  h1 { margin: 44px 0 24px; }
-  input, select, button { font: inherit; padding: 9px 16px; border: 1px solid #bbc8d8; background: white; color: inherit; border-radius: 8px; }
-  input { flex: 1; min-width: 0; }
-  button { cursor: pointer; }
-  section { margin-top: 20px; padding: 24px; border-radius: 12px; background: #f5f8fc; overflow-wrap: anywhere; }
-  a { text-decoration: none; color: #154d98; }
-  a:hover { text-decoration: underline; }
-  b { font-size: 20px; }
-  span { color: #465975; }
-</style>

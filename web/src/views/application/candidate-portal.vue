@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, ref } from 'vue';
+  import { computed, ref, onMounted } from 'vue';
   import { uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
 
   import { formatSalary } from '../offer/offer-policy';
@@ -14,7 +14,10 @@
   const oldProof = ref('');
   const newProof = ref('');
   const profile = ref<PortalProfile>();
-  const session = ref('');
+  const props = defineProps<{ access?: string }>();
+  const emit = defineEmits(['close']);
+  const session = ref(props.access || '');
+  onMounted(() => { if (session.value) void run(refresh); });
   const busy = ref(false);
   const notice = ref('');
   const failure = ref('');
@@ -139,15 +142,16 @@
     clear();
     reference.value = '';
     notice.value = '已退出';
+    emit('close');
   }
 </script>
 
 <template>
   <main>
-    <a href="/careers.html">← 招聘职位</a>
+    <a v-if="!access" href="/careers.html">← 招聘职位</a>
     <h1>候选人自助</h1>
     <fieldset :disabled="busy">
-      <template v-if="!profile">
+      <template v-if="!profile && !access">
         <form v-if="publication && !reference" @submit.prevent="run(draft)">
           <label>草稿联系邮箱<input v-model.trim="email" required type="email" maxlength="120" /></label>
           <p>已有同一职位的申请？请先使用原访问码核验，继续办理原申请。</p>
@@ -162,11 +166,11 @@
           <button>核验并进入</button>
         </form>
       </template>
-      <template v-else>
+      <template v-else-if="profile">
         <h2>{{ profile.applicationId ? '应聘 #' + profile.applicationId : '申请 · 发布 #' + profile.publicationId }}</h2>
         <p>已核验邮箱 · {{ profile.email }}</p>
         <button class="secondary" @click="run(refresh)">刷新</button>
-        <button class="secondary" @click="run(logout)">退出</button>
+        <button class="secondary" @click="run(logout)">{{ access ? '返回我的申请' : '退出' }}</button>
         <PortalIntake ref="intake" :key="session" :session="session" @accepted="run(refresh)" />
         <section v-if="profile.applicationId">
           <h2>应聘进度</h2>

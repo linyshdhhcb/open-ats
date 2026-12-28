@@ -187,6 +187,43 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(2,db.queryForObject("SELECT count(*) FROM t_application WHERE received_by=? AND created_by IS NULL",Integer.class,HR));
     }
 
+    @Test
+    void accountIsolation() throws Exception {
+        long pub = publishFixture();
+        var proofs = collectProofs();
+        var email = "web@example.invalid";
+        var address = Map.of("email",email);
+        String old = success(portal("draft",null,Map.of("publicationId",pub,"email",email))).asText();
+        var brand=success(portal("account/site",null,Map.of()));
+        assertFalse(brand.has("loginFailMaxTimes"));
+        assertTrue(brand.has("headline"));
+        success(portal("account/send",null,address));
+        var login = Map.of("email",email,"proof",proofs.get(proofs.size()-1));
+        String session = success(portal("account/login",null,login)).asText();
+        assertNotEquals(0,portal("account/login",null,login).required("code").asInt());
+        assertEquals(0,success(portal("account/mine",session,Map.of())).size());
+        var child=success(portal("account/draft",session,Map.of("id",pub))).asText();
+        success(portal("profile",child,Map.of()));
+        assertNotEquals(0,portal("account/mine",child,Map.of()).required("code").asInt());
+        var mine=success(portal("account/mine",session,Map.of()));
+        assertEquals(1,mine.size());
+        var item=Map.of("id",mine.get(0).required("accessId").asLong());
+        success(portal("account/open",session,item));
+        assertNotEquals(0,portal("account/open",null,item).required("code").asInt());
+        String other="another@example.invalid";
+        success(portal("account/send",null,Map.of("email",other)));
+        String second=success(portal("account/login",null,Map.of("email",other,"proof",proofs.get(proofs.size()-1)))).asText();
+        assertNotEquals(0,portal("account/open",second,item).required("code").asInt());
+        success(portal("request",null,Map.of("reference",old)));
+        var bind=Map.of("reference",old,"proof",proofs.get(proofs.size()-1));
+        assertNotEquals(0,portal("account/bind",second,bind).required("code").asInt());
+        success(portal("account/bind",session,bind));
+        assertNotEquals(0,portal("account/bind",session,bind).required("code").asInt());
+        assertEquals(2,success(portal("account/mine",session,Map.of())).size());
+        success(portal("account/logout",session,Map.of()));
+        assertNotEquals(0,portal("account/mine",session,Map.of()).required("code").asInt());
+    }
+
     private List<String> collectProofs() {
         var proofs = new java.util.ArrayList<String>();
         var sender = bean(org.springframework.mail.javamail.JavaMailSender.class);

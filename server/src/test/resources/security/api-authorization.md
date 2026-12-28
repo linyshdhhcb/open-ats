@@ -191,6 +191,14 @@
 | POST | /portal/upload | PUBLIC | - | PortalController.upload | 上传本人草稿原件，限定本人核验范围 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
 | POST | /application/intakeQueue/{id} | application:register | 332 | ApplicationController.intakeQueue | 查询待核实投递，须有应聘查询与联系方式权限 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
 | POST | /application/resolveIntake | application:register | 332 | ApplicationController.resolveIntake | 处理待核实投递，须有应聘查询与联系方式权限 | 数据库 | ApplicationAccessPostgresTest#portalIntake |
+| POST | /portal/account/site | PUBLIC | - | AccountController.site | 官网公开品牌，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/send | PUBLIC | - | AccountController.send | 发送账号登录邮件，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/login | PUBLIC | - | AccountController.login | 核验账号邮箱，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/mine | PUBLIC | - | AccountController.mine | 本人申请列表，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/draft | PUBLIC | - | AccountController.draft | 本人账号创建草稿，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/open | PUBLIC | - | AccountController.open | 打开所属申请，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/bind | PUBLIC | - | AccountController.bind | 单份核验绑定，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
+| POST | /portal/account/logout | PUBLIC | - | AccountController.logout | 退出本人账号，独立核验与申请归属限制 | 数据库 | ApplicationAccessPostgresTest#accountIsolation |
 | POST | /portal/draft | PUBLIC | - | PortalController.draft | 创建独立草稿核验范围，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/review | PUBLIC | - | PortalController.review | 按访问码登记人工核实请求，不授予访问权 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/request | PUBLIC | - | PortalController.request | 发送本人核验邮件，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |

@@ -1686,6 +1686,17 @@ CREATE TABLE t_opening_publication (
 );
 CREATE UNIQUE INDEX uq_current_publication ON t_opening_publication(opening_id) WHERE withdrawn_at IS NULL;
 
+CREATE TABLE t_portal_account (
+    account_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email varchar(120) NOT NULL UNIQUE,
+    proof_hash char(64), proof_until timestamptz,
+    session_hash char(64) UNIQUE, session_until timestamptz,
+    verified_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((session_hash IS NULL) = (session_until IS NULL)),
+    CHECK ((proof_hash IS NULL) = (proof_until IS NULL))
+);
+
 CREATE TABLE t_portal_access (
     access_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id bigint NOT NULL,
@@ -1703,6 +1714,7 @@ CREATE TABLE t_portal_access (
     verified_at timestamptz,
     issued_by bigint,
     expires_at timestamptz,
+    account_id bigint REFERENCES t_portal_account,
     FOREIGN KEY(company_id,application_id) REFERENCES t_application(company_id,application_id),
     CHECK ((application_id IS NOT NULL AND publication_id IS NULL AND expires_at IS NULL)
         OR (application_id IS NULL AND publication_id IS NOT NULL AND expires_at IS NOT NULL)),
@@ -1925,4 +1937,8 @@ INSERT INTO t_menu VALUES (315, '查看招聘汇总', 3, 314, NULL, NULL, NULL, 
 INSERT INTO t_menu VALUES (316, '下钻招聘明细', 3, 314, NULL, NULL, NULL, 1, 'report:detail', 'report:detail', NULL, 314, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
 INSERT INTO t_menu VALUES (317, '发布统计快照', 3, 314, NULL, NULL, NULL, 1, 'report:publish', 'report:publish', NULL, 314, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
 
+CREATE INDEX idx_portal_account_access ON t_portal_access(account_id,access_id) WHERE account_id IS NOT NULL;
+INSERT INTO t_config(config_name,config_key,config_value,remark)
+SELECT '招聘官网品牌与内容','careers_site','{"headline":"和我们一起，做有影响力的事","headlineEn":"Make an impact together","intro":"探索适合你的机会，和团队一起把想法变成现实。","introEn":"Find your next opportunity and turn ideas into reality.","hero":"/careers/team.png"}','公开展示，请勿填写内部信息'
+WHERE NOT EXISTS (SELECT 1 FROM t_config WHERE config_key='careers_site');
 COMMIT;

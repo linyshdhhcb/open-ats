@@ -15,7 +15,7 @@ export interface PortalProfile {
 
 export const careersBase = import.meta.env.VITE_APP_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:1024' : '/api');
 
-async function post<T>(path: string, data: object, session?: string): Promise<T> {
+export async function post<T>(path: string, data: object, session?: string): Promise<T> {
   const headers = new Headers({ 'Content-Type': 'application/json' });
   if (session) headers.set('X-Portal-Session', session);
   const response = await fetch(careersBase + '/portal/' + path, {

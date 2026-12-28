@@ -124,7 +124,7 @@ for row in matrix.splitlines():
         continue
     check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
           f"Missing or conflicting button for {method} {path}")
-check(len(routes) == 216, f"Expected 216 API routes, found {len(routes)}")
+check(len(routes) == 224, f"Expected 224 API routes, found {len(routes)}")
 check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
 seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
 check(seed_buttons.keys() == expected_buttons.keys(),

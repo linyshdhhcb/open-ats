@@ -5,7 +5,7 @@
         INSERT INTO t_portal_access(company_id,application_id,email,reference_hash,issued_by)
         VALUES(#{companyId},#{applicationId},#{email},#{referenceHash},#{issuedBy})
         ON CONFLICT (application_id) DO UPDATE SET
-            reference_hash=excluded.reference_hash,issued_by=excluded.issued_by,
+            account_id=NULL,reference_hash=excluded.reference_hash,issued_by=excluded.issued_by,
             proof_hash=NULL,proof_until=NULL,session_hash=NULL,session_until=NULL,
             pending_email=NULL,new_proof_hash=NULL
     </insert>
@@ -48,7 +48,7 @@
         WHERE access_id=#{accessId} AND pending_email IS NULL AND proof_until > clock_timestamp()
     </update>
     <update id="changeEmail">
-        UPDATE t_portal_access SET email=pending_email,verified_at=clock_timestamp(),
+        UPDATE t_portal_access SET account_id=NULL,email=pending_email,verified_at=clock_timestamp(),
             session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL,new_proof_hash=NULL,pending_email=NULL
         WHERE access_id=#{accessId} AND pending_email IS NOT NULL AND proof_until > clock_timestamp()
     </update>

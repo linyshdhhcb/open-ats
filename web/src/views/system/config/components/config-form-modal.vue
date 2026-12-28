@@ -6,16 +6,17 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal :open="visible" :title="form.configId ? '编辑' : '添加'" ok-text="确认" cancel-text="取消" @ok="onSubmit" @cancel="onClose">
+  <a-modal :width="form.configKey === 'careers_site' ? 820 : 520" :open="visible" :title="form.configId ? '编辑' : '添加'" ok-text="确认" cancel-text="取消" @ok="onSubmit" @cancel="onClose">
     <a-form ref="formRef" :model="form" :rules="rules" :label-col="{ span: 5 }">
       <a-form-item label="参数Key" name="configKey">
-        <a-input v-model:value="form.configKey" placeholder="请输入参数Key" />
+        <a-input :disabled="form.configKey === 'careers_site' && !!form.configId" v-model:value="form.configKey" placeholder="请输入参数Key" />
       </a-form-item>
       <a-form-item label="参数名称" name="configName">
         <a-input v-model:value="form.configName" placeholder="请输入参数名称" />
       </a-form-item>
       <a-form-item label="参数值" name="configValue">
-        <a-input v-model:value="form.configValue" placeholder="请输入参数值" />
+        <CareersEditor v-if="form.configKey === 'careers_site'" v-model="form.configValue" />
+        <a-input v-else v-model:value="form.configValue" placeholder="请输入参数值" />
       </a-form-item>
       <a-form-item label="备注" name="remark">
         <textarea v-model="form.remark" style="width: 100%; height: 100px; outline: none"></textarea>
@@ -24,6 +25,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
+  import CareersEditor from './careers-editor.vue';
   import type { FormInstance } from 'ant-design-vue';
   import type { ConfigItem } from '/@/types/system/config-types';
   import { message } from 'ant-design-vue';

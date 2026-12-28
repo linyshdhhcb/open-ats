@@ -94,7 +94,7 @@ public class PortalService {
     private final PortalMail mail;
     private final StringRedisTemplate redis;
 
-    private static String token() {
+    static String token() {
         byte[] random = new byte[24];
         RANDOM.nextBytes(random);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
@@ -109,11 +109,11 @@ public class PortalService {
         }
     }
 
-    private static <T> ApiResponse<T> invalid() {
+    static <T> ApiResponse<T> invalid() {
         return ApiResponse.userErrorParam("凭据无效或已过期，请重新核验");
     }
 
-    private boolean limited(String category, String value, long maximum) {
+    boolean limited(String category, String value, long maximum) {
         String key = "openats:portal:" + category + ":" + digest(value.toLowerCase(Locale.ROOT));
         var count = redis.opsForValue().increment(key);
         if (count == null) return true;
@@ -141,7 +141,7 @@ public class PortalService {
         return ApiResponse.ok(reference);
     }
 
-    private static boolean validAddress(String address) {
+    static boolean validAddress(String address) {
         if (address == null || address.isBlank() || address.length() > 120) return false;
         try {
             var parsed = new jakarta.mail.internet.InternetAddress(address, true);

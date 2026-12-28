@@ -496,6 +496,11 @@ def verify_v02_legacy_fixture(db, owner, archive):
     assert old == db.execute("SELECT * FROM t_menu WHERE menu_id NOT BETWEEN 314 AND 317 ORDER BY menu_id").fetchall()
     assert db.execute("SELECT count(*) FROM t_menu WHERE menu_id BETWEEN 314 AND 317").fetchone()[0] == 4
     verify_additive_upgrade(db,"035_report.sql",["t_report_snapshot"])
+    migration = (HERE / "migrations/036_careers_account.sql").read_text(encoding="utf-8")
+    db.execute(migration)
+    current = snapshot(db)
+    db.execute(migration)
+    assert current == snapshot(db)
     verify_v02_recovery(db, owner, archive, before)
 
 
@@ -1143,19 +1148,19 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 76
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 831
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 77
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 840
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'
                          AND column_name='actions' AND data_type='text' AND is_nullable='NO'""") == 1
         assert scalar("SELECT count(*) FROM t_menu") == 130
         assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 21
-        assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 1
+        assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 2
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 52
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 53
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):
