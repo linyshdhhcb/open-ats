@@ -5,6 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.openats.modules.permission.api.StaffTestIdentity;
+import org.openats.modules.recruiting.api.ConfigurationAccess;
+import org.openats.modules.recruiting.api.OpeningAccess;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -12,6 +15,130 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RecruitingAccessPostgresTest extends RecruitingPostgresFixture {
+    private RecruitingApprovalProperties.Approval mainApproval() {
+        return bean(RecruitingApprovalProperties.class).getApprovals().stream()
+                .filter(a -> "main".equals(a.getApprovalRef())).findFirst().orElseThrow();
+    }
+
+    @Test
+    void configurationRequiresCurrentAdminPolicyAndMatchingMenu() throws Exception {
+        var manager = initialize();
+        long company = manager.required("companyId").asLong();
+        long north = initializeNorth();
+        var config = bean(ConfigurationAccess.class);
+        var business = bean(OpeningAccess.class);
+        var approved = mainApproval();
+        var tx = new TransactionTemplate(bean(PlatformTransactionManager.class));
+        assertTrue(context(MANAGER).required(0).required("configActions").isEmpty());
+        approved.setConfigActions(List.of("FLOW_EDIT"));
+        assertTrue(context(MANAGER).required(0).required("configActions").isEmpty());
+        try {
+            db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43001,377),(43001,378)");
+            assertEquals(json.valueToTree(List.of("FLOW_EDIT")), context(MANAGER).required(0).required("configActions"));
+            success(send(MANAGER, "grant", grant(company, "business-only")));
+            assertTrue(context(HR).required(0).required("configActions").isEmpty());
+            assertTrue(business.grants(company, MANAGER).isEmpty());
+            StaffTestIdentity.login(MANAGER, false, null, "application:flowEdit", "application:flowPublish");
+            long adminId = manager.required("assignmentId").asLong();
+            assertEquals(Long.valueOf(adminId), config.configurationGrant(company, "FLOW_EDIT"));
+            assertNull(config.configurationGrant(company, "FLOW_PUBLISH"));
+            assertNull(config.configurationGrant(north, "FLOW_EDIT"));
+            tx.executeWithoutResult(status -> {
+                assertEquals(Long.valueOf(adminId), config.lockConfigurationGrant(company, "FLOW_EDIT"));
+                assertNull(config.lockConfigurationGrant(company, "OPENING_READ"));
+            });
+            approved.setConfigActions(List.of("FLOW_EDIT", "UNKNOWN"));
+            assertNull(config.configurationGrant(company, "FLOW_EDIT"));
+            approved.setConfigActions(List.of("FLOW_EDIT"));
+            StaffTestIdentity.login(HR, false, null, "application:flowEdit");
+            assertNull(config.configurationGrant(company, "FLOW_EDIT"));
+            StaffTestIdentity.clear();
+            db.update("DELETE FROM t_role_menu WHERE role_id=43001 AND menu_id=377");
+            assertTrue(context(MANAGER).required(0).required("configActions").isEmpty());
+            success(send(ADMIN, "revoke", revoke(manager, "end-configuration")));
+            StaffTestIdentity.login(MANAGER, false, null, "application:flowEdit");
+            tx.executeWithoutResult(status -> assertNull(config.lockConfigurationGrant(company, "FLOW_EDIT")));
+        } finally {
+            StaffTestIdentity.clear();
+            db.update("DELETE FROM t_role_menu WHERE role_id=43001 AND menu_id IN (377,378)");
+        }
+    }
+
+    @Test
+    void approvedActionCapacityRoleBoundariesAndLegacyScope() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        success(send(MANAGER, "grant", grant(company, "legacy")));
+        var actions = List.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
+                "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
+                "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "OFFER_READ", "OFFER_CREATE",
+                "SALARY_WRITE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL",
+                "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY", "OPENING_BIND_FLOW", "OPENING_REVISE_JD",
+                "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE", "OPENING_FREEZE_SEAT", "OPENING_UNFREEZE_SEAT",
+                "OPENING_CLOSE", "OPENING_REOPEN", "OPENING_RESOLVE_DISPOSITION", "APPLICATION_RETURN_STAGE",
+                "APPLICATION_ELIMINATE", "APPLICATION_REACTIVATE", "APPLICATION_WITHDRAW", "APPLICATION_PAUSE",
+                "APPLICATION_RESUME", "APPLICATION_CASE_READ", "APPLICATION_CASE_CREATE", "APPLICATION_CASE_DECISION",
+                "APPLICATION_CORRECT", "APPLICATION_METRIC_ADJUST");
+        var approved = mainApproval();
+        var combined = new java.util.ArrayList<>(actions);
+        combined.addAll(List.of("OPENING_REASSIGN_DISPOSITION", "INTERVIEW_RESULT", "UNKNOWN", "FLOW_EDIT"));
+        approved.setActions(combined);
+        approved.setManagerEmployeeIds(List.of(HR));
+        approved.setInterviewerEmployeeIds(List.of(HR));
+        String path = "/recruiting/choices?companyId=" + company + "&purpose=";
+        var choices = success(perform(MANAGER, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path + "R04")));
+        assertEquals(json.valueToTree(actions.stream().sorted().toList()), choices.required("grantableActions"));
+        assertEquals(json.valueToTree(List.of("CONTACT")), choices.required("grantableFields"));
+        var panel = success(perform(MANAGER, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path + "R09")));
+        assertEquals(2, panel.required("grantableActions").size());
+        assertTrue(panel.required("grantableFields").isEmpty());
+        denied(perform(HR, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path + "R04")));
+        var request = grant(company, "expanded");
+        request.put("actions", actions);
+        var saved = success(send(MANAGER, "grant", request));
+        assertEquals(saved, success(send(MANAGER, "grant", request)));
+        var grants = context(HR).required(0).required("assignments");
+        assertEquals(json.valueToTree(List.of("OPENING_READ")), grants.required(0).required("actions"));
+        assertEquals(38, grants.required(1).required("actions").size());
+        assertTrue(String.join(",", actions).length() > 320);
+        for (var invalid : List.of(List.of("UNKNOWN"), List.of("APPLICATION_PAUSE", "APPLICATION_PAUSE"),
+                List.of("OPENING_REASSIGN_DISPOSITION"), List.of("FLOW_EDIT"), combined)) {
+            var fail = grant(company, "invalid-action");
+            fail.put("actions", invalid);
+            assertNotEquals(0, send(MANAGER, "grant", fail).required("code").asInt());
+        }
+        for (String role : List.of("R03", "R09")) {
+            var fail = grant(company, "invalid-role");
+            fail.put("roleCode", role);
+            fail.put("fields", List.of());
+            fail.put("actions", role.equals("R03") ? List.of("APPLICATION_PAUSE")
+                    : List.of("INTERVIEW_RESULT", "OPENING_CLOSE"));
+            denied(send(MANAGER, "grant", fail));
+        }
+        assertEquals(3, count("SELECT count(*) FROM t_recruiting_assignment"));
+        assertEquals(3, count("SELECT count(*) FROM t_recruiting_receipt"));
+        approved.setActions(List.of("OPENING_READ"));
+        assertEquals(1, context(HR).required(0).required("assignments").size());
+        denied(send(MANAGER, "grant", request));
+    }
+
+    @Test
+    void writeScopeLocksCurrentActorAndAllApprovedOwners() throws Exception {
+        long company = initialize().required("companyId").asLong();
+        var access = bean(OpeningAccess.class);
+        try {
+            StaffTestIdentity.login(HR, false, null);
+            new TransactionTemplate(bean(PlatformTransactionManager.class)).executeWithoutResult(status -> {
+                assertTrue(access.lockForWrite(company, List.of(WEST, EAST), List.of(BACKUP, MANAGER, HR)));
+                assertFalse(access.lockForWrite(company, List.of(WEST, NORTH), List.of(HR)));
+                assertFalse(access.lockForWrite(company, List.of(WEST), List.of(SECOND_MANAGER)));
+                assertFalse(access.lockForWrite(company, WEST, BACKUP, HR));
+                assertTrue(access.grants(company, HR).isEmpty());
+            });
+        } finally {
+            StaffTestIdentity.clear();
+        }
+    }
+
     @Test
     void initializationAuditKeepsOnlyResultCode() throws Exception {
         String base = "SELECT count(*) FROM t_operate_log WHERE operate_user_id=41001 "

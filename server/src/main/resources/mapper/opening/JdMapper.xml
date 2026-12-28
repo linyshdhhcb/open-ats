@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.opening.mapper.JdMapper">
+    <sql id="template">
+        SELECT t.company_id,t.template_id,t.revision_no,t.department_id,t.name,t.body_format,
+               t.responsibilities,t.requirements,t.status,t.created_at
+    </sql>
+    <sql id="scope">
+        FROM t_opening_jd_template t WHERE t.company_id=#{q.companyId}
+        <choose>
+            <when test="q.templateId != null">
+                AND t.template_id=#{q.templateId}
+            </when>
+            <otherwise>
+                AND NOT EXISTS (SELECT FROM t_opening_jd_template newer
+                    WHERE newer.company_id=t.company_id AND newer.template_id=t.template_id
+                    AND newer.revision_no &gt; t.revision_no)
+                <if test="q.departmentId != null">
+                    AND (t.department_id=#{q.departmentId} OR t.department_id IS NULL)
+                </if>
+                <if test="q.status != null">AND t.status=#{q.status}</if>
+                <if test="q.keyword != null and q.keyword != ''">AND strpos(lower(t.name),lower(#{q.keyword})) &gt; 0</if>
+            </otherwise>
+        </choose>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) <include refid="scope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.opening.vo.TemplateVO">
+        <include refid="template"/> <include refid="scope"/>
+        ORDER BY t.template_id DESC,t.revision_no DESC LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <select id="latest" resultType="org.openats.modules.opening.vo.TemplateVO">
+        <include refid="template"/> FROM t_opening_jd_template t
+        WHERE t.company_id=#{company} AND t.template_id=#{template}
+        ORDER BY t.revision_no DESC LIMIT 1
+    </select>
+    <select id="prior" resultType="org.openats.modules.opening.mapper.JdMapper$Prior">
+        SELECT template_id,revision_no,created_assignment_id,content_digest FROM t_opening_jd_template
+        WHERE company_id=#{companyId} AND created_by=#{actorId} AND request_id=#{requestId}
+    </select>
+    <select id="nextTemplate" resultType="long" useCache="false" flushCache="true">
+        SELECT nextval('t_opening_jd_template_id_seq')
+    </select>
+    <insert id="save">
+        INSERT INTO t_opening_jd_template(company_id,template_id,revision_no,department_id,name,body_format,
+            responsibilities,requirements,status,request_id,content_digest,created_by,created_assignment_id)
+        VALUES(#{key.companyId},#{template},#{revision},#{input.departmentId},#{input.name},#{input.bodyFormat},
+            #{input.responsibilities},#{input.requirements},#{input.status},#{key.requestId},#{key.contentDigest},
+            #{key.actorId},#{key.assignmentId})
+    </insert>
+    <insert id="publish">
+        INSERT INTO t_opening_jd_revision(company_id,opening_id,revision_no,template_id,template_revision_no,
+            body_format,responsibilities,requirements,created_by,created_assignment_id)
+        VALUES(#{key.companyId},#{key.openingId},#{key.resultVersion},#{input.templateId},#{input.templateRevisionNo},
+            #{input.bodyFormat},#{input.responsibilities},#{input.requirements},#{key.actorId},#{key.assignmentId})
+    </insert>
+    <update id="point">
+        UPDATE t_opening SET jd_revision_no=#{key.resultVersion},version=#{key.version}
+        WHERE company_id=#{key.companyId} AND opening_id=#{key.openingId} AND version=#{expected}
+    </update>
+    <select id="history" resultType="org.openats.modules.opening.vo.JdRevisionVO">
+        SELECT opening_id,revision_no,template_id,template_revision_no,body_format,responsibilities,
+               requirements,effective_at FROM t_opening_jd_revision
+        WHERE company_id=#{company} AND opening_id=#{opening} ORDER BY revision_no DESC
+    </select>
+</mapper>

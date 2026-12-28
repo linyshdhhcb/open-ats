@@ -8,6 +8,8 @@ import lombok.Setter;
 @Setter
 public class OfferCreateDTO extends OfferInput {
     @NotNull @Positive private Long applicationId;
+    @Positive private Long visitId;
+    @Positive private Integer flowVersion;
     @NotNull @Positive private Long expectedVersion;
     @NotNull @Positive private Long seatId;
     @NotNull @Pattern(regexp = "[0-9]{1,10}([.][0-9]{1,2})?") private String amount;

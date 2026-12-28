@@ -1,11 +1,13 @@
 <script setup lang="ts">
+  import { vFocusError } from '/@/directives/focus-error-directive';
   import { computed, onScopeDispose, reactive, shallowRef, watch } from 'vue';
+  import { displayStage } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
   import { offerApi } from '/@/api/offer/offer-api';
   import { openingApi } from '/@/api/opening/opening-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { requestId } from '/@/utils/recruiting-id-utils';
-  import { draftBody, type OfferAccess } from '../offer-policy';
+  import { availableSeat, draftBody, type OfferAccess } from '../offer-policy';
   import type { OfferReceipt, OfferTerms } from '/@/types/offer/offer-types';
   import { useUserStore } from '/@/store/auth/user-store';
 
@@ -31,18 +33,20 @@
   }, { flush: 'sync' });
   const key = computed(() => job.value ? { openingId: job.value.value, pageNum: cardPage.value, pageSize: 10 } : null);
   const { data: cards, loading: cardLoading, ready: cardReady, refresh: reloadCards } = useAuthorizedQuery(() => key.value,
-    async body => (await applicationApi.queryPage({ ...body, stage: 'INTERVIEW' })).data
+    async body => (await applicationApi.queryPage({ ...body, capability: 'DRAFT' })).data
   );
-  const eligible = computed(() => (cards.value?.list ?? []).filter(row => row.openingId === job.value?.value && row.stage === 'INTERVIEW'));
+  const eligible = computed(() => (cards.value?.list ?? [])
+    .filter(row => !row.closedPeriod && !row.paused && row.openingId === job.value?.value && row.flowVersion > 0 && row.visitId && row.visitId > 0)
+    .map(row => ({ ...row, eligibleFor: 'DRAFT' as const })));
   const candidates = computed(() => eligible.value.map(row => ({
-    label: row.name + ' · 应聘 #' + row.applicationId, value: row.applicationId,
+    label: row.name + ' · 应聘 #' + row.applicationId + ' · v' + row.flowVersion + ' · ' + displayStage(row), value: row.applicationId,
   })));
   const selected = computed(() => eligible.value.find(row => row.applicationId === applicationId.value) ?? eligible.value[0]);
   const { data: detail, loading, ready, refresh } = useAuthorizedQuery(() => job.value?.value ?? null,
     async id => (await openingApi.detail(id)).data);
   const opening = computed(() => detail.value?.openingId === job.value?.value && detail.value && props.access.owns(detail.value)
     ? detail.value : undefined);
-  const seats = computed(() => (opening.value?.seats ?? []).filter(s => s.status === 'OPEN').map(s => ({
+  const seats = computed(() => (opening.value?.seats ?? []).filter(availableSeat).map(s => ({
     value: s.seatId, label: '名额 ' + s.seatNo + (s.targetDate ? ' · 目标 ' + s.targetDate : ''),
   })));
   const draft = reactive<OfferTerms & { amount: string }>({ amount: '', currency: 'CNY', period: 'MONTH' });
@@ -83,7 +87,7 @@
         'code' in error.data && typeof error.data.code === 'number') {
         retry.value = undefined;
         if (error.data.code === 30005) emit('denied');
-        else problem.value = '保存失败，请核实条款、币种及名额状态，必要时刷新页面。';
+        else problem.value = '保存失败，请核实条款、名额和应聘阶段。原访问失效时请关闭并重新选择应聘。';
       } else {
         retry.value = command;
         problem.value = '保存结果未知，请按原请求重试。关闭后请先刷新核对草稿。';
@@ -107,9 +111,9 @@
           <a-button v-if="!jobLoading && !jobReady" type="link" @click="reloadJobs">重新加载职位</a-button>
           <a-pagination v-model:current="jobPage" simple hide-on-single-page :disabled="locked" :total="jobs?.total" :page-size="10" />
         </a-form-item>
-        <a-form-item label="面试阶段应聘" required>
-          <a-select :loading="cardLoading" :options="candidates" :value="selected?.applicationId" placeholder="本页暂无面试阶段应聘"
-            aria-label="面试阶段应聘" @change="(id: number) => applicationId = id" />
+        <a-form-item label="可拟稿应聘" required :extra="selected ? '流程 v' + selected.flowVersion + ' · 访问 #' + selected.visitId : undefined">
+          <a-select :loading="cardLoading" :options="candidates" :value="selected?.applicationId" placeholder="本页暂无可拟稿应聘"
+            aria-label="可拟稿应聘" @change="(id: number) => applicationId = id" />
           <a-button v-if="job && !cardLoading && !cardReady" type="link" @click="reloadCards">重新加载应聘</a-button>
           <a-pagination v-model:current="cardPage" simple hide-on-single-page :disabled="locked" :total="cards?.total" :page-size="10" />
         </a-form-item>
@@ -136,7 +140,7 @@
         </a-form-item>
       </div>
     </a-form>
-    <a-alert v-if="problem" type="warning" show-icon :message="problem" />
+    <a-alert v-if="problem" v-focus-error="problem" type="warning" show-icon :message="problem" />
   </a-modal>
 </template>
 

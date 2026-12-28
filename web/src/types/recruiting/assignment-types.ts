@@ -2,7 +2,20 @@ export type RecruitingAction = 'OPENING_CREATE' | 'OPENING_REASSIGN' | 'OPENING_
   | 'APPLICATION_REGISTER' | 'APPLICATION_ADVANCE' | 'RESUME_READ' | 'RESUME_REUSE'
   | 'OFFER_RESPOND' | 'OFFER_REASSIGN' | 'OFFER_RELEASE' | 'OFFER_ARRIVAL'
   | 'OFFER_READ' | 'OFFER_ISSUE' | 'OFFER_CREATE' | 'SALARY_WRITE'
-  | 'INTERVIEW_RESULT' | 'INTERVIEW_SCHEDULE' | 'INTERVIEW_ATTENDANCE';
+  | 'INTERVIEW_RESULT' | 'INTERVIEW_SCHEDULE' | 'INTERVIEW_ATTENDANCE'
+  | 'OPENING_CONFIDENTIAL_READ' | 'OPENING_CONFIDENTIALITY' | 'OPENING_BIND_FLOW' | 'OPENING_REVISE_JD'
+  | 'OPENING_STOP_INTAKE' | 'OPENING_RESUME_INTAKE' | 'OPENING_FREEZE_SEAT' | 'OPENING_UNFREEZE_SEAT'
+  | 'OPENING_CLOSE' | 'OPENING_REOPEN' | 'OPENING_RESOLVE_DISPOSITION' | 'OPENING_REASSIGN_DISPOSITION'
+  | 'APPLICATION_RETURN_STAGE' | 'APPLICATION_ELIMINATE' | 'APPLICATION_REACTIVATE' | 'APPLICATION_WITHDRAW'
+  | 'APPLICATION_PAUSE' | 'APPLICATION_RESUME' | 'APPLICATION_CASE_READ' | 'APPLICATION_CASE_CREATE'
+  | 'APPLICATION_CASE_DECISION' | 'APPLICATION_CORRECT' | 'APPLICATION_METRIC_ADJUST';
+
+export type GrantRole = 'R03' | 'R04' | 'R09';
+
+export interface GrantScope {
+  grantableActions?: string[];
+  grantableFields?: string[];
+}
 export type RecruitingField = 'CONTACT' | 'SALARY';
 
 export interface AssignmentReceipt {
@@ -28,6 +41,7 @@ export interface RecruitingCompany {
   departmentIds: number[];
   departmentNames?: Record<number, string>;
   assignments: Assignment[];
+  configActions?: string[];
 }
 
 export interface InitializeRecruiting {
@@ -39,7 +53,7 @@ export interface InitializeRecruiting {
 }
 
 export interface GrantAssignment {
-  roleCode?: 'R03' | 'R04' | 'R09';
+  roleCode?: GrantRole;
   requestId: string;
   companyId: number;
   employeeId: number;

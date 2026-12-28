@@ -47,6 +47,10 @@
           <a-select v-if="allowRead" aria-label="筛选部门" placeholder="全部部门" allow-clear class="department"
             :value="filter.departmentId" :options="departmentOptions" @change="changeDepartment" />
         </div>
+        <div v-if="configuration.length" class="configuration">
+          <span class="muted">我的配置权限</span>
+          <a-tag v-for="label in configuration" :key="label">{{ label }}</a-tag>
+        </div>
         <a-result v-if="allowRead && !listing.ready.value && !listing.loading.value" status="warning" title="分工列表加载失败">
           <template #extra><a-button @click="context.refresh">重新加载</a-button></template>
         </a-result>
@@ -61,21 +65,29 @@
             </a-table-column>
             <a-table-column title="职责与范围" key="role" :width="155">
               <template #default="{ record }">
-                {{ record.roleCode === 'R02' ? '招聘管理员' : record.roleCode === 'R03' ? '招聘负责人' : record.roleCode === 'R09' ? '面试官' : '招聘 HR' }}
+                {{ roleNames[record.roleCode] ?? '未知角色' }}
                 <div class="muted detail">{{ record.departmentId == null ? '全公司' : company?.departmentNames?.[record.departmentId] || '部门 ' + record.departmentId }}</div>
               </template>
             </a-table-column>
             <a-table-column title="操作与敏感字段" key="permissions">
               <template #default="{ record }">
-                <a-space wrap :size="4">
-                  <a-tag v-for="action in record.actions" :key="action">{{ actionLabels[action] ?? action }}</a-tag>
+                <a-space v-if="record.fields.length" wrap :size="4">
                   <a-tag v-for="field in record.fields" :key="field" color="gold"><LockOutlined /> {{ fieldLabels[field] ?? field }}</a-tag>
+                </a-space>
+                <details v-if="record.actions.length > 5" :key="record.assignmentId + '-' + record.version">
+                  <summary>查看 {{ record.actions.length }} 项操作权限</summary>
+                  <a-space wrap :size="4">
+                    <a-tag v-for="action in record.actions" :key="action">{{ actionLabels[action] ?? action }}</a-tag>
+                  </a-space>
+                </details>
+                <a-space v-else wrap :size="4">
+                  <a-tag v-for="action in record.actions" :key="action">{{ actionLabels[action] ?? action }}</a-tag>
                 </a-space>
               </template>
             </a-table-column>
             <a-table-column title="状态 / 有效期" key="status" :width="178">
               <template #default="{ record }">
-                <a-badge :status="record.status === 'ACTIVE' ? 'success' : 'default'" :text="stateLabel(record.status)" />
+                <a-badge :status="effectiveStatus(record, clock) === 'ACTIVE' ? 'success' : 'default'" :text="stateLabel(effectiveStatus(record, clock))" />
                 <div class="muted detail">{{ record.validUntil ? new Date(record.validUntil).toLocaleString() : '未设截止时间' }}</div>
               </template>
             </a-table-column>
@@ -106,7 +118,7 @@
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { useUserStore } from '/@/store/auth/user-store';
-  import { actionLabels, canManage, canRevoke, fieldLabels } from './assignment-policy';
+  import { actionLabels, canManage, canRevoke, configPermissions, effectiveStatus, fieldLabels } from './assignment-policy';
   import AssignmentDialog from './components/assignment-dialog.vue';
 
   type Mode = 'initialize' | 'grant' | 'revoke' | 'receipt';
@@ -122,7 +134,9 @@
   const companyId = ref<number>();
   const company = computed(() => companies.value.find((item) => item.companyId === companyId.value));
   const departmentOptions = computed(() => company.value?.departmentIds.map(value => ({ value, label: company.value?.departmentNames?.[value] || '部门 ' + value })) ?? []);
-  const manager = computed(() => canManage(company.value, user.employeeId));
+  const clock = ref(Date.now());
+  const manager = computed(() => canManage(company.value, user.employeeId, clock.value));
+  const configuration = computed(() => manager.value ? configPermissions(company.value, user.employeeId) : []);
   const allowRead = computed(() => manager.value && hasWebPermission('recruiting:assignment:query'));
   const allowGrant = computed(() => manager.value && hasWebPermission('recruiting:assignment:grant'));
   const allowRevoke = computed(() => allowRead.value && hasWebPermission('recruiting:assignment:revoke'));
@@ -145,6 +159,23 @@
   const query = computed(() => allowRead.value && company.value ? { ...filter.value, companyId: company.value.companyId } : null);
   const listing = useAuthorizedQuery(() => query.value, async key => (await assignmentApi.assignments(key)).data);
   const rows = computed(() => allowRead.value ? listing.data.value?.list ?? [] : company.value?.assignments ?? []);
+  const roleNames: Record<string, string> = { R02: '招聘管理员', R03: '招聘负责人', R04: '招聘 HR', R09: '面试官' };
+  watch([company, rows, clock], (_, __, cleanup) => {
+    // Expire local labels and action buttons at the next deadline, even on a page left open.
+    let next = Infinity;
+    for (const row of [...(company.value?.assignments ?? []), ...rows.value]) {
+      if (row.status !== 'ACTIVE' || !row.validUntil) continue;
+      const end = Date.parse(row.validUntil);
+      if (end > clock.value) next = Math.min(next, end);
+    }
+    if (!Number.isFinite(next)) return;
+    const wait = Math.min(2_147_483_647, Math.max(1, next - Date.now()));
+    const timer = window.setTimeout(() => {
+      clock.value = Date.now();
+      if (!canSubmit()) dialog.value = null;
+    }, wait);
+    cleanup(() => window.clearTimeout(timer));
+  });
   const statuses = { ACTIVE: '生效中', REVOKED: '已撤销', EXPIRED: '已过期', INACTIVE: '未生效' };
   function stateLabel(status: Assignment['status']) { return statuses[status] ?? '未知'; }
 
@@ -164,6 +195,7 @@
     const state = dialog.value;
     if (!state?.current() || !active.value) return false;
     if (state.mode === 'initialize' || state.mode === 'receipt') return user.administratorFlag;
+    if (!canManage(company.value, user.employeeId)) return false;
     if (state.mode === 'grant') return allowGrant.value;
     return allowRevoke.value && !!state.target && canRevoke(state.target, company.value, user.employeeId);
   }
@@ -200,5 +232,7 @@
   .department { width: 165px; }
   .section-title { margin: 24px 0 12px; font-size: 16px; }
   .pager { margin-top: 16px; text-align: right; }
+  .configuration { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  summary { cursor: pointer; margin: 4px 0; }
   .empty { padding: 48px 0; }
 </style>

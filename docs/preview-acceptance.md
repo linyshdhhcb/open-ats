@@ -1,4 +1,8 @@
-# v0.1 预览验收证据核对
+# OpenATS v0.2 内部验收说明
+
+本次判断见 [v0.2 交付记录](ats/v0.2-t15-results.md)。[全流程证据](ats/v0.2-t14-results.md)按 44 组主用例与 10 组兼容用例定位。下方 30 组仅为 v0.1 历史记录，不计入新版验收数量。
+
+## v0.1 历史验收
 
 本表按 A01 至 A30 的业务断言计组，不把 JUnit 方法数或界面截图数当作通过组数。核对基线为 `6b6788c`，补证测试见 `5b7b004`、`192c98a` 和 `e69d927`。范围仅限开发分支、隔离 PostgreSQL 和 Redis、虚构账号与资料。预览交付另核对[部署与回退](preview-deployment.md)、[演示步骤](preview-demo.md)和[验证记录](migration-result.md)。
 

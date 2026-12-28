@@ -18,7 +18,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** T06. Real staff sessions with a disposable company and a second scope. */
 class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
     private static final List<String> OWNER = List.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
-            "APPLICATION_REGISTER", "APPLICATION_ADVANCE", "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE");
+            "APPLICATION_REGISTER", "APPLICATION_ADVANCE", "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE",
+            "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY");
     private static final String ACTUAL = "2025-11-02T05:40:00Z";
     private static final String NOTE = "Private interviewer conclusion";
     private long company;
@@ -33,7 +34,7 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
                 INSERT INTO t_role (role_id,role_name,role_code) VALUES (43006,'Intake','intake')
                 """, """
                 INSERT INTO t_role_menu (role_id,menu_id) VALUES
-                (43006,321),(43006,322),(43006,323),(43006,331),(43006,332),(43006,341),(43006,342),
+                (43006,370),(43006,321),(43006,322),(43006,323),(43006,331),(43006,332),(43006,341),(43006,342),
                 (43006,351),(43006,352),(43006,353)
                 """, """
                 INSERT INTO t_role_employee (role_id,employee_id)
@@ -75,7 +76,7 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
                 "DELETE FROM t_interview_participation", "DELETE FROM t_interview", "DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
-                "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening",
+                "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43006", "DELETE FROM t_role_menu WHERE role_id=43006",
                 "DELETE FROM t_role WHERE role_id=43006");
     }
@@ -98,6 +99,27 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         success(submit(HR, "/application/advance", Map.of("applicationId", id, "requestId", key,
                 "expectedVersion", 1, "targetStage", "INTERVIEW")));
         return id;
+    }
+
+    @Test
+    void baselineRejectsMissingOrAmbiguousInterviewVisit() throws Exception {
+        success(schedule(plan(OTHER)));
+        assertEquals(1L, baseline(company).get("interviews"));
+        assertEquals(0L, baseline(company).get("mapping_errors"));
+        withRolledBackFixture(() -> {
+            assertEquals(1, db.update("""
+                    INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,exited_at,entered_by)
+                    SELECT company_id,application_id,stage,entered_at,entered_at,entered_by
+                    FROM t_stage_visit WHERE application_id=? AND stage='INTERVIEW'
+                    """, application));
+            assertEquals(1L, baseline(company).get("interview_errors"));
+            assertEquals(2, db.update("""
+                    UPDATE t_stage_visit SET stage='SCREENING' WHERE application_id=? AND stage='INTERVIEW'
+                    """, application));
+            assertEquals(1L, baseline(company).get("interview_errors"));
+            assertEquals(1L, baseline(company).get("flow_errors"));
+        });
+        assertEquals(0L, baseline(company).get("mapping_errors"));
     }
 
     private Map<String, Object> plan(long person) {
@@ -151,6 +173,21 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void confidentialParticipantScope() throws Exception {
+        var receipt = success(schedule(plan(OTHER)));
+        success(submit(HR, "/opening/setConfidentiality", Map.of("openingId", opening, "expectedVersion", 1,
+                "reason", "Restrict", "requestId", "restrict", "confidential", true)));
+        assertEquals(0, success(page(BACKUP, company)).required("total").asInt());
+        assertEquals(receipt.required("participationId"), row(OTHER).required("participationId"));
+        denied(perform(OTHER, get("/opening/detail/{id}", opening)));
+        denied(perform(OTHER, get("/application/detail/{id}", application)));
+        denied(result(BACKUP, attendance(receipt)));
+        var attended = success(result(HR, attendance(receipt)));
+        success(result(OTHER, evaluation(attended)));
+        counts(1, 1, 3);
+    }
+
+    @Test
     void scheduleAcrossOffsetChange() throws Exception {
         for (String key : List.of("startOffset", "endOffset")) {
             var ambiguous = plan(OTHER);
@@ -181,6 +218,27 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
                     "pageSize", 1, bound, "2025-11-02T05:30:00Z")));
             assertEquals(bound.equals("from") ? 1 : 0, page.required("total").asInt());
         }
+    }
+
+    @Test
+    void legacyScheduleReceiptKeepsItsOriginalVisit() throws Exception {
+        var form = plan(OTHER);
+        var original = success(schedule(form));
+        StringBuilder payload = new StringBuilder();
+        for (String field : List.of("applicationId", "expectedVersion", "interviewerEmployeeId",
+                "startLocal", "endLocal", "startOffset", "endOffset", "zoneId", "location")) {
+            String value = form.get(field).toString();
+            payload.append(value.length()).append(':').append(value);
+        }
+        var digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(1, db.update("UPDATE t_interview_receipt SET digest_version=1,content_digest=? WHERE command='SCHEDULE'",
+                java.util.HexFormat.of().formatHex(digest)));
+        assertEquals(original, success(schedule(form)));
+        form.put("flowVersion", 1);
+        form.put("visitId", db.queryForObject("SELECT visit_id FROM t_interview", Long.class));
+        rejected(schedule(form));
+        counts(1, 0, 1);
     }
 
     @Test

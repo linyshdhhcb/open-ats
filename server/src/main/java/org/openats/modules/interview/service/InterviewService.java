@@ -61,28 +61,36 @@ public class InterviewService {
         page.setPages((total + size - 1) / size);
         page.setTotal(total);
         page.setEmptyFlag(rows.isEmpty());
-        page.setList(rows.stream().map(r -> view(r, grants, owned)).toList());
+        var visits = applications.visits(input.getCompanyId(), rows.stream().map(InterviewEntity::getVisitId).toList());
+        page.setList(rows.stream().map(r -> view(r, grants, owned, visits.get(r.getVisitId()))).toList());
         return ApiResponse.ok(page);
     }
 
-    private static InterviewVO view(InterviewEntity row, List<Grant> grants, List<Long> owned) {
+    private static InterviewVO view(InterviewEntity row, List<Grant> grants, List<Long> owned,
+            org.openats.modules.application.api.VisitAccess.Visit visit) {
+        boolean current = visit != null && visit.current() && visit.schedule();
+        boolean recordable = visit != null && visit.canRecordInterview();
         boolean mine = permitted(grants, row.getInterviewerAssignmentId(), row.getDepartmentId(), "INTERVIEW_RESULT");
         boolean attended = "PRESENT".equals(row.getAttendance());
         boolean evaluated = row.getEvaluatedAt() != null;
         boolean canAttend = "PENDING".equals(row.getAttendance()) && !row.getStartsAt().isAfter(Instant.now())
                 && recorder(grants, owned, row) != null;
         return new InterviewVO(row.getInterviewId(), row.getParticipationId(), row.getApplicationId(),
-                row.getOpeningId(), row.getInterviewerEmployeeId(), row.getStartsAt(), row.getEndsAt(),
+                row.getOpeningId(), row.getInterviewerEmployeeId(), row.getCandidateName(), row.getOpeningTitle(),
+                row.getInterviewerName(), row.getStartsAt(), row.getEndsAt(),
                 row.getZoneId(), row.getLocalDate(), row.getLocation(), row.getAttendance(), row.getActualAt(),
                 evaluated, mine ? row.getConclusion() : null, mine ? row.getEvaluatedAt() : null, row.getVersion(),
-                canAttend, mine && attended && !evaluated);
+                recordable && canAttend, recordable && mine && attended && !evaluated, row.getVisitId(),
+                visit == null ? null : visit.flowVersion(), current, visit != null && visit.issuedVisit());
     }
 
     @Transactional
     public ApiResponse<InterviewReceiptVO> schedule(ScheduleDTO input) {
         var subject = applications.lockForSchedule(input.getApplicationId());
         if (subject == null) return denied();
-        if (!input.getExpectedVersion().equals(subject.version())) return invalid("请刷新应聘并确认处于面试阶段");
+        boolean legacy = input.getFlowVersion() == null && input.getVisitId() == null;
+        if (!legacy && (input.getFlowVersion() == null || input.getVisitId() == null))
+            return invalid("请同时提交访问号与流程版本");
         Long company = subject.companyId();
         Long actor = subject.actorId();
         Long interviewer = input.getInterviewerEmployeeId();
@@ -109,7 +117,17 @@ public class InterviewService {
                 input.getApplicationId(), input.getExpectedVersion(), interviewer, input.getStartLocal(),
                 input.getEndLocal(), input.getStartOffset(), input.getEndOffset(), input.getZoneId(), input.getLocation());
         var prior = mapper.receipt(key);
+        if (prior != null && prior.getDigestVersion() == 1)
+            return legacy ? replay(key, prior) : invalid("请求编号已用于其他内容");
+        key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
+                2, key.getContentDigest(), input.getFlowVersion(), input.getVisitId());
+        key.setDigestVersion(2);
         if (prior != null) return replay(key, prior);
+        if (!input.getExpectedVersion().equals(subject.version()) || subject.visitId() == null
+                || (legacy ? subject.flowVersion() != 1 || subject.version() != 2L
+                        : !input.getFlowVersion().equals(subject.flowVersion()) || !input.getVisitId().equals(subject.visitId())))
+            return invalid("请刷新应聘并确认当前面试访问");
+        row.setVisitId(subject.visitId());
         row.setCompanyId(company);
         row.setApplicationId(input.getApplicationId());
         row.setOpeningId(subject.openingId());
@@ -171,6 +189,8 @@ public class InterviewService {
                 input.getActualAt(), input.getConclusion());
         var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
+        var visit = applications.visits(company, List.of(row.getVisitId())).get(row.getVisitId());
+        if (visit == null || !visit.canRecordInterview()) return invalid("原面试访问已结束");
         int changed = attendance ? mapper.attend(input, actor) : mapper.markEvaluated(input, actor);
         if (changed != 1) return invalid("参面状态或版本已变化，请刷新日程");
         if (!attendance) requireOne(mapper.evaluate(input, actor));

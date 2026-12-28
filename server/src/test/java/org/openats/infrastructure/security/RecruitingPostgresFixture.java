@@ -30,6 +30,28 @@ abstract class RecruitingPostgresFixture extends ManagementPostgresFixture {
     protected final ObjectMapper json = new ObjectMapper();
     private final Map<Long, String> sessions = new HashMap<>();
 
+    private static String baselineSql;
+
+    /** V02-T01: inspect the v0.1 synthetic fixture, never a configured application datasource. */
+    protected Map<String, Object> baseline(long company) {
+        return db.queryForMap(baselineSql, company);
+    }
+
+    @org.junit.jupiter.api.BeforeAll
+    static void loadBaseline() throws java.io.IOException {
+        var resource = new org.springframework.core.io.ClassPathResource("v02/t01-baseline.sql");
+        String sql = resource.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        baselineSql = "SELECT * FROM (" + sql + ") AS baseline WHERE company_id=?";
+    }
+
+    protected void withRolledBackFixture(Runnable exercise) {
+        var manager = new org.springframework.jdbc.datasource.DataSourceTransactionManager(db.getDataSource());
+        new org.springframework.transaction.support.TransactionTemplate(manager).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            exercise.run();
+        });
+    }
+
     @org.junit.jupiter.api.BeforeAll
     static void loadLocalRegions() throws Exception {
         // MockMvc does not run the servlet listener that normally loads this bundled database.
@@ -91,7 +113,8 @@ abstract class RecruitingPostgresFixture extends ManagementPostgresFixture {
         sessions.values().forEach(token -> bean(StaffSessions.class).logout(token));
         sessions.clear();
         // ManagementPostgresFixture owns this class's private disposable cluster.
-        db.batchUpdate("DELETE FROM t_recruiting_receipt", "DELETE FROM t_recruiting_assignment",
+        db.batchUpdate("DELETE FROM t_advance_receipt", "DELETE FROM t_flow_revision",
+                "DELETE FROM t_recruiting_receipt", "DELETE FROM t_recruiting_assignment",
                 "DELETE FROM t_recruiting_member", "DELETE FROM t_recruiting_department",
                 "DELETE FROM t_recruiting_company", "DELETE FROM t_role_employee WHERE role_id IN (43001,43002)",
                 "DELETE FROM t_role_menu WHERE role_id IN (43001,43002)", "DELETE FROM t_menu WHERE menu_id=44001",

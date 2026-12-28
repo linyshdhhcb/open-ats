@@ -12,6 +12,7 @@ public class OfferEntity {
     private Long companyId;
     private Long openingId;
     private Long applicationId;
+    private Long visitId;
     private Long applicationVersion;
     private Long assignmentId;
     private Long createdBy;

@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".runtime"
-NAME = "OpenATS-v0.1-preview.zip"
+NAME = "OpenATS-v0.2-internal.zip"
 
 
 def digest(path):
@@ -22,7 +22,9 @@ def package():
         "database/baseline.sql", "database/create_local_admin.py", "database/verify_postgres.py",
         "database/README.md", "database/requirements.txt", "scripts/preview.py",
         "docs/preview-demo.md", "docs/preview-deployment.md", "docs/preview-acceptance.md",
-        "docs/migration-result.md",
+        "docs/migration-result.md", "docs/ats/v0.2-web-delivery.md", "docs/ats/v0.2-field-verification.md",
+        "docs/ats/v0.2-acceptance.md", "docs/ats/v0.2-compatibility.md", "docs/ats/v0.2-field-components.md",
+        *(f"docs/ats/v0.2-t{number:02d}-results.md" for number in range(1, 16)),
     ]
     for pattern in ("database/migrations/*.sql", "web/dist/**/*"):
         for path in sorted(ROOT.glob(pattern)):

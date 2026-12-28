@@ -11,7 +11,7 @@ const reviewer = { ...grant, roleCode: 'R09', assignmentId: 46, actions: ['INTER
 const company = (...assignments) => ({ companyId: 7, departmentIds: [2, 3], assignments });
 const access = (...items) => interviewAccess(company(...items), 11);
 const job = { ownerEmployeeId: 11, companyId: 7, departmentId: 2, ownerAssignmentId: 45 };
-const row = { participationId: 3, interviewerEmployeeId: 11, version: 2, attendance: 'PENDING', canAttend: true, canEvaluate: true, evaluated: false };
+const row = { flowVersion: 1, visitId: 22, currentVisit: true, participationId: 3, interviewerEmployeeId: 11, version: 2, attendance: 'PENDING', canAttend: true, canEvaluate: true, evaluated: false };
 const present = { ...row, attendance: 'PRESENT' };
 
 test('R04 and R09 use distinct grants even when held by one employee', () => {
@@ -57,11 +57,11 @@ test('operation-specific payloads exclude unrelated fields and use participation
 
 const draft = { startLocal: '2025-02-01 10:00:00', endLocal: '2025-02-01 11:00:00', location: '会议室',
   startOffset: '', endOffset: '', zoneId: 'Asia/Shanghai' };
-const card = { stage: 'INTERVIEW', applicationId: 12, version: 8, openingId: 20 };
+const card = { flowVersion: 1, visitId: 22, eligibleFor: 'SCHEDULE', stage: 'INTERVIEW', applicationId: 12, version: 8, openingId: 20 };
 const build = change => scheduleBody({ ...draft, ...change }, card, 20, 11, 'req');
 
 test('schedule captures application version, preserves wall time and rejects other stages', () => {
-  assert.deepEqual(build({}), { applicationId: 12, expectedVersion: 8, requestId: 'req', interviewerEmployeeId: 11,
+  assert.deepEqual(build({}), { flowVersion: 1, visitId: 22, applicationId: 12, expectedVersion: 8, requestId: 'req', interviewerEmployeeId: 11,
     startLocal: '2025-02-01T10:00:00', endLocal: '2025-02-01T11:00:00', zoneId: 'Asia/Shanghai', location: '会议室' });
   assert.equal(localTime('2025-02-01T02:00:00Z', draft.zoneId), draft.startLocal);
   assert.equal(typeof scheduleBody(draft, { ...card, stage: 'SCREENING' }, 20, 11, 'req'), 'string');

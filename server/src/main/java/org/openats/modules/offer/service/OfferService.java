@@ -41,7 +41,7 @@ public class OfferService {
 
     @Transactional
     public ApiResponse<OfferReceiptVO> create(OfferCreateDTO input) {
-        var subject = applications.lockForDraft(input.getApplicationId());
+        var subject = applications.lockForDraft(input.getApplicationId(), input.getSeatId());
         if (subject == null) return denied();
         LocalDate date;
         BigDecimal amount = new BigDecimal(input.getAmount());
@@ -52,6 +52,8 @@ public class OfferService {
         } catch (DateTimeException | IllegalArgumentException ex) {
             return invalid();
         }
+        boolean legacy = input.getVisitId() == null && input.getFlowVersion() == null;
+        if (!legacy && (input.getVisitId() == null || input.getFlowVersion() == null)) return invalid();
         var old = mapper.prior(subject.companyId(), subject.actorId(), input.getRequestId());
         if (old != null) {
             if (!old.getApplicationId().equals(input.getApplicationId())
@@ -60,12 +62,17 @@ public class OfferService {
                     || !old.getSeatId().equals(input.getSeatId()) || old.getAmount().compareTo(amount) != 0
                     || !old.getCurrency().equals(input.getCurrency()) || !old.getPeriod().equals(input.getPeriod())
                     || !Objects.equals(old.getAgreedDate(), date)) return invalid();
+            var visit = applications.visits(subject.companyId(), List.of(old.getVisitId())).get(old.getVisitId());
+            if (visit == null || (legacy ? visit.flowVersion() != 1 || old.getApplicationVersion() != 2L
+                    : !input.getVisitId().equals(old.getVisitId()) || !input.getFlowVersion().equals(visit.flowVersion())))
+                return invalid();
             return receipt(old);
         }
-        if (!input.getExpectedVersion().equals(subject.version())) return invalid();
-        var seats = terms.terms(List.of(input.getSeatId()), false);
-        if (seats.isEmpty() || !subject.openingId().equals(seats.get(0).openingId())) return invalid();
-        var locked = terms.terms(List.of(input.getSeatId()), true);
+        if (!input.getExpectedVersion().equals(subject.version()) || subject.visitId() == null
+                || (legacy ? subject.flowVersion() != 1 || subject.version() != 2L
+                        : !input.getVisitId().equals(subject.visitId()) || !input.getFlowVersion().equals(subject.flowVersion())))
+            return invalid();
+        var locked = terms.terms(List.of(input.getSeatId()), false);
         if (locked.isEmpty()) return invalid();
         var seat = locked.get(0);
         if (!subject.companyId().equals(seat.companyId()) || !subject.openingId().equals(seat.openingId())
@@ -75,6 +82,7 @@ public class OfferService {
         var row = new OfferEntity();
         row.setApplicationId(input.getApplicationId());
         row.setApplicationVersion(subject.version());
+        row.setVisitId(subject.visitId());
         row.setCompanyId(subject.companyId());
         row.setOpeningId(subject.openingId());
         row.setAssignmentId(subject.assignmentId());
@@ -106,8 +114,8 @@ public class OfferService {
     public ApiResponse<IssueReceiptVO> issue(OfferIssueDTO input) {
         var candidate = mapper.find(input.getOfferId());
         if (candidate == null) return denied();
-        // Company and current assignment first, then opening, application, draft and seat.
-        var subject = applications.lockForIssue(candidate.getApplicationId());
+        // Company and current assignment first, then opening, seat, application and draft.
+        var subject = applications.lockForIssue(candidate.getApplicationId(), candidate.getSeatId());
         if (subject == null || !subject.companyId().equals(candidate.getCompanyId())
                 || !subject.openingId().equals(candidate.getOpeningId())) return denied();
         var old = mapper.replay(subject.companyId(), subject.actorId(), input.getRequestId());
@@ -119,8 +127,10 @@ public class OfferService {
         var row = mapper.lock(input.getOfferId());
         if (row == null || !"DRAFT".equals(row.getStatus()) || !matches(row, input)
                 || !row.getApplicationId().equals(candidate.getApplicationId())
-                || !row.getApplicationVersion().equals(subject.version())) return conflict();
-        var locked = terms.terms(List.of(row.getSeatId()), true);
+                || !row.getApplicationVersion().equals(subject.version()) || !row.getVisitId().equals(subject.visitId()))
+            return conflict();
+        if (!row.getSeatId().equals(candidate.getSeatId())) return conflict();
+        var locked = terms.terms(List.of(row.getSeatId()), false);
         if (locked.isEmpty()) return conflict();
         var seat = locked.get(0);
         if (!subject.companyId().equals(seat.companyId()) || !subject.openingId().equals(seat.openingId())
@@ -172,7 +182,9 @@ public class OfferService {
         var readers = grants.stream().filter(g -> !g.manager()).map(Grant::id).toList();
         var managers = grants.stream().filter(Grant::manager).toList();
         var ids = openings.scheduledOpenings(company, actor, readers);
-        var scope = new OfferMapper.Scope(company, ids, readers,
+        var handlers = grants.stream().filter(g -> !g.manager() && g.actions().contains("OPENING_CONFIDENTIAL_READ"))
+                .map(Grant::id).toList();
+        var scope = new OfferMapper.Scope(company, ids, readers, openings.confidentialOpenings(company), handlers,
                 managers.stream().map(Grant::department).filter(Objects::nonNull).toList(),
                 managers.stream().anyMatch(g -> g.department() == null), input.getOpeningId(), input.getWorkStatus());
         int size = input.getPageSize();
@@ -204,6 +216,8 @@ public class OfferService {
         var current = terms.terms(rows.stream().map(OfferEntity::getSeatId).distinct().toList(), false)
                 .stream().collect(Collectors.toMap(Terms::seatId, Function.identity()));
         var names = directory.departmentNames(rows.stream().map(OfferEntity::getDepartmentId).distinct().toList());
+        var visits = applications.visits(rows.get(0).getCompanyId(), rows.stream().map(OfferEntity::getVisitId).distinct().toList());
+        var priorDuties = terms.priorDuties(rows.get(0).getCompanyId(), rows.stream().map(OfferEntity::getOfferId).toList());
         List<OfferVO> result = new ArrayList<>();
         for (var row : rows) {
             var seat = current.get(row.getSeatId());
@@ -211,18 +225,25 @@ public class OfferService {
                     || !row.getOpeningId().equals(seat.openingId())) continue;
             boolean rejected = "REJECTED".equals(row.getStatus());
             boolean pending = "PENDING_RELEASE".equals(row.getWorkStatus());
-            boolean manage = pending && grants.stream().anyMatch(g -> g.manager()
+            boolean manage = pending && !seat.confidential() && grants.stream().anyMatch(g -> g.manager()
                     && g.permits(row.getDepartmentId(), "OFFER_REASSIGN"));
             Long assignment = rejected ? row.getHandlerAssignmentId() : seat.assignmentId();
             var grant = grants.stream().filter(g -> g.id().equals(assignment)
+                    && (!seat.confidential() || g.actions().contains("OPENING_CONFIDENTIAL_READ"))
                     && g.permits(seat.departmentId(), "OFFER_READ")).findFirst();
             if (grant.isEmpty() && !manage) continue;
             var rights = grant.map(Grant::actions).orElse(List.of());
+            var priorDuty = priorDuties.get(row.getOfferId());
+            boolean actionable = "OCCUPIED".equals(seat.status()) && (priorDuty == null || priorDuty.allows(assignment));
             boolean issued = !"DRAFT".equals(row.getStatus());
             boolean changed = !issued && changed(row, seat, names.get(seat.departmentId()));
             var match = issued || changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
             String rule = issued ? row.getRuleVersion() : match == null ? null : match.getVersion();
-            boolean canIssue = match != null && match.isIssueEnabled() && !row.isApplicationIssued()
+            var visit = visits.get(row.getVisitId());
+            boolean withdrawalPending = visit != null && visit.withdrawalPending() &&
+                    ("ISSUED".equals(row.getStatus()) || "ACCEPTED".equals(row.getStatus()));
+            boolean active = priorDuty == null && visit != null && visit.draft() && row.getApplicationVersion().equals(visit.currentVersion());
+            boolean canIssue = active && match != null && match.isIssueEnabled() && !row.isApplicationIssued()
                     && rights.contains("OFFER_ISSUE");
             String amount = actor.equals(seat.ownerId()) && grant.isPresent() && seat.assignmentId().equals(assignment)
                     && grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
@@ -235,9 +256,11 @@ public class OfferService {
                     rejected ? row.getHandlerEmployeeId() : null, row.getOnboardingId(),
                     Objects.toString(row.getPlannedDate(), null), Objects.toString(row.getActualDate(), null),
                     Objects.toString(row.getVerifiedAt(), null),
-                    "ISSUED".equals(row.getStatus()) && rights.contains("OFFER_RESPOND"), manage,
-                    pending && rights.contains("OFFER_RELEASE"),
-                    "PENDING_ARRIVAL".equals(row.getWorkStatus()) && rights.contains("OFFER_ARRIVAL")));
+                    actionable && "ISSUED".equals(row.getStatus()) && rights.contains("OFFER_RESPOND"),
+                    actionable && manage, actionable && pending && rights.contains("OFFER_RELEASE"),
+                    actionable && !withdrawalPending && "PENDING_ARRIVAL".equals(row.getWorkStatus())
+                            && rights.contains("OFFER_ARRIVAL"),
+                    row.getVisitId(), visit == null ? null : visit.flowVersion(), active, withdrawalPending));
         }
         return result;
     }

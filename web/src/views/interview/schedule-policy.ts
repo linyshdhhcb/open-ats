@@ -44,7 +44,9 @@ function resolveLocal(local: string, offset: string, format: Intl.DateTimeFormat
 
 export function scheduleBody(draft: ScheduleDraft, row: BoardCard, openingId: number,
   interviewerEmployeeId: number, requestId: string): ScheduleInterview | string {
-  if (row.stage !== 'INTERVIEW' || row.openingId !== openingId) return '请选择本职位面试阶段的应聘';
+  const eligible = !row.closedPeriod && !row.paused && row.eligibleFor === 'SCHEDULE' && Number.isSafeInteger(row.flowVersion) && row.flowVersion > 0 &&
+    (row.flowVersion !== 1 || row.stage === 'INTERVIEW');
+  if (!eligible || row.openingId !== openingId || !row.visitId || !Number.isSafeInteger(row.visitId) || row.visitId < 1) return '请选择本职位可约面的应聘';
   const location = draft.location.trim();
   if (!location || location.length > 120) return '请填写面试地点，最多 120 字';
   const zoneId = draft.zoneId.trim();
@@ -64,6 +66,7 @@ export function scheduleBody(draft: ScheduleDraft, row: BoardCard, openingId: nu
   if (typeof end === 'string') return '结束时间' + end;
   if (end <= start) return '结束时刻须晚于开始时刻';
   return {
+    flowVersion: row.flowVersion, visitId: row.visitId,
     applicationId: row.applicationId, expectedVersion: row.version, interviewerEmployeeId,
     startLocal, endLocal, zoneId, location, requestId,
     ...(startOffset && { startOffset }), ...(endOffset && { endOffset }),

@@ -23,7 +23,7 @@ export interface WorkForm {
 export function permitted(action: WorkAction, access: OfferAccess, row: Offer) {
   if (!access[action] || !row.occupationId) return false;
   if (action === 'respondOffline') return row.status === 'ISSUED' && !row.responseId && row.canRespond === true;
-  if (action === 'confirmArrival') return row.status === 'ACCEPTED' && row.workStatus === 'PENDING_ARRIVAL' &&
+  if (action === 'confirmArrival') return !row.withdrawalPending && row.status === 'ACCEPTED' && row.workStatus === 'PENDING_ARRIVAL' &&
     !!row.onboardingId && row.canConfirmArrival === true;
   if (row.status !== 'REJECTED' || row.workStatus !== 'PENDING_RELEASE' || !row.responseId) return false;
   return action === 'reassign' ? row.canReassign === true && !!row.handlerAssignmentId : row.canRelease === true;
@@ -42,6 +42,7 @@ export function workCommand(action: WorkAction, access: OfferAccess, row: Offer,
     occupationId: row.occupationId, requestId, evidence };
   if (action === 'respondOffline') {
     const decision = form.decision;
+    if (row.withdrawalPending && decision !== 'REJECT') return '撤回待核实期间只能据实登记拒绝';
     if (decision !== 'ACCEPT' && decision !== 'REJECT') return '请选择本人答复';
     const time = form.respondedAt.trim();
     const stamp = Date.parse(time.replace(' ', 'T') + '+08:00');

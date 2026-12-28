@@ -10,6 +10,19 @@ import org.openats.modules.interview.entity.InterviewReceiptEntity;
 
 @Mapper
 public interface InterviewMapper {
+    record ClosureRow(String type, Long id, Long version, String state, Long assignment, String action,
+                      boolean finished, Long caseId, String detail) {}
+    List<ClosureRow> closure(@Param("company") Long company, @Param("opening") Long opening, @Param("owner") Long owner);
+
+    record ImpactRow(String type, Long id, Long version, String status) {}
+    List<ImpactRow> impacts(@Param("company") Long company,
+                                                                          @Param("application") Long application);
+    record PauseItem(Long id, Long version, Long assignmentId, Long scheduler, Long department) {}
+    List<PauseItem> inspect(@Param("company") Long company, @Param("visit") Long visit, @Param("version") Long version);
+    record Fact(Long visitId, String attendance, boolean evaluated) {}
+    List<Fact> facts(@Param("company") Long company, @Param("visits") List<Long> visits);
+    record PendingInterview(Long interviewerEmployeeId, Long interviewerAssignmentId, Long departmentId) {}
+    java.util.List<PendingInterview> pendingDuties(org.openats.modules.opening.api.OpeningDuty.Change change);
     record Visibility(Long actor, List<Long> schedulers, List<Long> openings, List<Long> interviewers) {}
     long count(@Param("q") InterviewQueryDTO q, @Param("v") Visibility scope);
     List<InterviewEntity> page(@Param("q") InterviewQueryDTO q, @Param("v") Visibility scope, @Param("offset") long offset);

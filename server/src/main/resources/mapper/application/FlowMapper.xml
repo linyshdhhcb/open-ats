@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.FlowMapper">
+    <sql id="summaryFields">
+        SELECT company_id,flow_revision_id,flow_key,flow_version,name,status,version
+    </sql>
+    <select id="summaries" resultType="org.openats.modules.application.entity.FlowEntity">
+        <include refid="summaryFields"/> FROM t_flow_revision WHERE company_id=#{company} AND flow_revision_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="summary" resultType="org.openats.modules.application.entity.FlowEntity">
+        <include refid="summaryFields"/> FROM t_flow_revision WHERE company_id=#{company}
+        <choose>
+            <when test="id == null">AND flow_version=1</when>
+            <otherwise>AND flow_revision_id=#{id}</otherwise>
+        </choose>
+    </select>
+    <select id="byVersion" resultType="org.openats.modules.application.entity.FlowEntity">
+        <include refid="summaryFields"/>,definition::text AS definition
+        FROM t_flow_revision WHERE company_id=#{company} AND flow_version=#{number}
+          AND status IN ('PUBLISHED','RETIRED')
+    </select>
+    <select id="detail" resultType="org.openats.modules.application.entity.FlowEntity">
+        <include refid="summaryFields"/>,definition::text AS definition,published_by,published_at,retired_by,retired_at
+        FROM t_flow_revision WHERE company_id=#{company} AND flow_revision_id=#{id}
+    </select>
+    <sql id="scope">
+        FROM t_flow_revision WHERE company_id=#{q.companyId}
+        <if test="q.status != null">AND status=#{q.status}</if>
+        <if test="q.keyword != null and q.keyword != ''">AND strpos(lower(name),lower(#{q.keyword})) &gt; 0</if>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) <include refid="scope"/>
+    </select>
+    <select id="page" resultType="org.openats.modules.application.entity.FlowEntity">
+        <include refid="summaryFields"/> <include refid="scope"/>
+        ORDER BY flow_version DESC LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <select id="nextVersion" resultType="integer">
+        SELECT max(flow_version)+1 FROM t_flow_revision WHERE company_id=#{company}
+    </select>
+    <insert id="create" useGeneratedKeys="true" keyProperty="r.flowRevisionId" keyColumn="flow_revision_id">
+        INSERT INTO t_flow_revision(company_id,flow_key,flow_version,name,status,definition,version,
+                                    created_by,created_assignment_id)
+        VALUES(#{k.companyId},#{r.flowKey},#{r.flowVersion},#{r.name},'DRAFT',CAST(#{r.definition} AS jsonb),1,
+               #{k.actorId},#{k.assignmentId})
+    </insert>
+    <update id="edit">
+        UPDATE t_flow_revision SET name=#{r.name},definition=CAST(#{r.definition} AS jsonb),version=version+1
+        WHERE company_id=#{k.companyId} AND flow_revision_id=#{r.flowRevisionId} AND version=#{r.version}
+          AND status='DRAFT'
+    </update>
+    <update id="decide">
+        UPDATE t_flow_revision SET version=version+1,
+        <choose>
+            <when test="k.command == 'FLOW_PUBLISH'">
+                status='PUBLISHED',published_at=statement_timestamp(),published_by=#{k.actorId},
+                published_assignment_id=#{k.assignmentId}
+            </when>
+            <otherwise>
+                status='RETIRED',retired_at=statement_timestamp(),retired_by=#{k.actorId},
+                retired_assignment_id=#{k.assignmentId}
+            </otherwise>
+        </choose>
+        WHERE company_id=#{k.companyId} AND flow_revision_id=#{r.flowRevisionId}
+          AND version=#{r.version} AND status=#{r.status}
+    </update>
+    <select id="prior" resultType="org.openats.modules.application.entity.FlowCommandEntity">
+        SELECT a.command,a.flow_revision_id,f.flow_version,a.version,a.content_digest,a.assignment_id
+        FROM t_advance_receipt a LEFT JOIN t_flow_revision f USING(company_id,flow_revision_id)
+        WHERE a.company_id=#{companyId} AND a.actor_id=#{actorId} AND a.request_id=#{requestId}
+    </select>
+    <insert id="remember">
+        INSERT INTO t_advance_receipt(company_id,actor_id,assignment_id,request_id,content_digest,
+                                      version,object_type,flow_revision_id,command,digest_version)
+        VALUES(#{companyId},#{actorId},#{assignmentId},#{requestId},#{contentDigest},
+               #{version},'FLOW',#{flowRevisionId},#{command},2)
+    </insert>
+</mapper>

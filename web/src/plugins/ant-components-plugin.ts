@@ -3,7 +3,7 @@ import {
   Alert, AutoComplete, Avatar, BackTop, Badge, Breadcrumb, Button, Card, Checkbox, Col, ConfigProvider,
   DatePicker, Descriptions, Divider, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Layout,
   List, Menu, Modal, Pagination, Popover, Radio, Result, Row, Select, Slider, Space, Spin,
-  StyleProvider, Switch, Table, Tabs, Tag, TimePicker, Tooltip, Tree, TreeSelect, Typography, Upload,
+  StyleProvider, Switch, Table, Tabs, Tag, Timeline, TimePicker, Tooltip, Tree, TreeSelect, Typography, Upload,
   message, notification,
 } from 'ant-design-vue';
 
@@ -13,7 +13,7 @@ export function installAntComponents(app: App) {
     Alert, AutoComplete, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Col, ConfigProvider, DatePicker,
     Descriptions, Divider, Drawer, Dropdown, Empty, Form, Image, Input, InputNumber, Layout, List, Menu,
     Modal, Pagination, Popover, Radio, Result, Row, Select, Slider, Space, Spin, Switch, Table,
-    Tabs, Tag, TimePicker, Tooltip, Tree, TreeSelect, Typography, Upload, StyleProvider,
+    Tabs, Tag, Timeline, TimePicker, Tooltip, Tree, TreeSelect, Typography, Upload, StyleProvider,
   ]) {
     app.use(component);
   }

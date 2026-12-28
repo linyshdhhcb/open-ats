@@ -24,6 +24,9 @@ export interface OfferTerms {
 }
 
 export interface OfferCreate extends OfferTerms {
+  flowVersion: number;
+  visitId: number;
+
   applicationId: number;
   seatId: number;
   expectedVersion: number;
@@ -32,6 +35,10 @@ export interface OfferCreate extends OfferTerms {
 }
 
 export interface Offer extends OfferReceipt, OfferTerms {
+  flowVersion: number;
+  visitId: number;
+  currentVisit: boolean;
+  withdrawalPending?: boolean;
   openingId: number;
   applicationId: number;
   seatId: number;

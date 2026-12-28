@@ -22,6 +22,21 @@ public class ApplicationEntity {
     private Instant createdAt;
     private String entryMode;
     private String stage;
+    private Long visitId;
+    private Long terminalVisitId;
+    private String terminalSourceStage;
+    private Instant terminalAt;
+    private Instant terminalRecordedAt;
+    private String terminalReasonCode;
+    private boolean closedPeriod;
+    private boolean corrected;
+    private boolean withdrawalPending;
+    private Long pauseId;
+    private Long handlerAssignmentId;
+    private String resumeCondition;
+    private LocalDate reviewDate;
+    private Integer flowVersion;
+    private String stageLabel;
     private Long version;
     private Instant enteredAt;
 }

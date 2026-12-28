@@ -58,7 +58,7 @@
     <template #extra><a-button @click="refresh">重试</a-button></template>
   </a-result>
   <template v-else>
-    <a-table row-key="offerId" :pagination="false" :loading="loading" :data-source="data?.list ?? []" :scroll="{ x: 1024 }">
+    <a-table row-key="offerId" :pagination="false" :loading="loading" :data-source="data?.list ?? []" :scroll="{ x: 1140 }">
       <a-table-column title="录用单" key="offerId" :width="115">
         <template #default="{ record }">
           <strong>#{{ record.offerId }}</strong>
@@ -67,9 +67,11 @@
       </a-table-column>
       <a-table-column title="办理状态" key="workStatus" :width="135">
         <template #default="{ record }">
+          <a-tag v-if="record.withdrawalPending" color="warning">撤回待核实</a-tag>
           <a-tag v-if="record.workStatus" :color="record.workStatus.startsWith('PENDING_') ? 'processing' : 'default'">
             {{ workLabel(record) }}
           </a-tag>
+          <a-tag v-else-if="record.status === 'DRAFT' && !record.currentVisit" color="warning">旧稿失效</a-tag>
           <span v-else>{{ record.status === 'ISSUED' ? '待回应' : '—' }}</span>
         </template>
       </a-table-column>
@@ -79,7 +81,12 @@
           <div>{{ record.departmentName }} · {{ record.location }} · 名额 {{ record.seatNo }}</div>
         </template>
       </a-table-column>
-      <a-table-column title="应聘编号" data-index="applicationId" key="applicationId" />
+      <a-table-column title="应聘与拟稿访问" key="applicationId" :width="155">
+        <template #default="{ record }">
+          <div>应聘 #{{ record.applicationId }}</div>
+          <small>流程 v{{ record.flowVersion }} · 访问 #{{ record.visitId }}</small>
+        </template>
+      </a-table-column>
       <a-table-column title="报价" key="quote">
         <template #default="{ record }">{{ offerId ? '—' : quote(access, record) }}</template>
       </a-table-column>

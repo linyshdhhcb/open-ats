@@ -163,8 +163,30 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /opening/queryPage | opening:query | 321 | OpeningController.queryPage | R03 限获权部门，R04 仅本人负责职位，分页和计数使用相同范围 | 数据库 | OpeningAccessPostgresTest#visibleRowsAndTotals |
 | GET | /opening/detail/{id} | opening:query | 321 | OpeningController.detail | 仅返回有权读取的职位与名额，改派后原负责人失权 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats, OpeningAccessPostgresTest#visibleRowsAndTotals |
-| POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人的读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
+| POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人 R04 读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#ownerUsesRecruiterEvenWhenManagerGrantIsNewer, OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
 | POST | /opening/reassign | opening:reassign | 323 | OpeningController.reassign | 仅同范围有读取和改派权的 R03，校验原分工和职位版本，禁止改派给自己 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats |
+| POST | /opening/freezeSeat | opening:freezeSeat | 387 | OpeningController.freezeSeat | 校验获派公司、职位、轮次与席位版本，冻结不撤销在途承诺 | 数据库 | OfferAccessPostgresTest#freezeAndIssueRace |
+| POST | /opening/unfreezeSeat | opening:unfreezeSeat | 388 | OpeningController.unfreezeSeat | 仅本次冻结可解除，历史请求不得解冻新一轮 | 数据库 | OfferAccessPostgresTest#freezeAndIssueRace |
+| POST | /opening/ackFullNotice | opening:close | 389 | OpeningController.ackFullNotice | 当前轮次及满额事实一致时处理提示，不改变职位状态 | 数据库 | OfferAccessPostgresTest#capacityGroupsAndNotice |
+| POST | /opening/closePreview | opening:close | 389 | ClosureController.closePreview | 限定获权范围，核对全部未结对象及其版本 | 数据库 | OpeningClosurePostgresTest#fullSnapshotAndDenial |
+| POST | /opening/close | opening:close | 389 | ClosureController.close | 锁内复核摘要和逐项决定，未授权、缺项、数据变化均拒绝 | 数据库 | OpeningClosurePostgresTest#closeAndReopen |
+| POST | /opening/reopen | opening:reopen | 395 | ClosureController.reopen | 按原轮次、负责人、可用名额及流程版本重开，不恢复旧事项 | 数据库 | OpeningClosurePostgresTest#closeAndReopen |
+| POST | /opening/dispositionPage | opening:query | 321 | ClosureController.dispositionPage | 限关岗或获派的续办及改派分工，按授权分页 | 数据库 | OpeningClosurePostgresTest#continueAndResolve |
+| POST | /opening/resolveDisposition | opening:resolveDisposition | 396 | ClosureController.resolveDisposition | 核对发现事项的原始业务结果和当前获派人 | 数据库 | OpeningClosurePostgresTest#continueAndResolve |
+| POST | /opening/reassignDisposition | opening:reassignDisposition | 397 | ClosureController.reassignDisposition | 原业务域合法接手后才能交接处置责任，拒绝前任 | 数据库 | OpeningClosurePostgresTest#handoffAndRetry |
+| POST | /opening/changePreview | opening:changePreview | 369 | OpeningController.changePreview | 按职位与分工预览保密变更范围 | 数据库 | OpeningAccessPostgresTest#confidentialScopeAndIntakeControl |
+| POST | /opening/setConfidentiality | opening:setConfidentiality | 370 | OpeningController.setConfidentiality | 重核负责人资格和未结事项后变更保密范围 | 数据库 | OpeningAccessPostgresTest#confidentialScopeAndIntakeControl |
+| POST | /opening/stopIntake | opening:stopIntake | 371 | OpeningController.stopIntake | 按范围和版本停收，不影响在途应聘 | 数据库 | OpeningAccessPostgresTest#confidentialScopeAndIntakeControl |
+| POST | /opening/resumeIntake | opening:resumeIntake | 372 | OpeningController.resumeIntake | 按范围和版本恢复收件，不增加名额 | 数据库 | OpeningAccessPostgresTest#confidentialScopeAndIntakeControl |
+| POST | /opening/templatePage | opening:templateQuery | 373 | OpeningController.templatePage | R02 查询核准范围模板，业务人员仅按授权职位查询适用版本 | 数据库 | OpeningAccessPostgresTest#templateScopeAndSnapshots |
+| POST | /opening/saveTemplate | opening:templateSave | 374 | OpeningController.saveTemplate | 独立配置授权，按范围和版本追加修订或停用 | 数据库 | OpeningAccessPostgresTest#templateScopeAndSnapshots |
+| POST | /opening/reviseJD | opening:reviseJD | 375 | OpeningController.reviseJD | 按职位及来源模板版本核权后追加独立快照 | 数据库 | OpeningAccessPostgresTest#templateScopeAndSnapshots |
+| POST | /application/flow/queryPage | application:flowRead | 376 | FlowController.queryPage | 按公司核准范围列出流程，业务岗只可选适用版本 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
+| POST | /application/flow/detail | application:flowRead | 376 | FlowController.detail | 按公司和用途限制流程版本详情 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
+| POST | /application/flow/save | application:flowEdit | 377 | FlowController.save | 核准配置人新增或按并发版本保存草稿 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
+| POST | /application/flow/publish | application:flowPublish | 378 | FlowController.publish | 发布前核对配置权限、节点和分支 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
+| POST | /application/flow/retire | application:flowRetire | 379 | FlowController.retire | 校验公司权限并拒绝停用接收中的绑定版本 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
+| POST | /opening/bindFlow | opening:bindFlow | 380 | OpeningController.bindFlow | 同公司版本和职位权限双重校验，旧应聘不迁移 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
 
 ## 线下面试
 
@@ -172,14 +194,30 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /interview/schedule | interview:schedule | 352 | InterviewController.schedule | 当前职位获权负责人仅为面试中应聘安排同范围有效面试官，重复提交不新增参面 | 数据库 | InterviewAccessPostgresTest#scheduleAcrossOffsetChange, InterviewAccessPostgresTest#scheduleReplayAndConflicts, InterviewAccessPostgresTest#receiptFailureRollsBack |
 | POST | /interview/queryPage | interview:query | 351 | InterviewController.queryPage | 当前排期权限或本人获派范围内按开始时间筛选，仅获派本人可查自己的评价正文 | 数据库 | InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation, InterviewAccessPostgresTest#dualRoleNeedsSeparateAssignment |
-| POST | /interview/result | interview:result | 353 | InterviewController.result | 出席与评价分别授权，禁止混写，仅实际到场的面试官本人可提交一次评价 | 数据库 | InterviewAccessPostgresTest#pendingAndAbsentAreNotEvaluations, InterviewAccessPostgresTest#mixedCommandsAreAtomic, InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation |
+| POST | /interview/result | interview:result | 353 | InterviewController.result | 出席与评价分别授权，禁止混写，发放后仅按原场授权补录，仅实际到场的面试官本人可提交一次评价 | 数据库 | FlowAccessPostgresTest#customVisitOfferLifecycle, InterviewAccessPostgresTest#pendingAndAbsentAreNotEvaluations, InterviewAccessPostgresTest#mixedCommandsAreAtomic, InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation |
 
 ## 应聘管理
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /application/queryPage | application:board | 341 | ApplicationController.queryPage | 按当前负责人或单条协助授权筛选后分列计数、排序和分页，看板不含简历正文和联系方式 | 数据库 | ApplicationAccessPostgresTest#boardFiltersAndOrdersBeforePaging, ApplicationAccessPostgresTest#readerSeesOnlyOneSubmission, ApplicationAccessPostgresTest#readerWithoutResumeAccessLosesBoardAfterOwnerRevocation |
+| POST | /application/boardFlows | application:board | 341 | ApplicationController.boardFlows | 只返回获权岗位当前及在用版本的节点摘要，不暴露配置正文 | 数据库 | FlowAccessPostgresTest#dynamicBoardAndFirstVisit |
 | POST | /application/advance | application:advance | 342 | ApplicationController.advance | 仅有效负责人按当前版本推进初筛到面试，重试时复核原分工，阶段访问与回执一同提交 | 数据库 | ApplicationAccessPostgresTest#simultaneousAdvances, ApplicationAccessPostgresTest#retryRequiresCurrentAssignment, ApplicationAccessPostgresTest#invalidAdvanceAndVisitFailure, ApplicationAccessPostgresTest#historyUsesVisitTimes |
+| POST | /application/actionPreview | application:board | 341 | ApplicationController.actionPreview | 复核业务权、访问号、当前版本与未结事项，不写入事实 | 数据库 | FlowAccessPostgresTest#returnAndScheduleRace |
+| POST | /application/returnStage | application:returnStage | 381 | ApplicationController.returnStage | 当前获权经办仅沿显式退回边办理，未结预约阻断，同号重放不重复创建访问 | 数据库 | FlowAccessPostgresTest#returnAndScheduleRace |
+| POST | /application/eliminate | application:eliminate | 382 | ApplicationController.eliminate | 按当前版本和访问校验原因及未结面试，终结后不保留当前访问 | 数据库 | FlowAccessPostgresTest#eliminateAndReactivate |
+| POST | /application/reactivate | application:reactivate | 383 | ApplicationController.reactivate | 仅按本人意向依据对淘汰访问重新激活，禁止并发重复激活 | 数据库 | FlowAccessPostgresTest#eliminateAndReactivate |
+| POST | /application/withdraw | application:withdraw | 384 | ApplicationController.withdraw | 限获派经办人核实本人意愿，承诺中保留占席并阻断接受和到岗 | 数据库 | FlowAccessPostgresTest#withdrawAndVerify, FlowAccessPostgresTest#customVisitOfferLifecycle |
+| POST | /application/pause | application:pause | 385 | ApplicationController.pause | 限当前获派经办分工，保留访问，未结承诺阻断暂停 | 数据库 | FlowAccessPostgresTest#pauseAndResume, FlowAccessPostgresTest#pauseRaceAndHandoff |
+| POST | /application/resume | application:resume | 386 | ApplicationController.resume | 核对实际分工、本次暂停及恢复依据，旧回执不得解除后续暂停 | 数据库 | FlowAccessPostgresTest#pauseAndResume, FlowAccessPostgresTest#pauseRaceAndHandoff |
+| POST | /application/caseTargets | application:caseCreate | 391 | ApplicationCaseController.caseTargets | 仅授权同公司异岗，隐藏目标经办人与人员匹配信息 | 数据库 | ApplicationCasePostgresTest#transferAcrossOwners |
+| POST | /application/caseCreate | application:caseCreate | 391 | ApplicationCaseController.caseCreate | 核对原应聘及目标岗版本，登记待核实，不转移原资料 | 数据库 | ApplicationCasePostgresTest#transferAcrossOwners |
+| POST | /application/casePage | application:caseRead | 390 | ApplicationCaseController.casePage | 按授权办理侧分页，不泄露另一侧应聘或附件 | 数据库 | ApplicationCasePostgresTest#transferAcrossOwners |
+| POST | /application/caseDetail | application:caseRead | 390 | ApplicationCaseController.caseDetail | 当前分工复核，目标侧仅获准材料及受限摘要 | 数据库 | ApplicationCasePostgresTest#transferAcrossOwners |
+| POST | /application/caseDecision | application:caseDecision | 392 | ApplicationCaseController.caseDecision | 按侧核实、受理、拒绝及撤销，独立材料并防止并发重复受理 | 数据库 | ApplicationCasePostgresTest#transferAcrossOwners |
+| POST | /application/correctionPreview | application:correct | 393 | ApplicationCaseController.correctionPreview | 核对双岗办理及改计权限，发起员工不可自批 | 数据库 | ApplicationCasePostgresTest#correctionPreviewAndMetrics, ApplicationCasePostgresTest#correctionRaceAndDenial |
+| POST | /application/correct | application:correct | 393 | ApplicationCaseController.correct | 锁内复核处置和摘要，禁止循环和重复更正 | 数据库 | ApplicationCasePostgresTest#correctionChainAndReplay, ApplicationCasePostgresTest#correctionRaceAndDenial |
+| POST | /application/correctionMetrics | application:metricAdjust | 394 | ApplicationCaseController.correctionMetrics | 获双岗及改计权限后按登记时点核对历史 | 数据库 | ApplicationCasePostgresTest#correctionPreviewAndMetrics |
 | POST | /application/upload | application:register | 332 | ApplicationController.upload | 本岗代录及联系方式权限，仅暂存合法 PDF | 数据库 | ApplicationAccessPostgresTest#privateOriginal |
 | GET | /application/preview/{id} | application:preview | 333 | ApplicationController.preview | 逐应聘校验联系方式及预览权限，返回文本 | 数据库 | ApplicationAccessPostgresTest#privateOriginal |
 | GET | /application/download/{id} | application:download | 334 | ApplicationController.download | 核对材料读取和下载权限 | 数据库 | ApplicationAccessPostgresTest#privateOriginal |

@@ -47,9 +47,12 @@ public class OfferActionService {
         Long target = input instanceof OfferReassignDTO move ? move.getNewEmployeeId() : actor;
         if (!access.lockForWrite(company, department, actor, target)) return denied();
         // Reload after taking the company lock shared with revocation, handoff and issue.
+        var seats = terms.terms(List.of(candidate.getSeatId()), true);
+        if (!applications.lockForDisposition(company, candidate.getApplicationId())) return denied();
         if (offers.lock(input.getOfferId()) == null) return denied();
         var row = offers.find(input.getOfferId());
-        var seats = terms.terms(List.of(row.getSeatId()), true);
+        if (row == null || !candidate.getSeatId().equals(row.getSeatId())
+                || !candidate.getApplicationId().equals(row.getApplicationId())) return denied();
         if (seats.isEmpty()) return denied();
         var seat = seats.get(0);
         if (!company.equals(seat.companyId()) || !department.equals(seat.departmentId())
@@ -72,6 +75,11 @@ public class OfferActionService {
             grant = assigned(grants, department, seat.assignmentId(), "OFFER_ARRIVAL");
         } else return denied();
         if (grant == null) return denied();
+        if (seat.confidential() && (!grant.actions().contains("OPENING_CONFIDENTIAL_READ")
+                || (!(input instanceof OfferConfirmReleaseDTO) && !seat.assignmentId().equals(grant.id()))))
+            return denied();
+        var priorDuty = terms.priorDuties(company, List.of(row.getOfferId())).get(row.getOfferId());
+        if (priorDuty != null && !(input instanceof OfferReassignDTO) && !priorDuty.allows(grant.id())) return denied();
         var key = key(input, company, actor, grant.id(), operation);
         var old = actions.prior(key);
         if (old != null) {
@@ -88,16 +96,18 @@ public class OfferActionService {
             if (!"ISSUED".equals(status) || reply.getRespondedAt().isBefore(row.getIssuedAt())
                     || reply.getRespondedAt().isAfter(key.getRecordedAt())) return conflict();
             boolean accept = "ACCEPT".equals(reply.getDecision());
+            if (accept && applications.withdrawalPending(company, row.getApplicationId())) return conflict();
             status = accept ? "ACCEPTED" : "REJECTED";
             one(actions.respond(key, reply));
             if (accept) one(actions.onboard(row.getOfferId(), row.getAgreedDate()));
-            transition(row, key, "WAIT_RESPONSE", accept ? "PENDING_ARRIVAL" : "REJECTED");
+            transition(row, key, "WAIT_RESPONSE", accept ? "PENDING_ARRIVAL" : "REJECTED", reply.getRespondedAt());
         } else if (input instanceof OfferReassignDTO move) {
             if (!"PENDING_RELEASE".equals(row.getWorkStatus()) || !move.getResponseId().equals(row.getResponseId())
                     || !move.getPreviousAssignmentId().equals(row.getHandlerAssignmentId())
                     || target.equals(row.getHandlerEmployeeId())) return conflict();
             var eligible = access.grants(company, target).stream().filter(g -> !g.manager()
-                    && g.permits(department, "OFFER_RELEASE") && g.actions().contains("OFFER_READ")).toList();
+                    && g.permits(department, "OFFER_RELEASE") && g.actions().contains("OFFER_READ")
+                    && (!seat.confidential() || g.actions().contains("OPENING_CONFIDENTIAL_READ"))).toList();
             if (eligible.size() != 1) return denied();
             key.setPreviousAssignmentId(row.getHandlerAssignmentId());
             key.setNextAssignmentId(eligible.get(0).id());
@@ -110,6 +120,7 @@ public class OfferActionService {
         } else if (input instanceof OfferConfirmArrivalDTO arrival) {
             if (!"PENDING_ARRIVAL".equals(row.getWorkStatus()) || !arrival.getOnboardingId().equals(row.getOnboardingId()))
                 return conflict();
+            if (applications.withdrawalPending(company, row.getApplicationId())) return conflict();
             LocalDate date;
             try {
                 date = LocalDate.parse(arrival.getActualDate());
@@ -120,16 +131,20 @@ public class OfferActionService {
                     || date.isBefore(row.getRespondedAt().atZone(BUSINESS).toLocalDate())) return conflict();
             one(actions.arrive(key, date));
             terms.settle(claim, true);
-            transition(row, key, "PENDING_ARRIVAL", "ARRIVED");
+            transition(row, key, "PENDING_ARRIVAL", "ARRIVED", key.getRecordedAt());
         }
         one(actions.change(key, status));
         one(actions.record(key));
+        if (input instanceof OfferConfirmArrivalDTO && priorDuty == null)
+            terms.recordArrival(company, row.getOpeningId(), row.getOnboardingId(), key.getRecordedAt());
+        if (input instanceof OfferRespondOfflineDTO || input instanceof OfferReassignDTO)
+            terms.reviseOccupied(company, row.getOpeningId(), row.getSeatId());
         return receipt(key);
     }
 
-    private void transition(OfferEntity row, OfferActionEntity key, String before, String after) {
+    private void transition(OfferEntity row, OfferActionEntity key, String before, String after, java.time.Instant factAt) {
         applications.transition(new DraftAccess.Transition(key.getCompanyId(), row.getApplicationId(),
-                key.getActorId(), before, after, key.getRecordedAt()));
+                key.getActorId(), key.getAssignmentId(), before, after, key.getRecordedAt(), factAt));
     }
 
     private static Grant assigned(List<Grant> grants, Long dept, Long assignment, String action) {

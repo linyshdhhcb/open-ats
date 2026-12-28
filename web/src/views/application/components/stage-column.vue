@@ -2,47 +2,69 @@
   import { computed, shallowRef } from 'vue';
   import { applicationApi } from '/@/api/application/application-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
-  import type { ApplicationStage, BoardCard } from '/@/types/application/application-types';
-  import { displayTime, stageLabels } from '/@/utils/application-stage-utils';
-  import { canAdvance, type BoardAccess } from '../board-policy';
+  import type { CaseType } from '/@/types/application/case-types';
+  import type { BoardNode, BoardCard, StageAction } from '/@/types/application/application-types';
+  import { displayTime } from '/@/utils/application-stage-utils';
+  import { caseSource, caseAccess } from '../case-policy';
+  import { hasWebPermission } from '/@/directives/permission-directive';
+  import { reviewToday, canAdvance, actionKey, actionLabels, type BoardAccess } from '../board-policy';
 
-  const props = defineProps<{ stage: ApplicationStage; access: BoardAccess }>();
-  const emit = defineEmits<{ detail: [id: number]; advance: [row: BoardCard] }>();
+  const props = defineProps<{ node: BoardNode; paused: boolean | undefined; flowVersion: number; access: BoardAccess }>();
+  const emit = defineEmits<{ detail: [id: number]; advance: [row: BoardCard]; transfer: [row: BoardCard, kind: CaseType]; act: [row: BoardCard, action: StageAction]; denied: [] }>();
+  const actions = Object.keys(actionLabels) as StageAction[];
   const pageNum = shallowRef(1);
   const key = computed(() => ({
-    openingId: props.access.openingId, stage: props.stage, pageNum: pageNum.value, pageSize: 8,
+    ...(props.paused !== undefined && { paused: props.paused }),
+    openingId: props.access.openingId, stage: props.node.key, flowVersion: props.flowVersion, pageNum: pageNum.value, pageSize: 8,
   }));
   const { data, ready, loading, refresh } = useAuthorizedQuery(() => key.value, async body => {
     const page = (await applicationApi.queryPage(body)).data;
-    if (page.list.some(row => row.openingId !== body.openingId || row.stage !== body.stage)) throw new Error('应聘范围已变更');
+    if (page.list.some(row => row.openingId !== body.openingId || row.flowVersion !== body.flowVersion || row.stage !== body.stage ||
+      (body.paused !== undefined && row.paused !== body.paused))) throw new Error('应聘范围已变更');
     return page;
-  });
+  }, () => emit('denied'));
 </script>
 
 <template>
-  <section :aria-label="stageLabels[stage]">
+  <section :aria-label="node.label">
     <header>
-      <h3>{{ stageLabels[stage] }}</h3>
-      <a-tag v-if="ready" :color="stage === 'SCREENING' ? 'processing' : 'cyan'">{{ data?.total }} 份</a-tag>
-      <small>职位 #{{ access.openingId }}</small>
+      <h3>{{ node.label }}</h3>
+      <a-tag v-if="ready" :color="!node.terminal ? 'processing' : 'cyan'">{{ data?.total }} 份</a-tag>
+      <small>{{ node.key }}{{ node.terminal ? ' · 已结束' : '' }}</small>
     </header>
     <a-spin v-if="loading" class="spin" />
     <a-result v-else-if="!ready" status="warning" title="无法加载应聘" sub-title="请核对职位编号和分工权限">
       <template #extra><a-button @click="refresh">重试</a-button></template>
     </a-result>
     <template v-else>
-      <a-empty v-if="!data?.list.length" :description="'暂无' + stageLabels[stage] + '中的应聘'" />
+      <a-empty v-if="!data?.list.length" :description="'暂无' + node.label + '中的应聘'" />
       <a-card v-for="row in data?.list" :key="row.applicationId" size="small">
         <div class="identity">
           <strong>{{ row.name }}</strong>
           <small>应聘 #{{ row.applicationId }}</small>
         </div>
-        <div class="time">进入{{ stageLabels[stage] }}　{{ displayTime(row.enteredAt) }}（北京）</div>
+        <a-tag v-if="row.closedPeriod" color="warning">已关岗轮次 · 仅限获派续办</a-tag>
+        <a-tag v-if="row.paused" color="warning">暂停中</a-tag>
+        <a-tag v-if="row.needsReassignment" color="error">跟进人待改派</a-tag>
+        <div v-if="row.paused && row.reviewDate" class="time">
+          复核日期 {{ row.reviewDate }}（北京）
+          <a-tag v-if="row.reviewDate <= reviewToday()" color="warning">已到复核日</a-tag>
+        </div>
+        <a-tag v-if="row.withdrawalPending" color="warning">撤回待核实 · 名额仍占用</a-tag>
+        <div class="time">{{ node.terminal ? '结束于' : '进入' }}{{ node.label }}<span v-if="row.enteredAt">　{{ displayTime(row.enteredAt) }}（北京）</span></div>
         <footer>
           <small>投递于 {{ row.appliedDate }}</small>
-          <a-space>
+          <a-space wrap>
             <a-button v-if="access.detail" type="link" size="small" @click="emit('detail', row.applicationId)">详情</a-button>
-            <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">推进到面试</a-button>
+            <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">{{ row.targets?.length === 1 && row.targets[0].targetStage === 'INTERVIEW' && row.flowVersion === 1 ? '推进到面试' : '推进' }}</a-button>
+            <template v-if="caseSource(caseAccess(access, hasWebPermission), row)">
+              <a-button v-if="row.visitId" size="small" @click="emit('transfer', row, 'TRANSFER')">转荐</a-button>
+              <a-button size="small" @click="emit('transfer', row, 'CORRECTION')">错投更正</a-button>
+            </template>
+            <template v-for="action in actions" :key="action">
+              <a-button v-if="actionKey(access, row, action)" size="small" :danger="action === 'ELIMINATE'"
+                @click="emit('act', row, action)">{{ actionLabels[action] }}</a-button>
+            </template>
           </a-space>
         </footer>
       </a-card>
@@ -55,6 +77,7 @@
   section { display: grid; align-content: start; gap: 12px; grid-template-columns: minmax(0, 1fr); }
   header, .identity, footer { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   header small, footer :deep(.ant-space) { margin-left: auto; }
+  h3, .time, small { overflow-wrap: anywhere; }
   h3 { font-size: 17px; font-weight: 600; color: inherit; margin: 0; }
   strong { overflow-wrap: anywhere; font-size: 16px; }
   small { opacity: .7; font-size: 12px; }

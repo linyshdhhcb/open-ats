@@ -9,8 +9,8 @@ const owner = { companyId: 9, departmentId: 5, assignmentId: 20, employeeId: 11,
   fields: ['SALARY'], actions };
 const access = (...assignments) => offerAccess({ companyId: 9, departmentIds: [5, 6], assignments }, 11);
 const job = { openingId: 4, companyId: 9, ownerEmployeeId: 11, ownerAssignmentId: 20, departmentId: 5,
-  seats: [{ seatId: 7, targetDate: '2027-01-10', status: 'OPEN' }, { seatId: 8, status: 'HELD' }] };
-const card = { applicationId: 12, version: 5, stage: 'INTERVIEW', openingId: 4 };
+  seats: [{ seatId: 7, targetDate: '2027-01-10', status: 'OPEN', groupCode: 'IDLE', available: true, frozen: false, anomaly: false }, { seatId: 8, status: 'HELD' }] };
+const card = { flowVersion: 1, visitId: 22, eligibleFor: 'DRAFT', applicationId: 12, version: 5, stage: 'INTERVIEW', openingId: 4 };
 const terms = { currency: 'USD', period: 'YEAR', amount: '12345.60' };
 const create = (changes = {}) => draftBody(access(owner), job, card, 7, { ...terms, ...changes }, 'a');
 
@@ -38,7 +38,7 @@ test('a salary writer without read rights cannot see amounts, readers cannot cre
 });
 
 test('draft preserves original decimal, period and agreed day independently of target day', () => {
-  const expected = { ...terms, applicationId: 12, expectedVersion: 5, seatId: 7, requestId: 'a' };
+  const expected = { ...terms, flowVersion: 1, visitId: 22, applicationId: 12, expectedVersion: 5, seatId: 7, requestId: 'a' };
   assert.deepEqual(create({ agreedDate: null, ruleMatched: true }), expected);
   assert.deepEqual(create({ agreedDate: '2027-01-12' }), { ...expected, agreedDate: '2027-01-12' });
   assert.equal(create({ amount: '9999999999.99' }).amount, '9999999999.99');
@@ -56,7 +56,7 @@ test('draft rejects cross-opening, non-interview, non-open seats and invalid ter
 });
 
 const issuer = { ...owner, actions: ['OFFER_READ', 'OFFER_ISSUE'], fields: [] };
-const draft = { ...terms, offerId: 18, status: 'DRAFT', canIssue: true, version: 3, contentVersion: 2,
+const draft = { ...terms, flowVersion: 1, visitId: 22, currentVisit: true, offerId: 18, status: 'DRAFT', canIssue: true, version: 3, contentVersion: 2,
   ruleMatched: true, termsChanged: false, ruleVersion: 'r4' };
 
 test('issue permission requires an active company grant with both actions and server eligibility', () => {

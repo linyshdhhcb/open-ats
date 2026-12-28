@@ -7,6 +7,8 @@
   import { useUserStore } from '/@/store/auth/user-store';
   import { positiveId } from '/@/utils/recruiting-id-utils';
   import { boardGrants, ownerBoard, sharedBoard } from './board-policy';
+  import { flowLibraryAccess } from '../recruiting/assignment-policy';
+  import FlowLibrary from './components/flow-library.vue';
   import StageBoard from './components/stage-board.vue';
 
   const user = useUserStore();
@@ -14,7 +16,14 @@
   onActivated(() => { active.value = true; });
   onDeactivated(() => { active.value = false; });
   const board = computed(() => hasWebPermission('application:board'));
+  const flows = computed(() => hasWebPermission('application:flowRead'));
+  const library = shallowRef(false);
+  const configId = shallowRef<number>();
   const query = computed(() => hasWebPermission('application:query'));
+  const withdraw = computed(() => hasWebPermission('application:withdraw'));
+  const eliminate = computed(() => hasWebPermission('application:eliminate'));
+  const reactivate = computed(() => hasWebPermission('application:reactivate'));
+  const returnStage = computed(() => hasWebPermission('application:returnStage'));
   const advance = computed(() => hasWebPermission('application:advance'));
   const browse = computed(() => hasWebPermission('opening:query'));
   const mode = shallowRef<'owned' | 'shared'>('owned');
@@ -25,10 +34,25 @@
   const invalid = shallowRef(false);
   const filters = shallowRef({ pageNum: 1, keyword: '' });
   const { data, loading, ready, refresh } = useAuthorizedQuery(
-    () => active.value && board.value ? user.employeeId : null,
+    () => active.value && (board.value || flows.value) ? user.employeeId : null,
     async () => (await assignmentApi.context()).data
   );
-  const companies = computed(() => (data.value?.companies ?? []).filter(c => boardGrants(c, user.employeeId).length));
+  const configCompanies = computed(() => (data.value?.companies ?? []).filter(c => flowLibraryAccess(c, user.employeeId, flows.value)));
+  const configOptions = computed(() => configCompanies.value.map(c => ({ label: c.companyName, value: c.companyId })));
+  const configCompany = computed(() => configCompanies.value.find(c => c.companyId === configId.value) ?? configCompanies.value[0]);
+  watch(data, (context, _, cleanup) => {
+    library.value = false;
+    if (!context) return;
+    const deadlines = context.companies.flatMap(c => c.assignments)
+      .filter(grant => grant.employeeId === user.employeeId && grant.status === 'ACTIVE' && grant.validUntil)
+      .map(grant => Date.parse(grant.validUntil!)).filter(end => end > Date.now());
+    if (!deadlines.length) return;
+    const wait = Math.max(1, Math.min(2_147_483_647, Math.min(...deadlines) - Date.now()));
+    const timer = window.setTimeout(refresh, wait);
+    cleanup(() => window.clearTimeout(timer));
+  }, { flush: 'sync' });
+  const companies = computed(() => board.value
+    ? (data.value?.companies ?? []).filter(c => boardGrants(c, user.employeeId).length) : []);
   const company = computed(() => companies.value.find(c => c.companyId === companyId.value) ?? companies.value[0]);
   const companyOptions = computed(() => companies.value.map(c => ({ label: c.companyName, value: c.companyId })));
   const key = computed(() => company.value && !shared.value ? {
@@ -38,7 +62,8 @@
     (await openingApi.queryPage(body)).data
   );
   const choices = computed(() => (jobs.value?.list ?? []).flatMap(job => {
-    const access = company.value && ownerBoard(company.value, user.employeeId, job, query.value, advance.value);
+    const access = company.value && ownerBoard(company.value, user.employeeId, job, query.value, advance.value, returnStage.value, eliminate.value, reactivate.value, withdraw.value,
+      hasWebPermission('application:pause'), hasWebPermission('application:resume'));
     return access ? [{ label: job.title + ' · #' + job.openingId, value: job.openingId, access }] : [];
   }));
   const selected = computed(() => choices.value.find(c => c.value === selectedId.value) ?? choices.value[0]);
@@ -48,7 +73,7 @@
     return sharedBoard(sharedId.value, companies.value.flatMap(c => boardGrants(c, user.employeeId)), query.value);
   });
   watch([() => user.token, () => active.value], () => {
-    companyId.value = sharedId.value = selectedId.value = undefined;
+    configId.value = companyId.value = sharedId.value = selectedId.value = undefined;
     mode.value = 'owned';
     invalid.value = false;
     filters.value = { pageNum: 1, keyword: '' };
@@ -76,14 +101,21 @@
           <a-radio-button value="owned">我负责的职位</a-radio-button>
           <a-radio-button value="shared">只读协助</a-radio-button>
         </a-radio-group>
-        <a-button v-if="board" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+        <template v-if="configCompany">
+          <span>流程配置公司</span>
+          <a-select class="company" :options="configOptions" :value="configCompany.companyId" aria-label="流程配置公司"
+            @change="(id: number) => configId = id" />
+          <a-button @click="library = true">招聘流程</a-button>
+        </template>
+        <a-button v-if="board || flows" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
       </a-space>
     </header>
-    <a-result v-if="!board" status="403" title="无权查看招聘看板" />
+    <a-result v-if="!board && !flows" status="403" title="无权查看招聘看板" />
     <a-spin v-else-if="loading" />
     <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
       <template #extra><a-button @click="refresh">重新加载</a-button></template>
     </a-result>
+    <a-empty v-else-if="!company && configCompany" description="可在招聘流程中维护当前公司的流程版本" />
     <a-empty v-else-if="!company" description="暂无有效的职位和应聘查看分工" />
     <template v-else>
       <div v-if="shared" class="toolbar">
@@ -106,6 +138,8 @@
       </div>
       <StageBoard v-if="access" :key="(shared ? 'shared-' : 'owner-') + access.openingId" :access="access" @denied="refresh" />
     </template>
+    <FlowLibrary v-if="library && configCompany" :key="configCompany.companyId" :company="configCompany"
+      @close="library = false" @denied="refresh" />
   </a-card>
 </template>
 

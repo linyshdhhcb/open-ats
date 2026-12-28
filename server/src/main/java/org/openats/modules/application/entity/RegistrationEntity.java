@@ -14,4 +14,15 @@ public class RegistrationEntity {
     private Long applicationId;
     private Long version;
     private String stage;
+    private String sourceStage;
+    private Long sourceVisitId;
+    private Long resultVisitId;
+    private Integer flowVersion;
+    private Integer digestVersion;
+    private String reasonCode;
+    private String command;
+    private Long pauseId;
+    private String exitReason;
+    private String evidenceRef;
+    private java.time.Instant verifiedAt;
 }

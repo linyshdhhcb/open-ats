@@ -63,6 +63,23 @@ test('board uses separate stage queries and the agreed advance endpoint', async 
   });
   t.after(() => hooks.deregister());
   const { applicationApi } = await import('../src/api/application/application-api.ts');
+  const visit = { applicationId: 52, expectedVersion: 4, visitId: 82, flowVersion: 2 };
+  const preview = { ...visit, action: 'RETURN' };
+  const back = { ...visit, targetStage: 'SCREENING', reasonCode: 'CHECK', requestId: 'return' };
+  assert.deepEqual(applicationApi.actionPreview(preview), ['/application/actionPreview', preview]);
+  const eliminate = { ...visit, reasonCode: 'CHECK', requestId: 'eliminate' };
+  const proof = { evidenceRef: 'E1', verifiedAt: '2024-01-02T03:00:00.000Z' };
+  const reactivate = { ...visit, targetStage: 'SCREENING', ...proof, requestId: 'reactivate' };
+  const withdraw = { ...visit, reasonCode: 'WITHDRAW', ...proof, requestId: 'withdraw' };
+  assert.deepEqual(applicationApi.withdraw(withdraw), ['/application/withdraw', withdraw]);
+  assert.deepEqual(applicationApi.eliminate(eliminate), ['/application/eliminate', eliminate]);
+  assert.deepEqual(applicationApi.reactivate(reactivate), ['/application/reactivate', reactivate]);
+  assert.deepEqual(applicationApi.returnStage(back), ['/application/returnStage', back]);
+  assert.deepEqual(applicationApi.boardFlows({ openingId: 20 }), ['/application/boardFlows', { openingId: 20 }]);
+  for (const filter of [{ capability: 'SCHEDULE' }, { capability: 'DRAFT' }, { flowVersion: 2, stage: 'REVIEW' }]) {
+    const data = { openingId: 20, pageNum: 1, pageSize: 10, ...filter };
+    assert.deepEqual(applicationApi.queryPage(data), ['/application/queryPage', data]);
+  }
   for (const stage of ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE']) {
     const body = { openingId: 20, stage, pageNum: stage === 'SCREENING' ? 2 : 1, pageSize: 8 };
     assert.deepEqual(applicationApi.queryPage(body), ['/application/queryPage', body]);

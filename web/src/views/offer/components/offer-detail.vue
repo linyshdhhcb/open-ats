@@ -84,6 +84,7 @@
         <a-descriptions-item label="部门">{{ data.departmentName }}</a-descriptions-item>
         <a-descriptions-item label="工作地">{{ data.location }}</a-descriptions-item>
         <a-descriptions-item label="应聘编号">{{ data.applicationId }}</a-descriptions-item>
+        <a-descriptions-item label="拟稿时阶段">流程 v{{ data.flowVersion }} · 访问 #{{ data.visitId }}</a-descriptions-item>
         <a-descriptions-item label="名额">{{ data.seatNo }} · #{{ data.seatId }}</a-descriptions-item>
         <a-descriptions-item label="报价">{{ quote(access, data) }}</a-descriptions-item>
         <a-descriptions-item label="约定入职日">{{ data.agreedDate || '未约定' }}</a-descriptions-item>
@@ -105,13 +106,17 @@
           <a-descriptions-item v-if="data.verifiedAt" label="核实时间">{{ displayTime(data.verifiedAt) }}（北京）</a-descriptions-item>
         </template>
       </a-descriptions>
-      <a-alert v-if="data.status === 'ISSUED'" type="success" show-icon message="已发放"
+      <a-alert v-if="data.withdrawalPending" type="warning" message="本人撤回待核实，名额仍占用"
+        :description="data.status === 'ISSUED' ? '不得接受。可据实登记拒绝，核实撤销后再释放名额。' : '已接受后不得确认到岗，需另行核实原承诺。'" />
+      <a-alert v-else-if="data.status === 'ISSUED'" type="success" show-icon message="已发放"
         description="名额已占用，应聘待回应。线下交付和本人答复需另行核实。" />
       <a-alert v-else-if="data.workStatus === 'PENDING_RELEASE'" type="warning" show-icon message="已拒绝，名额仍被占用。请核实撤销结果后释放。" />
       <a-alert v-else-if="data.workStatus === 'PENDING_ARRIVAL'" type="info" show-icon message="待入职。实际到岗后请核实日期，计划日不会自动填补名额。" />
       <template v-else-if="data.status === 'DRAFT'">
         <p>此草稿尚未发放，不占用名额。</p>
-        <a-button v-if="allowed" type="primary" @click="confirming = issueBody(access, data, requestId())">发放录用单</a-button>
+        <a-alert v-if="!data.currentVisit" type="warning" message="原阶段访问或应聘版本已失效"
+          description="此草稿仅供查阅。如需发放，请从当前可拟稿的应聘重新建稿。" />
+        <a-button v-else-if="allowed" type="primary" @click="confirming = issueBody(access, data, requestId())">发放录用单</a-button>
         <p v-else-if="access.issue && hasWebPermission('offer:issue')">暂不可发放，请核对名额、应聘阶段及免审条件。</p>
       </template>
       <a-space v-if="actions.length" wrap>
@@ -124,6 +129,7 @@
         :closable="!sending" :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
         :ok-text="uncertain ? '按原请求核实' : '确认发放'" :cancel-text="uncertain ? '刷新详情' : '取消'" @ok="issue" @cancel="cancel">
         <p>录用单 #{{ id }} · 内容 v{{ confirming.contentVersion }} · 免审规则 {{ confirming.ruleVersion }}</p>
+        <p>流程 v{{ data.flowVersion }} · 拟稿访问 #{{ data.visitId }}</p>
         <p>确认后，应聘 #{{ data.applicationId }} 将占用「{{ data.title }}」的名额 #{{ data.seatId }}，进入待回应阶段。</p>
         <p>系统不会发送通知。请核实发放成功后再线下交付。</p>
         <a-alert v-if="uncertain" type="warning" show-icon message="发放结果未知，请先核实，暂勿交付。"

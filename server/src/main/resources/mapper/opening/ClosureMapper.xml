@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.opening.mapper.ClosureMapper">
+    <select id="rows" resultType="org.openats.modules.opening.vo.DispositionVO" flushCache="true" useCache="false">
+        SELECT d.disposition_id,d.period_id,d.object_type,d.object_id,d.object_version,d.object_digest,
+               d.decision,d.handler_assignment_id,d.status,d.case_id,d.resolution_ref,d.resolved_at,d.version
+        FROM t_opening_disposition d JOIN t_opening_period p USING(company_id,period_id)
+        WHERE d.company_id=#{company} AND p.opening_id=#{opening}
+        ORDER BY d.disposition_id DESC <if test="lock">FOR UPDATE</if>
+    </select>
+    <update id="finish">
+        UPDATE t_opening_period SET closed_at=statement_timestamp(),closed_by=#{actorId},
+          closed_assignment_id=#{assignmentId},close_reason=#{reason},
+          full_notice_status=CASE WHEN full_notice_status='PENDING' THEN 'HANDLED' ELSE full_notice_status END
+        WHERE company_id=#{companyId} AND opening_id=#{openingId} AND period_id=#{periodId} AND closed_at IS NULL
+    </update>
+    <select id="reopen" resultType="long" affectData="true" flushCache="true" useCache="false">
+        INSERT INTO t_opening_period(company_id,opening_id,period_no,opened_at,owner_assignment_id,created_by,
+                                     created_assignment_id,open_reason)
+        SELECT o.company_id,o.opening_id,p.period_no+1,statement_timestamp(),o.owner_assignment_id,
+               #{actorId},#{assignmentId},#{reason}
+        FROM t_opening o JOIN t_opening_period p USING(company_id,opening_id)
+        WHERE o.company_id=#{companyId} AND o.opening_id=#{openingId} AND p.period_id=#{periodId}
+          AND p.closed_at IS NOT NULL AND o.intake_status='CLOSED'
+        RETURNING period_id
+    </select>
+    <update id="change">
+        UPDATE t_opening SET version=version+1,intake_status=#{afterStatus}
+        WHERE company_id=#{companyId} AND opening_id=#{openingId} AND version=#{version}-1 AND intake_status=#{beforeStatus}
+    </update>
+    <insert id="insert">
+        INSERT INTO t_opening_disposition(company_id,period_id,object_type,object_id,object_version,object_digest,
+            decision,handler_assignment_id,status,case_id,resolution_ref,created_by,created_assignment_id
+            <if test="row.status == 'RESOLVED'">,resolved_at,resolved_by,resolved_assignment_id</if>)
+        VALUES (#{k.companyId},#{k.periodId},#{row.objectType},#{row.objectId},#{row.objectVersion},#{row.objectDigest},
+            #{row.decision},#{row.handlerAssignmentId},#{row.status},#{row.caseId},#{row.resolutionRef},
+            #{k.actorId},#{k.assignmentId}
+            <if test="row.status == 'RESOLVED'">,statement_timestamp(),#{k.actorId},#{k.assignmentId}</if>)
+    </insert>
+    <update id="decide">
+        UPDATE t_opening_disposition SET version=version+1,
+        <choose>
+            <when test="k.command == 'REASSIGN_DISPOSITION'">handler_assignment_id=#{k.nextHandlerAssignmentId}</when>
+            <otherwise>status='RESOLVED',resolved_at=statement_timestamp(),resolved_by=#{k.actorId},
+                resolved_assignment_id=#{k.assignmentId},resolution_ref=#{row.resolutionRef}</otherwise>
+        </choose>
+        WHERE company_id=#{k.companyId} AND period_id=#{k.periodId} AND disposition_id=#{row.dispositionId}
+          AND status='PENDING' AND version=#{row.version}
+    </update>
+</mapper>

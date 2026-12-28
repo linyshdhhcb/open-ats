@@ -30,7 +30,8 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
                 """, """
                 INSERT INTO t_role (role_id,role_name,role_code) VALUES (43003,'Opening','opening')
                 """, """
-                INSERT INTO t_role_menu (role_id,menu_id) VALUES (43003,321),(43003,322),(43003,323)
+                INSERT INTO t_role_menu (role_id,menu_id) VALUES (43003,321),(43003,322),(43003,323),(43003,369),(43003,370),(43003,371),(43003,372),
+                    (43003,373),(43003,374),(43003,375),(43001,373),(43001,374),(43001,375)
                 """, """
                 INSERT INTO t_role_employee (role_id,employee_id)
                 VALUES (43003,41003),(43003,41004),(43003,41005),(43003,41008),(43003,41009)
@@ -39,7 +40,9 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
         for (long employee : List.of(OTHER, LEAD, NORTH_HR)) startSession(employee);
         var approved = approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, OTHER, LEAD, EAST_HR));
         approved.setManagerEmployeeIds(List.of(LEAD));
-        approved.setActions(List.of("OPENING_READ", "OPENING_CREATE", "OPENING_REASSIGN"));
+        approved.setConfigActions(List.of("TEMPLATE_QUERY", "TEMPLATE_SAVE"));
+        approved.setActions(List.of("OPENING_READ", "OPENING_CREATE", "OPENING_REASSIGN", "OPENING_REVISE_JD",
+                "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY", "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE"));
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(approved,
                 approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER, NORTH_HR))));
         main = initialize().required("companyId").asLong();
@@ -57,6 +60,9 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
         command.put("departmentId", department);
         command.put("approvalRef", department == NORTH ? "north" : "main");
         command.put("actions", List.of("OPENING_CREATE", "OPENING_READ"));
+        if (employee == HR || employee == EAST_HR) command.put("actions", List.of("OPENING_CREATE", "OPENING_READ",
+                "OPENING_REVISE_JD",
+                "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY", "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE"));
         if (employee == LEAD) {
             command.put("roleCode", "R03");
             command.put("actions", List.of("OPENING_CREATE", "OPENING_READ", "OPENING_REASSIGN"));
@@ -67,8 +73,9 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void clearOpenings() {
-        db.batchUpdate("DELETE FROM t_opening_receipt", "DELETE FROM t_opening_handoff",
-                "DELETE FROM t_opening_seat", "DELETE FROM t_opening",
+        db.batchUpdate("UPDATE t_opening SET jd_revision_no=NULL", "DELETE FROM t_opening_jd_revision",
+                "DELETE FROM t_opening_jd_template", "DELETE FROM t_opening_receipt", "DELETE FROM t_opening_handoff",
+                "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43003", "DELETE FROM t_role_menu WHERE role_id=43003",
                 "DELETE FROM t_role WHERE role_id=43003", "DELETE FROM t_employee WHERE employee_id=41009");
     }
@@ -92,6 +99,203 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
     private JsonNode page(long actor, int number) throws Exception {
         return success(write(actor, "queryPage", Map.of("pageNum", number, "pageSize", 1,
                 "keyword", "Analyst", "companyId", main)));
+    }
+
+    @Test
+    void concurrentTemplateAndJdReplay() throws Exception {
+        var create = Map.of("companyId", main, "expectedVersion", 0, "scope", "COMPANY",
+                "name", "General", "bodyFormat", "PLAIN", "responsibilities", "Build",
+                "requirements", "SQL", "status", "ACTIVE", "requestId", "general");
+        var created = concurrently(() -> write(MANAGER, "saveTemplate", create),
+                () -> write(MANAGER, "saveTemplate", create));
+        var first = success(created.get(0));
+        assertEquals(first, success(created.get(1)));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_jd_template"));
+        long source = first.required("templateId").asLong();
+        long id = success(write(HR, "create", create(HR, "general-job"))).required("openingId").asLong();
+        var publish = Map.of("openingId", id, "expectedVersion", 1, "templateId", source,
+                "templateRevisionNo", 1, "responsibilities", "Build", "requirements", "SQL",
+                "bodyFormat", "PLAIN", "requestId", "first-publish");
+        var published = concurrently(() -> write(HR, "reviseJD", publish), () -> write(HR, "reviseJD", publish));
+        var original = success(published.get(0));
+        assertEquals(original, success(published.get(1)));
+        assertEquals(1, count("SELECT count(*) FROM t_opening_jd_revision"));
+
+        var edit = new HashMap<String, Object>(create);
+        edit.put("templateId", source);
+        edit.put("expectedVersion", 1);
+        edit.put("responsibilities", "Ship");
+        edit.put("requestId", "change");
+        var apply = new HashMap<String, Object>(publish);
+        apply.put("expectedVersion", 2);
+        apply.put("requestId", "copy");
+        var race = concurrently(() -> write(MANAGER, "saveTemplate", edit), () -> write(HR, "reviseJD", apply));
+        assertEquals(2, success(race.get(0)).required("revisionNo").asInt());
+        // Either order must leave an exact source reference. A superseded source must never be newly attached.
+        boolean copied = race.get(1).required("code").asInt() == 0;
+        if (!copied) assertEquals(write(HR, "reviseJD", apply).required("code"), race.get(1).required("code"));
+        assertEquals(copied ? 2 : 1, count("SELECT count(*) FROM t_opening_jd_revision WHERE template_revision_no=1"));
+        assertEquals(0, count("SELECT count(*) FROM t_opening_jd_revision WHERE responsibilities!='Build'"));
+        var stale = new HashMap<>(apply);
+        stale.put("requestId", "stale-template");
+        stale.put("expectedVersion", copied ? 3 : 2);
+        assertNotEquals(0, write(HR, "reviseJD", stale).required("code").asInt());
+
+        db.update("DELETE FROM t_role_menu WHERE role_id=43003 AND menu_id=373");
+        denied(write(HR, "reviseJD", publish));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43003,373)");
+        assertEquals(original, success(write(HR, "reviseJD", publish)));
+        db.update("UPDATE t_recruiting_assignment SET actions='OPENING_READ' WHERE assignment_id=?", originalAssignment);
+        denied(write(HR, "reviseJD", publish));
+        bean(RecruitingApprovalProperties.class).getApprovals().get(0).setConfigActions(List.of("TEMPLATE_QUERY"));
+        denied(write(MANAGER, "saveTemplate", create));
+    }
+
+    @Test
+    void templateScopeAndSnapshots() throws Exception {
+        var template = new HashMap<String, Object>(Map.of("companyId", main, "expectedVersion", 0,
+                "scope", "DEPARTMENT", "departmentId", WEST, "name", "Engineering", "bodyFormat", "MARKDOWN",
+                "responsibilities", "## Build", "requirements", "SQL", "status", "ACTIVE", "requestId", "create-jd"));
+        denied(write(HR, "saveTemplate", template));
+        var first = success(write(MANAGER, "saveTemplate", template));
+        long source = first.required("templateId").asLong();
+        assertEquals(first, success(write(MANAGER, "saveTemplate", template)));
+        var create = create(HR, "private-job");
+        create.put("confidential", true);
+        long id = success(write(HR, "create", create)).required("openingId").asLong();
+        long east = success(write(EAST_HR, "create", create(EAST_HR, "east-job"))).required("openingId").asLong();
+        var query = new HashMap<String, Object>(Map.of("companyId", main, "pageNum", 1, "pageSize", 10));
+        denied(write(HR, "templatePage", query));
+        assertEquals(1, success(write(MANAGER, "templatePage", query)).required("total").asInt());
+        query.put("openingId", east);
+        assertEquals(0, success(write(EAST_HR, "templatePage", query)).required("total").asInt());
+        query.put("openingId", id);
+        denied(write(LEAD, "templatePage", query));
+        denied(write(MANAGER, "templatePage", query));
+        assertEquals(1, success(write(HR, "templatePage", query)).required("total").asInt());
+        var revision = new HashMap<String, Object>(Map.of("openingId", id, "expectedVersion", 1,
+                "templateId", source, "templateRevisionNo", 1, "responsibilities", "## Restricted",
+                "requirements", "SQL", "bodyFormat", "MARKDOWN", "requestId", "publish-first"));
+        denied(write(MANAGER, "reviseJD", revision));
+        denied(write(OTHER, "reviseJD", revision));
+        revision.put("openingId", east);
+        denied(write(EAST_HR, "reviseJD", revision));
+        revision.put("openingId", id);
+        var published = success(write(HR, "reviseJD", revision));
+        assertEquals(1, published.required("revisionNo").asInt());
+        template.put("requirements", "Updated");
+        assertNotEquals(0, write(MANAGER, "saveTemplate", template).required("code").asInt());
+        template.put("requestId", "edit");
+        template.put("templateId", source);
+        template.put("expectedVersion", 1);
+        template.remove("departmentId");
+        assertNotEquals(0, write(MANAGER, "saveTemplate", template).required("code").asInt());
+        template.put("scope", "COMPANY");
+        denied(write(MANAGER, "saveTemplate", template));
+        template.put("scope", "DEPARTMENT");
+        template.put("departmentId", WEST);
+        assertEquals(2, success(write(MANAGER, "saveTemplate", template)).required("revisionNo").asInt());
+        template.put("requestId", "retire");
+        template.put("expectedVersion", 2);
+        template.put("status", "DISABLED");
+        assertEquals(3, success(write(MANAGER, "saveTemplate", template)).required("revisionNo").asInt());
+        assertEquals(0, success(write(HR, "templatePage", query)).required("total").asInt());
+        query.remove("openingId");
+        query.put("templateId", source);
+        var archive = success(write(MANAGER, "templatePage", query));
+        assertEquals(3, archive.required("total").asInt());
+        assertFalse(archive.toString().contains("Restricted"));
+        assertEquals(published, success(write(HR, "reviseJD", revision)));
+        revision.put("requirements", "Other");
+        assertNotEquals(0, write(HR, "reviseJD", revision).required("code").asInt());
+        revision.put("expectedVersion", 2);
+        revision.put("requestId", "publish-next");
+        revision.put("templateRevisionNo", 3);
+        assertNotEquals(0, write(HR, "reviseJD", revision).required("code").asInt());
+        revision.remove("templateRevisionNo");
+        revision.remove("templateId");
+        success(write(HR, "reviseJD", revision));
+        var job = success(detail(HR, id));
+        assertEquals(2, job.required("jdRevisionNo").asInt());
+        var old = job.required("jdHistory").required(1);
+        assertEquals("SQL", old.required("requirements").asText());
+        assertEquals("## Restricted", old.required("responsibilities").asText());
+        assertEquals(1, old.required("templateRevisionNo").asInt());
+        denied(detail(LEAD, id));
+        var reverse = new HashMap<>(template);
+        reverse.put("openingId", id);
+        reverse.put("scope", "COMPANY");
+        reverse.remove("departmentId");
+        reverse.remove("templateId");
+        reverse.put("status", "ACTIVE");
+        reverse.put("expectedVersion", 0);
+        reverse.put("requestId", "reverse");
+        assertNotEquals(0, write(MANAGER, "saveTemplate", reverse).required("code").asInt());
+        assertEquals(3, count("SELECT count(*) FROM t_opening_jd_template"));
+        assertEquals(2, count("SELECT count(*) FROM t_opening_jd_revision"));
+        assertEquals(2, count("SELECT count(*) FROM t_opening_receipt WHERE command='REVISE_JD'"));
+        bean(RecruitingApprovalProperties.class).getApprovals().get(0).setConfigActions(List.of());
+        denied(write(MANAGER, "saveTemplate", template));
+    }
+
+    @Test
+    void confidentialScopeAndIntakeControl() throws Exception {
+        long id = success(write(HR, "create", create(HR, "privacy"))).required("openingId").asLong();
+        long period = success(detail(LEAD, id)).required("periodId").asLong();
+        assertTrue(period > 0);
+        var preview = Map.of("openingId", id, "expectedVersion", 1, "confidential", true);
+        denied(write(LEAD, "changePreview", preview));
+        assertTrue(success(write(HR, "changePreview", preview)).required("allowed").asBoolean());
+        var restrict = Map.of("openingId", id, "expectedVersion", 1, "confidential", true,
+                "reason", "Restrict", "requestId", "restrict");
+        denied(write(LEAD, "setConfidentiality", restrict));
+        var result = success(write(HR, "setConfidentiality", restrict));
+        assertEquals(result, success(write(HR, "setConfidentiality", restrict)));
+        denied(detail(LEAD, id));
+        denied(detail(OTHER, id));
+        assertEquals(0, page(LEAD, 1).required("total").asInt());
+        assertEquals(1, page(HR, 1).required("total").asInt());
+        var stop = Map.of("openingId", id, "expectedVersion", 2, "reason", "Pause", "requestId", "pause");
+        denied(write(LEAD, "stopIntake", stop));
+        var stopped = success(write(HR, "stopIntake", stop));
+        assertEquals("STOPPED", success(detail(HR, id)).required("intakeStatus").asText());
+        var resume = Map.of("openingId", id, "expectedVersion", 3, "reason", "Resume", "requestId", "resume");
+        denied(write(LEAD, "resumeIntake", resume));
+        success(write(HR, "resumeIntake", resume));
+        assertEquals(stopped, success(write(HR, "stopIntake", stop)));
+        var row = success(detail(HR, id));
+        assertEquals(period, row.required("periodId").asLong());
+        assertEquals(4, row.required("version").asInt());
+        assertEquals("ACCEPTING", row.required("intakeStatus").asText());
+        assertEquals(4, row.required("timeline").size());
+        assertEquals(1, count("SELECT count(*) FROM t_opening_period"));
+        assertNotEquals(0, write(HR, "changePreview", preview).required("code").asInt());
+    }
+
+    @Test
+    void ownerUsesRecruiterEvenWhenManagerGrantIsNewer() throws Exception {
+        denied(write(LEAD, "create", create(LEAD, "manager-only")));
+        bean(RecruitingApprovalProperties.class).getApprovals().get(0).setManagerEmployeeIds(List.of(LEAD, HR));
+        var manager = grant(main, "dual-role");
+        manager.put("roleCode", "R03");
+        manager.put("actions", List.of("OPENING_CREATE", "OPENING_READ", "OPENING_REASSIGN",
+                "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY"));
+        success(send(MANAGER, "grant", manager));
+        var open = success(write(LEAD, "create", create(HR, "dual-owner")));
+        assertEquals(originalAssignment, success(detail(HR, open.required("openingId").asLong()))
+                .required("ownerAssignmentId").asLong());
+        var secret = create(HR, "dual-secret");
+        secret.put("confidential", true);
+        var created = success(write(HR, "create", secret));
+        assertEquals(originalAssignment, success(detail(HR, created.required("openingId").asLong()))
+                .required("ownerAssignmentId").asLong());
+        var source = success(write(OTHER, "create", create(OTHER, "peer")));
+        long id = source.required("openingId").asLong();
+        long previous = success(detail(OTHER, id)).required("ownerAssignmentId").asLong();
+        success(write(LEAD, "reassign", Map.of("openingId", id, "ownerEmployeeId", HR,
+                "previousAssignmentId", previous, "expectedVersion", source.required("version").asLong(),
+                "reason", "Fixture handoff", "requestId", "dual-transfer")));
+        assertEquals(originalAssignment, success(detail(HR, id)).required("ownerAssignmentId").asLong());
     }
 
     @Test
@@ -135,6 +339,11 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
         var receipt = success(results.get(0));
         assertEquals(receipt, success(results.get(1)));
         assertEquals(receipt, success(write(HR, "create", body)));
+        assertEquals(1, count("""
+                SELECT count(*) FROM t_opening_receipt r JOIN t_opening_period p
+                    USING(company_id,opening_id,period_id)
+                WHERE r.command='CREATE' AND r.assignment_id=p.created_assignment_id AND r.actor_id=p.created_by
+                """));
         body.put("seatCount", 3);
         assertNotEquals(0, write(HR, "create", body).required("code").asInt());
         assertEquals(1, count("SELECT count(*) FROM t_opening"));
@@ -206,6 +415,21 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void baselinePartitionsCompaniesAndDetectsBrokenOwnership() throws Exception {
+        long id = success(write(HR, "create", create(HR, "baseline-west"))).required("openingId").asLong();
+        success(write(OTHER, "create", create(OTHER, "baseline-peer")));
+        success(write(NORTH_HR, "create", create(NORTH_HR, "baseline-north")));
+        assertEquals(2L, baseline(main).get("openings"));
+        assertEquals(1L, baseline(north).get("openings"));
+        withRolledBackFixture(() -> {
+            assertEquals(1, db.update("UPDATE t_opening SET version=version+1 WHERE opening_id=?", id));
+            assertEquals(1L, baseline(main).get("owner_errors"));
+            assertEquals(0L, baseline(north).get("mapping_errors"));
+        });
+        assertEquals(0L, baseline(main).get("mapping_errors"));
+    }
+
+    @Test
     void handoffChangesBothOpeningAndSeats() throws Exception {
         var request = create(HR, "transfer-source");
         var receipt = success(write(HR, "create", request));
@@ -239,6 +463,7 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(before.required("openedAt"), after.required("openedAt"));
         assertEquals(before.required("seats").findValues("openedAt"), after.required("seats").findValues("openedAt"));
         assertEquals(2, count("SELECT count(*) FROM t_opening_seat WHERE owner_employee_id=41004"));
+        assertEquals(0L, baseline(main).get("mapping_errors"));
         assertEquals(1, count("SELECT count(*) FROM t_opening_handoff"));
         assertEquals(1, count("""
                 SELECT count(*) FROM t_opening_handoff

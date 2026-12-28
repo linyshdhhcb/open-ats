@@ -1,13 +1,34 @@
+import type { CaseType, CorrectionMetric, CorrectionQuery, CorrectionPreview, CaseScope, CaseStatus, CaseSource, CaseTarget, CaseReceipt, CaseDetail, CaseCreate, CaseDecision } from '/@/types/application/case-types';
 import { getRequest, postRequest } from '/@/api/http-client';
 import type { Page, PageQuery } from '/@/types/api-types';
 import type {
-  AdvanceApplication, ApplicationDetail, ApplicationReceipt, ApplicationStage, BoardCard, Registration, ResumeSummary,
+  Pause, Resume, VisitKey, ActionPreview, ReturnStage, Withdraw, Eliminate, Reactivate, StageAction, AdvanceApplication, ApplicationDetail, ApplicationReceipt, ApplicationStage, ApplicationCapability, BoardFlow, BoardCard, Registration, ResumeSummary,
 } from '/@/types/application/application-types';
 
 export const applicationApi = {
-  queryPage: (data: PageQuery & { openingId: number; stage: ApplicationStage }) =>
+  correctionPreview: (data: CorrectionQuery) => postRequest<CorrectionPreview>('/application/correctionPreview', data),
+  correct: (data: CaseDecision) => postRequest<CaseReceipt>('/application/correct', data),
+  correctionMetrics: (data: { openingId: number; caseId: number; asOf?: string }) =>
+    postRequest<CorrectionMetric[]>('/application/correctionMetrics', data),
+  caseTargets: (data: PageQuery & CaseSource & { caseType?: CaseType; keyword?: string }) =>
+    postRequest<Page<CaseTarget>>('/application/caseTargets', data),
+  casePage: (data: PageQuery & CaseScope & { caseType?: CaseType; status?: CaseStatus }) =>
+    postRequest<Page<CaseDetail>>('/application/casePage', data),
+  caseDetail: (data: CaseScope & { caseId: number }) => postRequest<CaseDetail>('/application/caseDetail', data),
+  caseCreate: (data: CaseCreate) => postRequest<CaseReceipt>('/application/caseCreate', data),
+  caseDecision: (data: CaseDecision) => postRequest<CaseReceipt>('/application/caseDecision', data),
+  boardFlows: (data: { openingId: number }) => postRequest<BoardFlow[]>('/application/boardFlows', data),
+  queryPage: (data: PageQuery & { openingId: number; flowVersion?: number } &
+    ({ stage: ApplicationStage; paused?: boolean; capability?: never } | { capability: ApplicationCapability; stage?: never })) =>
     postRequest<Page<BoardCard>>('/application/queryPage', data),
-  advance: (data: AdvanceApplication) => postRequest<ApplicationReceipt<'INTERVIEW'>>('/application/advance', data),
+  actionPreview: (data: VisitKey & { action: StageAction }) => postRequest<ActionPreview>('/application/actionPreview', data),
+  pause: (data: Pause) => postRequest<ApplicationReceipt>('/application/pause', data),
+  resume: (data: Resume) => postRequest<ApplicationReceipt>('/application/resume', data),
+  withdraw: (data: Withdraw) => postRequest<ApplicationReceipt>('/application/withdraw', data),
+  eliminate: (data: Eliminate) => postRequest<ApplicationReceipt>('/application/eliminate', data),
+  reactivate: (data: Reactivate) => postRequest<ApplicationReceipt>('/application/reactivate', data),
+  returnStage: (data: ReturnStage) => postRequest<ApplicationReceipt>('/application/returnStage', data),
+  advance: (data: AdvanceApplication) => postRequest<ApplicationReceipt>('/application/advance', data),
   upload: (data: { openingId: number; name: string; pdf: string }) =>
     postRequest<{ assetId: string; text: string }>('/application/upload', data),
   original: (id: number, action: 'preview' | 'download') => getRequest<string>('/application/' + action + '/' + id),

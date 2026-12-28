@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.ApplicationCaseMapper">
+    <sql id="fromCase">
+        FROM t_application_case c JOIN t_application a
+          ON a.company_id=c.company_id AND a.application_id=c.source_application_id
+        WHERE c.company_id=#{company}
+    </sql>
+    <sql id="projection">
+        SELECT c.case_id,c.case_type,c.created_by,c.decided_by,c.correction_reason,c.effective_at,a.applied_date,a.stage,
+               (SELECT prior.intent_date FROM t_application_case prior WHERE prior.company_id=c.company_id
+                   AND prior.target_application_id=c.source_application_id AND prior.status='CORRECTED'
+                   ORDER BY prior.effective_at DESC,prior.case_id DESC LIMIT 1) AS adjusted_date,
+               (SELECT e.evidence_ref FROM t_application_case_event e WHERE e.company_id=c.company_id
+                  AND e.case_id=c.case_id AND e.decision_version=1) AS evidence_ref,c.company_id,c.source_application_id,a.version AS source_version,
+               a.opening_id AS source_opening_id,a.candidate_id,c.target_opening_id,c.target_application_id,
+               c.created_at,c.status,c.version,c.verified_at,c.intent_date,c.precision,c.intent_at,c.expires_at,
+               c.intent_evidence_ref,c.source_system,c.submission_key,
+               (SELECT e.target_opening_version FROM t_application_case_event e
+                  WHERE e.company_id=c.company_id AND e.case_id=c.case_id AND e.decision='VERIFY'
+                  ORDER BY e.decision_version DESC LIMIT 1) AS verified_opening_version
+    </sql>
+    <sql id="scope">
+        <include refid="fromCase"/>
+        <choose>
+            <when test="q.side == 'SOURCE'">AND a.opening_id=#{q.openingId}</when>
+            <otherwise>AND c.target_opening_id=#{q.openingId}</otherwise>
+        </choose>
+        <if test="q.caseType != null">AND c.case_type=#{q.caseType}</if>
+        <if test="q.status != null">AND c.status=#{q.status}</if>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT count(*) <include refid="scope"/>
+    </select>
+    <select id="list" resultType="org.openats.modules.application.entity.CaseEntity">
+        <include refid="projection"/> <include refid="scope"/>
+        ORDER BY c.case_id DESC LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <select id="find" resultType="org.openats.modules.application.entity.CaseEntity" useCache="false" flushCache="true">
+        <include refid="projection"/> <include refid="fromCase"/> AND c.case_id=#{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="pending" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application_case WHERE company_id=#{company} AND case_type=#{type}
+            AND source_application_id=#{source} AND target_opening_id=#{target} AND status IN ('PENDING','VERIFIED'))
+    </select>
+    <select id="submitted" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application_case WHERE company_id=#{companyId} AND target_opening_id=#{targetOpeningId}
+            AND source_system=#{sourceSystem} AND submission_key=#{submissionKey} AND status IN ('ACCEPTED','CORRECTED'))
+    </select>
+    <select id="existing" resultType="org.openats.modules.application.vo.CaseExistingVO">
+        SELECT application_id,version,applied_date,stage FROM t_application
+        WHERE company_id=#{companyId} AND opening_id=#{targetOpeningId} AND candidate_id=#{candidateId}
+        ORDER BY application_id DESC
+    </select>
+    <select id="lockApplications" resultType="long" flushCache="true" useCache="false">
+        SELECT application_id FROM t_application WHERE company_id=#{company} AND application_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY application_id FOR UPDATE
+    </select>
+    <select id="prior" resultType="org.openats.modules.application.entity.CaseEventEntity">
+        SELECT case_id,assignment_id,content_digest,decision,decision_version,result_application_id
+        FROM t_application_case_event WHERE company_id=#{companyId} AND actor_id=#{actorId}
+          AND command=#{command} AND request_id=#{requestId}
+    </select>
+    <select id="create" resultType="long" affectData="true" useCache="false" flushCache="true">
+        INSERT INTO t_application_case(company_id,case_type,correction_reason,source_application_id,target_opening_id,created_by,created_assignment_id)
+        VALUES (#{event.companyId},#{input.caseType},#{input.correctionReason},#{source},#{target},#{event.actorId},#{event.assignmentId})
+        RETURNING case_id
+    </select>
+    <update id="decide">
+        UPDATE t_application_case SET status=#{status},version=version+1
+        <choose>
+            <when test="status == 'VERIFIED'">
+                ,intent_scope=#{input.intentScope},intent_date=#{input.intentDate},precision=#{input.precision},
+                intent_at=#{input.intentAt},intent_evidence_ref=#{event.evidenceRef},expires_at=#{input.expiresAt},
+                verified_by=#{event.actorId},verified_assignment_id=#{event.assignmentId},verified_at=statement_timestamp()
+            </when>
+            <otherwise>
+                ,target_application_id=#{event.resultApplicationId},decided_by=#{event.actorId},
+                decided_assignment_id=#{event.assignmentId},effective_at=statement_timestamp()
+            </otherwise>
+        </choose>
+        WHERE company_id=#{event.companyId} AND case_id=#{event.caseId} AND version=#{input.expectedVersion}
+          AND status IN ('PENDING','VERIFIED')
+    </update>
+    <insert id="record">
+        INSERT INTO t_application_case_event(company_id,case_id,decision_version,command,decision,actor_id,assignment_id,
+            source_version,target_opening_version,target_version,evidence_ref,result_application_id,request_id,content_digest,disposition_result)
+        VALUES (#{companyId},#{caseId},#{decisionVersion},#{command},#{decision},#{actorId},#{assignmentId},
+            #{sourceVersion},#{targetOpeningVersion},#{targetVersion},#{evidenceRef},#{resultApplicationId},#{requestId},#{contentDigest},CAST(coalesce(#{disposition},'[]') AS jsonb))
+    </insert>
+    <select id="replaced" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM t_application_case WHERE company_id=#{company}
+              AND source_application_id=#{id} AND status='CORRECTED')
+    </select>
+    <select id="countMetric" resultType="long">
+        SELECT count(*) FROM t_application a
+        WHERE a.company_id=#{company} AND a.opening_id=#{opening} AND a.created_at &lt;= #{asOf}
+        <choose>
+            <when test="raw">
+                AND a.applied_date BETWEEN #{month} AND (CAST(#{month} AS date) + interval '1 month - 1 day')
+                AND NOT EXISTS (SELECT 1 FROM t_application_case_event e WHERE e.company_id=a.company_id
+                    AND e.result_application_id=a.application_id AND e.decision='CORRECT_NEW')
+            </when>
+            <otherwise>
+                AND NOT EXISTS (SELECT 1 FROM t_application_case c WHERE c.company_id=a.company_id
+                    AND c.source_application_id=a.application_id AND c.status='CORRECTED' AND c.effective_at &lt;= #{asOf})
+                AND coalesce((SELECT c.intent_date FROM t_application_case c WHERE c.company_id=a.company_id
+                    AND c.target_application_id=a.application_id AND c.status='CORRECTED' AND c.effective_at &lt;= #{asOf}
+                    ORDER BY c.effective_at DESC,c.case_id DESC LIMIT 1),a.applied_date)
+                    BETWEEN #{month} AND (CAST(#{month} AS date) + interval '1 month - 1 day')
+            </otherwise>
+        </choose>
+    </select>
+    <update id="closePause">
+        UPDATE t_stage_pause SET end_kind='CORRECT',end_evidence_ref=#{e.evidenceRef},
+             ended_at=statement_timestamp(),end_recorded_at=statement_timestamp(),
+             ended_by=#{e.actorId},ended_assignment_id=#{assignment}
+        WHERE company_id=#{e.companyId} AND application_id=#{id} AND ended_at IS NULL
+    </update>
+    <update id="closeVisit">
+        UPDATE t_stage_visit SET exited_at=statement_timestamp(),exit_recorded_at=statement_timestamp(),
+            exit_action='CORRECT',next_stage='CORRECTED',exit_assignment_id=#{assignment},reason_code='CORRECT'
+        WHERE company_id=#{e.companyId} AND application_id=#{id} AND exited_at IS NULL
+    </update>
+    <update id="markCorrected">
+        UPDATE t_application SET version=version+1
+        <if test="active">
+            ,stage='CORRECTED',terminal_at=statement_timestamp(),terminal_recorded_at=statement_timestamp(),
+            terminal_reason_code='CORRECT'
+        </if>
+        WHERE company_id=#{row.companyId} AND application_id=#{row.sourceApplicationId} AND version=#{row.sourceVersion}
+    </update>
+    <select id="events" resultType="org.openats.modules.application.vo.CaseEventVO">
+        SELECT decision_version,decision,occurred_at,recorded_at FROM t_application_case_event
+        WHERE company_id=#{company} AND case_id=#{id}
+        <choose>
+            <when test="source">AND decision IN ('CREATE','REVOKE')</when>
+            <otherwise>AND decision NOT IN ('CREATE','REVOKE')</otherwise>
+        </choose>
+        ORDER BY decision_version
+    </select>
+</mapper>

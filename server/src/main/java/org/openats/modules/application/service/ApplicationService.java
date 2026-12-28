@@ -14,9 +14,14 @@ import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.modules.application.dto.RegisterDTO;
 import org.openats.modules.application.api.InterviewAccess;
+import org.openats.modules.application.api.VisitFacts;
+import org.openats.modules.application.api.VisitAccess.Visit;
 import org.openats.modules.application.dto.BoardQueryDTO;
 import org.openats.modules.application.dto.AdvanceDTO;
 import org.openats.modules.application.vo.BoardCardVO;
+import org.openats.modules.application.vo.BoardFlowVO;
+import org.openats.modules.application.dto.BoardFlowsDTO;
+import org.openats.modules.application.mapper.FlowMapper;
 import org.openats.modules.opening.api.ApplicationAccess.Operation;
 import org.openats.modules.opening.api.ApplicationAccess.Scope;
 import org.openats.modules.application.dto.ResumeQueryDTO;
@@ -39,6 +44,40 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     private final ApplicationAccess openings;
     private final CandidateMaterials materials;
     private final ApplicationMapper mapper;
+    private final FlowMapper flows;
+    private final VisitFacts facts;
+    private final org.springframework.beans.factory.ObjectProvider<DynamicIntake> dynamic;
+
+    boolean enabled(int version) {
+        return version == 1 || dynamicEnabled();
+    }
+
+    private boolean dynamicEnabled() {
+        return dynamic.stream().allMatch(DynamicIntake::enabled);
+    }
+
+    private org.openats.modules.application.entity.FlowEntity intakeFlow(Scope scope) {
+        if (!scope.accepting() || scope.flowRevisionId() == null) return null;
+        var flow = flows.detail(scope.companyId(), scope.flowRevisionId());
+        return flow != null && "PUBLISHED".equals(flow.getStatus()) && enabled(flow.getFlowVersion()) ? flow : null;
+    }
+
+    @Override
+    public java.util.Map<Long, Visit> visits(Long company, List<Long> ids) {
+        if (ids.isEmpty()) return java.util.Map.of();
+        boolean allowDynamic = dynamicEnabled();
+        return mapper.visits(company, ids).stream()
+                .map(v -> allowDynamic || v.flowVersion() == 1 ? v : new Visit(v.visitId(), v.flowVersion(),
+                        v.currentVersion(), v.schedule(), false, v.issuedVisit(), v.withdrawalPending()))
+                .collect(
+                java.util.stream.Collectors.toMap(Visit::visitId, java.util.function.Function.identity()));
+    }
+
+    private Visit current(Scope scope, Long opening, Long id) {
+        var row = mapper.lockCurrent(scope, opening, id);
+        if (row == null || !enabled(row.getFlowVersion())) return null;
+        return visits(scope.companyId(), List.of(row.getVisitId())).get(row.getVisitId());
+    }
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
@@ -46,25 +85,33 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         Long opening = mapper.opening(id);
         var scope = openings.applicationScope(opening, Operation.SCHEDULE);
         if (scope == null || scope.restricted()) return null;
-        Long version = mapper.interviewVersion(scope.companyId(), opening, id);
+        var visit = current(scope, opening, id);
         return new InterviewSubject(scope.companyId(), opening, scope.departmentId(), scope.actorId(),
-                scope.assignmentId(), version);
+                scope.assignmentId(), visit != null && visit.schedule() ? visit.currentVersion() : null,
+                visit == null ? null : visit.visitId(), visit == null ? null : visit.flowVersion());
     }
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public Subject lockForDraft(Long id) {
+    public Subject lockForDraft(Long id, Long seatId) {
         Long opening = mapper.opening(id);
         var scope = openings.applicationScope(opening, Operation.DRAFT);
-        if (scope == null || scope.restricted()) return null;
+        if (scope == null || scope.restricted() || !openings.lockSeat(scope.companyId(), opening, seatId)) return null;
+        return draftSubject(scope, opening, id);
+    }
+
+    private Subject draftSubject(Scope scope, Long opening, Long id) {
+        var visit = current(scope, opening, id);
         return new Subject(scope.companyId(), opening, scope.actorId(), scope.assignmentId(),
-                mapper.interviewVersion(scope.companyId(), opening, id));
+                visit != null && visit.draft() ? visit.currentVersion() : null,
+                visit == null ? null : visit.visitId(), visit == null ? null : visit.flowVersion());
     }
 
     @Transactional
     public ApiResponse<java.util.Map<String, String>> upload(org.openats.modules.application.dto.ResumeUploadDTO input) {
         var scope = openings.applicationScope(input.getOpeningId(), Operation.REGISTER);
         if (scope == null || !scope.contact() || !identity.has("application:query")) return denied();
+        if (intakeFlow(scope) == null) return invalid("职位当前未开放收件");
         if (!input.getName().matches("(?i)[^/\\\\\\p{Cntrl}]+\\.pdf")) return invalid("请选择 PDF 简历");
         byte[] pdf;
         String extracted;
@@ -104,6 +151,18 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     public ApiResponse<RegistrationVO> register(RegisterDTO input) {
         var scope = openings.applicationScope(input.getOpeningId(), Operation.REGISTER);
         if (scope == null) return denied();
+        return registerMaterial(input, scope, null);
+    }
+
+    // The candidate is resolved only from the locked case. Its event serves as the receipt.
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public ApiResponse<RegistrationVO> acceptTransfer(RegisterDTO input, Scope scope, Long candidate) {
+        if (candidate == null || input.getReuseApplicationId() != null || scope.restricted()
+                || !scope.actions().contains("APPLICATION_REGISTER") || !identity.has("application:register")) return denied();
+        return registerMaterial(input, scope, candidate);
+    }
+
+    private ApiResponse<RegistrationVO> registerMaterial(RegisterDTO input, Scope scope, Long resolvedCandidate) {
         if (clean(input.getResumeText()) == null) {
             if (input.getAssetId() == null) return invalid("请上传简历或填写正文");
             input.setResumeText(null);
@@ -127,29 +186,41 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         if (input.getAssetId() != null || !"PLAIN".equals(input.getBodyFormat())) {
             key.setContentDigest(digest(key.getContentDigest(), input.getBodyFormat(), input.getAssetId()));
         }
-        Long candidate = null;
+        Long candidate = resolvedCandidate;
         if (input.getReuseApplicationId() != null) {
             if (!scope.reuse()) return denied();
             var prior = mapper.detail(scope, input.getOpeningId(), input.getReuseApplicationId());
             if (prior == null) return denied();
             candidate = prior.getCandidateId();
         }
-        var receipt = mapper.receipt(key);
+        var receipt = resolvedCandidate == null ? mapper.receipt(key) : null;
         if (receipt != null) {
             if (!scope.assignmentId().equals(receipt.getAssignmentId())) return denied();
             if (!key.getContentDigest().equals(receipt.getContentDigest())) return invalid("请求编号已用于其他内容");
-            return ApiResponse.ok(new RegistrationVO(receipt.getApplicationId(), receipt.getVersion(), receipt.getStage()));
+            return receipt(receipt);
         }
+        var flow = intakeFlow(scope);
+        if (flow == null) return invalid("职位当前未开放收件");
+        key.setFlowVersion(flow.getFlowVersion());
+        key.setStage(new BoardDefinition(flow).first());
+        key.setVersion(1L);
         if (input.getAssetId() != null && !materials.available(input.getAssetId(), scope.companyId(),
                 input.getOpeningId(), scope.assignmentId(), scope.actorId())) return invalid("原件已过期或不可用，请重新上传");
         var saved = materials.append(scope.companyId(), scope.actorId(), candidate,
                 new CandidateMaterials.Submission(input.getName().strip(), phone, email, input.getResumeText(), input.getBodyFormat(), input.getAssetId()));
         if (saved == null) return denied();
-        if (mapper.register(input, key, saved.candidateId(), saved.resumeId()) != 1
-                || mapper.startVisit(key) != 1 || mapper.remember(key) != 1) {
+        if (mapper.register(input, key, saved.candidateId(), saved.resumeId()) != 1)
             throw new IllegalStateException("应聘记录不完整");
-        }
-        return ApiResponse.ok(new RegistrationVO(key.getApplicationId(), 1L, "SCREENING"));
+        key.setResultVisitId(mapper.startVisit(key));
+        if (key.getResultVisitId() == null || resolvedCandidate == null && mapper.remember(key) != 1)
+            throw new IllegalStateException("应聘首访或回执写入失败");
+        return receipt(key);
+    }
+
+    static ApiResponse<RegistrationVO> receipt(RegistrationEntity row) {
+        return ApiResponse.ok(new RegistrationVO(row.getApplicationId(), row.getVersion(), row.getStage(),
+                row.getFlowVersion(), row.getResultVisitId(),
+                "WITHDRAW".equals(row.getCommand()) && row.getResultVisitId() != null, row.getPauseId()));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -168,7 +239,7 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         result.setPages((total + size - 1) / size);
         result.setTotal(total);
         result.setEmptyFlag(rows.isEmpty());
-        result.setList(rows.stream().map(r -> view(r, snapshots.get(r.getResumeId()))).toList());
+        result.setList(rows.stream().map(r -> view(r, snapshots.get(r.getResumeId()), scope)).toList());
         return ApiResponse.ok(result);
     }
 
@@ -180,8 +251,38 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         var row = mapper.detail(scope, opening, id);
         if (row == null) return denied();
         var material = materials.snapshots(scope.companyId(), List.of(row.getResumeId()), scope.contact());
-        var result = view(row, material.get(row.getResumeId()));
+        var result = view(row, material.get(row.getResumeId()), scope);
         result.setHistory(mapper.history(scope, id));
+        var pauses = mapper.pauses(scope, id).stream().collect(java.util.stream.Collectors.groupingBy(
+                org.openats.modules.application.vo.PauseVO::getVisitId));
+        for (var visit : result.getHistory()) {
+            visit.setPauses(pauses.getOrDefault(visit.getVisitId(), List.of()));
+            for (var pause : visit.getPauses()) {
+                boolean allowed = !scope.restricted() && switch (java.util.Objects.toString(pause.getEndKind(), "")) {
+                    case "RESUME" -> scope.actions().contains("APPLICATION_RESUME") && identity.has("application:resume");
+                    case "WITHDRAW" -> scope.actions().contains("APPLICATION_WITHDRAW") && identity.has("application:withdraw");
+                    case "CORRECT" -> scope.actions().contains("APPLICATION_CORRECT") && identity.has("application:correct");
+                    default -> false;
+                };
+                if (!allowed) {
+                    pause.setEndedBy(null);
+                    pause.setEndRecordedAt(null);
+                }
+            }
+            var window = new PauseIntervals.Range(visit.getEnteredAt(), visit.getObservedUntil());
+            long stopped = PauseIntervals.union(window, visit.getPauses().stream()
+                    .map(p -> new PauseIntervals.Range(p.getStartedAt(), p.getEndedAt())).toList()).getSeconds();
+            visit.setPausedSeconds(stopped);
+            visit.setNetSeconds(Math.max(0L, visit.getDurationSeconds() - stopped));
+        }
+        result.setTerminalAt(row.getTerminalAt());
+        result.setTerminalRecordedAt(row.getTerminalRecordedAt());
+        if (scope.contact()) result.setTerminalReasonCode(row.getTerminalReasonCode());
+        if (scope.contact() && result.getHistory().stream().anyMatch(v -> v.getReasonCode() != null)) {
+            var flow = new BoardDefinition(flows.byVersion(scope.companyId(), row.getFlowVersion()));
+            result.getHistory().stream().filter(v -> v.getReasonCode() != null)
+                    .forEach(v -> v.setReasonLabel("WITHDRAW".equals(v.getExitAction()) ? "本人撤回" : flow.reasonLabel(v.getReasonCode())));
+        }
         return ApiResponse.ok(result);
     }
 
@@ -191,60 +292,166 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<List<BoardFlowVO>> boardFlows(BoardFlowsDTO input) {
+        Long opening = input.getOpeningId();
+        Scope scope = openings.applicationScope(opening, Operation.BOARD);
+        if (!visible(scope, opening)) return denied();
+        return ApiResponse.ok(mapper.boardFlows(scope, opening).stream()
+                .map(BoardDefinition::new).map(BoardDefinition::view).toList());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiResponse<PageResult<BoardCardVO>> queryPage(BoardQueryDTO input) {
         Long opening = input.getOpeningId();
         var scope = openings.applicationScope(opening, Operation.BOARD);
         if (!visible(scope, opening)) return denied();
+        if ((input.getStage() == null) == (input.getCapability() == null))
+            return invalid("请按阶段或办理能力选择一种筛选方式");
+        if ("SCHEDULE".equals(input.getCapability()) && (!scope.schedule() || !identity.has("interview:schedule"))
+                || "DRAFT".equals(input.getCapability()) && (!scope.draft() || !identity.has("offer:create"))) return denied();
+        if (input.getStage() != null && input.getFlowVersion() == null) input.setFlowVersion(1);
         int size = input.getPageSize();
-        long total = mapper.count(scope, opening, input.getStage());
-        var rows = mapper.page(scope, opening, input.getStage(), (input.getPageNum() - 1L) * size, size);
+        boolean allowDynamic = dynamicEnabled();
+        long total = mapper.boardCount(scope, opening, input, allowDynamic);
+        var rows = mapper.boardPage(scope, opening, input, allowDynamic, (input.getPageNum() - 1L) * size);
+        BoardDefinition definition = null;
+        if (input.getStage() != null && !rows.isEmpty() && !scope.restricted()
+                && enabled(input.getFlowVersion())) {
+            definition = new BoardDefinition(flows.byVersion(scope.companyId(), input.getFlowVersion()));
+        }
+        var active = definition;
+        boolean readCases = scope.actions().contains("APPLICATION_CASE_READ") && identity.has("application:caseRead");
+        boolean createCases = readCases && scope.actions().contains("APPLICATION_CASE_CREATE") && identity.has("application:caseCreate");
+        boolean allowAdvance = scope.advance() && identity.has("application:advance");
+        boolean allowPause = scope.actions().contains("APPLICATION_PAUSE") && identity.has("application:pause");
+        boolean allowResume = scope.actions().contains("APPLICATION_RESUME") && identity.has("application:resume");
+        boolean allowReturn = scope.actions().contains("APPLICATION_RETURN_STAGE") && identity.has("application:returnStage");
+        boolean allowEliminate = scope.actions().contains("APPLICATION_ELIMINATE") && identity.has("application:eliminate");
+        boolean allowWithdraw = scope.actions().contains("APPLICATION_WITHDRAW") && identity.has("application:withdraw");
+        boolean allowReactivate = scope.actions().contains("APPLICATION_REACTIVATE") && identity.has("application:reactivate");
+        var interviews = facts.interviews(scope.companyId(), rows.stream().map(ApplicationEntity::getVisitId)
+                .filter(java.util.Objects::nonNull).toList());
         var snapshots = materials.snapshots(scope.companyId(),
                 rows.stream().map(ApplicationEntity::getResumeId).toList(), false);
+        var prior = rows.stream().filter(ApplicationEntity::isClosedPeriod).toList();
+        var continued = openings.assigned(scope, opening, "APPLICATION", prior.stream()
+                .map(ApplicationEntity::getApplicationId).toList());
+        var continuedPauses = openings.assigned(scope, opening, "PAUSE", prior.stream()
+                .map(ApplicationEntity::getPauseId).filter(java.util.Objects::nonNull).toList());
         var result = new PageResult<BoardCardVO>();
         result.setPageNum(input.getPageNum().longValue());
         result.setPageSize((long) size);
         result.setPages((total + size - 1) / size);
         result.setTotal(total);
         result.setEmptyFlag(rows.isEmpty());
-        result.setList(rows.stream().map(row -> new BoardCardVO(row.getApplicationId(), opening,
-                snapshots.get(row.getResumeId()).name(), row.getStage(), row.getVersion(), row.getAppliedDate(),
-                row.getEnteredAt(), scope.advance() && "SCREENING".equals(row.getStage()))).toList());
+        result.setList(rows.stream().map(row -> {
+            boolean paused = row.getPauseId() != null;
+            boolean assigned = !row.isClosedPeriod() || continued.contains(row.getApplicationId())
+                    && (!paused || continuedPauses.contains(row.getPauseId()));
+            boolean reassign = PauseService.needsReassignment(scope, row) || paused && !assigned && !scope.restricted();
+            List<BoardFlowVO.Target> targets = row.isClosedPeriod() || paused || !allowAdvance || active == null || row.getVisitId() == null ? List.of()
+                    : active.targets(row.getStage(), interviews, row.getVisitId());
+            var actions = new java.util.ArrayList<String>();
+            if (active != null) {
+                if (readCases) actions.add("APPLICATION_CASE_READ");
+                if (createCases && !row.isClosedPeriod() && !row.isCorrected()) actions.add("APPLICATION_CASE_CREATE");
+                if (assigned && allowWithdraw && row.getVisitId() != null && !row.isWithdrawalPending()) actions.add("APPLICATION_WITHDRAW");
+                if (!paused && !row.isClosedPeriod() && allowPause && active.ordinary(row.getStage())) actions.add("APPLICATION_PAUSE");
+                if (paused && allowResume && !reassign) actions.add("APPLICATION_RESUME");
+                if (!paused && !row.isClosedPeriod() && allowReturn && active.hasReturn(row.getStage())) actions.add("APPLICATION_RETURN_STAGE");
+                if (assigned && !paused && allowEliminate && active.ordinary(row.getStage())) actions.add("APPLICATION_ELIMINATE");
+                if (!row.isClosedPeriod() && allowReactivate && row.getTerminalVisitId() != null) actions.add("APPLICATION_REACTIVATE");
+            }
+            return new BoardCardVO(row.getApplicationId(), opening, snapshots.get(row.getResumeId()).name(),
+                    row.getStage(), row.getVersion(), row.getAppliedDate(), row.getEnteredAt(), !targets.isEmpty(),
+                    row.getFlowVersion(), row.getVisitId(),
+                    row.isCorrected() && !"CORRECTED".equals(row.getStage()) ? row.getStageLabel() + "（已更正）" : row.getStageLabel(), targets,
+                    List.copyOf(actions), scope.restricted() ? null : row.getTerminalVisitId(),
+                    !scope.restricted() && row.isWithdrawalPending(), paused,
+                    scope.restricted() ? null : row.getPauseId(), row.getReviewDate(), reassign, row.isClosedPeriod());
+        }).toList());
         return ApiResponse.ok(result);
     }
 
     @Transactional
     public ApiResponse<RegistrationVO> advance(AdvanceDTO input) {
+        return move(input, false);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public ApiResponse<RegistrationVO> move(AdvanceDTO input, boolean returning) {
         Long opening = mapper.opening(input.getApplicationId());
-        // Lock company and opening in the same order as reassignment. Recheck the actor even on retries.
-        var scope = openings.applicationScope(opening, Operation.ADVANCE);
-        if (scope == null || !scope.advance() || scope.restricted()) return denied();
-        if (!"INTERVIEW".equals(input.getTargetStage())) return invalid("只可从初筛推进到面试");
+        var scope = openings.applicationScope(opening, returning ? Operation.RETURN : Operation.ADVANCE);
+        if (scope == null || scope.restricted() || returning && !identity.has("application:board")) return denied();
+        if (returning && (input.getVisitId() == null || input.getFlowVersion() == null || input.getReasonCode() == null))
+            return invalid("请核对退回访问、版本和原因");
+        boolean legacy = input.getFlowVersion() == null && input.getVisitId() == null && input.getReasonCode() == null;
+        if (!legacy && (input.getVisitId() == null || input.getFlowVersion() == null))
+            return invalid("请同时提交访问号和流程版本");
         var key = new RegistrationEntity();
         key.setCompanyId(scope.companyId());
         key.setActorId(scope.actorId());
         key.setAssignmentId(scope.assignmentId());
         key.setApplicationId(input.getApplicationId());
         key.setRequestId(input.getRequestId());
-        key.setContentDigest(digest(input.getApplicationId(), input.getTargetStage(),
-                input.getExpectedVersion(), input.getReason()));
         var prior = mapper.advanceReceipt(key);
+        String legacyDigest = digest(input.getApplicationId(), input.getTargetStage(),
+                input.getExpectedVersion(), input.getReason());
+        key.setDigestVersion(2);
+        key.setCommand(returning ? "RETURN" : "ADVANCE");
+        key.setContentDigest(digest(2, key.getCommand(), legacyDigest, input.getFlowVersion(), input.getVisitId(), input.getReasonCode()));
         if (prior != null) {
+            if (prior.getApplicationId() == null) return invalid("请求编号已用于其他内容");
             if (!scope.assignmentId().equals(prior.getAssignmentId())) return denied();
-            if (!key.getContentDigest().equals(prior.getContentDigest())) return invalid("请求编号已用于其他内容");
-            return ApiResponse.ok(new RegistrationVO(prior.getApplicationId(), prior.getVersion(), prior.getStage()));
+            if (!key.getCommand().equals(prior.getCommand())) return invalid("请求编号已用于其他内容");
+            boolean matches = prior.getDigestVersion() == 1 ? legacy && legacyDigest.equals(prior.getContentDigest())
+                    : key.getContentDigest().equals(prior.getContentDigest());
+            if (!matches) return invalid("请求编号已用于其他内容");
+            return receipt(prior);
         }
-        if (mapper.advance(key, input.getExpectedVersion(), opening) != 1) {
+        var current = mapper.lockCurrent(scope, opening, input.getApplicationId());
+        if (current == null || !input.getExpectedVersion().equals(current.getVersion()) || !enabled(current.getFlowVersion()))
             return invalid("应聘阶段或版本已变化，请刷新看板");
+        if (legacy) {
+            if (current.getFlowVersion() != 1 || current.getVersion() != 1L || !"SCREENING".equals(current.getStage())
+                    || !"INTERVIEW".equals(input.getTargetStage())) return invalid("请刷新后按当前访问办理");
+        } else if (!input.getVisitId().equals(current.getVisitId()) || !input.getFlowVersion().equals(current.getFlowVersion()))
+            return invalid("当前访问或流程版本已变化");
+        var definition = new BoardDefinition(flows.byVersion(scope.companyId(), current.getFlowVersion()));
+        var interviews = facts.interviews(scope.companyId(), List.of(current.getVisitId()));
+        var targets = returning ? definition.returns(current.getStage(), interviews, current.getVisitId())
+                : definition.targets(current.getStage(), interviews, current.getVisitId());
+        var edge = targets.stream()
+                .filter(t -> t.targetStage().equals(input.getTargetStage())).findFirst().orElse(null);
+        if (edge == null) return invalid("当前访问不允许此推进路径");
+        if (input.getReasonCode() == null) {
+            if (edge.reasonRequired()) return invalid("请选择推进原因");
+        } else {
+            var option = edge.reasons().stream().filter(r -> r.code().equals(input.getReasonCode())).findFirst().orElse(null);
+            if (option == null || option.needsNote() && clean(input.getReason()) == null) return invalid("请核对推进原因和说明");
         }
-        if (mapper.finishScreening(key) != 1 || mapper.startInterview(key, input.getReason()) != 1
-                || mapper.rememberAdvance(key) != 1) {
+        key.setSourceStage(current.getStage());
+        key.setSourceVisitId(current.getVisitId());
+        key.setFlowVersion(current.getFlowVersion());
+        key.setStage(input.getTargetStage());
+        key.setReasonCode(input.getReasonCode());
+        key.setExitReason(input.getReason());
+        key.setVersion(current.getVersion() + 1);
+        if (mapper.advance(key, input.getExpectedVersion(), opening) != 1) return invalid("应聘阶段或版本已变化，请刷新看板");
+        if (mapper.finishSource(key) != 1) throw new IllegalStateException("阶段访问已变化");
+        key.setResultVisitId(mapper.startTarget(key, input.getReason()));
+        if (key.getResultVisitId() == null || mapper.rememberAdvance(key) != 1)
             throw new IllegalStateException("阶段访问或回执写入不完整");
-        }
-        return ApiResponse.ok(new RegistrationVO(key.getApplicationId(), input.getExpectedVersion() + 1, "INTERVIEW"));
+        return receipt(key);
     }
 
-    private static ApplicationVO view(ApplicationEntity row, CandidateMaterials.Snapshot snapshot) {
+    private static ApplicationVO view(ApplicationEntity row, CandidateMaterials.Snapshot snapshot, Scope scope) {
         var result = new ApplicationVO();
+        result.setPauseId(scope.restricted() ? null : row.getPauseId());
+        result.setReviewDate(row.getReviewDate());
+        result.setPaused(row.getPauseId() != null);
+        result.setNeedsReassignment(PauseService.needsReassignment(scope, row));
+        result.setWithdrawalPending(!scope.restricted() && row.isWithdrawalPending());
         result.setApplicationId(row.getApplicationId());
         result.setOpeningId(row.getOpeningId());
         result.setName(snapshot.name());
@@ -263,6 +470,9 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         result.setCreatedAt(row.getCreatedAt());
         result.setEntryMode(row.getEntryMode());
         result.setStage(row.getStage());
+        result.setFlowVersion(row.getFlowVersion());
+        result.setVisitId(row.getVisitId());
+        result.setStageLabel(row.getStageLabel());
         result.setVersion(row.getVersion());
         return result;
     }
@@ -280,7 +490,7 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String digest(Object... parts) {
+    static String digest(Object... parts) {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
             for (Object part : parts) {
@@ -303,12 +513,23 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public Subject lockForIssue(Long id) {
+    public boolean lockForDisposition(Long company, Long applicationId) {
+        return mapper.lockApplication(company, applicationId) != null;
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean withdrawalPending(Long company, Long application) {
+        return !Boolean.FALSE.equals(mapper.withdrawalPending(company, application));
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Subject lockForIssue(Long id, Long seatId) {
         Long opening = mapper.opening(id);
         var scope = openings.applicationScope(opening, Operation.ISSUE);
-        if (scope == null || scope.restricted()) return null;
-        return new Subject(scope.companyId(), opening, scope.actorId(), scope.assignmentId(),
-                mapper.interviewVersion(scope.companyId(), opening, id));
+        if (scope == null || scope.restricted() || !openings.lockSeat(scope.companyId(), opening, seatId)) return null;
+        return draftSubject(scope, opening, id);
     }
 
     @Override

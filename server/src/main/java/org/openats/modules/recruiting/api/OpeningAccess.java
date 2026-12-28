@@ -9,6 +9,12 @@ public interface OpeningAccess {
             return (department == null || department.equals(dept)) && actions.contains(action);
         }
     }
+    java.util.Map<Long, Grant> activeAssignments(Long company, List<Long> ids);
     List<Grant> grants(Long company, Long employee);
     boolean lockForWrite(Long company, Long department, Long actor, Long owner);
+
+    /** Lock one company then its active employees in ID order. Call before any opening locks.
+     *  This is a scope precondition only; each operation still requires a complete effective grant.
+     */
+    boolean lockForWrite(Long company, List<Long> departments, List<Long> owners);
 }

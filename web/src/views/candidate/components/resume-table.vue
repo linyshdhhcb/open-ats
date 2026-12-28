@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { computed, shallowRef, watch } from 'vue';
-  import { stageLabels } from '/@/utils/application-stage-utils';
+  import { displayStage, receiptText } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import type { ApplicationReceipt, ResumeSummary } from '/@/types/application/application-types';
@@ -27,7 +27,7 @@
   }, { flush: 'sync' });
 
   function stageName(row: ResumeSummary) {
-    return stageLabels[row.stage];
+    return displayStage(row) + ' · v' + row.flowVersion + (row.paused ? ' · 暂停中' : '');
   }
 
   function saved(result: ApplicationReceipt) {
@@ -42,12 +42,14 @@
   <section>
     <header>
       <h3>{{ opening.title }} · #{{ opening.openingId }}</h3>
+      <a-tag v-if="opening.intakeStatus !== 'ACCEPTING'">已停止接收新投递</a-tag>
+      <a-tag>{{ opening.flowName }} · v{{ opening.flowVersion }}</a-tag>
       <a-button v-if="access.register" type="primary" @click="dialog = {}">
         <template #icon><PlusOutlined /></template>手录应聘
       </a-button>
     </header>
     <a-alert v-if="receipt" type="success" show-icon closable class="notice" @close="receipt = undefined"
-      :message="'应聘 #' + receipt.applicationId + ' 已登记，进入' + stageLabels[receipt.stage]" />
+      :message="receiptText(receipt, true)" />
     <a-alert v-if="!access.read" type="info" show-icon message="当前分工仅可登记，查看应聘和简历需要单独授权。" />
     <a-result v-else-if="!ready && !loading" status="warning" title="无法加载本岗简历">
       <template #extra><a-button @click="refresh">重新加载</a-button></template>

@@ -20,7 +20,8 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     private static final String PHONE = "00012345678";
     private static final String TEXT = "Private résumé " + CONTACT;
     private static final List<String> FULL = List.of("OPENING_CREATE", "OPENING_READ",
-            "APPLICATION_READ", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE");
+            "APPLICATION_READ", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
+            "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY", "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE");
     private long company;
     private long opening;
     private JsonNode firstAssignment;
@@ -32,7 +33,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
                 INSERT INTO t_role (role_id,role_name,role_code) VALUES (43004,'Intake','intake')
                 """, """
                 INSERT INTO t_role_menu (role_id,menu_id) VALUES
-                (43004,321),(43004,322),(43004,323),(43004,331),(43004,332),(43004,333),(43004,334),(43004,341),(43004,342)
+                (43004,321),(43004,322),(43004,323),(43004,370),(43004,371),(43004,372),(43004,331),(43004,332),(43004,333),(43004,334),(43004,341),(43004,342)
                 """, """
                 INSERT INTO t_role_employee (role_id,employee_id)
                 VALUES (43004,41003),(43004,41004),(43004,41008)
@@ -65,7 +66,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         db.batchUpdate("DELETE FROM t_advance_receipt", "DELETE FROM t_application_reader",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_resume_asset", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
-                "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening",
+                "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43004", "DELETE FROM t_role_menu WHERE role_id=43004",
                 "DELETE FROM t_role WHERE role_id=43004");
     }
@@ -110,14 +111,45 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertNotEquals(0, register(HR, next).required("code").asInt());
     }
 
-    @Test
-    void privateOriginal() throws Exception {
+    private String syntheticPdf() throws Exception {
         var stream = new java.io.ByteArrayOutputStream();
         try (var pdf = new org.apache.pdfbox.pdmodel.PDDocument()) {
             pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());
             pdf.save(stream);
         }
-        var data = java.util.Base64.getEncoder().encodeToString(stream.toByteArray());
+        return java.util.Base64.getEncoder().encodeToString(stream.toByteArray());
+    }
+
+    @Test
+    void baselineCombinedMaterialKeepsPriorVersionAndReceipt() throws Exception {
+        long prior = add("prior-text");
+        String data = syntheticPdf();
+        var file = success(submit(HR, "/application/upload",
+                Map.of("name", "both.pdf", "openingId", opening, "pdf", data)));
+        var form = input("baseline-both");
+        form.put("reuseApplicationId", prior);
+        form.put("bodyFormat", "MARKDOWN");
+        form.put("resumeText", "## Experience");
+        form.put("assetId", file.required("assetId").asText());
+        var receipt = success(register(HR, form));
+        assertEquals(receipt, success(register(HR, form)));
+        long current = receipt.required("applicationId").asLong();
+        var currentView = success(detail(HR, current));
+        assertTrue(currentView.required("attached").asBoolean());
+        assertEquals("MARKDOWN", currentView.required("bodyFormat").asText());
+        assertEquals("## Experience", currentView.required("resumeText").asText());
+        assertEquals(TEXT, success(detail(HR, prior)).required("resumeText").asText());
+        assertEquals(data, success(perform(HR, get("/application/download/{id}", current))).asText());
+        denied(perform(OTHER, get("/application/preview/{id}", current)));
+        denied(perform(OTHER, get("/application/download/{id}", current)));
+        assertEquals(1, count("SELECT count(*) FROM t_candidate"));
+        assertEquals(2, count("SELECT count(*) FROM t_resume"));
+        assertEquals(1, count("SELECT count(*) FROM t_resume WHERE resume_version=2 AND asset_id IS NOT NULL"));
+    }
+
+    @Test
+    void privateOriginal() throws Exception {
+        String data = syntheticPdf();
         var payload = Map.of("name", "example.pdf", "openingId", opening, "pdf", data);
         denied(submit(OTHER, "/application/upload", payload));
         assertNotEquals(0, submit(HR, "/application/upload", Map.of(
@@ -279,6 +311,53 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
+    void confidentialOriginalScope() throws Exception {
+        String data = syntheticPdf();
+        var file = success(submit(HR, "/application/upload",
+                Map.of("name", "restricted.pdf", "openingId", opening, "pdf", data)));
+        var form = input("private-file");
+        form.put("assetId", file.required("assetId").asText());
+        long id = success(register(HR, form)).required("applicationId").asLong();
+        success(submit(HR, "/opening/setConfidentiality", Map.of("openingId", opening, "expectedVersion", 1,
+                "reason", "Restrict", "requestId", "restrict", "confidential", true)));
+        // Preview returns extracted text (the fixture has one blank page), never the PDF bytes.
+        assertEquals(file.required("text").asText(), success(perform(HR, get("/application/preview/{id}", id))).asText());
+        assertEquals(data, success(perform(HR, get("/application/download/{id}", id))).asText());
+        var reduced = FULL.stream().filter(a -> !a.equals("OPENING_CONFIDENTIAL_READ")).sorted().toList();
+        db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",", reduced), firstAssignment.required("assignmentId").asLong());
+        denied(perform(HR, get("/application/preview/{id}", id)));
+        denied(perform(HR, get("/application/download/{id}", id)));
+        denied(detail(HR, id));
+        denied(register(HR, form));
+    }
+
+    @Test
+    void intakeReplay() throws Exception {
+        db.update("UPDATE t_opening SET intake_status='STOPPED' WHERE opening_id=?", opening);
+        var original = input("previous");
+        assertNotEquals(0, register(HR, original).required("code").asInt());
+        success(submit(HR, "/opening/resumeIntake", Map.of("openingId", opening, "expectedVersion", 1,
+                "reason", "Allow", "requestId", "allow")));
+        var receipt = success(register(HR, original));
+        var reader = assign(OTHER, FULL, true);
+        long id = receipt.required("applicationId").asLong();
+        allowReading(id, reader);
+        success(detail(OTHER, id));
+        success(submit(HR, "/opening/setConfidentiality", Map.of("openingId", opening, "expectedVersion", 2,
+                "reason", "Restrict", "requestId", "restrict", "confidential", true)));
+        denied(detail(OTHER, id));
+        denied(board(OTHER, "SCREENING", 1));
+        success(submit(HR, "/opening/stopIntake", Map.of("openingId", opening, "expectedVersion", 3,
+                "reason", "Pause", "requestId", "pause")));
+        assertEquals(receipt, success(register(HR, original)));
+        assertNotEquals(0, register(HR, input("new")).required("code").asInt());
+        assertEquals(1, count("SELECT count(*) FROM t_application"));
+        success(send(MANAGER, "revoke", revoke(firstAssignment, "revoke-original")));
+        denied(register(HR, original));
+    }
+
+    @Test
     void handoffRechecksReadAndReplay() throws Exception {
         var next = assign(OTHER, List.of("OPENING_READ", "APPLICATION_REGISTER", "APPLICATION_READ", "RESUME_READ"), false);
         assign(BACKUP, List.of("OPENING_READ", "OPENING_REASSIGN"), false);
@@ -362,6 +441,34 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         return submit(actor, "/application/advance", command);
     }
 
+    @Test
+    void baselineSeparateOpeningAssignmentsCannotCombineAdvanceRights() throws Exception {
+        long id = add("assignment-bound");
+        var move = move(id, "bound-advance");
+        var otherJob = success(submit(HR, "/opening/create", Map.of("companyId", company,
+                "departmentId", WEST, "title", "Another", "location", "West", "ownerEmployeeId", HR,
+                "seatCount", 1, "requestId", "another-opening"))).required("openingId").asLong();
+        var second = grant(company, "second-scope");
+        second.put("actions", List.of("OPENING_READ", "APPLICATION_ADVANCE"));
+        long otherAssignment = success(send(MANAGER, "grant", second)).required("assignmentId").asLong();
+
+        // Same actor, same company, different owning assignments. Only the combined set could advance.
+        assertEquals(1, db.update("UPDATE t_opening SET owner_assignment_id=? WHERE opening_id=?",
+                otherAssignment, otherJob));
+        assertEquals(1, db.update("UPDATE t_opening_seat SET owner_assignment_id=? WHERE opening_id=?",
+                otherAssignment, otherJob));
+        long first = firstAssignment.required("assignmentId").asLong();
+        assertEquals(1, db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                "APPLICATION_READ,OPENING_READ", first));
+        denied(advance(HR, move));
+        assertEquals(0, count("SELECT count(*) FROM t_advance_receipt"));
+        assertEquals(1, count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL AND stage='SCREENING'"));
+        assertEquals(1, db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                "APPLICATION_ADVANCE,APPLICATION_READ,OPENING_READ", first));
+        success(advance(HR, move));
+        advancedOnce(id);
+    }
+
     private void advancedOnce(long id) {
         assertEquals(1, count("SELECT count(*) FROM t_advance_receipt WHERE application_id=" + id));
         assertEquals(2, count("SELECT count(*) FROM t_stage_visit WHERE application_id=" + id));
@@ -390,6 +497,31 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         again.put("expectedVersion", 2);
         assertNotEquals(0, advance(HR, again).required("code").asInt());
         assertEquals("SCREENING", success(register(HR, input("concurrent"))).required("stage").asText());
+        advancedOnce(id);
+    }
+
+    @Test
+    void legacyAdvanceReceiptStillReplaysAfterUpgrade() throws Exception {
+        long id = add("legacy-receipt");
+        var command = move(id, "old-request");
+        var result = success(advance(HR, command));
+        assertEquals(1, count("SELECT count(*) FROM t_advance_receipt WHERE digest_version=2 AND source_visit_id IS NOT NULL"));
+        // Model the pre-upgrade row with its original field order, no visit identifiers and the original length framing.
+        StringBuilder payload = new StringBuilder();
+        for (String field : List.of("applicationId", "targetStage", "expectedVersion", "reason")) {
+            var value = command.get(field).toString();
+            payload.append(value.length()).append(':').append(value);
+        }
+        var bytes = payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        assertEquals(1, db.update("""
+                UPDATE t_advance_receipt SET digest_version=1,source_visit_id=NULL,result_visit_id=NULL,
+                    target_stage=NULL,content_digest=? WHERE request_id='old-request'
+                """, digest));
+        assertEquals(result, success(advance(HR, command)));
+        command.put("flowVersion", 1);
+        command.put("visitId", result.required("visitId").asLong());
+        assertNotEquals(0, advance(HR, command).required("code").asInt());
         advancedOnce(id);
     }
 
@@ -522,6 +654,13 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals("SCREENING", interview.required("previousStage").asText());
         assertEquals("INTERVIEW", interview.required("stage").asText());
         assertEquals(initial.required("exitedAt"), interview.required("enteredAt"));
+        assertTrue(initial.hasNonNull("exitRecordedAt"));
+        assertFalse(interview.hasNonNull("exitRecordedAt"));
+        var reader = assign(OTHER, FULL, true);
+        allowReading(id, reader);
+        var limited = success(detail(OTHER, id)).required("history").required(0);
+        assertFalse(limited.hasNonNull("exitRecordedAt"));
+        assertFalse(limited.hasNonNull("reason"));
         assertFalse(interview.hasNonNull("exitedAt"));
         assertEquals(1, interview.required("flowVersion").asInt());
         assertNotEquals(initial.required("visitId"), interview.required("visitId"));

@@ -89,11 +89,14 @@ abstract class ManagementPostgresFixture {
         beans.registerSingleton("redisConnectionFactory", redis.template().getRequiredConnectionFactory());
         beans.registerSingleton("stringRedisTemplate", redis.template());
         beans.registerSingleton("javaMailSender", mock(JavaMailSender.class));
+        registerTestBeans(beans);
         new AnnotatedBeanDefinitionReader(context).register(ManagementServices.class);
         context.refresh();
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
     }
+
+    protected void registerTestBeans(org.springframework.beans.factory.config.ConfigurableListableBeanFactory beans) {}
 
     protected final <T> T bean(Class<T> type) {
         return context.getBean(type);

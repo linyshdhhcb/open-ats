@@ -1,6 +1,8 @@
 <script setup lang="ts">
+  import { vFocusError } from '/@/directives/focus-error-directive';
   import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, reactive, shallowRef, watch } from 'vue';
+  import { displayStage } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
   import { interviewApi } from '/@/api/interview/interview-api';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -32,15 +34,17 @@
   }, { flush: 'sync' });
   const key = computed(() => job.value ? { openingId: job.value.value, pageNum: cardPage.value, pageSize: 10 } : null);
   const { data: cards, loading: cardLoading, ready: cardReady, refresh: reloadCards } = useAuthorizedQuery(() => key.value,
-    async body => (await applicationApi.queryPage({ ...body, stage: 'INTERVIEW' })).data
+    async body => (await applicationApi.queryPage({ ...body, capability: 'SCHEDULE' })).data
   );
-  const eligible = computed(() => (cards.value?.list ?? []).filter(row => row.openingId === job.value?.value && row.stage === 'INTERVIEW'));
+  const eligible = computed(() => (cards.value?.list ?? [])
+    .filter(row => !row.closedPeriod && !row.paused && row.openingId === job.value?.value && row.flowVersion > 0 && row.visitId && row.visitId > 0)
+    .map(row => ({ ...row, eligibleFor: 'SCHEDULE' as const })));
   const candidates = computed(() => eligible.value.map(row => ({
-    label: row.name + ' · 应聘 #' + row.applicationId, value: row.applicationId,
+    label: row.name + ' · 应聘 #' + row.applicationId + ' · v' + row.flowVersion + ' · ' + displayStage(row), value: row.applicationId,
   })));
   const selected = computed(() => eligible.value.find(row => row.applicationId === applicationId.value) ?? eligible.value[0]);
   const { locked, sending, retry, problem, save } = useInterviewSubmit(() => {
-    if (!job.value || !selected.value) return '请选择面试阶段的应聘';
+    if (!job.value || !selected.value) return '请选择可约面的应聘';
     const employeeId = positiveId(interviewer.value);
     if (!employeeId) return '请填写已获准的面试官';
     const body = scheduleBody(draft, selected.value, job.value.value, employeeId, requestId());
@@ -52,7 +56,7 @@
   <a-modal open title="安排线下面试" :width="660" :mask-closable="false" :closable="!sending" :keyboard="!sending"
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }" :ok-text="retry ? '按原请求重试' : '确认安排'"
     @cancel="emit('close')" @ok="save">
-    <p>每条应聘仅可安排一次。填写面试地点的当地时间，例如 2026-03-20 09:30:00。</p>
+    <p>同一次阶段访问仅可安排一场面试。填写面试地点的当地时间，例如 2026-03-20 09:30:00。</p>
     <a-form layout="vertical" :disabled="locked" autocomplete="off" @submit.prevent>
       <div class="pair">
         <a-form-item label="负责职位" required>
@@ -61,9 +65,9 @@
           <a-button v-if="!jobLoading && !jobReady" type="link" @click="reloadJobs">重新加载职位</a-button>
           <a-pagination v-model:current="jobPage" simple hide-on-single-page :disabled="locked" :total="jobs?.total" :page-size="10" />
         </a-form-item>
-        <a-form-item label="面试阶段应聘" required>
-          <a-select :loading="cardLoading" :options="candidates" :value="selected?.applicationId" placeholder="本页暂无面试阶段应聘"
-            aria-label="面试阶段应聘" @change="(id: number) => applicationId = id" />
+        <a-form-item label="可约面应聘" required :extra="selected ? '流程 v' + selected.flowVersion + ' · 访问 #' + selected.visitId : undefined">
+          <a-select :loading="cardLoading" :options="candidates" :value="selected?.applicationId" placeholder="本页暂无可约面应聘"
+            aria-label="可约面应聘" @change="(id: number) => applicationId = id" />
           <a-button v-if="job && !cardLoading && !cardReady" type="link" @click="reloadCards">重新加载应聘</a-button>
           <a-pagination v-model:current="cardPage" simple hide-on-single-page :disabled="locked" :total="cards?.total" :page-size="10" />
         </a-form-item>
@@ -89,7 +93,7 @@
         <a-form-item label="结束偏移"><a-input v-model:value="draft.endOffset" placeholder="例如 -05:00" :maxlength="6" /></a-form-item>
       </div>
     </a-form>
-    <a-alert v-if="problem" type="warning" show-icon :message="problem" />
+    <a-alert v-if="problem" v-focus-error="problem" type="warning" show-icon :message="problem" />
   </a-modal>
 </template>
 

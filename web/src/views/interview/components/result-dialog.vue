@@ -22,6 +22,8 @@
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
     :ok-text="retry ? '按原请求重试' : evaluation ? '提交评价' : '确认登记'" @cancel="emit('close')" @ok="save">
     <p>面试 #{{ row.interviewId }} · 应聘 #{{ row.applicationId }} · {{ row.localDate }}</p>
+    <p v-if="row.issuedVisit">本次补录仅归属发放前的原场次。</p>
+    <p>流程 v{{ row.flowVersion }} · 本场访问 #{{ row.visitId }}</p>
     <a-form layout="vertical" :disabled="locked" @submit.prevent>
       <a-form-item v-if="evaluation" label="本人评价" required>
         <a-textarea v-model:value="input" :rows="5" :maxlength="1000" show-count placeholder="填写面试结论，不要包含联系方式等敏感信息" />

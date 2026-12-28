@@ -57,7 +57,7 @@ def run(secret, check):
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith(("OPENATS_", "SPRING_", "SERVER_", "PG", "REDIS_", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"))}
     with temporary_database() as db, tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as tmp:
-        names = seed(db, secret, env)
+        names = seed(db, secret, env, check)
         work = Path(tmp)
         redis_port = free_port()
         password = secrets.token_hex(24)
@@ -94,7 +94,62 @@ def run(secret, check):
 LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官"]
 
 
-def seed(db, secret, env):
+# Disposable demo identities only. Business assignments still require R02 approval in the UI.
+DEMO_MENUS = {
+    2: ("manager", [50, 310, 311, 312, 313, 320, 340, 373, 374, 376, 377, 378, 379]),
+    3: ("recruiter", [50, 310, 320, 321, 322, 330, 331, 332, 333, 334, 340, 341, 342,
+                       350, 351, 352, 353, 360, 361, 362, 363, 364, 365, 367, 368,
+                       369, 370, 371, 372, 373, 375, 376, *range(380, 397)]),
+    4: ("lead", [50, 310, 320, 321, 323, 360, 361, 362, 366, 369, 397]),
+    5: ("successor", [50, 310, 320, 321, 330, 331, 332, 340, 341, 342, 360, 361, 362,
+                       367, 368, *range(381, 387), *range(390, 395), 396]),
+    6: ("reviewer", [50, 350, 351, 353]),
+}
+CONFIG = {"TEMPLATE_QUERY": 373, "TEMPLATE_SAVE": 374, "FLOW_READ": 376,
+          "FLOW_EDIT": 377, "FLOW_PUBLISH": 378, "FLOW_RETIRE": 379}
+BUSINESS = """
+    OPENING_READ OPENING_CREATE OPENING_REASSIGN OPENING_CONFIDENTIAL_READ OPENING_CONFIDENTIALITY
+    OPENING_BIND_FLOW OPENING_REVISE_JD OPENING_STOP_INTAKE OPENING_RESUME_INTAKE
+    OPENING_FREEZE_SEAT OPENING_UNFREEZE_SEAT OPENING_CLOSE OPENING_REOPEN
+    OPENING_RESOLVE_DISPOSITION OPENING_REASSIGN_DISPOSITION APPLICATION_READ RESUME_READ RESUME_REUSE
+    APPLICATION_REGISTER APPLICATION_ADVANCE APPLICATION_RETURN_STAGE APPLICATION_ELIMINATE
+    APPLICATION_REACTIVATE APPLICATION_WITHDRAW APPLICATION_PAUSE APPLICATION_RESUME
+    APPLICATION_CASE_READ APPLICATION_CASE_CREATE APPLICATION_CASE_DECISION APPLICATION_CORRECT
+    APPLICATION_METRIC_ADJUST INTERVIEW_RESULT INTERVIEW_SCHEDULE INTERVIEW_ATTENDANCE
+    OFFER_READ OFFER_CREATE SALARY_WRITE OFFER_ISSUE OFFER_RESPOND OFFER_REASSIGN OFFER_RELEASE OFFER_ARRIVAL
+""".split()
+
+
+def check_demo(c, env):
+    policy, = json.loads(env["SPRING_APPLICATION_JSON"])["openats"]["recruiting"]["approvals"]
+    assert policy["adminEmployeeId"] == 2 and policy["memberEmployeeIds"] == [2, 3, 4, 5, 6]
+    assert policy["managerEmployeeIds"] == [4] and policy["interviewerEmployeeIds"] == [6]
+    assert policy["departmentIds"] == [1] and policy["fields"] == ["CONTACT", "SALARY"]
+    assert set(policy["configActions"]) == set(CONFIG) and len(policy["configActions"]) == 6
+    assert len(set(policy["actions"])) == len(policy["actions"]) == 42
+    assert not set(CONFIG).intersection(policy["actions"])
+    assert {"OPENING_REASSIGN_DISPOSITION", "APPLICATION_METRIC_ADJUST", "APPLICATION_CORRECT",
+            "INTERVIEW_RESULT", "OFFER_ARRIVAL"}.issubset(policy["actions"])
+    actual = {}
+    for employee, menu, api, web in c.execute("""
+            SELECT re.employee_id,m.menu_id,m.api_perms,m.web_perms
+            FROM t_role_employee re JOIN t_role_menu rm USING(role_id)
+            JOIN t_menu m USING(menu_id)
+            WHERE re.employee_id BETWEEN 2 AND 6 AND NOT m.disabled_flag AND NOT m.deleted_flag"""):
+        actual.setdefault(employee, set()).add(menu)
+        if 369 <= menu <= 397:
+            assert api and api == web
+    assert actual == {n: set(menus) for n, (_, menus) in DEMO_MENUS.items()}
+    assert set(range(369, 398)).issubset(set.union(*actual.values()))
+    assert set(CONFIG.values()).issubset(actual[2]) and actual[2].isdisjoint({321, 331, 341, 361})
+    for employee in (3, 4, 5, 6):
+        assert actual[employee].isdisjoint({311, 312, 313, 374, 377, 378, 379})
+    assert all((397 in menus) == (n == 4) for n, menus in actual.items())
+    assert actual[5].isdisjoint({333, 334, 363, 364, 366}) and actual[6] == {50, 350, 351, 353}
+    assert c.execute("SELECT count(*) FROM t_recruiting_assignment").fetchone() == (0,)
+
+
+def seed(db, secret, env, check=False):
     names = {1: "admin"}
     with psycopg.connect(**db) as c, c.transaction():
         create_admin(c, secret)
@@ -106,29 +161,21 @@ def seed(db, secret, env):
             c.execute("""INSERT INTO t_employee(employee_id, employee_uid, login_name, login_pwd,
                 actual_name, department_id, disabled_flag, deleted_flag, administrator_flag)
                 VALUES (%s,%s,%s,%s,%s,1,false,false,false)""", (n, uid, names[n], hashed, LABELS[n]))
-        for code, users, menus in [
-            ("manager", [2], [50,310,311,312,313]),
-            ("staff", [3,4,5], [50,310,320,321,322,323,330,331,332,333,334,340,341,342,
-                               350,351,352,353,360,361,362,363,364,365,366,367,368]),
-            ("reviewer", [6], [50,350,351,353]),
-        ]:
+        for employee, (code, menus) in DEMO_MENUS.items():
             role = c.execute("INSERT INTO t_role(role_name, role_code) VALUES (%s,%s) RETURNING role_id",
-                             (LABELS[users[0]], code)).fetchone()[0]
-            for user in users:
-                c.execute("INSERT INTO t_role_employee(role_id, employee_id) VALUES (%s,%s)", (role, user))
+                             (LABELS[employee], code)).fetchone()[0]
+            c.execute("INSERT INTO t_role_employee(role_id, employee_id) VALUES (%s,%s)", (role, employee))
             for menu in menus:
                 c.execute("INSERT INTO t_role_menu(role_id, menu_id) VALUES (%s,%s)", (role, menu))
         assert c.execute("SELECT count(*) FROM t_employee").fetchone() == (6,)
-    approval = dict(approvalRef="sample", companyName="Example", departmentIds=[1], adminEmployeeId=2,
-                    memberEmployeeIds=[2,3,4,5,6], interviewerEmployeeIds=[6], managerEmployeeIds=[4],
-                    fields=["CONTACT", "SALARY"], actions="""
-                        OPENING_READ OPENING_CREATE APPLICATION_READ RESUME_READ RESUME_REUSE
-                        APPLICATION_REGISTER APPLICATION_ADVANCE OPENING_REASSIGN INTERVIEW_RESULT
-                        INTERVIEW_SCHEDULE INTERVIEW_ATTENDANCE OFFER_READ OFFER_CREATE SALARY_WRITE
-                        OFFER_ISSUE OFFER_RESPOND OFFER_REASSIGN OFFER_RELEASE OFFER_ARRIVAL""".split())
-    rule = dict(companyId=1, departmentId=1, version="fixture-v1", issueEnabled=True)
-    env["SPRING_APPLICATION_JSON"] = json.dumps({"openats": {
-        "offer": {"rules": [rule]}, "recruiting": {"approvals": [approval]}}})
+        approval = dict(approvalRef="sample", companyName="Example", departmentIds=[1], adminEmployeeId=2,
+                        memberEmployeeIds=[2, 3, 4, 5, 6], interviewerEmployeeIds=[6], managerEmployeeIds=[4],
+                        fields=["CONTACT", "SALARY"], actions=BUSINESS, configActions=list(CONFIG))
+        rule = dict(companyId=1, departmentId=1, version="fixture-v1", issueEnabled=True)
+        env["SPRING_APPLICATION_JSON"] = json.dumps({"openats": {
+            "offer": {"rules": [rule]}, "recruiting": {"approvals": [approval]}}})
+        if check:
+            check_demo(c, env)
     return names
 
 
@@ -192,7 +239,7 @@ def serve(port, names, check):
             with opener.open(url + "/api/login/getCaptcha", timeout=15) as response:
                 assert json.load(response)["data"]
             if check:
-                print("PASS ephemeral database, six identities, packaged web and captcha")
+                print("PASS ephemeral database, six identities, v0.2 scoped menus and approvals, packaged web and captcha")
                 return
             print(url)
             for n, name in names.items():

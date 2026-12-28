@@ -7,10 +7,10 @@ import java.time.LocalDate;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record InterviewVO(Long interviewId, Long participationId, Long applicationId, Long openingId,
-        Long interviewerEmployeeId,
+        Long interviewerEmployeeId, String candidateName, String openingTitle, String interviewerName,
         @JsonFormat(shape = JsonFormat.Shape.STRING) Instant startsAt,
         @JsonFormat(shape = JsonFormat.Shape.STRING) Instant endsAt, String zoneId,
         @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate localDate, String location, String attendance,
         @JsonFormat(shape = JsonFormat.Shape.STRING) Instant actualAt, boolean evaluated, String conclusion,
         @JsonFormat(shape = JsonFormat.Shape.STRING) Instant evaluatedAt, Long version,
-        boolean canAttend, boolean canEvaluate) {}
+        boolean canAttend, boolean canEvaluate, Long visitId, Integer flowVersion, boolean currentVisit, boolean issuedVisit) {}

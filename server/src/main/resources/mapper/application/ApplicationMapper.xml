@@ -4,9 +4,35 @@
     <select id="opening" resultType="long">
         SELECT opening_id FROM t_application WHERE application_id=#{id}
     </select>
-    <select id="interviewVersion" resultType="long">
-        SELECT version FROM t_application WHERE application_id=#{id} AND company_id=#{company}
-          AND opening_id=#{opening} AND stage='INTERVIEW' FOR UPDATE
+    <sql id="pendingWithdrawal">
+        CASE WHEN a.stage IN ('WAIT_RESPONSE','PENDING_ARRIVAL') AND EXISTS (
+            SELECT 1 FROM t_advance_receipt w JOIN t_stage_visit current_visit
+                ON current_visit.company_id=w.company_id AND current_visit.application_id=w.application_id
+                AND current_visit.visit_id=w.source_visit_id AND current_visit.exited_at IS NULL
+            WHERE w.company_id=a.company_id
+              AND w.application_id=a.application_id AND w.command='WITHDRAW'
+              AND w.stage=a.stage AND w.result_visit_id=w.source_visit_id AND current_visit.stage=a.stage)
+            THEN TRUE ELSE FALSE END
+    </sql>
+    <select id="commitments" resultType="org.openats.modules.application.entity.ApplicationEntity">
+        SELECT a.application_id,a.opening_id,a.stage,<include refid="pendingWithdrawal"/> AS withdrawal_pending
+        FROM t_application a WHERE a.company_id=#{company} AND a.application_id IN
+        <foreach collection="applications" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="withdrawalPending" resultType="boolean">
+        SELECT <include refid="pendingWithdrawal"/> FROM t_application a
+        WHERE a.company_id=#{company} AND a.application_id=#{id}
+    </select>
+    <select id="visits" resultType="org.openats.modules.application.api.VisitAccess$Visit">
+        SELECT v.visit_id,v.flow_version,
+               CASE WHEN v.exited_at IS NULL AND v.stage=a.stage THEN a.version END AS current_version,
+               n.can_schedule AS schedule,n.can_draft AS draft,
+               CASE WHEN v.exited_at IS NOT NULL AND v.exit_action='ISSUE' AND v.next_stage='WAIT_RESPONSE'
+                    THEN TRUE ELSE FALSE END AS issued_visit, <include refid="pendingWithdrawal"/> AS withdrawal_pending
+        FROM t_stage_visit v JOIN t_application a USING(company_id,application_id,flow_version)
+        JOIN v_flow_node n ON n.company_id=v.company_id AND n.flow_version=v.flow_version AND n.stage=v.stage
+        WHERE v.company_id=#{company} AND v.visit_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <sql id="scope">
         WHERE a.company_id=#{scope.companyId} AND a.opening_id=#{opening}
@@ -17,15 +43,45 @@
                           <foreach collection="scope.readerIds" item="reader" open="(" separator="," close=")">#{reader}</foreach>)
         </if>
     </sql>
+    <sql id="pauseJoin">
+        LEFT JOIN t_stage_pause sp ON sp.company_id=a.company_id AND sp.application_id=a.application_id
+             AND sp.ended_at IS NULL
+    </sql>
+    <sql id="livePeriod">
+        <if test="scope.lastClosedAt != null">AND a.created_at &gt; #{scope.lastClosedAt}</if>
+    </sql>
     <sql id="summary">
-        a.application_id,a.opening_id,a.resume_id,a.source_code,a.source_name,a.applied_date,a.precision,a.stage,a.version
+        <choose>
+            <when test="scope.lastClosedAt != null">(a.created_at &lt;= #{scope.lastClosedAt})</when>
+            <otherwise>FALSE</otherwise>
+        </choose> AS closed_period,
+        sp.pause_id,sp.review_date,sp.handler_assignment_id,
+        a.application_id,a.opening_id,a.resume_id,a.source_code,a.source_name,a.applied_date,a.precision,a.stage,a.version,a.flow_version,
+        a.terminal_at,a.terminal_recorded_at,a.terminal_reason_code,
+        EXISTS(SELECT 1 FROM t_application_case c WHERE c.company_id=a.company_id
+            AND c.source_application_id=a.application_id AND c.status='CORRECTED') AS corrected,
+        <include refid="pendingWithdrawal"/> AS withdrawal_pending,
+        (SELECT last_exit.visit_id FROM t_stage_visit last_exit WHERE last_exit.company_id=a.company_id
+            AND last_exit.application_id=a.application_id AND a.stage='ELIMINATED'
+            AND last_exit.exit_action='ELIMINATE' AND last_exit.exited_at=a.terminal_at
+            AND NOT EXISTS (SELECT 1 FROM t_application_case c WHERE c.company_id=a.company_id
+                AND c.source_application_id=a.application_id AND c.status='CORRECTED')
+            ORDER BY last_exit.visit_id DESC LIMIT 1) AS terminal_visit_id,
+        (SELECT n0.label FROM v_flow_node n0
+          WHERE n0.company_id=a.company_id AND n0.flow_version=a.flow_version AND n0.stage=a.stage) AS stage_label,
+        (SELECT v0.visit_id FROM t_stage_visit v0 WHERE v0.company_id=a.company_id AND v0.application_id=a.application_id
+          AND v0.stage=a.stage AND v0.exited_at IS NULL) AS visit_id
     </sql>
     <select id="detail" resultType="org.openats.modules.application.entity.ApplicationEntity">
-        SELECT <include refid="summary"/>,candidate_id,entry_mode,applied_at,accepted_at,created_at
-        FROM t_application a <include refid="scope"/> AND a.application_id=#{id}
+        SELECT <include refid="summary"/>,sp.resume_condition,a.candidate_id,entry_mode,applied_at,accepted_at,a.created_at,
+               (SELECT last_exit.stage FROM t_stage_visit last_exit WHERE last_exit.company_id=a.company_id
+                    AND last_exit.application_id=a.application_id AND a.stage='ELIMINATED'
+                    AND last_exit.exit_action='ELIMINATE' AND last_exit.exited_at=a.terminal_at
+                    ORDER BY last_exit.visit_id DESC LIMIT 1) AS terminal_source_stage
+        FROM t_application a <include refid="pauseJoin"/> <include refid="scope"/> AND a.application_id=#{id}
     </select>
     <sql id="pageScope">
-        FROM t_application a
+        FROM t_application a <include refid="pauseJoin"/>
         <if test="stage != null">
             JOIN t_stage_visit v ON v.application_id=a.application_id AND v.company_id=a.company_id
                 AND v.stage=a.stage AND v.exited_at IS NULL
@@ -41,55 +97,174 @@
         <include refid="pageScope"/>
         ORDER BY <if test="stage != null">v.entered_at DESC,</if> a.application_id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
+    <select id="boardFlows" resultType="org.openats.modules.application.entity.FlowEntity">
+        SELECT f.company_id,f.flow_revision_id,f.flow_version,f.name,f.definition::text AS definition
+        FROM t_flow_revision f WHERE f.company_id=#{scope.companyId} AND f.status IN ('PUBLISHED','RETIRED')
+          AND (f.flow_revision_id=#{scope.flowRevisionId} OR EXISTS (
+            SELECT FROM t_application a <include refid="scope"/> AND a.flow_version=f.flow_version))
+        ORDER BY (f.flow_revision_id=#{scope.flowRevisionId}) DESC NULLS LAST,f.flow_version DESC
+    </select>
+    <sql id="boardScope">
+        FROM t_application a JOIN v_flow_node n ON n.company_id=a.company_id
+          AND n.flow_version=a.flow_version AND n.stage=a.stage
+        LEFT JOIN t_stage_visit v ON v.company_id=a.company_id AND v.application_id=a.application_id
+          AND v.flow_version=a.flow_version AND v.stage=a.stage AND v.exited_at IS NULL
+        <include refid="pauseJoin"/>
+        <include refid="scope"/>
+        <if test="q.capability != null or q.paused == false">AND sp.pause_id IS NULL</if>
+        <if test="q.paused == true">AND sp.pause_id IS NOT NULL</if>
+        AND (n.terminal OR v.visit_id IS NOT NULL)
+        <if test="q.capability != null"><include refid="livePeriod"/></if>
+        <if test="q.capability != null and !dynamicEnabled">AND a.flow_version=1</if>
+        <if test="q.flowVersion != null">AND a.flow_version=#{q.flowVersion}</if>
+        <choose>
+            <when test="q.stage != null">AND a.stage=#{q.stage}</when>
+            <when test="q.capability == 'SCHEDULE'">
+                AND v.visit_id IS NOT NULL AND n.can_schedule
+            </when>
+            <otherwise>
+                AND v.visit_id IS NOT NULL AND n.can_draft
+            </otherwise>
+        </choose>
+    </sql>
+    <select id="boardCount" resultType="long">
+        SELECT count(*) <include refid="boardScope"/>
+    </select>
+    <select id="boardPage" resultType="org.openats.modules.application.entity.ApplicationEntity">
+        SELECT <include refid="summary"/>,v.entered_at
+        <include refid="boardScope"/>
+        ORDER BY v.entered_at DESC NULLS LAST,a.application_id DESC LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <select id="lockCurrent" resultType="org.openats.modules.application.entity.ApplicationEntity">
+        SELECT a.application_id,a.flow_version,a.stage,a.version,v.visit_id
+        FROM t_application a JOIN t_stage_visit v USING(company_id,application_id,flow_version,stage)
+        <include refid="scope"/> <include refid="livePeriod"/> AND a.application_id=#{id} AND v.exited_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM t_stage_pause sp WHERE sp.company_id=a.company_id
+            AND sp.application_id=a.application_id AND sp.ended_at IS NULL)
+        FOR UPDATE
+    </select>
     <select id="history" resultType="org.openats.modules.application.vo.StageVisitVO">
-        SELECT visit_id,stage,previous_stage,next_stage,entered_at,exited_at,flow_version,
+        SELECT visit_id,stage,previous_stage,next_stage,entered_at,exited_at,flow_version,exit_action,reactivated_from_visit_id,
+               (SELECT n.label FROM v_flow_node n
+                 WHERE n.company_id=v.company_id AND n.flow_version=v.flow_version AND n.stage=v.stage) AS stage_label,
+               coalesce(exited_at,statement_timestamp()) AS observed_until,
                CAST(floor(extract(epoch FROM (coalesce(exited_at,statement_timestamp())-entered_at))) AS bigint) AS duration_seconds
-               <if test="scope.contact">,reason</if>
-        FROM t_stage_visit WHERE company_id=#{scope.companyId} AND application_id=#{id}
+               <if test="!scope.restricted">,exit_recorded_at</if>
+               <if test="scope.contact">,reason,reason_code,exit_reason</if>
+        FROM t_stage_visit v WHERE company_id=#{scope.companyId} AND application_id=#{id}
         ORDER BY entered_at,visit_id
     </select>
     <select id="advanceReceipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
-        SELECT application_id,assignment_id,content_digest,version,stage FROM t_advance_receipt
-        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND request_id=#{requestId}
+        SELECT r.application_id,r.assignment_id,r.content_digest,r.version,r.stage,r.digest_version,r.command,r.pause_id,a.flow_version,
+               coalesce(r.result_visit_id, (SELECT v.visit_id FROM t_stage_visit v
+                    WHERE v.company_id=r.company_id AND v.application_id=r.application_id AND v.stage=r.stage
+                    AND v.previous_stage='SCREENING' AND v.flow_version=1
+                    ORDER BY v.entered_at,v.visit_id LIMIT 1)) AS result_visit_id
+        FROM t_advance_receipt r LEFT JOIN t_application a USING(company_id,application_id)
+        WHERE r.company_id=#{companyId} AND r.actor_id=#{actorId} AND r.request_id=#{requestId}
+    </select>
+    <select id="lockApplication" resultType="long">
+        SELECT application_id FROM t_application WHERE company_id=#{company} AND application_id=#{id} FOR UPDATE
+    </select>
+    <select id="otherActive" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_application a JOIN t_stage_visit v USING(company_id,application_id)
+            WHERE a.company_id=#{company} AND a.opening_id=#{opening} AND a.candidate_id=#{candidate}
+              AND a.application_id!=#{id} AND v.exited_at IS NULL)
+    </select>
+    <select id="pause" resultType="long" affectData="true" useCache="false" flushCache="true">
+        INSERT INTO t_stage_pause(company_id,application_id,visit_id,created_by,created_assignment_id,
+            reason_code,reason_note,resume_condition,review_date,handler_assignment_id,dispositions)
+        VALUES(#{key.companyId},#{key.applicationId},#{key.sourceVisitId},#{key.actorId},#{key.assignmentId},
+            #{data.reasonCode},#{data.reasonNote},#{data.resumeCondition},#{data.reviewDate},
+            #{key.assignmentId},CAST(#{items} AS jsonb))
+        RETURNING pause_id
+    </select>
+    <update id="finishPause">
+        UPDATE t_stage_pause SET end_kind=#{key.command},end_evidence_ref=#{evidence},
+            end_recorded_at=statement_timestamp(),ended_by=#{key.actorId},ended_assignment_id=#{key.assignmentId},
+            ended_at=<choose>
+                <when test="key.command == 'WITHDRAW'">
+                    (SELECT exited_at FROM t_stage_visit WHERE visit_id=#{key.sourceVisitId}
+                       AND company_id=#{key.companyId} AND application_id=#{key.applicationId})
+                </when>
+                <otherwise>statement_timestamp()</otherwise>
+            </choose>
+        WHERE company_id=#{key.companyId} AND application_id=#{key.applicationId}
+          AND pause_id=#{key.pauseId} AND visit_id=#{key.sourceVisitId} AND ended_at IS NULL
+    </update>
+    <select id="pauses" resultType="org.openats.modules.application.vo.PauseVO">
+        SELECT pause_id,visit_id,started_at,ended_at,review_date,end_kind
+            <if test="!scope.restricted">,reason_code,resume_condition,reason_note,end_recorded_at,ended_by</if>
+        FROM t_stage_pause WHERE company_id=#{scope.companyId} AND application_id=#{id}
+        ORDER BY started_at,pause_id
+    </select>
+    <update id="eliminate">
+        UPDATE t_application a SET stage=#{stage},version=a.version+1,
+            terminal_at=v.exited_at,terminal_recorded_at=v.exit_recorded_at,terminal_reason_code=v.reason_code
+        FROM t_stage_visit v WHERE a.company_id=#{companyId} AND a.application_id=#{applicationId}
+          AND v.company_id=a.company_id AND v.application_id=a.application_id AND v.visit_id=#{sourceVisitId}
+          AND v.exit_action=#{command} AND v.stage=a.stage AND a.version+1=#{version}
+    </update>
+    <update id="reactivate">
+        UPDATE t_application SET stage=#{stage},version=version+1,
+            terminal_at=NULL,terminal_recorded_at=NULL,terminal_reason_code=NULL
+        WHERE company_id=#{companyId} AND application_id=#{applicationId} AND stage='ELIMINATED'
+          AND version+1=#{version} AND flow_version=#{flowVersion}
+    </update>
+    <select id="reactivationVisit" resultType="long" affectData="true" useCache="false" flushCache="true">
+        INSERT INTO t_stage_visit(company_id,application_id,flow_version,stage,previous_stage,entered_by,
+                                  reactivated_from_visit_id)
+        VALUES(#{key.companyId},#{key.applicationId},#{key.flowVersion},#{key.stage},'ELIMINATED',
+               #{key.actorId},#{key.sourceVisitId})
+        RETURNING visit_id
     </select>
     <update id="advance">
-        UPDATE t_application SET stage='INTERVIEW',version=version+1
+        UPDATE t_application SET stage=#{key.stage},version=version+1
         WHERE company_id=#{key.companyId} AND application_id=#{key.applicationId} AND opening_id=#{opening}
-          AND version=#{expected} AND stage='SCREENING' AND flow_version=1
+          AND version=#{expected} AND stage=#{key.sourceStage} AND flow_version=#{key.flowVersion}
     </update>
-    <update id="finishScreening">
-        UPDATE t_stage_visit SET exited_at=statement_timestamp(),next_stage='INTERVIEW'
-        WHERE company_id=#{companyId} AND application_id=#{applicationId}
-          AND exited_at IS NULL AND stage='SCREENING' AND flow_version=1
+    <update id="finishSource">
+        UPDATE t_stage_visit SET exited_at=statement_timestamp(),next_stage=#{stage},exit_action=#{command},
+            exit_assignment_id=#{assignmentId},exit_recorded_at=statement_timestamp(),reason_code=#{reasonCode},
+            exit_reason=#{exitReason}
+        WHERE company_id=#{companyId} AND application_id=#{applicationId} AND stage=#{sourceStage}
+          AND visit_id=#{sourceVisitId} AND exited_at IS NULL AND flow_version=#{flowVersion}
     </update>
-    <insert id="startInterview">
+    <select id="startTarget" resultType="long" affectData="true" useCache="false" flushCache="true">
         INSERT INTO t_stage_visit(company_id,application_id,flow_version,stage,previous_stage,entered_at,entered_by,reason)
         SELECT company_id,application_id,flow_version,next_stage,stage,exited_at,#{key.actorId},#{reason}
         FROM t_stage_visit WHERE company_id=#{key.companyId} AND application_id=#{key.applicationId}
-          AND stage='SCREENING' AND next_stage='INTERVIEW' AND exited_at IS NOT NULL
-        ORDER BY visit_id DESC LIMIT 1
-    </insert>
+          AND visit_id=#{key.sourceVisitId} AND exited_at IS NOT NULL AND next_stage=#{key.stage}
+        RETURNING visit_id
+    </select>
     <insert id="rememberAdvance">
-        INSERT INTO t_advance_receipt(company_id,actor_id,request_id,content_digest,application_id,assignment_id,version,stage)
-        SELECT company_id,#{actorId},#{requestId},#{contentDigest},application_id,#{assignmentId},version,stage
+        INSERT INTO t_advance_receipt(company_id,actor_id,request_id,content_digest,application_id,assignment_id,version,
+            stage,source_visit_id,result_visit_id,target_stage,reason_code,digest_version,command,evidence_ref,verified_at,pause_id)
+        SELECT company_id,#{actorId},#{requestId},#{contentDigest},application_id,#{assignmentId},version,
+            stage,#{sourceVisitId},#{resultVisitId},stage,#{reasonCode},#{digestVersion},#{command},#{evidenceRef},#{verifiedAt},#{pauseId}
         FROM t_application WHERE company_id=#{companyId} AND application_id=#{applicationId}
     </insert>
     <select id="receipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
-        SELECT assignment_id,content_digest,application_id,version,stage FROM t_application_receipt
-        WHERE company_id=#{companyId} AND actor_id=#{actorId} AND request_id=#{requestId}
+        SELECT r.assignment_id,r.content_digest,r.application_id,r.version,r.stage,a.flow_version,
+               (SELECT v.visit_id FROM t_stage_visit v WHERE v.company_id=r.company_id
+                    AND v.application_id=r.application_id AND v.stage=r.stage AND v.previous_stage IS NULL
+                    ORDER BY v.entered_at,v.visit_id LIMIT 1) AS result_visit_id
+        FROM t_application_receipt r JOIN t_application a USING(company_id,application_id)
+        WHERE r.company_id=#{companyId} AND r.actor_id=#{actorId} AND r.request_id=#{requestId}
     </select>
     <insert id="register" useGeneratedKeys="true" keyProperty="key.applicationId" keyColumn="application_id">
         INSERT INTO t_application(company_id,opening_id,candidate_id,resume_id,source_code,source_name,
-            applied_date,precision,applied_at,evidence_ref,created_by,assignment_id)
+            applied_date,precision,applied_at,evidence_ref,created_by,assignment_id,flow_version,stage)
         SELECT #{key.companyId},#{input.openingId},#{candidate},#{resume},source_code,source_name,
-            #{input.appliedDate},#{input.precision},#{input.appliedAt},#{input.evidenceRef},#{key.actorId},#{key.assignmentId}
+            #{input.appliedDate},#{input.precision},#{input.appliedAt},#{input.evidenceRef},#{key.actorId},#{key.assignmentId},#{key.flowVersion},#{key.stage}
         FROM t_application_source WHERE source_code=#{input.sourceCode}
     </insert>
-    <insert id="startVisit">
-        INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by)
-        SELECT company_id,application_id,stage,accepted_at,created_by FROM t_application
+    <select id="startVisit" resultType="long" affectData="true" useCache="false" flushCache="true">
+        INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by,flow_version)
+        SELECT company_id,application_id,stage,accepted_at,created_by,flow_version FROM t_application
         WHERE company_id=#{companyId} AND application_id=#{applicationId}
-    </insert>
+        RETURNING visit_id
+    </select>
     <insert id="remember">
         INSERT INTO t_application_receipt(company_id,actor_id,request_id,content_digest,assignment_id,application_id,version,stage)
         SELECT company_id,created_by,#{requestId},#{contentDigest},assignment_id,application_id,version,stage
@@ -98,27 +273,70 @@
     <update id="waitForResponse">
         UPDATE t_application SET stage='WAIT_RESPONSE',version=version+1
         WHERE company_id=#{s.companyId} AND opening_id=#{s.openingId} AND application_id=#{id}
-          AND stage='INTERVIEW' AND version=#{s.version} AND flow_version=1
+          AND version=#{s.version} AND flow_version=#{s.flowVersion}
+          AND EXISTS (SELECT FROM t_stage_visit v WHERE v.company_id=#{s.companyId} AND v.application_id=#{id}
+              AND v.visit_id=#{s.visitId} AND v.stage=t_application.stage AND v.exited_at IS NULL)
     </update>
     <update id="finishInterview">
-        UPDATE t_stage_visit SET exited_at=#{at},next_stage='WAIT_RESPONSE'
-        WHERE company_id=#{s.companyId} AND application_id=#{id} AND stage='INTERVIEW'
-          AND flow_version=1 AND exited_at IS NULL
+        UPDATE t_stage_visit SET exited_at=#{at},next_stage='WAIT_RESPONSE',exit_action='ISSUE',
+            exit_assignment_id=#{s.assignmentId},exit_recorded_at=statement_timestamp()
+        WHERE company_id=#{s.companyId} AND application_id=#{id} AND visit_id=#{s.visitId}
+          AND flow_version=#{s.flowVersion} AND exited_at IS NULL
     </update>
     <insert id="startResponse">
-        INSERT INTO t_stage_visit(company_id,application_id,stage,previous_stage,entered_at,entered_by,reason)
-        VALUES(#{s.companyId},#{id},'WAIT_RESPONSE','INTERVIEW',#{at},#{s.actorId},'录用单已发放')
+        INSERT INTO t_stage_visit(company_id,application_id,stage,previous_stage,entered_at,entered_by,reason,flow_version)
+        SELECT company_id,application_id,'WAIT_RESPONSE',stage,#{at},#{s.actorId},'录用单已发放',flow_version
+        FROM t_stage_visit WHERE company_id=#{s.companyId} AND application_id=#{id} AND visit_id=#{s.visitId}
     </insert>
     <update id="transition">
         UPDATE t_application SET stage=#{after},version=version+1
-        WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND flow_version=1
+        <if test="after == 'ARRIVED' or after == 'REJECTED'">
+            ,terminal_at=#{factAt},terminal_recorded_at=#{at}
+        </if>
+        WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before}
     </update>
     <update id="exitVisit">
-        UPDATE t_stage_visit SET exited_at=#{at},next_stage=#{after}
+        UPDATE t_stage_visit SET exited_at=#{at},next_stage=#{after},exit_assignment_id=#{assignment},
+            exit_recorded_at=statement_timestamp(),
+            exit_action=CASE #{after} WHEN 'PENDING_ARRIVAL' THEN 'ACCEPT' WHEN 'REJECTED' THEN 'REJECT' ELSE 'ARRIVE' END
         WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND exited_at IS NULL
     </update>
     <insert id="enterVisit">
-        INSERT INTO t_stage_visit(company_id,application_id,entered_at,entered_by,stage,previous_stage,reason)
-        VALUES(#{company},#{application},#{at},#{actor},#{after},#{before},'本人已接受录用')
+        INSERT INTO t_stage_visit(company_id,application_id,entered_at,entered_by,stage,previous_stage,reason,flow_version)
+        SELECT company_id,application_id,#{at},#{actor},#{after},#{before},'本人已接受录用',flow_version
+        FROM t_application WHERE company_id=#{company} AND application_id=#{application}
     </insert>
+    <select id="pausedOpenings" resultType="long">
+        SELECT DISTINCT a.opening_id FROM t_application a JOIN t_stage_pause p USING(company_id,application_id)
+        WHERE a.company_id=#{company} AND p.ended_at IS NULL AND a.opening_id IN
+        <foreach collection="openings" item="id" separator="," open="(" close=")">#{id}</foreach>
+    </select>
+    <update id="handoffPauses">
+        UPDATE t_stage_pause SET handler_assignment_id=#{ownerAssignmentId}
+        WHERE company_id=#{companyId} AND ended_at IS NULL AND application_id IN (
+            SELECT application_id FROM t_application WHERE company_id=#{companyId} AND opening_id=#{openingId})
+    </update>
+    <select id="pendingDuties" resultType="string">
+        SELECT DISTINCT stage FROM t_application WHERE company_id=#{companyId} AND opening_id=#{openingId}
+          AND stage NOT IN ('WAIT_RESPONSE','PENDING_ARRIVAL','REJECTED','ARRIVED','ELIMINATED','WITHDRAWN','CORRECTED')
+    </select>
+    <select id="closure" resultType="org.openats.modules.application.mapper.ApplicationMapper$ClosureRow">
+        SELECT 'APPLICATION' AS type,a.application_id AS id,a.version,a.stage AS state,
+            CAST(#{owner} AS bigint) AS assignment,'APPLICATION_READ' AS action,
+            NOT EXISTS(SELECT 1 FROM t_stage_visit v WHERE v.company_id=a.company_id
+              AND v.application_id=a.application_id AND v.exited_at IS NULL) AS finished,
+            CAST(NULL AS bigint) AS case_id,CAST(a.resume_id AS varchar) AS detail
+        FROM t_application a WHERE a.company_id=#{company} AND a.opening_id=#{opening}
+        UNION ALL
+        SELECT 'PAUSE',p.pause_id,a.version,coalesce(p.end_kind,'PAUSED'),p.handler_assignment_id,
+            'APPLICATION_RESUME',p.ended_at IS NOT NULL,NULL,CAST(p.review_date AS varchar)
+        FROM t_stage_pause p JOIN t_application a USING(company_id,application_id)
+        WHERE a.company_id=#{company} AND a.opening_id=#{opening}
+        UNION ALL
+        SELECT 'CASE',c.case_id,c.version,c.status,CAST(#{owner} AS bigint),'APPLICATION_CASE_DECISION',
+            c.status NOT IN ('PENDING','VERIFIED'),CASE WHEN c.status='ACCEPTED' AND a.opening_id=#{opening}
+            THEN c.case_id END,c.case_type
+        FROM t_application_case c JOIN t_application a ON a.company_id=c.company_id AND a.application_id=c.source_application_id
+        WHERE c.company_id=#{company} AND (a.opening_id=#{opening} OR c.target_opening_id=#{opening})
+    </select>
 </mapper>

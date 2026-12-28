@@ -1,25 +1,64 @@
 <script setup lang="ts">
+  import { computed, shallowRef } from 'vue';
+  import { displayTime } from '/@/utils/application-stage-utils';
+  import OpeningLifecycle from './opening-lifecycle.vue';
+  import OpeningCapacity from './opening-capacity.vue';
+  import FlowBinding from './flow-binding.vue';
+  import { flowWarning } from '/@/views/application/flow-policy';
+  import JdDialog from './jd-dialog.vue';
+  import JdContent from './jd-content.vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { useUserStore } from '/@/store/auth/user-store';
   import { openingApi } from '/@/api/opening/opening-api';
   import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
-  import { withinReadScope } from '../opening-policy';
+  import { canBindFlow, canRevise, intakeLabels, withinReadScope } from '../opening-policy';
 
+  const eventLabels: Record<string, string> = {
+    CLOSE: '关岗', REOPEN: '重开职位', RESOLVE_DISPOSITION: '处置结案', REASSIGN_DISPOSITION: '处置改派',
+    FREEZE_SEAT: '冻结席位', UNFREEZE_SEAT: '解冻席位', ACK_FULL_NOTICE: '暂不关岗',
+    BIND_FLOW: '切换流程', REVISE_JD: '修订职位说明', CREATE: '新建职位', REASSIGN: '改派', SET_CONFIDENTIALITY: '调整保密', STOP_INTAKE: '停止收件', RESUME_INTAKE: '恢复收件',
+  };
+  const statusLabels: Record<string, string> = { ...intakeLabels, CONFIDENTIAL: '保密', NORMAL: '普通', PUBLIC: '普通' };
   const props = defineProps<{ openingId: number; company: RecruitingCompany }>();
-  const emit = defineEmits<{ close: []; denied: [] }>();
+  const emit = defineEmits<{ close: []; denied: []; revised: [] }>();
   const user = useUserStore();
-  const { data, loading, refresh } = useAuthorizedQuery(
+  const { data, loading, refresh, capture } = useAuthorizedQuery(
     () => hasWebPermission('opening:query') ? props.openingId : null,
     async id => {
       const opening = (await openingApi.detail(id)).data;
       if (opening.openingId !== id || !withinReadScope(props.company, user.employeeId, opening)) {
         throw new Error('职位范围已变更，请刷新');
       }
+      if (opening.jdHistory?.some(row => row.openingId !== id)) throw new Error('职位说明范围已变化');
       return opening;
     },
     () => emit('denied')
   );
+  const binding = shallowRef<() => boolean>();
+  const bindable = computed(() => !!data.value && hasWebPermission('opening:bindFlow') &&
+    hasWebPermission('application:flowRead') && hasWebPermission('opening:changePreview') &&
+    canBindFlow(props.company, user.employeeId, data.value));
+  function bindingCurrent() {
+    return bindable.value && !!binding.value?.();
+  }
+  const editing = shallowRef<() => boolean>();
+  const comparing = shallowRef<number>();
+  const current = computed(() => data.value?.jdHistory?.find(row => row.revisionNo === data.value?.jdRevisionNo));
+  const older = computed(() => data.value?.jdHistory?.find(row => row.revisionNo === comparing.value));
+  const history = computed(() => data.value?.jdHistory?.filter(row => row.revisionNo !== data.value?.jdRevisionNo)
+    .map(row => ({ value: row.revisionNo, label: 'v' + row.revisionNo + ' · ' + new Date(row.effectiveAt).toLocaleString() })));
+  const writable = computed(() => !!data.value && hasWebPermission('opening:reviseJD') && canRevise(props.company, user.employeeId, data.value));
+  function authorized() {
+    return writable.value && !!editing.value?.();
+  }
+  function saved() {
+    binding.value = undefined;
+    editing.value = undefined;
+    comparing.value = undefined;
+    emit('revised');
+    refresh();
+  }
 </script>
 
 <template>
@@ -34,30 +73,63 @@
         <a-descriptions-item label="职位编号">{{ data.openingId }}</a-descriptions-item>
         <a-descriptions-item label="所属部门">{{ company.departmentNames?.[data.departmentId] || '部门 ' + data.departmentId }}</a-descriptions-item>
         <a-descriptions-item label="工作地">{{ data.location }}</a-descriptions-item>
-        <a-descriptions-item label="负责人员工编号">{{ data.ownerEmployeeId }}</a-descriptions-item>
+        <a-descriptions-item label="负责人员工编号">{{ data.ownerEmployeeId }}
+          <a-tag v-if="data.needsReassignment" color="error">存在暂停应聘，请先改派给有权跟进的负责人</a-tag>
+        </a-descriptions-item>
         <a-descriptions-item label="目标到岗日">{{ data.targetDate || '未指定' }}</a-descriptions-item>
-        <a-descriptions-item label="开放时间">{{ new Date(data.openedAt).toLocaleString() }}</a-descriptions-item>
+        <a-descriptions-item label="首次开放（北京）">{{ displayTime(data.openedAt) }}</a-descriptions-item>
+        <a-descriptions-item label="开放轮次">
+          <span v-if="data.periodNo">第 {{ data.periodNo }} 轮 · </span>#{{ data.periodId }}
+        </a-descriptions-item>
+        <a-descriptions-item label="收件状态">{{ intakeLabels[data.intakeStatus] || '待核实' }}</a-descriptions-item>
+        <a-descriptions-item label="可见范围">{{ data.confidential ? '保密职位' : '普通职位' }}</a-descriptions-item>
+        <a-descriptions-item label="已到岗">{{ data.arrivedCount }} 人</a-descriptions-item>
       </a-descriptions>
-      <h3>招聘名额　{{ data.availableCount }} / {{ data.seatCount }} 可用</h3>
-      <a-table row-key="seatId" :data-source="data.seats" :pagination="false" size="small" :scroll="{ x: 530 }">
-        <a-table-column title="序号" key="seatNo" data-index="seatNo" />
-        <a-table-column title="名额编号" key="seatId" data-index="seatId" />
-        <a-table-column title="状态" key="status">
-          <template #default="{ record }">
-            <a-badge v-if="record.status === 'OPEN'" status="success" text="可用" />
-            <a-badge v-else-if="record.status === 'OCCUPIED'" status="processing" text="已占用" />
-            <a-badge v-else-if="record.status === 'FILLED'" status="default" text="已填补" />
-            <span v-else>待核实</span>
-          </template>
-        </a-table-column>
-        <a-table-column title="负责人" key="owner" data-index="ownerEmployeeId" />
-        <a-table-column title="首次开放" key="openedAt">
-          <template #default="{ record }">{{ new Date(record.openedAt).toLocaleString() }}</template>
-        </a-table-column>
-        <a-table-column title="目标到岗日" key="targetDate">
-          <template #default="{ record }">{{ record.targetDate || '未指定' }}</template>
-        </a-table-column>
-      </a-table>
+      <OpeningCapacity :company="company" :opening="data" :capture="capture" @refresh="saved" @denied="emit('denied')">
+        <OpeningLifecycle :company="company" :opening="data" :capture="capture" @refresh="saved" @denied="emit('denied')" />
+      </OpeningCapacity>
+      <h3>招聘流程</h3>
+      <a-space wrap>
+        <span>{{ data.flowName }} · v{{ data.flowVersion }}</span>
+        <a-button v-if="bindable" @click="binding = capture()">切换流程</a-button>
+      </a-space>
+      <a-alert v-if="data.flowVersion !== 1" type="warning" :message="flowWarning" />
+      <FlowBinding v-if="bindingCurrent()" :opening="data" :current="bindingCurrent" @close="binding = undefined"
+        @saved="saved" @denied="emit('denied')" />
+      <h3>职位说明 · {{ current ? 'v' + current.revisionNo : '未维护' }}</h3>
+      <a-space wrap>
+        <a-button v-if="writable" @click="editing = capture()">{{ current ? '修订 JD' : '填写 JD' }}</a-button>
+        <a-select v-if="history?.length" v-model:value="comparing" :options="history" aria-label="历史版本"
+          allow-clear placeholder="选择历史版本对比" style="width: 225px" />
+      </a-space>
+      <a-row v-if="current" :gutter="16">
+        <a-col :xs="24" :sm="older ? 12 : 24">
+          <h4>当前 v{{ current.revisionNo }} · {{ new Date(current.effectiveAt).toLocaleString() }}</h4>
+          <span v-if="current.templateId">来源模板 #{{ current.templateId }} · v{{ current.templateRevisionNo }}</span>
+          <JdContent :body="current" />
+        </a-col>
+        <a-col v-if="older" :xs="24" :sm="12"><h4>历史 v{{ older.revisionNo }}</h4><JdContent :body="older" /></a-col>
+      </a-row>
+      <JdDialog v-if="authorized()" :company="company" :target="{ opening: data }" :current="authorized"
+        @saved="saved" @denied="emit('denied')" @close="editing = undefined" />
+      <template v-if="data.periods?.length">
+        <h3>开放轮次记录（北京时间）</h3>
+        <p v-for="period in data.periods" :key="period.periodId">
+          第 {{ period.periodNo }} 轮 · #{{ period.periodId }} · {{ displayTime(period.openedAt) }} 至
+          {{ period.closedAt ? displayTime(period.closedAt) : '现在' }}
+          <span v-if="period.closedAt && period.closedBy && hasWebPermission('opening:close') && data.allowedActions?.includes('OPENING_CLOSE')"> · 关岗人 #{{ period.closedBy }}</span>
+        </p>
+      </template>
+      <h3>开放时间线（北京时间）</h3>
+      <a-timeline>
+        <a-timeline-item v-for="(event, index) in [...(data.timeline || [])].reverse()" :key="index">
+          {{ displayTime(event.completedAt) }} · {{ eventLabels[event.command] || '职位变更' }}
+          <span v-if="event.afterStatus && statusLabels[event.afterStatus]">
+            {{ event.beforeStatus && statusLabels[event.beforeStatus] ? statusLabels[event.beforeStatus] + ' → ' : '' }}{{ statusLabels[event.afterStatus] }}
+          </span>
+        </a-timeline-item>
+        <a-timeline-item v-if="!data.timeline?.some(item => item.command === 'CREATE')">首次开放 · {{ displayTime(data.openedAt) }}</a-timeline-item>
+      </a-timeline>
     </template>
   </a-drawer>
 </template>

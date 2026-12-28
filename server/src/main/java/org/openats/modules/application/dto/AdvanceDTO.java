@@ -9,7 +9,10 @@ import lombok.Setter;
 public class AdvanceDTO extends ApplicationInput {
     @NotNull @Positive private Long applicationId;
     @NotNull @Positive private Long expectedVersion;
-    @NotNull @Pattern(regexp = "INTERVIEW") private String targetStage;
+    @NotNull @Pattern(regexp = "[A-Z][A-Z0-9_]{0,23}") private String targetStage;
+    @Positive private Integer flowVersion;
+    @Positive private Long visitId;
+    @Pattern(regexp = "[A-Z][A-Z0-9_]{0,31}") private String reasonCode;
     @NotBlank @Size(max = 64) private String requestId;
     @Size(min = 1, max = 200) @Pattern(regexp = "(?s).*\\S.*") private String reason;
 }

@@ -6,7 +6,19 @@ import lombok.Data;
 
 @Data
 public class SeatVO {
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long openingId;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long occupationId;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long offerId;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long arrivalId;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long ownerAssignmentId;
     private Long seatId;
+    private Long version;
+    private boolean frozen;
+    private Long freezeId;
+    private String groupCode;
+    private boolean anomaly;
+    private boolean available;
+    private java.util.List<SeatFreezeVO> freezes;
     private Integer seatNo;
     private String status;
     private String seatType;

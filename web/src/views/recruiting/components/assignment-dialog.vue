@@ -1,7 +1,7 @@
 <template>
-  <a-modal :open="true" :width="520" :title="titles[mode]" :mask-closable="false" :closable="!saving"
+  <a-modal :open="true" :width="mode === 'grant' ? 720 : 520" :body-style="{ maxHeight: '65vh', overflowY: 'auto', paddingInline: '3px' }" :title="titles[mode]" :mask-closable="false" :closable="!saving"
     :keyboard="!saving" :confirm-loading="saving" :cancel-button-props="{ disabled: saving }"
-    :ok-button-props="{ danger: revoke }" :ok-text="unknown ? '按原请求重试' : revoke ? '确认撤销' : titles[mode]"
+    :ok-button-props="{ danger: revoke, disabled: mode === 'grant' && !options.actions.length }" :ok-text="unknown ? '按原请求重试' : revoke ? '确认撤销' : titles[mode]"
     @cancel="!saving && emit('close')" @ok="save">
     <a-form layout="vertical" :disabled="saving || unknown" class="form" @submit.prevent>
       <a-alert v-if="mode === 'initialize'" type="info" show-icon message="请按企业核准名单填写。任命生效后请保留回执。" />
@@ -27,10 +27,10 @@
             <a-radio value="R03">招聘负责人</a-radio>
           </a-radio-group>
           <div v-if="roleCode === 'R09'" class="role-tip">仅可指定核准的面试官。兼任招聘 HR 时需单独授予此分工。</div>
-          <div v-if="roleCode === 'R03'" class="role-tip">仅可指定核准的负责人。授予查看职位后，可查看范围内全部职位。</div>
+          <div v-if="roleCode === 'R03'" class="role-tip">仅可指定核准的负责人。保密职位与办理权限需分别核验。</div>
         </a-form-item>
         <a-form-item :label="mode === 'initialize' ? '招聘管理员' : '员工'" required>
-          <StaffPicker v-if="mode === 'grant'" v-model:value="employee" :purpose="roleCode" :company-id="company?.companyId" />
+          <StaffPicker v-if="mode === 'grant'" v-model:value="employee" :purpose="roleCode" :company-id="company?.companyId" @scope="setScope" />
           <a-input v-else readonly :value="adminName" />
         </a-form-item>
         <a-form-item label="核准引用编号" required>
@@ -47,9 +47,22 @@
           </a-select>
         </a-form-item>
         <a-form-item label="操作权限" required>
-          <a-checkbox-group v-model:value="actions" :options="actionOptions" />
+          <span v-if="!scope" class="role-tip">需先加载该角色的核准名单。</span>
+          <a-alert v-else-if="!options.actions.length" type="warning" message="当前角色没有获准操作，请核对公司核准范围。" />
+          <template v-else>
+            <div class="role-tip" aria-live="polite">已选 {{ actions.length }} / {{ options.actions.length }} 项 · 仅显示本角色获准操作</div>
+            <a-checkbox-group v-model:value="actions" class="actions">
+              <fieldset v-for="group in options.sections" :key="group.title">
+                <legend>{{ group.title }}</legend>
+                <div class="action-grid">
+                  <a-checkbox v-for="code in group.codes" :key="code" :value="code"
+                    :disabled="saving || unknown || code === 'INTERVIEW_RESULT'">{{ actionLabels[code] }}</a-checkbox>
+                </div>
+              </fieldset>
+            </a-checkbox-group>
+          </template>
         </a-form-item>
-        <a-form-item v-if="roleCode !== 'R09'" label="敏感字段">
+        <a-form-item v-if="fieldOptions.length" label="敏感字段">
           <a-checkbox-group v-model:value="fields" :options="fieldOptions" />
         </a-form-item>
         <a-form-item label="截止时间（本地时间）">
@@ -66,19 +79,20 @@
         <a-textarea v-model:value="reason" :maxlength="200" :rows="3" show-count placeholder="填写核准的撤销原因" />
       </a-form-item>
     </a-form>
-    <a-alert v-if="problem" type="error" show-icon :message="problem" role="alert" />
+    <a-alert v-if="problem" v-focus-error="problem" type="error" show-icon :message="problem" role="alert" />
   </a-modal>
 </template>
 
 <script setup lang="ts">
+  import { vFocusError } from '/@/directives/focus-error-directive';
   import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
   import type { Dayjs } from 'dayjs';
-  import type { Assignment, AssignmentReceipt, RecruitingAction, RecruitingCompany, RecruitingField } from '/@/types/recruiting/assignment-types';
+  import type { Assignment, AssignmentReceipt, GrantRole, GrantScope, RecruitingAction, RecruitingCompany, RecruitingField } from '/@/types/recruiting/assignment-types';
   import { useUserStore } from '/@/store/auth/user-store';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
   import { positiveId, requestId, departmentIds } from '/@/utils/recruiting-id-utils';
-  import { actionLabels, fieldLabels } from '../assignment-policy';
+  import { actionLabels, fieldLabels, grantOptions, validateGrant } from '../assignment-policy';
 
   const titles = { initialize: '初始化公司', grant: '新增分工', receipt: '撤销管理员任命', revoke: '撤销招聘分工' };
   const props = defineProps<{
@@ -91,19 +105,10 @@
   const emit = defineEmits<{ close: []; saved: [result: AssignmentReceipt]; denied: [] }>();
   const user = useUserStore();
   const revoke = props.mode === 'receipt' || props.mode === 'revoke';
-  const roleCode = shallowRef<'R03' | 'R04' | 'R09'>('R04');
-  const actionOptions = computed(() => {
-    if (roleCode.value === 'R09') {
-      return ['INTERVIEW_RESULT', 'INTERVIEW_ATTENDANCE'].map(value =>
-        ({ label: actionLabels[value], value, disabled: value === 'INTERVIEW_RESULT' }));
-    }
-    const codes = ['OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ'];
-    if (roleCode.value === 'R03') codes.push('OPENING_REASSIGN', 'OFFER_REASSIGN');
-    else codes.push('APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE', 'INTERVIEW_SCHEDULE', 'INTERVIEW_ATTENDANCE',
-      'OFFER_READ', 'OFFER_ISSUE', 'OFFER_CREATE', 'SALARY_WRITE', 'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL');
-    return codes.map(value => ({ label: actionLabels[value], value }));
-  });
-  const fieldOptions = Object.entries(fieldLabels).map(([value, label]) => ({ value, label }));
+  const roleCode = shallowRef<GrantRole>('R04');
+  const scope = shallowRef<GrantScope>();
+  const options = computed(() => grantOptions(roleCode.value, scope.value));
+  const fieldOptions = computed(() => options.value.fields.map(value => ({ value, label: fieldLabels[value] })));
   const name = ref('');
   const departments = ref('');
   const employee = ref('');
@@ -140,9 +145,16 @@
   }
   const actions = ref<RecruitingAction[]>([]);
   const fields = ref<RecruitingField[]>([]);
-  watch(roleCode, () => {
-    actions.value = roleCode.value === 'R09' ? ['INTERVIEW_RESULT'] : [];
+  function setScope(value?: GrantScope) {
+    scope.value = value;
+    actions.value = roleCode.value === 'R09' && options.value.actions.includes('INTERVIEW_RESULT') ? ['INTERVIEW_RESULT'] : [];
     fields.value = [];
+  }
+  watch(roleCode, () => {
+    setScope();
+    employee.value = '';
+    department.value = undefined;
+    problem.value = '';
   }, { flush: 'sync' });
   const department = ref<number | 'all'>();
   const expiry = ref<Dayjs>();
@@ -171,7 +183,7 @@
     }
     const employeeId = positiveId(employee.value);
     const approvalRef = reference.value.trim();
-    if (!employeeId) return '请填写有效的员工编号';
+    if (!employeeId) return '请从核准名单选择员工';
     if (employeeId === user.employeeId) return '不能给自己追加招聘权限';
     if (!approvalRef) return '请填写核准引用编号';
     if (props.mode === 'initialize') {
@@ -183,7 +195,9 @@
       return () => assignmentApi.initialize(data);
     }
     if (!props.company || department.value == null) return '请选择授权范围';
-    if (!actions.value.length) return '请至少选择一项操作权限';
+    if (department.value !== 'all' && !props.company.departmentIds.includes(department.value)) return '请重新选择有效的授权范围';
+    const invalid = validateGrant(roleCode.value, scope.value, actions.value, fields.value);
+    if (invalid) return invalid;
     if (expiry.value && (!expiry.value.isValid() || expiry.value.valueOf() <= Date.now())) return '截止时间须晚于当前时间';
     const data = {
       requestId: id, approvalRef, employeeId, roleCode: roleCode.value, companyId: props.company.companyId,
@@ -229,6 +243,11 @@
 </script>
 
 <style scoped lang="less">
+  .actions { display: block; width: 100%; }
+  .actions fieldset { margin: 10px 0 0; padding: 0; min-width: 0; border: 0; }
+  .actions legend { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: inherit; border: 0; }
+  .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 6px 10px; }
+  .action-grid :deep(.ant-checkbox-wrapper) { margin-inline-start: 0; }
   .role-tip { margin-top: 6px; font-size: 12px; opacity: .75; }
   .form { margin: 16px 0; }
   .form :deep(.ant-alert) { margin-bottom: 18px; }

@@ -7,7 +7,7 @@ const grant = {
   roleCode: 'R04', companyId: 7, employeeId: 11, departmentId: 21, assignmentId: 22, status: 'ACTIVE',
   actions: ['OPENING_READ', 'APPLICATION_READ', 'APPLICATION_REGISTER', 'RESUME_READ', 'RESUME_REUSE'], fields: ['CONTACT'],
 };
-const opening = { companyId: 7, departmentId: 21, ownerEmployeeId: 11, ownerAssignmentId: 22 };
+const opening = { flowVersion: 1, intakeStatus: 'ACCEPTING', companyId: 7, departmentId: 21, ownerEmployeeId: 11, ownerAssignmentId: 22 };
 const company = (...assignments) => ({ companyId: 7, departmentIds: [21], assignments });
 const all = resumeAccess(company(grant), 11, opening, true, true);
 const denied = { register: false, read: false, reuse: false, contact: false };

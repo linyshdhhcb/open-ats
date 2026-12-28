@@ -49,9 +49,22 @@ test('T03-R1 uses the agreed paths and preserves original target date, grant ID 
   t.after(() => hooks.deregister());
   const { openingApi } = await import('../src/api/opening/opening-api.ts');
   assert.deepEqual(openingApi.detail(12), ['GET', '/opening/detail/12']);
+  const { flowApi } = await import('../src/api/application/flow-api.ts');
+  for (const name of ['queryPage', 'detail', 'save', 'publish', 'retire']) {
+    const data = { companyId: 2, flowRevisionId: 5, expectedVersion: 3, requestId: name };
+    assert.deepEqual(flowApi[name](data), ['POST', '/application/flow/' + name, data]);
+  }
   const inputs = {
     queryPage: { companyId: 2, pageNum: 1, pageSize: 10, keyword: '开发' },
     create: { companyId: 2, departmentId: 8, title: '开发', location: '上海', ownerEmployeeId: 44, seatCount: 2, targetDate: '2030-01-01', requestId: 'first' },
+    bindFlow: { openingId: 12, expectedVersion: 4, flowRevisionId: 8, requestId: 'bind' },
+    templatePage: { companyId: 2, openingId: 12, pageNum: 1, pageSize: 10 },
+    saveTemplate: { companyId: 2, scope: 'COMPANY', expectedVersion: 0, requestId: 'template' },
+    reviseJD: { openingId: 12, expectedVersion: 3, templateId: 1, templateRevisionNo: 2, requestId: 'jd' },
+    changePreview: { openingId: 12, expectedVersion: 3, confidential: true },
+    setConfidentiality: { openingId: 12, expectedVersion: 3, confidential: true, reason: '保密', requestId: 'private' },
+    stopIntake: { openingId: 12, expectedVersion: 4, reason: '在途', requestId: 'stop' },
+    resumeIntake: { openingId: 12, expectedVersion: 5, reason: '重启', requestId: 'resume' },
     reassign: { openingId: 12, ownerEmployeeId: 13, previousAssignmentId: 30, expectedVersion: 4, reason: '调岗', requestId: 'second' },
   };
   for (const [name, data] of Object.entries(inputs)) {

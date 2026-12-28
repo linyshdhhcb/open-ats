@@ -12,6 +12,7 @@ public class InterviewReceiptEntity {
     private String command;
     private String requestId;
     private String contentDigest;
+    private Integer digestVersion = 1;
     private Long interviewId;
     private Long participationId;
     private Long version;

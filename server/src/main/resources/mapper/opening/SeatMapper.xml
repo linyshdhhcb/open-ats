@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.opening.mapper.SeatMapper">
+    <select id="inventory" resultType="org.openats.modules.opening.vo.SeatVO">
+        SELECT s.opening_id,s.seat_id,s.seat_no,s.status,s.seat_type,s.owner_employee_id,s.owner_assignment_id,
+               s.opened_at,s.target_date,s.version,f.freeze_id,c.occupation_id,c.offer_id
+        FROM t_opening_seat s
+        LEFT JOIN t_opening_seat_freeze f ON f.company_id=s.company_id AND f.opening_id=s.opening_id
+          AND f.seat_id=s.seat_id AND f.ended_at IS NULL
+        LEFT JOIN t_seat_occupation c ON c.company_id=s.company_id AND c.opening_id=s.opening_id
+          AND c.seat_id=s.seat_id AND c.released_at IS NULL
+        WHERE s.company_id=#{company} AND s.opening_id IN
+        <foreach collection="openings" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY s.opening_id,s.seat_no
+    </select>
+    <select id="history" resultType="org.openats.modules.opening.vo.SeatFreezeVO">
+        SELECT seat_id,freeze_id,started_at,ended_at
+        <if test="actors">,ended_by,freeze_reason,unfreeze_reason</if>
+        FROM t_opening_seat_freeze WHERE company_id=#{company} AND opening_id=#{opening}
+        ORDER BY seat_id,freeze_id DESC
+    </select>
+    <select id="lock" resultType="long" useCache="false" flushCache="true">
+        SELECT version FROM t_opening_seat WHERE company_id=#{company} AND opening_id=#{opening}
+          AND seat_id=#{id} FOR UPDATE
+    </select>
+    <select id="freeze" resultType="long" affectData="true" useCache="false" flushCache="true">
+        INSERT INTO t_opening_seat_freeze(company_id,opening_id,seat_id,created_by,created_assignment_id,freeze_reason)
+        VALUES (#{key.companyId},#{key.openingId},#{seat},#{key.actorId},#{key.assignmentId},#{key.reason})
+        RETURNING freeze_id
+    </select>
+    <update id="unfreeze">
+        UPDATE t_opening_seat_freeze SET ended_at=statement_timestamp(),ended_by=#{key.actorId},
+          ended_assignment_id=#{key.assignmentId},unfreeze_reason=#{key.reason}
+        WHERE company_id=#{key.companyId} AND opening_id=#{key.openingId} AND seat_id=#{seat}
+          AND freeze_id=#{key.resultId} AND ended_at IS NULL
+    </update>
+    <update id="reviseSeat">
+        UPDATE t_opening_seat SET version=version+1 WHERE seat_id=#{seat} AND version=#{version}
+    </update>
+    <update id="reviseOpening">
+        UPDATE t_opening SET version=version+1 WHERE opening_id=#{opening} AND version=#{version}
+    </update>
+    <update id="acknowledge">
+        UPDATE t_opening_period SET full_notice_status='HANDLED'
+        WHERE company_id=#{companyId} AND opening_id=#{openingId} AND period_id=#{periodId}
+          AND closed_at IS NULL AND full_notice_status='PENDING' AND full_fact_id=#{resultId}
+    </update>
+    <update id="publish">
+        UPDATE t_opening_period SET full_notice_status='PENDING',full_fact_id=#{fact},full_notified_at=#{recorded}
+        WHERE company_id=#{company} AND opening_id=#{opening} AND period_id=#{period} AND closed_at IS NULL
+          AND (full_fact_id IS NULL OR full_fact_id!=#{fact})
+    </update>
+</mapper>

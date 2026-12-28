@@ -3,16 +3,21 @@
   import { hasWebPermission } from '/@/directives/permission-directive';
   import ResumeMarkdown from './resume-markdown.vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
-  import { displayDuration, displayTime, stageLabels } from '/@/utils/application-stage-utils';
+  import { displayDuration, displayTime, displayStage } from '/@/utils/application-stage-utils';
   import { applicationApi } from '/@/api/application/application-api';
 
   const props = defineProps<{ openingId: number; applicationId: number; contact: boolean }>();
   const emit = defineEmits<{ close: []; denied: [] }>();
   const { data, loading, refresh } = useAuthorizedQuery(() => props.applicationId, async id => {
     const item = (await applicationApi.detail(id)).data;
-    if (item.applicationId !== id || item.openingId !== props.openingId) throw new Error('应聘范围已变更');
+    if (item.applicationId !== id || item.openingId !== props.openingId ||
+      item.history?.some(visit => visit.flowVersion !== item.flowVersion)) throw new Error('应聘范围已变更');
     return item;
   }, () => emit('denied'));
+  function canViewEnd(kind?: string) {
+    const action = kind === 'RESUME' ? 'resume' : kind === 'WITHDRAW' ? 'withdraw' : kind === 'CORRECT' ? 'correct' : undefined;
+    return !!action && hasWebPermission('application:' + action);
+  }
   const originalText = shallowRef('');
   const fileError = shallowRef(false);
   let generation = 0;
@@ -52,22 +57,46 @@
     </a-result>
     <template v-else>
       <a-descriptions :title="data.name" :column="1" size="small">
-        <a-descriptions-item label="应聘编号">#{{ data.applicationId }} · {{ stageLabels[data.stage] }}</a-descriptions-item>
+        <a-descriptions-item label="应聘编号">#{{ data.applicationId }} · {{ displayStage(data) }} · 流程 v{{ data.flowVersion }}</a-descriptions-item>
+        <a-descriptions-item v-if="data.paused" label="暂停中">
+          复核日期 {{ data.reviewDate || '未显示' }}（北京） <a-tag v-if="data.needsReassignment" color="error">跟进人待改派</a-tag>
+        </a-descriptions-item>
         <a-descriptions-item label="投递来源">{{ data.sourceName }} · HR 手录</a-descriptions-item>
         <a-descriptions-item label="投递时间（北京）">{{ data.appliedAt ? displayTime(data.appliedAt) : data.appliedDate + '（仅日期）' }}</a-descriptions-item>
         <a-descriptions-item label="受理时间（北京）">{{ displayTime(data.acceptedAt) }}</a-descriptions-item>
         <a-descriptions-item label="录入时间（北京）">{{ displayTime(data.createdAt) }}</a-descriptions-item>
+        <a-descriptions-item v-if="data.terminalAt" label="终结时间（北京）">{{ displayTime(data.terminalAt) }}</a-descriptions-item>
+        <a-descriptions-item v-if="data.terminalRecordedAt" label="终结登记时间（北京）">{{ displayTime(data.terminalRecordedAt) }}</a-descriptions-item>
         <a-descriptions-item v-if="contact && data.phone" label="电话">{{ data.phone }}</a-descriptions-item>
         <a-descriptions-item v-if="contact && data.email" label="邮箱">{{ data.email }}</a-descriptions-item>
       </a-descriptions>
       <a-divider orientation="left">阶段记录（北京时间）</a-divider>
       <ol>
         <li v-for="visit in data.history" :key="visit.visitId">
-          <strong>{{ stageLabels[visit.stage] }}</strong>
+          <strong>{{ displayStage(visit) }}</strong> · v{{ visit.flowVersion }} · 访问 #{{ visit.visitId }}
           <a-tag v-if="!visit.exitedAt" color="processing">当前</a-tag>
           <span>停留 {{ displayDuration(visit.durationSeconds) }}</span>
+          <span v-if="visit.pausedSeconds != null && visit.netSeconds != null">
+            · 暂停 {{ displayDuration(visit.pausedSeconds) }} · 净停留 {{ displayDuration(visit.netSeconds) }}
+          </span>
+          <div v-for="pause in visit.pauses" :key="pause.pauseId">
+            暂停 #{{ pause.pauseId }} · {{ displayTime(pause.startedAt) }} 至 {{ pause.endedAt ? displayTime(pause.endedAt) : '查询时' }}
+            · 复核日期 {{ pause.reviewDate }}
+            <span v-if="pause.endKind"> · {{ pause.endKind === 'RESUME' ? '已恢复' : pause.endKind === 'WITHDRAW' ? '本人已撤回' : '已结束' }}</span>
+            <div v-if="pause.endRecordedAt && canViewEnd(pause.endKind)">暂停结束登记 · {{ displayTime(pause.endRecordedAt) }}</div>
+            <div v-if="pause.endedBy && pause.endedAt && canViewEnd(pause.endKind)">结束经办人 #{{ pause.endedBy }}</div>
+            <div v-if="contact && pause.reasonCode">暂停原因 {{ pause.reasonCode }} {{ pause.reasonNote }}</div>
+            <div v-if="contact && pause.resumeCondition">恢复条件 {{ pause.resumeCondition }}</div>
+          </div>
           <div>{{ displayTime(visit.enteredAt) }} 至 {{ visit.exitedAt ? displayTime(visit.exitedAt) : '查询时' }}</div>
-          <p v-if="visit.reason">原因：{{ visit.reason }}</p>
+          <div v-if="visit.exitRecordedAt">退出登记 · {{ displayTime(visit.exitRecordedAt) }}</div>
+          <a-tag v-if="visit.exitAction === 'RETURN'">已退回</a-tag>
+          <a-tag v-if="visit.exitAction === 'ELIMINATE'">已淘汰</a-tag>
+          <a-tag v-if="visit.exitAction === 'CORRECT' || visit.exitAction === 'CORRECTION'">错投已更正</a-tag>
+          <a-tag v-if="visit.exitAction === 'WITHDRAW'">本人已撤回</a-tag>
+          <p v-if="contact && visit.reasonCode">离开本阶段的原因 {{ visit.reasonLabel || visit.reasonCode }}</p>
+          <p v-if="contact && visit.exitReason">离开本阶段的说明 {{ visit.exitReason }}</p>
+          <p v-if="contact && visit.reason">进入本阶段的说明 {{ visit.reason }}</p>
         </li>
       </ol>
       <a-divider orientation="left">简历 v{{ data.resumeVersion }}</a-divider>

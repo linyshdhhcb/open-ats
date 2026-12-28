@@ -7,6 +7,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class OpeningCreateDTO extends OpeningInput {
+    @Positive private Long flowRevisionId;
+    private boolean confidential;
     @NotNull @Positive private Long companyId;
     @NotNull @Positive private Long departmentId;
     @NotBlank @Size(max = 100) private String title;

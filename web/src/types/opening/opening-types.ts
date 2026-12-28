@@ -1,4 +1,28 @@
+import type { JdRevision } from './jd-types';
+
+export type IntakeStatus = 'ACCEPTING' | 'STOPPED' | 'CLOSED';
+export type OpeningCommand = 'reassign' | 'setConfidentiality' | 'stopIntake' | 'resumeIntake';
+
 export interface Opening {
+  needsReassignment?: boolean;
+  flowRevisionId: number;
+  flowVersion: number;
+  flowName: string;
+  confidential: boolean;
+  periodId: number;
+  periodNo?: number;
+  intakeStatus: IntakeStatus;
+  effectiveCount: number;
+  idleCount: number;
+  waitingResponseCount: number;
+  pendingArrivalCount: number;
+  pendingReleaseCount: number;
+  frozenCount: number;
+  fullNoticeStatus: 'NONE' | 'PENDING' | 'HANDLED' | 'INVALID';
+  fullFactId?: number;
+  fullNotifiedAt?: string;
+  arrivedCount: number;
+  allowedActions: string[];
   openingId: number;
   companyId: number;
   departmentId: number;
@@ -13,7 +37,19 @@ export interface Opening {
   targetDate?: string | null;
 }
 
+export type CapacityAction = 'freezeSeat' | 'unfreezeSeat' | 'ackFullNotice';
+export interface CapacityReceipt { openingId: number; version: number; resultId: number; resultVersion: number }
+export interface SeatChange extends OpeningChange { periodId: number; seatId: number; expectedSeatVersion: number; freezeId?: number }
+export interface FullNoticeChange extends Omit<OpeningChange, 'reason'> { periodId: number; fullFactId: number }
+
 export interface OpeningSeat {
+  version: number;
+  groupCode: 'IDLE' | 'WAIT_RESPONSE' | 'PENDING_ARRIVAL' | 'PENDING_RELEASE' | 'ARRIVED';
+  anomaly: boolean;
+  available: boolean;
+  frozen: boolean;
+  freezeId?: number;
+  freezes?: { freezeId: number; startedAt: string; endedAt?: string; endedBy?: number; freezeReason?: string; unfreezeReason?: string }[];
   seatId: number;
   seatNo: number;
   status: 'OPEN' | 'OCCUPIED' | 'FILLED';
@@ -24,7 +60,11 @@ export interface OpeningSeat {
 }
 
 export interface OpeningDetail extends Opening {
+  periods?: { periodId: number; periodNo: number; openedAt: string; closedAt?: string; closedBy?: number }[];
+  jdRevisionNo?: number | null;
+  jdHistory?: JdRevision[];
   seats: OpeningSeat[];
+  timeline: { command: string; beforeStatus?: string; afterStatus?: string; completedAt: string }[];
 }
 
 export interface OpeningReceipt {
@@ -33,9 +73,20 @@ export interface OpeningReceipt {
   version: number;
 }
 
-export type OpeningCreate = Pick<Opening, 'companyId' | 'departmentId' | 'title' | 'location' | 'ownerEmployeeId' | 'seatCount' | 'targetDate'> & {
+export type OpeningCreate = Pick<Opening, 'companyId' | 'departmentId' | 'title' | 'location' | 'ownerEmployeeId' | 'seatCount' | 'targetDate' | 'confidential'> & {
+  flowRevisionId?: number;
   requestId: string;
 };
+
+export type OpeningChange = Pick<OpeningReassign, 'openingId' | 'expectedVersion' | 'reason' | 'requestId'>;
+export type PreviewRequest = Pick<OpeningChange, 'openingId' | 'expectedVersion'> &
+  ({ confidential: boolean } | { flowRevisionId: number } | { ownerEmployeeId: number; previousAssignmentId: number });
+export interface ChangePreview {
+  allowed: boolean;
+  blockers: string[];
+  ownerEmployeeId: number;
+  confidential: boolean;
+}
 
 export interface OpeningReassign {
   openingId: number;

@@ -42,7 +42,7 @@
     refresh();
   }
   function conflict() {
-    message.warning('操作未完成，正在刷新日程，请核对最新状态和填写信息');
+    message.warning('操作未完成，正在刷新日程。请核对当前阶段访问和面试状态。');
     close();
     refresh();
   }
@@ -74,13 +74,17 @@
       </a-table-column>
       <a-table-column title="面试安排" key="location" :width="200">
         <template #default="{ record }">
-          <strong>{{ record.location }}</strong>
+          <strong>{{ record.candidateName || '候选人' }} · {{ record.openingTitle || '职位' }}</strong>
+          <div>{{ record.location }}</div>
           <div>面试 #{{ record.interviewId }} · 职位 #{{ record.openingId }}</div>
-          <small>应聘 #{{ record.applicationId }}</small>
+          <small>应聘 #{{ record.applicationId }} · 流程 v{{ record.flowVersion }}</small>
+          <div>访问 #{{ record.visitId }}</div>
+          <a-tag v-if="record.issuedVisit">发放前场次</a-tag>
+          <a-tag v-else-if="!record.currentVisit && !record.issuedVisit">历史场次 · 只读</a-tag>
         </template>
       </a-table-column>
       <a-table-column title="面试官" key="interviewerEmployeeId" :width="120">
-        <template #default="{ record }">{{ reviewer(access, record) ? '本人' : '员工' }} #{{ record.interviewerEmployeeId }}</template>
+        <template #default="{ record }">{{ record.interviewerName || '员工' }}{{ reviewer(access, record) ? '（本人）' : '' }} #{{ record.interviewerEmployeeId }}</template>
       </a-table-column>
       <a-table-column title="出席情况" key="attendance" :width="180">
         <template #default="{ record }">
@@ -102,8 +106,9 @@
       </a-table-column>
       <a-table-column v-if="result" title="操作" key="action" :width="115">
         <template #default="{ record }">
-          <a-button v-if="canAttend(access, record)" type="link" size="small" @click="target = record">登记出席</a-button>
-          <a-button v-else-if="canEvaluate(access, record)" type="link" size="small" @click="target = record">填写评价</a-button>
+          <a-button v-if="canAttend(access, record)" type="link" size="small" @click="target = record">{{ record.issuedVisit ? '补录出席' : '登记出席' }}</a-button>
+          <a-button v-else-if="canEvaluate(access, record)" type="link" size="small" @click="target = record">{{ record.issuedVisit ? '补录评价' : '填写评价' }}</a-button>
+          <span v-else-if="!record.currentVisit && !record.issuedVisit">原访问已结束</span>
           <span v-else>—</span>
         </template>
       </a-table-column>

@@ -24,6 +24,30 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ApplicationController {
     private final ApplicationService service;
+    private final org.openats.modules.application.service.ApplicationActionService actions;
+
+    @PostMapping("/application/actionPreview")
+    @PreAuthorize("@permission.has('application:board')")
+    @Operation(summary = "预览应聘办理影响")
+    public ApiResponse<org.openats.modules.application.vo.ActionPreviewVO> actionPreview(
+            @Valid @RequestBody org.openats.modules.application.dto.ActionPreviewDTO request) {
+        return actions.actionPreview(request);
+    }
+
+    @PostMapping("/application/returnStage")
+    @PreAuthorize("@permission.has('application:returnStage')")
+    @Operation(summary = "按显式退回路径重新办理")
+    public ApiResponse<RegistrationVO> returnStage(@Valid @RequestBody AdvanceDTO request) {
+        return actions.returnStage(request);
+    }
+
+    @PostMapping("/application/boardFlows")
+    @PreAuthorize("@permission.has('application:board')")
+    @Operation(summary = "看板可见流程与阶段")
+    public ApiResponse<java.util.List<org.openats.modules.application.vo.BoardFlowVO>> boardFlows(
+            @Valid @RequestBody org.openats.modules.application.dto.BoardFlowsDTO request) {
+        return service.boardFlows(request);
+    }
 
     @PostMapping("/application/queryPage")
     @PreAuthorize("@permission.has('application:board')")
@@ -79,5 +103,45 @@ public class ApplicationController {
     @Operation(summary = "应聘详情")
     public ApiResponse<ApplicationVO> detail(@PathVariable("id") Long id) {
         return service.detail(id);
+    }
+
+    @PostMapping("/application/eliminate")
+    @PreAuthorize("@permission.has('application:eliminate')")
+    @Operation(summary = "淘汰应聘")
+    public ApiResponse<RegistrationVO> eliminate(
+            @Valid @RequestBody org.openats.modules.application.dto.EliminateDTO request) {
+        return actions.eliminate(request);
+    }
+
+    @PostMapping("/application/pause")
+    @PreAuthorize("@permission.has('application:pause')")
+    @Operation(summary = "暂停当前应聘")
+    public ApiResponse<RegistrationVO> pause(
+            @Valid @RequestBody org.openats.modules.application.dto.PauseDTO request) {
+        return actions.pause(request);
+    }
+
+    @PostMapping("/application/resume")
+    @PreAuthorize("@permission.has('application:resume')")
+    @Operation(summary = "凭依据解除本次暂停")
+    public ApiResponse<RegistrationVO> resume(
+            @Valid @RequestBody org.openats.modules.application.dto.ResumeDTO request) {
+        return actions.resume(request);
+    }
+
+    @PostMapping("/application/withdraw")
+    @PreAuthorize("@permission.has('application:withdraw')")
+    @Operation(summary = "登记本人撤回意向")
+    public ApiResponse<RegistrationVO> withdraw(
+            @Valid @RequestBody org.openats.modules.application.dto.WithdrawDTO request) {
+        return actions.withdraw(request);
+    }
+
+    @PostMapping("/application/reactivate")
+    @PreAuthorize("@permission.has('application:reactivate')")
+    @Operation(summary = "核实意向后激活应聘")
+    public ApiResponse<RegistrationVO> reactivate(
+            @Valid @RequestBody org.openats.modules.application.dto.ReactivateDTO request) {
+        return actions.reactivate(request);
     }
 }

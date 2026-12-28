@@ -5,9 +5,16 @@ export interface InterviewReceipt {
 }
 
 export interface Interview extends InterviewReceipt {
+  flowVersion: number;
+  visitId: number;
+  currentVisit: boolean;
+  issuedVisit: boolean;
   applicationId: number;
   openingId: number;
   interviewerEmployeeId: number;
+  candidateName?: string;
+  openingTitle?: string;
+  interviewerName?: string;
   startsAt: string;
   endsAt: string;
   zoneId: string;
@@ -23,6 +30,9 @@ export interface Interview extends InterviewReceipt {
 }
 
 export interface ScheduleInterview {
+  flowVersion: number;
+  visitId: number;
+
   applicationId: number;
   expectedVersion: number;
   interviewerEmployeeId: number;

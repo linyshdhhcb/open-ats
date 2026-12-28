@@ -13,8 +13,9 @@ export function interviewAccess(company: RecruitingCompany, employeeId: number) 
     employeeId,
     review: reviewers.length > 0,
     schedule: owners.length > 0,
-    owns: (job: Opening) => job.companyId === company.companyId && job.ownerEmployeeId === employeeId &&
-      company.departmentIds.includes(job.departmentId) && owners.some(item => item.assignmentId === job.ownerAssignmentId &&
+    owns: (job: Opening) => job.intakeStatus !== 'CLOSED' && job.companyId === company.companyId && job.ownerEmployeeId === employeeId &&
+      company.departmentIds.includes(job.departmentId) && owners.some(item => (!job.confidential || item.actions.includes('OPENING_CONFIDENTIAL_READ')) &&
+        item.assignmentId === job.ownerAssignmentId &&
         (item.departmentId == null || item.departmentId === job.departmentId)),
     ownerAttendance: owners.some(item => item.actions.includes('INTERVIEW_ATTENDANCE')),
     reviewerAttendance: reviewers.some(item => item.actions.includes('INTERVIEW_ATTENDANCE')),
@@ -27,13 +28,18 @@ export function reviewer(access: InterviewAccess, row: Interview) {
   return access.review && row.interviewerEmployeeId === access.employeeId;
 }
 
+function activeVisit(row: Interview) {
+  return (row.currentVisit === true || row.issuedVisit === true) && Number.isSafeInteger(row.visitId) && row.visitId > 0 &&
+    Number.isSafeInteger(row.flowVersion) && row.flowVersion > 0;
+}
+
 export function canAttend(access: InterviewAccess, row: Interview) {
-  return row.canAttend === true && row.attendance === 'PENDING' &&
+  return activeVisit(row) && row.canAttend === true && row.attendance === 'PENDING' &&
     (access.ownerAttendance || (reviewer(access, row) && access.reviewerAttendance));
 }
 
 export function canEvaluate(access: InterviewAccess, row: Interview) {
-  return reviewer(access, row) && row.canEvaluate === true && row.attendance === 'PRESENT' && !row.evaluated;
+  return activeVisit(row) && reviewer(access, row) && row.canEvaluate === true && row.attendance === 'PRESENT' && !row.evaluated;
 }
 
 export function resultBody(access: InterviewAccess, row: Interview, choice: 'PRESENT' | 'ABSENT' | 'EVALUATION',

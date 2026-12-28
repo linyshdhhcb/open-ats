@@ -77,11 +77,13 @@
     :mask-closable="false" :cancel-button-props="{ disabled: sending }" @cancel="cancel" @ok="save"
     :ok-text="retry ? '按原请求核实' : confirmText[action]" :cancel-text="retry ? '刷新详情' : '取消'">
     <p>录用单 #{{ row.offerId }} · 内容 v{{ row.contentVersion }} · 占用轮次 #{{ row.occupationId }}</p>
+    <p>应聘 #{{ row.applicationId }} · 流程 v{{ row.flowVersion }} · 拟稿访问 #{{ row.visitId }}</p>
     <a-form layout="vertical" :disabled="locked" @submit.prevent>
       <template v-if="action === 'respondOffline'">
+        <a-alert v-if="row.withdrawalPending" type="warning" message="本人撤回待核实，只能据实登记拒绝，不能接受。" />
         <a-form-item label="本人答复" required extra="请按本人真实意愿登记。提交后不能覆盖，拒绝后仍须核实撤销。">
           <a-radio-group v-model:value="form.decision">
-            <a-radio value="ACCEPT">接受</a-radio>
+            <a-radio value="ACCEPT" :disabled="locked || row.withdrawalPending">接受</a-radio>
             <a-radio value="REJECT">拒绝</a-radio>
           </a-radio-group>
         </a-form-item>

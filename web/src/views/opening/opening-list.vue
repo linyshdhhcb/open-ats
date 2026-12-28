@@ -5,6 +5,10 @@
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
   import { allowedDepartments } from './opening-policy';
+  import { canManage, flowLibraryAccess } from '../recruiting/assignment-policy';
+  import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
+  import FlowLibrary from '../application/components/flow-library.vue';
+  import JdLibrary from './components/jd-library.vue';
   import OpeningWorkspace from './components/opening-workspace.vue';
 
   const user = useUserStore();
@@ -14,15 +18,27 @@
 
   const read = computed(() => hasWebPermission('opening:query'));
   const create = computed(() => hasWebPermission('opening:create'));
+  const templates = computed(() => hasWebPermission('opening:templateQuery'));
+  const flows = computed(() => hasWebPermission('application:flowRead'));
+  const flowLibrary = shallowRef(false);
+  function flowAccess(company: RecruitingCompany) {
+    return flowLibraryAccess(company, user.employeeId, flows.value);
+  }
+  const library = shallowRef(false);
+  function libraryAccess(company: RecruitingCompany) {
+    return templates.value && canManage(company, user.employeeId) && company.configActions?.includes('TEMPLATE_QUERY');
+  }
+  function jobAccess(company: RecruitingCompany) {
+    return (read.value && allowedDepartments(company, user.employeeId, 'OPENING_READ').length > 0) ||
+      (create.value && allowedDepartments(company, user.employeeId, 'OPENING_CREATE').length > 0);
+  }
   const companyId = shallowRef<number>();
   const { data, loading, ready, refresh } = useAuthorizedQuery(
-    () => active.value && (read.value || create.value) ? user.employeeId : null,
+    () => active.value && (read.value || create.value || templates.value || flows.value) ? user.employeeId : null,
     async () => (await assignmentApi.context()).data
   );
-  const companies = computed(() => (data.value?.companies ?? []).filter(company =>
-    (read.value && allowedDepartments(company, user.employeeId, 'OPENING_READ').length > 0) ||
-    (create.value && allowedDepartments(company, user.employeeId, 'OPENING_CREATE').length > 0)
-  ));
+  const companies = computed(() => (data.value?.companies ?? []).filter(company => jobAccess(company) || libraryAccess(company) || flowAccess(company)));
+  watch(data, () => { library.value = false; flowLibrary.value = false; }, { flush: 'sync' });
   const choices = computed(() => companies.value.map(c => ({ value: c.companyId, label: c.companyName })));
   const selected = computed(() => companies.value.find(c => c.companyId === companyId.value) ?? companies.value[0]);
   watch(() => user.token, () => { companyId.value = undefined; }, { flush: 'sync' });
@@ -38,16 +54,24 @@
       <a-space wrap>
         <a-select v-if="selected" aria-label="选择公司" class="company" :options="choices" :value="selected.companyId"
           @change="(id: number) => companyId = id" />
+        <a-button v-if="selected && flowAccess(selected)" @click="flowLibrary = true">招聘流程</a-button>
+        <a-button v-if="selected && libraryAccess(selected)" @click="library = true">JD 模板</a-button>
         <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
       </a-space>
     </header>
-    <a-result v-if="!read && !create" status="403" title="无权管理招聘职位" />
+    <a-result v-if="!read && !create && !templates && !flows" status="403" title="无权管理招聘职位" />
     <a-spin v-else-if="loading" class="loading" />
     <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
       <template #extra><a-button @click="refresh">重新加载</a-button></template>
     </a-result>
-    <OpeningWorkspace v-else-if="selected" :key="selected.companyId" :company="selected" @denied="refresh" />
+    <OpeningWorkspace v-else-if="selected && jobAccess(selected)" :key="selected.companyId" :company="selected" @denied="refresh" />
+    <a-empty v-else-if="selected" description="请使用上方已授权的配置入口" />
     <a-empty v-else description="没有可用的职位分工，请联系招聘管理员" />
+    <FlowLibrary v-if="flowLibrary && selected && flowAccess(selected)" :key="selected.companyId" :company="selected"
+      @close="flowLibrary = false" @denied="refresh" />
+    <JdLibrary v-if="library && selected && libraryAccess(selected)" :key="selected.companyId" :company="selected"
+      :writable="!!selected.configActions?.includes('TEMPLATE_SAVE') && hasWebPermission('opening:templateSave')"
+      @close="library = false" @denied="refresh" />
   </a-card>
 </template>
 

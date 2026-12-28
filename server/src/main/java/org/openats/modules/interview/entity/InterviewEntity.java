@@ -8,12 +8,16 @@ import lombok.Setter;
 @Getter
 @Setter
 public class InterviewEntity {
+    private String candidateName;
+    private String openingTitle;
+    private String interviewerName;
     private Long companyId;
     private Long interviewId;
     private Long participationId;
     private Long openingId;
     private Long departmentId;
     private Long applicationId;
+    private Long visitId;
     private Long scheduledBy;
     private Long schedulerAssignmentId;
     private Long interviewerEmployeeId;

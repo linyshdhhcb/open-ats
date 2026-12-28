@@ -1,9 +1,10 @@
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue';
+  import type { GrantScope } from '/@/types/recruiting/assignment-types';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
 
   const props = defineProps<{ value: string; purpose: string; companyId?: number; departmentId?: number; exclude?: number }>();
-  const emit = defineEmits<{ 'update:value': [value: string] }>();
+  const emit = defineEmits<{ 'update:value': [value: string]; scope: [grant: GrantScope | undefined] }>();
   const options = ref<{ value: string; label: string }[]>([]);
   const loading = ref(false);
   const failed = ref(false);
@@ -13,15 +14,18 @@
     let active = true;
     cleanup(() => { active = false; });
     options.value = [];
+    emit('scope', undefined);
     emit('update:value', '');
     failed.value = loading.value = false;
     if (!params.companyId || (!params.departmentId && !params.purpose.startsWith('R'))) return;
     loading.value = true;
     try {
       const { data } = await assignmentApi.choices(params);
-      if (active) options.value = data.people.filter(p => p.id !== props.exclude).map(p => ({
+      if (!active) return;
+      options.value = data.people.filter(p => p.id !== props.exclude).map(p => ({
         value: String(p.id), label: p.name + ' · ' + p.department + ' · #' + p.id,
       }));
+      emit('scope', { grantableActions: data.grantableActions, grantableFields: data.grantableFields });
     } catch {
       if (active) failed.value = true;
     } finally {
