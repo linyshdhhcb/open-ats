@@ -9,12 +9,12 @@
 <template>
   <div>
     <div class="btn-group">
-      <a-button class="button-style" type="primary" v-if="canWrite" :disabled="!ready" :loading="saving" @click="updateDataScope"> 保存 </a-button>
-      <a-button class="button-style" :loading="loading" :disabled="saving" @click="refresh"> 刷新 </a-button>
+      <a-button class="button-style" type="primary" v-if="canWrite" :disabled="!ready" :loading="saving" @click="updateDataScope"> {{ $ui('保存') }} </a-button>
+      <a-button class="button-style" :loading="loading" :disabled="saving" @click="refresh"> {{ $ui('刷新') }} </a-button>
     </div>
     <a-row class="header">
-      <a-col class="tab-margin" :span="4">业务单据</a-col>
-      <a-col class="tab-data" :span="8">查看数据范围</a-col>
+      <a-col class="tab-margin" :span="4">{{ $ui('业务单据') }}</a-col>
+      <a-col class="tab-data" :span="8">{{ $ui('查看数据范围') }}</a-col>
       <a-col class="tab-margin" :span="12" />
     </a-row>
     <div class="data-container">
@@ -41,6 +41,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { DataScope, ScopeChoice } from '/@/types/permission/role-types';
   import { useSelectedRoleId } from '../composables/use-selected-role-id';
   import { message } from 'ant-design-vue';
@@ -80,7 +81,7 @@
         dataScopeItemList: selectedDataScopeList.value.filter((e): e is ScopeChoice => e.viewType !== undefined),
       });
       if (current()) {
-        message.success('保存成功');
+        message.success(ui('保存成功'));
         await refresh();
       }
     } catch (e) {

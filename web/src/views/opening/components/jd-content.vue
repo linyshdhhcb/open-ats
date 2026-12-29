@@ -6,10 +6,10 @@
 
 <template>
   <section class="content">
-    <h4>岗位职责</h4>
+    <h4>{{ $ui('岗位职责') }}</h4>
     <SafeMarkdown v-if="body.bodyFormat === 'MARKDOWN'" :text="body.responsibilities" />
     <div v-else>{{ body.responsibilities }}</div>
-    <h4>任职要求</h4>
+    <h4>{{ $ui('任职要求') }}</h4>
     <SafeMarkdown v-if="body.bodyFormat === 'MARKDOWN'" :text="body.requirements" />
     <div v-else>{{ body.requirements }}</div>
   </section>

@@ -9,8 +9,8 @@
   <div>
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
-        <a-form-item label="参数Key" class="ats-query-form-item">
-          <a-input style="width: 300px" v-model:value="queryForm.configKey" placeholder="请输入key" />
+        <a-form-item :label="$ui('参数Key')" class="ats-query-form-item">
+          <a-input style="width: 300px" v-model:value="queryForm.configKey" :placeholder="$ui('请输入key')" />
         </a-form-item>
 
         <a-form-item class="ats-query-form-item ats-margin-left10">
@@ -19,20 +19,20 @@
               <template #icon>
                 <SearchOutlined />
               </template>
-              查询
+              {{ $ui('查询') }}
             </a-button>
             <a-button @click="resetQuery" v-privilege="'support:config:query'">
               <template #icon>
                 <ReloadOutlined />
               </template>
-              重置
+              {{ $ui('重置') }}
             </a-button>
           </a-button-group>
           <a-button @click="toEditOrAdd()" v-privilege="'support:config:add'" type="primary" class="ats-margin-left20">
             <template #icon>
               <PlusOutlined />
             </template>
-            新建
+            {{ $ui('新建') }}
           </a-button>
         </a-form-item>
       </a-row>
@@ -47,7 +47,7 @@
         <template #bodyCell="{ record, column }">
           <template v-if="column.dataIndex === 'action'">
             <div class="ats-table-operate">
-              <a-button @click="toEditOrAdd(record)" v-privilege="'support:config:update'" type="link">编辑</a-button>
+              <a-button @click="toEditOrAdd(record)" v-privilege="'support:config:update'" type="link">{{ $ui('编辑') }}</a-button>
             </div>
           </template>
         </template>
@@ -64,7 +64,7 @@
           v-model:pageSize="queryForm.pageSize"
           :total="total"
           @change="ajaxQuery"
-          :show-total="(total: number) => `共${total}条`"
+          :show-total="(total: number) => $t('list.total', { count: total })"
         />
       </div>
     </a-card>
@@ -72,6 +72,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { ConfigItem } from '/@/types/system/config-types';
   import { onMounted, reactive, ref } from 'vue';
   import { configApi } from '/@/api/system/config-api';
@@ -88,39 +89,39 @@
       dataIndex: 'configId',
     },
     {
-      title: '参数key',
+      get title() { return ui('参数key'); },
       dataIndex: 'configKey',
       ellipsis: true,
     },
     {
-      title: '参数名称',
+      get title() { return ui('参数名称'); },
       dataIndex: 'configName',
       ellipsis: true,
     },
     {
-      title: '参数值',
+      get title() { return ui('参数值'); },
       dataIndex: 'configValue',
       ellipsis: true,
     },
     {
-      title: '备注',
+      get title() { return ui('备注'); },
       dataIndex: 'remark',
       ellipsis: true,
       width: 150,
     },
     {
-      title: '创建时间',
+      get title() { return ui('创建时间'); },
       dataIndex: 'createTime',
       width: 150,
     },
     {
-      title: '修改时间',
+      get title() { return ui('修改时间'); },
       dataIndex: 'updateTime',
       width: 150,
     },
 
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       fixed: 'right',
       width: 60,

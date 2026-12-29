@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
   import { applicationApi } from '/@/api/application/application-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
@@ -25,7 +26,7 @@
   const version = shallowRef<number>();
   const flow = computed(() => data.value?.find(item => item.flowVersion === version.value) ?? data.value?.[0]);
   const versions = computed(() => data.value?.map(item => ({
-    label: item.name + ' · v' + item.flowVersion, value: item.flowVersion,
+    label: (item.name === '默认招聘流程' ? ui('默认招聘流程') : item.name) + ' · v' + item.flowVersion, value: item.flowVersion,
   })));
   const pauseFilter = shallowRef('all');
   const selected = shallowRef<string>();
@@ -78,29 +79,29 @@
 
 <template>
   <a-spin v-if="loading" />
-  <a-result v-else-if="!ready" status="warning" title="无法加载流程，请核对职位编号和分工权限">
-    <template #extra><a-button @click="refresh">重试</a-button></template>
+  <a-result v-else-if="!ready" status="warning" :title="$ui('无法加载流程，请核对职位编号和分工权限')">
+    <template #extra><a-button @click="refresh">{{ $ui('重试') }}</a-button></template>
   </a-result>
-  <a-empty v-else-if="!flow" description="没有可查看的流程" />
+  <a-empty v-else-if="!flow" :description="$ui('没有可查看的流程')" />
   <template v-else>
     <div class="ats-list-toolbar">
       <a-select :value="flow.flowVersion" @change="(id: number) => version = id" :options="versions"
-        class="selection" aria-label="切换流程版本" />
+        class="selection" :aria-label="$ui('切换流程版本')" />
       <a-select v-model:value="selected" :options="options" show-search option-filter-prop="label" allow-clear
-        placeholder="全部阶段" aria-label="筛选阶段" class="selection" />
-      <a-select v-model:value="pauseFilter" aria-label="筛选暂停状态" class="selection"
-        :options="[{ value: 'all', label: '全部状态' }, { value: 'yes', label: '暂停中' }, { value: 'no', label: '未暂停' }]" />
+        :placeholder="$ui('全部阶段')" :aria-label="$ui('筛选阶段')" class="selection" />
+      <a-select v-model:value="pauseFilter" :aria-label="$ui('筛选暂停状态')" class="selection"
+        :options="[{ value: 'all', label: $ui('全部状态') }, { value: 'yes', label: $ui('暂停中') }, { value: 'no', label: $ui('未暂停') }]" />
       <template v-if="cases">
-        <a-button @click="inbox = 'TRANSFER'">转荐事项</a-button>
-        <a-button @click="inbox = 'CORRECTION'">更正事项</a-button>
+        <a-button @click="inbox = 'TRANSFER'">{{ $ui('转荐事项') }}</a-button>
+        <a-button @click="inbox = 'CORRECTION'">{{ $ui('更正事项') }}</a-button>
       </template>
       <a-pagination v-if="!selected" v-model:current="page" hide-on-single-page size="small" :page-size="4"
-        :total="nodes.length" :show-size-changer="false" :show-total="(n: number) => '共 ' + n + ' 个阶段'" />
+        :total="nodes.length" :show-size-changer="false" :show-total="(n: number) => $t('list.stages', { count: n })" />
     </div>
     <a-alert v-if="conflict" type="warning" show-icon closable class="feedback" @close="conflict = false"
-      message="已重新加载看板，请核对最新阶段和办理结果。" />
+      :message="$ui('已重新加载看板，请核对最新阶段和办理结果。')" />
     <a-alert v-if="receipt" type="success" closable class="feedback" @close="receipt = undefined"
-      :message="receiptText(receipt)" />
+      :message="receiptText(receipt, false, $ui)" />
     <div :key="flow.flowVersion + '-' + generation" class="columns" :class="{ single: !!selected }">
       <StageColumn v-for="node in visible" :key="node.key + ':' + pauseFilter" :node="node"
         :paused="pauseFilter === 'all' ? undefined : pauseFilter === 'yes'" :flow-version="flow.flowVersion" :access="access"

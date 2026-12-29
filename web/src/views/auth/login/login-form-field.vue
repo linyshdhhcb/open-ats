@@ -1,11 +1,11 @@
 <template>
   <div class="login-field">
-    <label :for="'staff-' + name">{{ labels[name] }}</label>
+    <label :for="'staff-' + name">{{ $ui(labels[name]) }}</label>
     <a-form-item :name="name" no-style>
       <slot :input-attrs="inputAttrs" />
     </a-form-item>
     <div class="login-feedback">
-      <div v-if="error" :id="errorId" role="alert">{{ error }}</div>
+      <div v-if="error" :id="errorId" role="alert">{{ $ui(error) }}</div>
     </div>
   </div>
 </template>

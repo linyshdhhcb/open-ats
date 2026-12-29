@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { vFocusError } from '/@/directives/focus-error-directive';
   import { onScopeDispose, shallowRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
@@ -35,7 +36,7 @@
       }
       await openingApi.bindFlow(command);
       if (disposed || !props.current()) return;
-      message.success('已绑定流程 v' + flow.flowVersion);
+      message.success(ui('已绑定流程 v') + flow.flowVersion);
       emit('saved');
     } catch (error) {
       if (disposed || !props.current()) return;
@@ -56,20 +57,20 @@
 </script>
 
 <template>
-  <a-modal :open="true" title="切换招聘流程" :mask-closable="false" :closable="!busy" :keyboard="!busy"
+  <a-modal :open="true" :title="$ui('切换招聘流程')" :mask-closable="false" :closable="!busy" :keyboard="!busy"
     :cancel-button-props="{ disabled: busy }" :ok-button-props="{ disabled: !selection }" :confirm-loading="busy"
     :ok-text="retry ? '按原请求重试' : preview?.allowed ? '确认换版' : '预览影响'" @cancel="!busy && emit('close')" @ok="save">
-    <p>{{ opening.title }} · 当前 {{ opening.flowName }} v{{ opening.flowVersion }}</p>
+    <p>{{ opening.title }} {{ $ui('· 当前') }} {{ opening.flowName === '默认招聘流程' ? $ui('默认招聘流程') : opening.flowName }} v{{ opening.flowVersion }}</p>
     <a-form layout="vertical">
-      <a-form-item label="目标流程" required>
+      <a-form-item :label="$ui('目标流程')" required>
         <FlowSelector v-model="selection" :company-id="opening.companyId" :opening-id="opening.openingId"
           :exclude="opening.flowRevisionId" :disabled="busy || !!retry" @denied="emit('denied')" />
       </a-form-item>
     </a-form>
-    <p v-if="selection">换版后 · {{ selection.name }} v{{ selection.flowVersion }}</p>
+    <p v-if="selection">{{ $ui('换版后 ·') }} {{ selection.name }} v{{ selection.flowVersion }}</p>
     <a-alert type="warning" :message="flowWarning" />
     <a-alert v-if="preview" :type="preview.allowed ? 'success' : 'warning'"
-      :message="preview.allowed ? '可切换，既有应聘和访问记录不迁移。' : preview.blockers.join('；')" />
+      :message="preview.allowed ? $ui('可切换，既有应聘和访问记录不迁移。') : preview.blockers.join('；')" />
     <a-alert v-if="errorText" v-focus-error="errorText" type="error" :message="errorText" />
   </a-modal>
 </template>

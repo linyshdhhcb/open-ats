@@ -9,7 +9,7 @@
 <template>
   <a-drawer :title="$t('setting.title')" placement="right" width="min(450px, 100vw)" v-model:open="visible">
     <a-form layout="horizontal" :label-col="{ span: 8 }">
-      <a-form-item label="语言/Language">
+      <a-form-item :label="$ui('语言/Language')">
         <a-select v-model:value="formState.language" @change="changeLanguage" style="width: 120px">
           <a-select-option v-for="item in i18nList" :key="item.value" :value="item.value">{{ item.text }} </a-select-option>
         </a-select>
@@ -43,11 +43,11 @@
       </a-form-item>
       <a-form-item :label="$t('setting.menu.width')" v-if="formState.layout === LAYOUT_ENUM.SIDE.value">
         <a-input-number @change="changeSideMenuWidth" v-model:value="formState.sideMenuWidth" :min="1" />
-        像素（px）
+        {{ $ui('像素（px）') }}
       </a-form-item>
       <a-form-item :label="$t('setting.page.width')" v-if="formState.layout === LAYOUT_ENUM.TOP.value">
         <a-input @change="changePageWidth" v-model:value="formState.pageWidth" />
-        像素（px）或者 百分比
+        {{ $ui('像素（px）或者 百分比') }}
       </a-form-item>
       <a-form-item :label="$t('setting.menu.layout')">
         <a-radio-group @change="changeLayout" button-style="solid" v-model:value="formState.layout">
@@ -64,57 +64,58 @@
       </a-form-item>
       <a-form-item :label="$t('setting.compact')">
         <a-radio-group v-model:value="formState.compactFlag" button-style="solid" @change="changeCompactFlag">
-          <a-radio-button :value="false">默认</a-radio-button>
-          <a-radio-button :value="true">紧凑</a-radio-button>
+          <a-radio-button :value="false">{{ $ui('默认') }}</a-radio-button>
+          <a-radio-button :value="true">{{ $ui('紧凑') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
       <a-form-item :label="$t('setting.pagetag.location')">
         <a-radio-group v-model:value="formState.pageTagLocation" button-style="solid" @change="changePageTagLocation">
-          <a-radio-button value="top">顶部</a-radio-button>
-          <a-radio-button value="center">中部</a-radio-button>
+          <a-radio-button value="top">{{ $ui('顶部') }}</a-radio-button>
+          <a-radio-button value="center">{{ $ui('中部') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
       <a-form-item :label="$t('setting.pagetag.style')">
         <a-radio-group v-model:value="formState.pageTagStyle" button-style="solid" @change="changePageTagStyle">
-          <a-radio-button value="default">默认</a-radio-button>
+          <a-radio-button value="default">{{ $ui('默认') }}</a-radio-button>
           <a-radio-button value="antd">Ant</a-radio-button>
           <a-radio-button value="chrome">Chrome</a-radio-button>
         </a-radio-group>
       </a-form-item>
       <a-form-item :label="$t('setting.menu.expand')" v-if="formState.layout === LAYOUT_ENUM.SIDE.value">
-        <a-switch @change="changeMenuExpandFlag" v-model:checked="formState.menuSingleExpandFlag" checked-children="单个" un-checked-children="多个" />
+        <a-switch @change="changeMenuExpandFlag" v-model:checked="formState.menuSingleExpandFlag" :checked-children="$ui('单个')" :un-checked-children="$ui('多个')" />
       </a-form-item>
       <a-form-item :label="$t('setting.pagetag')">
-        <a-switch @change="changePageTagFlag" v-model:checked="formState.pageTagFlag" checked-children="显示" un-checked-children="隐藏" />
+        <a-switch @change="changePageTagFlag" v-model:checked="formState.pageTagFlag" :checked-children="$ui('显示')" :un-checked-children="$ui('隐藏')" />
       </a-form-item>
       <a-form-item :label="$t('setting.bread')">
         <a-switch
           @change="changeBreadCrumbFlag"
           v-model:checked="formState.breadCrumbFlag"
-          checked-children="显示"
-          un-checked-children="隐藏"
+          :checked-children="$ui('显示')"
+          :un-checked-children="$ui('隐藏')"
         />
       </a-form-item>
       <a-form-item :label="$t('setting.footer')">
-        <a-switch @change="changeFooterFlag" v-model:checked="formState.footerFlag" checked-children="显示" un-checked-children="隐藏" />
+        <a-switch @change="changeFooterFlag" v-model:checked="formState.footerFlag" :checked-children="$ui('显示')" :un-checked-children="$ui('隐藏')" />
       </a-form-item>
       <a-form-item :label="$t('setting.watermark')">
-        <a-switch @change="changeWatermarkFlag" v-model:checked="formState.watermarkFlag" checked-children="显示" un-checked-children="隐藏" />
+        <a-switch @change="changeWatermarkFlag" v-model:checked="formState.watermarkFlag" :checked-children="$ui('显示')" :un-checked-children="$ui('隐藏')" />
       </a-form-item>
       <a-form-item :label="$t('setting.darkmode')">
-        <a-switch @change="changeDarkMode" v-model:checked="formState.darkModeFlag" checked-children="开启" un-checked-children="关闭" />
+        <a-switch @change="changeDarkMode" v-model:checked="formState.darkModeFlag" :checked-children="$ui('开启')" :un-checked-children="$ui('关闭')" />
       </a-form-item>
       <br />
       <br />
     </a-form>
 
     <div class="footer">
-      <a-button style="margin-right: 8px" type="primary" @click="copy">复制配置信息</a-button>
-      <a-button type="primary" danger @click="reset">恢复默认配置</a-button>
+      <a-button style="margin-right: 8px" type="primary" @click="copy">{{ $ui('复制配置信息') }}</a-button>
+      <a-button type="primary" danger @click="reset">{{ $ui('恢复默认配置') }}</a-button>
     </div>
   </a-drawer>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { AppConfig, LanguageType } from '/@/types/config';
   import { h, reactive } from 'vue';
   import { i18nList } from '/@/i18n/index';
@@ -146,7 +147,7 @@
     document.body.removeChild(aux);
 
     Modal.success({
-      title: '复制成功',
+      get title() { return ui('复制成功'); },
       content: h('div', {}, [h('p', '可以直接修改 /@/config/app-config.ts 文件保存此配置')]),
     });
   }
@@ -160,9 +161,10 @@
 
   // ----------------- 表单 -----------------
 
+  const { locale } = useI18n();
   let formValue = {
     // i18n 语言选择
-    language: appConfigStore.language,
+    language: locale.value,
     // 布局: side 或者 side-expand
     layout: appConfigStore.layout,
     // 页面宽度
@@ -197,7 +199,7 @@
 
   let formState = reactive({ ...formValue });
 
-  const { locale } = useI18n();
+
 
   function changeLanguage(languageValue: LanguageType) {
     locale.value = languageValue;

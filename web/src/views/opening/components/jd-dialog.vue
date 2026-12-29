@@ -91,28 +91,28 @@
     :ok-text="retry ? '按原请求重试' : disable ? '确认停用' : '保存并生效'" @ok="save" @cancel="!loading && emit('close')">
     <a-form layout="vertical" :disabled="loading || !!retry" @submit.prevent>
       <template v-if="opening">
-        <h3>{{ opening.title }} · {{ opening.confidential ? '保密职位' : '普通职位' }}</h3>
+        <h3>{{ opening.title }} · {{ opening.confidential ? $ui('保密职位') : $ui('普通职位') }}</h3>
         <a-space wrap>
-          <a-button v-if="hasWebPermission('opening:templateQuery')" @click="picker = true">选用模板</a-button>
+          <a-button v-if="hasWebPermission('opening:templateQuery')" @click="picker = true">{{ $ui('选用模板') }}</a-button>
           <span v-if="source">{{ source.name }} · v{{ source.revisionNo }}</span>
-          <span v-else>独立修订，不影响原模板</span>
+          <span v-else>{{ $ui('独立修订，不影响原模板') }}</span>
         </a-space>
         <a-divider />
       </template>
       <template v-else>
-        <a-form-item label="模板名称" required>
+        <a-form-item :label="$ui('模板名称')" required>
           <a-input v-model:value="fields.name" :maxlength="100" show-count :disabled="disable || loading || !!retry" />
         </a-form-item>
-        <a-form-item :label="company.companyName + ' · 适用范围'" required>
+        <a-form-item :label="company.companyName + $ui(' · 适用范围')" required>
           <a-radio-group v-model:value="fields.scope" :disabled="!!row || loading || !!retry" @change="fields.departmentId = undefined">
-            <a-radio value="DEPARTMENT">指定部门</a-radio><a-radio value="COMPANY">全公司</a-radio>
+            <a-radio value="DEPARTMENT">{{ $ui('指定部门') }}</a-radio><a-radio value="COMPANY">{{ $ui('全公司') }}</a-radio>
           </a-radio-group>
           <a-tree-select v-if="fields.scope === 'DEPARTMENT'" v-model:value="fields.departmentId" show-search
-            tree-node-filter-prop="title" :tree-data="options" :disabled="!!row || loading || !!retry" placeholder="选择部门" />
+            tree-node-filter-prop="title" :tree-data="options" :disabled="!!row || loading || !!retry" :placeholder="$ui('选择部门')" />
         </a-form-item>
       </template>
       <template v-if="disable">
-        <a-alert type="warning" message="停用后该范围内的职位将无法新套用此模板，现有职位说明保持不变。" />
+        <a-alert type="warning" :message="$ui('停用后该范围内的职位将无法新套用此模板，现有职位说明保持不变。')" />
         <JdContent :body="body" />
       </template>
       <JdEditor v-else v-model="body" />

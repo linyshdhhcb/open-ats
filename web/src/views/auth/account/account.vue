@@ -5,10 +5,10 @@
       <a-menu v-model:selectedKeys="selectedKeys" mode="inline" @click="selectMenu($event.key)">
         <a-menu-item v-for="item in menuList" :key="item.menuId">
           <span v-if="item.menuId === 'message'">
-            {{ item.menuName }}
+            {{ $ui(item.menuName) }}
             <a-badge :count="unreadMessageCount" style="margin-left: 10px" />
           </span>
-          <span v-if="item.menuId !== 'message'">{{ item.menuName }} </span>
+          <span v-if="item.menuId !== 'message'">{{ $ui(item.menuName) }} </span>
         </a-menu-item>
       </a-menu>
     </div>

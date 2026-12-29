@@ -148,46 +148,46 @@
     @cancel="!submitting && emit('close')" @ok="save">
     <a-form layout="vertical" :disabled="submitting || uncertain" @submit.prevent>
       <a-alert v-if="target" type="warning" show-icon :message="target.title"
-        :description="company.companyName + ' · ' + (company.departmentNames?.[target.departmentId] || '部门 ' + target.departmentId) + ' · 原负责人 #' + target.ownerEmployeeId + '。' + impact" />
+        :description="company.companyName + ' · ' + (company.departmentNames?.[target.departmentId] || $ui('部门 ') + target.departmentId) + $ui(' · 原负责人 #') + target.ownerEmployeeId + '。' + impact" />
       <template v-else>
-        <a-form-item label="职位名称" required><a-input v-model:value="title" :maxlength="100" placeholder="请输入职位名称" /></a-form-item>
-        <a-form-item :label="company.companyName + ' · 所属部门'" required>
+        <a-form-item :label="$ui('职位名称')" required><a-input v-model:value="title" :maxlength="100" :placeholder="$ui('请输入职位名称')" /></a-form-item>
+        <a-form-item :label="company.companyName + $ui(' · 所属部门')" required>
           <a-select v-model:value="department" :options="options" />
         </a-form-item>
-        <a-form-item v-if="chooseFlow" label="招聘流程" extra="留空使用兼容版 v1">
+        <a-form-item v-if="chooseFlow" :label="$ui('招聘流程')" :extra="$ui('留空使用兼容版 v1')">
           <FlowSelector :key="department" v-model="flow" :company-id="company.companyId" :department-id="department"
             :disabled="submitting || uncertain" @denied="emit('denied')" />
           <a-alert v-if="flow && flow.flowVersion !== 1" type="warning" :message="flowWarning" />
         </a-form-item>
-        <a-form-item label="工作地" required><a-input v-model:value="location" :maxlength="100" placeholder="城市、办公地点或门店" /></a-form-item>
+        <a-form-item :label="$ui('工作地')" required><a-input v-model:value="location" :maxlength="100" :placeholder="$ui('城市、办公地点或门店')" /></a-form-item>
       </template>
-      <a-form-item v-if="!target && confidentialAllowed" label="保密范围">
-        <a-checkbox v-model:checked="confidential">保密职位，仅限本人负责并按任务授权</a-checkbox>
+      <a-form-item v-if="!target && confidentialAllowed" :label="$ui('保密范围')">
+        <a-checkbox v-model:checked="confidential">{{ $ui('保密职位，仅限本人负责并按任务授权') }}</a-checkbox>
       </a-form-item>
-      <a-form-item v-if="!target || transfer" :label="target ? '新负责人' : '负责人'" required extra="负责人须有该部门的职位查看权。">
-        <span v-if="confidential">本人 #{{ user.employeeId }}</span>
+      <a-form-item v-if="!target || transfer" :label="target ? $ui('新负责人') : $ui('负责人')" required :extra="$ui('负责人须有该部门的职位查看权。')">
+        <span v-if="confidential">{{ $ui('本人 #') }}{{ user.employeeId }}</span>
         <StaffPicker v-else v-model:value="owner" :purpose="target ? 'transfer' : 'create'" :company-id="company.companyId"
           :department-id="target?.departmentId ?? department" :exclude="target?.ownerEmployeeId" />
       </a-form-item>
-      <a-form-item v-if="target" :label="label + '原因'" required>
+      <a-form-item v-if="target" :label="label + $ui('原因')" required>
         <a-textarea v-model:value="reason" :maxlength="200" :rows="3" show-count />
       </a-form-item>
       <a-row v-else :gutter="16">
         <a-col :span="10">
-          <a-form-item label="招聘名额" required>
+          <a-form-item :label="$ui('招聘名额')" required>
             <a-input-number v-model:value="count" :min="1" :max="100" :step="1" class="control" />
           </a-form-item>
         </a-col>
         <a-col :span="14">
-          <a-form-item label="目标到岗日">
-            <a-date-picker v-model:value="targetDate" value-format="YYYY-MM-DD" placeholder="可选" class="control" />
+          <a-form-item :label="$ui('目标到岗日')">
+            <a-date-picker v-model:value="targetDate" value-format="YYYY-MM-DD" :placeholder="$ui('可选')" class="control" />
           </a-form-item>
         </a-col>
       </a-row>
     </a-form>
     <a-alert v-if="preview" :type="preview.allowed ? 'info' : 'warning'" show-icon
-      :message="preview.allowed ? '预览通过，请确认变更' : '暂时无法变更'"
-      :description="preview.allowed ? '变更后负责人 #' + preview.ownerEmployeeId + (preview.confidential ? ' · 保密职位' : ' · 普通职位') : preview.blockers.join('；')" />
+      :message="preview.allowed ? $ui('预览通过，请确认变更') : $ui('暂时无法变更')"
+      :description="preview.allowed ? $ui('变更后负责人 #') + preview.ownerEmployeeId + (preview.confidential ? $ui(' · 保密职位') : $ui(' · 普通职位')) : preview.blockers.join('；')" />
     <a-alert v-if="problem" v-focus-error="problem" role="alert" type="error" show-icon :message="problem" />
   </a-modal>
 </template>

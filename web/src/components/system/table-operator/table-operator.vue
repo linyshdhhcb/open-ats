@@ -9,22 +9,22 @@
 
 <template>
   <span>
-    <a-tooltip title="全屏" v-if="!fullScreenFlag">
+    <a-tooltip :title="$ui('全屏')" v-if="!fullScreenFlag">
       <a-button type="text" @click="onFullScreen" size="small">
         <template #icon><fullscreen-outlined /></template>
       </a-button>
     </a-tooltip>
-    <a-tooltip title="取消全屏" v-if="fullScreenFlag">
+    <a-tooltip :title="$ui('取消全屏')" v-if="fullScreenFlag">
       <a-button type="text" @click="onFullScreen" size="small">
         <template #icon><fullscreen-exit-outlined /></template>
       </a-button>
     </a-tooltip>
-    <a-tooltip title="刷新">
+    <a-tooltip :title="$ui('刷新')">
       <a-button type="text" @click="props.refresh" size="small">
         <template #icon><redo-outlined /></template>
       </a-button>
     </a-tooltip>
-    <a-tooltip v-if="props.tableId != null" title="列设置">
+    <a-tooltip v-if="props.tableId != null" :title="$ui('列设置')">
       <a-button type="text" @click="showModal" size="small">
         <template #icon><setting-outlined /></template>
       </a-button>
@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { TableColumn, SavedColumn } from '/@/types/system/table-column-types';
   import cloneDeep from 'lodash/cloneDeep.js';
   import isEmpty from 'lodash/isEmpty.js';
@@ -144,7 +145,7 @@
       }
       const enter = body.requestFullscreen ?? body.webkitRequestFullScreen ?? body.mozRequestFullScreen ?? body.msRequestFullscreen;
       if (!enter) {
-        message.error('当前浏览器不支持全屏');
+        message.error(ui('当前浏览器不支持全屏'));
         return;
       }
       await enter.call(body);
@@ -152,7 +153,7 @@
       events.forEach((event) => doc.addEventListener(event, handleFullscreenChange));
     } catch (error) {
       errorReporter.captureError(error);
-      message.error('无法切换全屏显示');
+      message.error(ui('无法切换全屏显示'));
     }
   }
 

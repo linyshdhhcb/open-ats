@@ -7,6 +7,7 @@
   *
 -->
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
   import { hasWebPermission } from '/@/directives/permission-directive';
   import RoleDataScope from './role-data-scope.vue';
@@ -14,9 +15,9 @@
   import RoleTree from './role-tree/role-tree.vue';
 
   const tabs = computed(() => [
-    { key: 'menu', title: '角色-功能权限', action: 'system:role:menu:query', view: RoleTree },
-    { key: 'scope', title: '角色-数据范围', action: 'system:role:dataScope:query', view: RoleDataScope },
-    { key: 'members', title: '角色-员工列表', action: 'system:role:employee:query', view: RoleEmployeeList },
+    { key: 'menu', get title() { return ui('角色-功能权限'); }, action: 'system:role:menu:query', view: RoleTree },
+    { key: 'scope', get title() { return ui('角色-数据范围'); }, action: 'system:role:dataScope:query', view: RoleDataScope },
+    { key: 'members', get title() { return ui('角色-员工列表'); }, action: 'system:role:employee:query', view: RoleEmployeeList },
   ].filter((tab) => hasWebPermission(tab.action)));
   const activeKey = shallowRef<string>();
   watch(tabs, (available) => {
@@ -30,6 +31,6 @@
         <component v-if="activeKey === tab.key" :is="tab.view" />
       </a-tab-pane>
     </a-tabs>
-    <a-empty v-else description="暂无可查看的角色设置" />
+    <a-empty v-else :description="$ui('暂无可查看的角色设置')" />
   </a-card>
 </template>

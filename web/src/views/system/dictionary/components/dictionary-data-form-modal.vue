@@ -6,16 +6,16 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal :open="visible" :title="form.dictDataId ? '编辑字典值' : '添加字典值'" ok-text="确认" cancel-text="取消" @ok="onSubmit" @cancel="onClose">
+  <a-modal :open="visible" :title="form.dictDataId ? $ui('编辑字典值') : $ui('添加字典值')" :ok-text="$ui('确认')" :cancel-text="$ui('取消')" @ok="onSubmit" @cancel="onClose">
     <br />
     <a-form ref="formRef" :model="form" :rules="rules" :label-col="{ span: 5 }" :wrapper-col="{ span: 16 }">
-      <a-form-item label="字典项名称" name="dataLabel">
-        <a-input v-model:value="form.dataLabel" placeholder="请输入 字典项名称" />
+      <a-form-item :label="$ui('字典项名称')" name="dataLabel">
+        <a-input v-model:value="form.dataLabel" :placeholder="$ui('请输入 字典项名称')" />
       </a-form-item>
-      <a-form-item label="字典项值" name="dataValue">
-        <a-input v-model:value="form.dataValue" placeholder="请输入 字典项值" />
+      <a-form-item :label="$ui('字典项值')" name="dataValue">
+        <a-input v-model:value="form.dataValue" :placeholder="$ui('请输入 字典项值')" />
       </a-form-item>
-      <a-form-item label="显示样式">
+      <a-form-item :label="$ui('显示样式')">
         <a-select v-model:value="form.dataStyle" :allowClear="true">
           <template v-for="item in DICT_DATA_STYLE_ENUM" :key="item.value">
             <a-select-option :value="item.value">
@@ -24,16 +24,17 @@
           </template>
         </a-select>
       </a-form-item>
-      <a-form-item label="排序" name="sort" help="值越大越靠前">
+      <a-form-item :label="$ui('排序')" name="sort" :help="$ui('值越大越靠前')">
         <a-input-number style="width: 100%" v-model:value="form.sortOrder" :min="0" :max="1000" />
       </a-form-item>
-      <a-form-item label="备注" name="remark">
+      <a-form-item :label="$ui('备注')" name="remark">
         <a-textarea v-model:value="form.remark" style="width: 100%; height: 100px; outline: none" />
       </a-form-item>
     </a-form>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { DictItem } from '/@/types/system/dictionary-types';
   import { ref, reactive } from 'vue';
@@ -66,9 +67,9 @@
   };
   const form = reactive<Partial<DictItem>>({ ...formDefault });
   const rules = {
-    dataValue: [{ required: true, message: '请输入 字典项值' }],
-    dataLabel: [{ required: true, message: '请输入 字典项名称' }],
-    sortOrder: [{ required: true, message: '请输入排序' }],
+    dataValue: [{ required: true, get message() { return ui('请输入 字典项值'); } }],
+    dataLabel: [{ required: true, get message() { return ui('请输入 字典项名称'); } }],
+    sortOrder: [{ required: true, get message() { return ui('请输入排序'); } }],
   };
   // 是否展示
   const visible = ref(false);
@@ -109,7 +110,7 @@
         }
       })
       .catch(() => {
-        message.error('参数验证错误，请仔细填写表单数据!');
+        message.error(ui('参数验证错误，请仔细填写表单数据!'));
       });
   }
 

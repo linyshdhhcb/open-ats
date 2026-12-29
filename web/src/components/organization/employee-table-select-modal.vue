@@ -6,13 +6,13 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal v-model:open="visible" :width="900" title="选择在用员工" :ok-button-props="{ disabled: !ready || !newEmployeeIds.length }" @cancel="closeModal" @ok="onSelectEmployee">
+  <a-modal v-model:open="visible" :width="900" :title="$ui('选择在用员工')" :ok-button-props="{ disabled: !ready || !newEmployeeIds.length }" @cancel="closeModal" @ok="onSelectEmployee">
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
-        <a-form-item label="关键字" class="ats-query-form-item">
-          <a-input style="width: 150px" v-model:value="params.keyword" placeholder="关键字" />
+        <a-form-item :label="$ui('关键字')" class="ats-query-form-item">
+          <a-input style="width: 150px" v-model:value="params.keyword" :placeholder="$ui('关键字')" />
         </a-form-item>
-        <a-form-item label="部门" class="ats-query-form-item">
+        <a-form-item :label="$ui('部门')" class="ats-query-form-item">
           <DepartmentTreeSelect style="width: 200px" v-model:value="params.departmentId" />
         </a-form-item>
         <a-form-item class="ats-query-form-item ats-margin-left10">
@@ -20,13 +20,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="reset" class="ats-margin-left10">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-form-item>
       </a-row>
@@ -44,7 +44,7 @@
     >
       <template #bodyCell="{ text, column }">
         <template v-if="column.dataIndex === 'disabledFlag'">
-          <a-tag :color="text ? 'error' : 'processing'">{{ text ? '禁用' : '启用' }}</a-tag>
+          <a-tag :color="text ? 'error' : 'processing'">{{ text ? $ui('禁用') : $ui('启用') }}</a-tag>
         </template>
 
         <template v-if="column.dataIndex === 'gender'">
@@ -63,12 +63,13 @@
         v-model:pageSize="params.pageSize"
         :total="page?.total ?? 0"
         @change="queryEmployee"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Employee } from '/@/types/organization/employee-types';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { hasWebPermission } from '/@/directives/permission-directive';
@@ -131,23 +132,23 @@
 
   const columns = [
     {
-      title: '姓名',
+      get title() { return ui('姓名'); },
       dataIndex: 'actualName',
     },
     {
-      title: '手机号',
+      get title() { return ui('手机号'); },
       dataIndex: 'phone',
     },
     {
-      title: '性别',
+      get title() { return ui('性别'); },
       dataIndex: 'gender',
     },
     {
-      title: '登录账号',
+      get title() { return ui('登录账号'); },
       dataIndex: 'loginName',
     },
     {
-      title: '状态',
+      get title() { return ui('状态'); },
       dataIndex: 'disabledFlag',
     },
   ];

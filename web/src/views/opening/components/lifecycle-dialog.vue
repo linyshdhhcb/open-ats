@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { vFocusError } from '/@/directives/focus-error-directive';
   import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
@@ -82,7 +83,7 @@
       const result = response.data;
       const expected = dispositionRequest(body) ? body.dispositionId : result.periodId;
       if (result.resultId !== expected || result.openingId !== body.openingId || (action === 'reopen' ? !result.periodId || result.periodId === body.periodId :
-        result.periodId !== body.periodId)) message.warning('回执轮次不匹配，请核对最新职位状态');
+        result.periodId !== body.periodId)) message.warning(ui('回执轮次不匹配，请核对最新职位状态'));
       else message.success(label + '回执 · 职位 #' + result.openingId + ' · 轮次 #' + result.periodId + '，当前状态以刷新后为准');
       emit('refresh');
     } catch (error) {
@@ -103,53 +104,53 @@
 </script>
 
 <template>
-  <a-modal v-if="allowed()" open :title="closing ? '关岗预览' : label" :width="closing ? 730 : 510" :mask-closable="false"
+  <a-modal v-if="allowed()" open :title="closing ? $ui('关岗预览') : label" :width="closing ? 730 : 510" :mask-closable="false"
     :keyboard="!busy" :closable="!busy" :cancel-button-props="{ disabled: busy }" :confirm-loading="busy"
     :ok-button-props="{ disabled: loading || (!retry && blocked), danger: closing }"
     :ok-text="retry ? '按原请求重试' : '确认' + label" @ok="save" @cancel="retry ? emit('refresh') : emit('close')">
-    <p>{{ opening.title }} · 职位 #{{ opening.openingId }} · 轮次 #{{ disposition?.periodId || opening.periodId }}</p>
+    <p>{{ opening.title }} {{ $ui('· 职位 #') }}{{ opening.openingId }} {{ $ui('· 轮次 #') }}{{ disposition?.periodId || opening.periodId }}</p>
     <a-form layout="vertical" :disabled="locked" autocomplete="off" @submit.prevent>
       <template v-if="closing">
-        <a-alert type="warning" message="关闭后停止新收件、约面、拟稿和发放。原承诺仅限获派人员按原轮次续办。" />
+        <a-alert type="warning" :message="$ui('关闭后停止新收件、约面、拟稿和发放。原承诺仅限获派人员按原轮次续办。')" />
         <a-spin v-if="loading" />
-        <a-alert v-else-if="!preview" type="error" message="未能核实全部关联事项，不能关岗。" />
+        <a-alert v-else-if="!preview" type="error" :message="$ui('未能核实全部关联事项，不能关岗。')" />
         <template v-else>
-          <a-alert v-if="preview.blockers.length" type="error" message="暂不能关岗" :description="preview.blockers.join('；')" />
-          <p v-if="preview.disabledModules.length">未启用 · {{ preview.disabledModules.map(code => disabled[code] || code).join('、') }}</p>
+          <a-alert v-if="preview.blockers.length" type="error" :message="$ui('暂不能关岗')" :description="preview.blockers.join('；')" />
+          <p v-if="preview.disabledModules.length">{{ $ui('未启用 ·') }} {{ preview.disabledModules.map(code => disabled[code] || code).join('、') }}</p>
           <a-space wrap>
-            <a-select v-model:value="kind" :options="kinds" allow-clear placeholder="全部类别" aria-label="筛选关岗事项" style="width: 135px" />
-            共 {{ items.length }} 项 · 待核对 {{ missing.length }} 项
-            <a-button v-if="missing.length" size="small" @click="jump">定位待核对项</a-button>
+            <a-select v-model:value="kind" :options="kinds" allow-clear :placeholder="$ui('全部类别')" :aria-label="$ui('筛选关岗事项')" style="width: 135px" />
+            {{ $ui('共') }} {{ items.length }} {{ $ui('项 · 待核对') }} {{ missing.length }} {{ $ui('项') }}
+            <a-button v-if="missing.length" size="small" @click="jump">{{ $ui('定位待核对项') }}</a-button>
           </a-space>
           <div class="work">
             <div v-for="{ item, index, options } in visible" :key="index" class="row">
               <span>{{ index + 1 }}. {{ workKinds[item.objectType] }} #{{ item.objectId }} · {{ states[item.state] || item.state }}</span>
-              <a-select v-if="options.length" v-model:value="choices[index].decision" :aria-label="'处置方式 ' + (index + 1)"
-                :options="options" placeholder="选择处置方式" @change="choices[index].resolutionRef = ''" />
-              <a-tag v-else color="error">无可用处置或缺少责任人</a-tag>
+              <a-select v-if="options.length" v-model:value="choices[index].decision" :aria-label="$ui('处置方式 ') + (index + 1)"
+                :options="options" :placeholder="$ui('选择处置方式')" @change="choices[index].resolutionRef = ''" />
+              <a-tag v-else color="error">{{ $ui('无可用处置或缺少责任人') }}</a-tag>
               <a-input v-if="choices[index].decision === 'RESOLVED'" v-model:value="choices[index].resolutionRef"
-                :aria-label="'办结依据 ' + (index + 1)" :maxlength="120" placeholder="办结依据短号" />
+                :aria-label="$ui('办结依据 ') + (index + 1)" :maxlength="120" :placeholder="$ui('办结依据短号')" />
             </div>
           </div>
           <a-pagination v-model:current="page" hide-on-single-page size="small" :total="filtered.length" :page-size="pageSize" :show-size-changer="false" />
         </template>
-        <a-button v-if="!loading && !locked" type="link" @click="refresh">重新预览并清空处置选择</a-button>
+        <a-button v-if="!loading && !locked" type="link" @click="refresh">{{ $ui('重新预览并清空处置选择') }}</a-button>
       </template>
       <template v-else-if="disposition">
-        <p>{{ workKinds[disposition.objectType] }} #{{ disposition.objectId }} · 处置 #{{ disposition.dispositionId }}</p>
-        <a-alert v-if="action === 'reassignDisposition'" type="warning" message="改派给本事项当前获权的接任分工"
-          :description="'分工 #' + disposition.handlerAssignmentId + ' → #' + disposition.nextHandlerAssignmentId + '。原分工不能继续办理。'" />
+        <p>{{ workKinds[disposition.objectType] }} #{{ disposition.objectId }} {{ $ui('· 处置 #') }}{{ disposition.dispositionId }}</p>
+        <a-alert v-if="action === 'reassignDisposition'" type="warning" :message="$ui('改派给本事项当前获权的接任分工')"
+          :description="$ui('分工 #') + disposition.handlerAssignmentId + ' → #' + disposition.nextHandlerAssignmentId + $ui('。原分工不能继续办理。')" />
         <template v-else>
-          <a-alert type="info" message="先完成原业务的核实和办理。登记结案不会直接释放席位或撤销承诺。" />
-          <a-form-item label="办结依据" required>
-            <a-input v-model:value="evidence" aria-label="办结依据" :aria-invalid="problem.includes('办结依据')" :maxlength="120" placeholder="凭据短号，不填写网址或文件路径" />
+          <a-alert type="info" :message="$ui('先完成原业务的核实和办理。登记结案不会直接释放席位或撤销承诺。')" />
+          <a-form-item :label="$ui('办结依据')" required>
+            <a-input v-model:value="evidence" :aria-label="$ui('办结依据')" :aria-invalid="problem.includes('办结依据')" :maxlength="120" :placeholder="$ui('凭据短号，不填写网址或文件路径')" />
           </a-form-item>
         </template>
       </template>
-      <a-alert v-else :type="blocked ? 'warning' : 'info'" :message="blocked ? '暂无可承诺席位，不能重开。' : '重开将新增开放轮次，重新核实负责人、席位和流程。'"
-        description="不恢复旧应聘、邀请或过期授权。原处置继续归属原轮次。" />
-      <a-form-item label="办理原因" required>
-        <a-textarea v-model:value="reason" aria-label="办理原因" :aria-invalid="problem.includes('办理原因')" :rows="2" :maxlength="200" show-count placeholder="请勿填写个人联系方式和薪资" />
+      <a-alert v-else :type="blocked ? 'warning' : 'info'" :message="blocked ? $ui('暂无可承诺席位，不能重开。') : $ui('重开将新增开放轮次，重新核实负责人、席位和流程。')"
+        :description="$ui('不恢复旧应聘、邀请或过期授权。原处置继续归属原轮次。')" />
+      <a-form-item :label="$ui('办理原因')" required>
+        <a-textarea v-model:value="reason" :aria-label="$ui('办理原因')" :aria-invalid="problem.includes('办理原因')" :rows="2" :maxlength="200" show-count :placeholder="$ui('请勿填写个人联系方式和薪资')" />
       </a-form-item>
     </a-form>
     <a-alert v-if="problem" v-focus-error="problem" role="alert" type="warning" :message="problem" />

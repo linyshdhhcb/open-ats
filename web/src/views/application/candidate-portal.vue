@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
+  import { useI18n } from 'vue-i18n';
   import { computed, ref, onMounted } from 'vue';
   import { uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
 
@@ -14,6 +16,7 @@
   const oldProof = ref('');
   const newProof = ref('');
   const profile = ref<PortalProfile>();
+  const { locale } = useI18n();
   const props = defineProps<{ access?: string }>();
   const emit = defineEmits(['close']);
   const session = ref(props.access || '');
@@ -51,13 +54,13 @@
   }
   async function respond(decision: 'ACCEPT' | 'REJECT') {
     const offer = profile.value?.offer;
-    const action = decision === 'ACCEPT' ? '接受' : '拒绝';
-    if (!offer || !window.confirm('确认' + action + '「' + offer.title + '」的录用？提交后请联系招聘负责人处理变更。')) return;
+    const prompt = decision === 'ACCEPT' ? '确认接受此录用？提交后如需变更，请联系招聘负责人。' : '确认拒绝此录用？提交后如需变更，请联系招聘负责人。';
+    if (!offer || !window.confirm(offer.title + '\n' + ui(prompt))) return;
     profile.value = await portalApi.respond(session.value, offer, decision);
     notice.value = decision === 'ACCEPT' ? '已接受录用，待到岗' : '已拒绝录用';
   }
   async function withdraw() {
-    if (!profile.value?.activeVersion || !window.confirm('确认撤回本次应聘？普通阶段撤回后无法恢复，录用阶段将由招聘团队核实。')) return;
+    if (!profile.value?.activeVersion || !window.confirm(ui('确认撤回本次应聘？普通阶段撤回后无法恢复，录用阶段将由招聘团队核实。'))) return;
     profile.value = await portalApi.withdraw(session.value, profile.value.activeVersion);
   }
   const choice = ref<number>();
@@ -148,89 +151,89 @@
 
 <template>
   <main>
-    <a v-if="!access" href="/careers.html">← 招聘职位</a>
-    <h1>候选人自助</h1>
+    <a v-if="!access" href="/careers.html">{{ $ui('← 招聘职位') }}</a>
+    <h1>{{ $ui('候选人自助') }}</h1>
     <fieldset :disabled="busy">
       <template v-if="!profile && !access">
         <form v-if="publication && !reference" @submit.prevent="run(draft)">
-          <label>草稿联系邮箱<input v-model.trim="email" required type="email" maxlength="120" /></label>
-          <p>已有同一职位的申请？请先使用原访问码核验，继续办理原申请。</p>
-          <button>创建草稿访问码</button>
+          <label>{{ $ui('草稿联系邮箱') }}<input v-model.trim="email" required type="email" maxlength="120" /></label>
+          <p>{{ $ui('已有同一职位的申请？请先使用原访问码核验，继续办理原申请。') }}</p>
+          <button>{{ $ui('创建草稿访问码') }}</button>
         </form>
-        <p>每个访问码仅对应一份草稿或应聘。请单独保管，避免与核验邮件一起转发。</p>
+        <p>{{ $ui('每个访问码仅对应一份草稿或应聘。请单独保管，避免与核验邮件一起转发。') }}</p>
         <form autocomplete="off" @submit.prevent="run(verify)">
-          <label>访问码<input v-model.trim="reference" required maxlength="64" /></label>
-          <button type="button" class="secondary" :disabled="!reference" @click="run(send)">发送核验邮件</button>
-          <button v-if="!publication" type="button" class="secondary" :disabled="!reference" @click="run(review)">申请人工核实</button>
-          <label>邮件核验码<input v-model.trim="proof" required maxlength="64" /></label>
-          <button>核验并进入</button>
+          <label>{{ $ui('访问码') }}<input v-model.trim="reference" required maxlength="64" /></label>
+          <button type="button" class="secondary" :disabled="!reference" @click="run(send)">{{ $ui('发送核验邮件') }}</button>
+          <button v-if="!publication" type="button" class="secondary" :disabled="!reference" @click="run(review)">{{ $ui('申请人工核实') }}</button>
+          <label>{{ $ui('邮件核验码') }}<input v-model.trim="proof" required maxlength="64" /></label>
+          <button>{{ $ui('核验并进入') }}</button>
         </form>
       </template>
       <template v-else-if="profile">
-        <h2>{{ profile.applicationId ? '应聘 #' + profile.applicationId : '申请 · 发布 #' + profile.publicationId }}</h2>
-        <p>已核验邮箱 · {{ profile.email }}</p>
-        <button class="secondary" @click="run(refresh)">刷新</button>
-        <button class="secondary" @click="run(logout)">{{ access ? '返回我的申请' : '退出' }}</button>
+        <h2>{{ profile.applicationId ? $ui('应聘 #') + profile.applicationId : $ui('申请 · 发布 #') + profile.publicationId }}</h2>
+        <p>{{ $ui('已核验邮箱 ·') }} {{ profile.email }}</p>
+        <button class="secondary" @click="run(refresh)">{{ $ui('刷新') }}</button>
+        <button class="secondary" @click="run(logout)">{{ access ? $ui('返回我的申请') : $ui('退出') }}</button>
         <PortalIntake ref="intake" :key="session" :session="session" @accepted="run(refresh)" />
         <section v-if="profile.applicationId">
-          <h2>应聘进度</h2>
-          <ol><li v-for="(step, index) in profile.progress" :key="index">{{ step.label }} · {{ new Date(step.enteredAt).toLocaleString() }}</li></ol>
+          <h2>{{ $ui('应聘进度') }}</h2>
+          <ol><li v-for="(step, index) in profile.progress" :key="index">{{ $ui(step.label) }} · {{ new Date(step.enteredAt).toLocaleString(locale.replace('_', '-')) }}</li></ol>
           <form v-if="profile.options.length" @submit.prevent="run(book)">
-            <h2>预约面试或改期</h2>
+            <h2>{{ $ui('预约面试或改期') }}</h2>
             <p v-for="slot in profile.options" :key="slot.optionId">
               <input :id="'slot-' + slot.optionId" v-model="choice" type="radio" name="slot" :value="slot.optionId" />
-              <label :for="'slot-' + slot.optionId">{{ slot.selected ? '已约 · ' : '' }}
-                {{ new Date(slot.startsAt).toLocaleString('zh-CN', { timeZone: slot.zoneId }) }} –
-                {{ new Date(slot.endsAt).toLocaleString('zh-CN', { timeZone: slot.zoneId }) }} · {{ slot.zoneId }} · {{ slot.location }}</label>
+              <label :for="'slot-' + slot.optionId">{{ slot.selected ? $ui('已约 · ') : '' }}
+                {{ new Date(slot.startsAt).toLocaleString(locale.replace('_', '-'), { timeZone: slot.zoneId }) }} –
+                {{ new Date(slot.endsAt).toLocaleString(locale.replace('_', '-'), { timeZone: slot.zoneId }) }} · {{ slot.zoneId }} · {{ slot.location }}</label>
             </p>
-            <button :disabled="!choice">确认预约</button>
+            <button :disabled="!choice">{{ $ui('确认预约') }}</button>
           </form>
-          <p v-if="profile.withdrawal">{{ profile.withdrawal === 'PENDING' ? '已登记撤回意向，等待招聘团队核实' : '已撤回应聘' }}</p>
+          <p v-if="profile.withdrawal">{{ profile.withdrawal === 'PENDING' ? $ui('已登记撤回意向，等待招聘团队核实') : $ui('已撤回应聘') }}</p>
           <template v-else-if="profile.activeVersion">
           <section v-if="profile.offer">
-            <h2>录用通知 · {{ profile.offer.title }}</h2>
-            <p>{{ profile.offer.location }} · 约定到岗日 {{ profile.offer.agreedDate || '未约定' }}</p>
-            <p>薪资 {{ formatSalary(profile.offer.amount, profile.offer.currency, profile.offer.period) }}</p>
-            <button @click="run(() => respond('ACCEPT'))">接受录用</button>
-            <button class="secondary" @click="run(() => respond('REJECT'))">拒绝录用</button>
+            <h2>{{ $ui('录用通知 ·') }} {{ profile.offer.title }}</h2>
+            <p>{{ profile.offer.location }} {{ $ui('· 约定到岗日') }} {{ profile.offer.agreedDate || $ui('未约定') }}</p>
+            <p>{{ $ui('薪资') }} {{ formatSalary(profile.offer.amount, profile.offer.currency, profile.offer.period, $ui) }}</p>
+            <button @click="run(() => respond('ACCEPT'))">{{ $ui('接受录用') }}</button>
+            <button class="secondary" @click="run(() => respond('REJECT'))">{{ $ui('拒绝录用') }}</button>
           </section>
-          <button class="secondary" @click="run(withdraw)">撤回本次应聘</button>
-          <h2>补充本次应聘材料</h2>
-          <p v-if="profile.supplementRequest" role="status">招聘团队补件要求 · {{ profile.supplementRequest }}</p>
+          <button class="secondary" @click="run(withdraw)">{{ $ui('撤回本次应聘') }}</button>
+          <h2>{{ $ui('补充本次应聘材料') }}</h2>
+          <p v-if="profile.supplementRequest" role="status">{{ $ui('招聘团队补件要求 ·') }} {{ profile.supplementRequest }}</p>
           <form @submit.prevent="run(supplement)">
-            <label>新版简历正文（Markdown）<textarea v-model="supplementText" rows="4" maxlength="10000" @input="renewSupplementKey"></textarea></label>
-            <label>新版 PDF（最多 10 MB）<input type="file" accept="application/pdf" @change="attach" /></label>
+            <label>{{ $ui('新版简历正文（Markdown）') }}<textarea v-model="supplementText" rows="4" maxlength="10000" @input="renewSupplementKey"></textarea></label>
+            <label>{{ $ui('新版 PDF（最多 10 MB）') }}<input type="file" accept="application/pdf" @change="attach" /></label>
             <p v-if="supplementFile">{{ supplementFile }}</p>
-            <button :disabled="!supplementText.trim() && !supplementAsset">提交补件</button>
+            <button :disabled="!supplementText.trim() && !supplementAsset">{{ $ui('提交补件') }}</button>
           </form>
           </template>
-          <h2>人才储备联系</h2>
-          <p>同意后，招聘团队可保存本次应聘资料，并就其他合适职位联系你。撤销后停止此用途的联系，当前应聘继续办理。</p>
-          <p>告知版本 {{ profile.noticeVersion }} · {{ granted ? '已授权' : '未授权' }}</p>
-          <button @click="run(consent)">{{ granted ? '撤销授权' : '同意人才储备联系' }}</button>
+          <h2>{{ $ui('人才储备联系') }}</h2>
+          <p>{{ $ui('同意后，招聘团队可保存本次应聘资料，并就其他合适职位联系你。撤销后停止此用途的联系，当前应聘继续办理。') }}</p>
+          <p>{{ $ui('告知版本') }} {{ profile.noticeVersion }} · {{ granted ? $ui('已授权') : $ui('未授权') }}</p>
+          <button @click="run(consent)">{{ granted ? $ui('撤销授权') : $ui('同意人才储备联系') }}</button>
           <ul>
             <li v-for="item in profile.history" :key="item.eventId">
-              {{ new Date(item.createdAt).toLocaleString() }} · {{ item.action === 'GRANT' ? '授权' : '撤销' }} · {{ item.noticeVersion }}
+              {{ new Date(item.createdAt).toLocaleString(locale.replace('_', '-')) }} · {{ item.action === 'GRANT' ? $ui('授权') : $ui('撤销') }} · {{ item.noticeVersion }}
             </li>
           </ul>
         </section>
         <section>
-          <h2>更换联系邮箱</h2>
+          <h2>{{ $ui('更换联系邮箱') }}</h2>
           <form @submit.prevent="run(change)">
-            <label>新邮箱<input v-model.trim="replacement" type="email" maxlength="120" required @input="changing = false" /></label>
-            <button>核验两个邮箱</button>
+            <label>{{ $ui('新邮箱') }}<input v-model.trim="replacement" type="email" maxlength="120" required @input="changing = false" /></label>
+            <button>{{ $ui('核验两个邮箱') }}</button>
           </form>
           <form v-if="changing" autocomplete="off" @submit.prevent="run(confirm)">
-            <label>原邮箱核验码<input v-model.trim="oldProof" required /></label>
-            <label>新邮箱核验码<input v-model.trim="newProof" required /></label>
-            <button>确认更换并退出</button>
+            <label>{{ $ui('原邮箱核验码') }}<input v-model.trim="oldProof" required /></label>
+            <label>{{ $ui('新邮箱核验码') }}<input v-model.trim="newProof" required /></label>
+            <button>{{ $ui('确认更换并退出') }}</button>
           </form>
         </section>
       </template>
     </fieldset>
-    <p v-if="failure" role="alert">{{ failure }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p>原邮箱无法使用或访问码遗失时，请联系本次招聘负责人进行人工身份核对。</p>
+    <p v-if="failure" role="alert">{{ $ui(failure) }}</p>
+    <p v-if="notice" role="status">{{ $ui(notice) }}</p>
+    <p>{{ $ui('原邮箱无法使用或访问码遗失时，请联系本次招聘负责人进行人工身份核对。') }}</p>
   </main>
 </template>
 

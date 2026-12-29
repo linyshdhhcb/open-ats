@@ -6,26 +6,27 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal v-model:open="visible" :title="formState.departmentId ? '编辑部门' : '添加部门'" @ok="handleOk" destroyOnClose>
+  <a-modal v-model:open="visible" :title="formState.departmentId ? $ui('编辑部门') : $ui('添加部门')" @ok="handleOk" destroyOnClose>
     <a-form ref="formRef" :model="formState" :rules="rules" layout="vertical">
-      <a-form-item label="上级部门" name="parentId" v-if="formState.parentId != 0">
+      <a-form-item :label="$ui('上级部门')" name="parentId" v-if="formState.parentId != 0">
         <DepartmentTreeSelect v-model:value="formState.parentId" :defaultValueFlag="false"
           width="100%" />
       </a-form-item>
-      <a-form-item label="部门名称" name="departmentName">
-        <a-input v-model:value.trim="formState.departmentName" placeholder="请输入部门名称" />
+      <a-form-item :label="$ui('部门名称')" name="departmentName">
+        <a-input v-model:value.trim="formState.departmentName" :placeholder="$ui('请输入部门名称')" />
       </a-form-item>
-      <a-form-item label="部门负责人" name="managerId">
-        <EmployeeSelect placeholder="请选择部门负责人" width="100%" v-model:value="formState.managerId"
+      <a-form-item :label="$ui('部门负责人')" name="managerId">
+        <EmployeeSelect :placeholder="$ui('请选择部门负责人')" width="100%" v-model:value="formState.managerId"
           :leaveFlag="false" />
       </a-form-item>
-      <a-form-item label="部门排序 （值越大越靠前！）" name="sort">
-        <a-input-number style="width: 100%" v-model:value="formState.sort" :min="0" placeholder="请输入部门排序" />
+      <a-form-item :label="$ui('部门排序 （值越大越靠前！）')" name="sort">
+        <a-input-number style="width: 100%" v-model:value="formState.sort" :min="0" :placeholder="$ui('请输入部门排序')" />
       </a-form-item>
     </a-form>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { Department } from '/@/types/organization/department-types';
   import { message } from 'ant-design-vue';
@@ -87,10 +88,10 @@
   });
   // 表单校验规则
   const rules = {
-    parentId: [{ required: true, message: '上级部门不能为空' }],
+    parentId: [{ required: true, get message() { return ui('上级部门不能为空'); } }],
     departmentName: [
-      { required: true, message: '部门名称不能为空' },
-      { max: 50, message: '部门名称不能大于20个字符', trigger: 'blur' },
+      { required: true, get message() { return ui('部门名称不能为空'); } },
+      { max: 50, get message() { return ui('部门名称不能大于20个字符'); }, trigger: 'blur' },
     ],
   };
   // 更新表单数据
@@ -116,7 +117,7 @@
         addDepartment();
       }
     } catch (error) {
-      message.error('参数验证错误，请仔细填写表单数据!');
+      message.error(ui('参数验证错误，请仔细填写表单数据!'));
     }
   }
 
@@ -140,7 +141,7 @@
     pageLoading.show();
     try {
       if (formState.parentId == formState.departmentId) {
-        message.warning('上级菜单不能为自己');
+        message.warning(ui('上级菜单不能为自己'));
         return;
       }
       await departmentApi.update(formState);

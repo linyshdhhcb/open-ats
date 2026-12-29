@@ -15,19 +15,19 @@
 
 <template>
   <a-space wrap>
-    <a-radio-group v-model:value="body.bodyFormat" aria-label="正文格式">
-      <a-radio value="MARKDOWN">Markdown</a-radio><a-radio value="PLAIN">纯文本</a-radio>
+    <a-radio-group v-model:value="body.bodyFormat" :aria-label="$ui('正文格式')">
+      <a-radio value="MARKDOWN">Markdown</a-radio><a-radio value="PLAIN">{{ $ui('纯文本') }}</a-radio>
     </a-radio-group>
-    <a-button @click="preview = !preview">{{ preview ? '返回编辑' : '预览正文' }}</a-button>
+    <a-button @click="preview = !preview">{{ preview ? $ui('返回编辑') : $ui('预览正文') }}</a-button>
   </a-space>
-  <p>切换格式保留原文。Markdown 支持标题、列表和加粗，外部图片及 HTML 只显示源文。</p>
+  <p>{{ $ui('切换格式保留原文。Markdown 支持标题、列表和加粗，外部图片及 HTML 只显示源文。') }}</p>
   <JdContent v-if="preview" :body="body" />
   <template v-else>
     <a-form-item v-for="(label, key) in fields" :key="key" :label="label" required>
       <a-space v-if="body.bodyFormat === 'MARKDOWN'" wrap>
-        <a-button size="small" @click="append(key, '## 标题')">追加标题</a-button>
-        <a-button size="small" @click="append(key, '- 列表项')">追加列表项</a-button>
-        <a-button size="small" @click="append(key, '**重点**')">追加加粗</a-button>
+        <a-button size="small" @click="append(key, '## 标题')">{{ $ui('追加标题') }}</a-button>
+        <a-button size="small" @click="append(key, '- 列表项')">{{ $ui('追加列表项') }}</a-button>
+        <a-button size="small" @click="append(key, '**重点**')">{{ $ui('追加加粗') }}</a-button>
       </a-space>
       <a-textarea v-model:value="body[key]" :aria-label="label" :rows="5" show-count :maxlength="20000" />
     </a-form-item>

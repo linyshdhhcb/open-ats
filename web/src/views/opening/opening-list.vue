@@ -48,25 +48,25 @@
   <a-card v-if="active">
     <header class="opening-heading">
       <div>
-        <h2>招聘职位</h2>
-        <span class="hint">按部门查看招聘名额、负责人和目标到岗日。</span>
+        <h2>{{ $ui('招聘职位') }}</h2>
+        <span class="hint">{{ $ui('按部门查看招聘名额、负责人和目标到岗日。') }}</span>
       </div>
       <a-space wrap>
-        <a-select v-if="selected" aria-label="选择公司" class="company" :options="choices" :value="selected.companyId"
+        <a-select v-if="selected" :aria-label="$ui('选择公司')" class="company" :options="choices" :value="selected.companyId"
           @change="(id: number) => companyId = id" />
-        <a-button v-if="selected && flowAccess(selected)" @click="flowLibrary = true">招聘流程</a-button>
-        <a-button v-if="selected && libraryAccess(selected)" @click="library = true">JD 模板</a-button>
-        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+        <a-button v-if="selected && flowAccess(selected)" @click="flowLibrary = true">{{ $ui('招聘流程') }}</a-button>
+        <a-button v-if="selected && libraryAccess(selected)" @click="library = true">{{ $ui('JD 模板') }}</a-button>
+        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
     </header>
-    <a-result v-if="!read && !create && !templates && !flows" status="403" title="无权管理招聘职位" />
+    <a-result v-if="!read && !create && !templates && !flows" status="403" :title="$ui('无权管理招聘职位')" />
     <a-spin v-else-if="loading" class="loading" />
-    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
-      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    <a-result v-else-if="!ready" status="warning" :title="$ui('招聘范围加载失败')">
+      <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
     <OpeningWorkspace v-else-if="selected && jobAccess(selected)" :key="selected.companyId" :company="selected" @denied="refresh" />
-    <a-empty v-else-if="selected" description="请使用上方已授权的配置入口" />
-    <a-empty v-else description="没有可用的职位分工，请联系招聘管理员" />
+    <a-empty v-else-if="selected" :description="$ui('请使用上方已授权的配置入口')" />
+    <a-empty v-else :description="$ui('没有可用的职位分工，请联系招聘管理员')" />
     <FlowLibrary v-if="flowLibrary && selected && flowAccess(selected)" :key="selected.companyId" :company="selected"
       @close="flowLibrary = false" @denied="refresh" />
     <JdLibrary v-if="library && selected && libraryAccess(selected)" :key="selected.companyId" :company="selected"

@@ -1,3 +1,4 @@
+import { ui } from '/@/i18n/ui';
 /*
  *  ajax请求
  *
@@ -89,11 +90,11 @@ function handleSessionError({ code, msg }: ErrorBody, authorization: unknown) {
     if (user.logout(user.token)) location.href = '/';
   };
   if (code === 30012) {
-    Modal.error({ title: '重要提醒', content: msg, onOk: logout });
+    Modal.error({ title: ui('重要提醒'), content: ui(msg), onOk: logout });
     setTimeout(logout, 3000);
   } else {
     message.destroy();
-    message.error('您没有登录，请重新登录');
+    message.error(ui('您没有登录，请重新登录'));
     setTimeout(logout, 300);
   }
 }
@@ -136,14 +137,14 @@ httpClient.interceptors.response.use(
       // 等保安全的登录提醒
       if (res.code === 30010 || res.code === 30011) {
         Modal.error({
-          title: '重要提醒',
-          content: res.msg,
+          title: ui('重要提醒'),
+          content: ui(res.msg),
         });
         return Promise.reject(response);
       }
 
       message.destroy();
-      message.error(res.msg);
+      message.error(ui(res.msg));
       return Promise.reject(response);
     } else {
       return Promise.resolve(res);
@@ -153,13 +154,13 @@ httpClient.interceptors.response.use(
     // 对响应错误做点什么
     if (error.message.indexOf('timeout') !== -1) {
       message.destroy();
-      message.error('网络超时');
+      message.error(ui('网络超时'));
     } else if (error.message === 'Network Error') {
       message.destroy();
-      message.error('网络连接错误');
+      message.error(ui('网络连接错误'));
     } else if (error.message.indexOf('Request') !== -1) {
       message.destroy();
-      message.error('网络发生错误');
+      message.error(ui('网络发生错误'));
     }
     return Promise.reject(error);
   }
@@ -229,7 +230,7 @@ export async function getDownload(url: string, params?: unknown) {
     const body = error instanceof Blob ? blobErrors.get(error) : undefined;
     if (isSessionError(body?.code)) return;
     message.destroy();
-    message.error(body?.msg ?? (error instanceof Blob ? '下载失败' : '网络发生错误'));
+    message.error(ui(body?.msg ?? (error instanceof Blob ? '下载失败' : '网络发生错误')));
   }
 }
 

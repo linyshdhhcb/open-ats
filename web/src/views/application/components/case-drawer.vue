@@ -46,36 +46,36 @@
 </script>
 
 <template>
-  <a-drawer v-if="scope" open :title="correction ? '本岗错投更正事项' : '本岗转荐事项'" width="min(700px, 100vw)" @close="emit('close')">
+  <a-drawer v-if="scope" open :title="correction ? $ui('本岗错投更正事项') : $ui('本岗转荐事项')" width="min(700px, 100vw)" @close="emit('close')">
     <a-space wrap>
       <a-radio-group v-model:value="side">
-        <a-radio-button value="TARGET">{{ correction ? '目标岗' : '转入' }}</a-radio-button>
-        <a-radio-button value="SOURCE">{{ correction ? '来源岗' : '转出' }}</a-radio-button>
+        <a-radio-button value="TARGET">{{ correction ? $ui('目标岗') : $ui('转入') }}</a-radio-button>
+        <a-radio-button value="SOURCE">{{ correction ? $ui('来源岗') : $ui('转出') }}</a-radio-button>
       </a-radio-group>
-      <a-select v-model:value="status" aria-label="事项状态" :options="statuses" allow-clear placeholder="全部状态" style="width: 130px" />
-      <a-button :loading="loading" @click="reload">刷新</a-button>
+      <a-select v-model:value="status" :aria-label="$ui('事项状态')" :options="statuses" allow-clear :placeholder="$ui('全部状态')" style="width: 130px" />
+      <a-button :loading="loading" @click="reload">{{ $ui('刷新') }}</a-button>
     </a-space>
-    <p>职位 #{{ scope.openingId }} · 仅展示本岗获准查看的记录。登记和期限均为北京时间。</p>
-    <a-alert v-if="!loading && !ready" message="无法加载事项记录，请刷新后核对。" type="warning" />
-    <a-alert v-if="selected && !pending && !detail" message="无法核对事项，请刷新后重试。" type="warning" />
+    <p>{{ $ui('职位 #') }}{{ scope.openingId }} {{ $ui('· 仅展示本岗获准查看的记录。登记和期限均为北京时间。') }}</p>
+    <a-alert v-if="!loading && !ready" :message="$ui('无法加载事项记录，请刷新后核对。')" type="warning" />
+    <a-alert v-if="selected && !pending && !detail" :message="$ui('无法核对事项，请刷新后重试。')" type="warning" />
     <a-table row-key="caseId" :loading="loading || pending" :data-source="data?.list || []" :pagination="false"
       :scroll="{ x: 585 }" size="small">
-      <a-table-column title="事项" data-index="caseId" key="caseId" />
-      <a-table-column title="本岗应聘" key="application">
-        <template #default="{ record }">{{ side === 'SOURCE' ? record.sourceApplicationId : record.targetApplicationId || '未关联' }}</template>
+      <a-table-column :title="$ui('事项')" data-index="caseId" key="caseId" />
+      <a-table-column :title="$ui('本岗应聘')" key="application">
+        <template #default="{ record }">{{ side === 'SOURCE' ? record.sourceApplicationId : record.targetApplicationId || $ui('未关联') }}</template>
       </a-table-column>
-      <a-table-column title="状态" key="status">
-        <template #default="{ record }">{{ caseLabels[record.status as CaseStatus] }}</template>
+      <a-table-column :title="$ui('状态')" key="status">
+        <template #default="{ record }">{{ $ui(caseLabels[record.status as CaseStatus]) }}</template>
       </a-table-column>
-      <a-table-column title="登记 / 截止时间" key="time">
+      <a-table-column :title="$ui('登记 / 截止时间')" key="time">
         <template #default="{ record }">
           {{ displayTime(record.createdAt) }}
-          <div v-if="record.expiresAt">截至 {{ displayTime(record.expiresAt) }}</div>
+          <div v-if="record.expiresAt">{{ $ui('截至') }} {{ displayTime(record.expiresAt) }}</div>
         </template>
       </a-table-column>
-      <a-table-column title="操作" key="actions">
+      <a-table-column :title="$ui('操作')" key="actions">
         <template #default="{ record }">
-          <a-button type="link" size="small" @click="selected = record.caseId">查看事项</a-button>
+          <a-button type="link" size="small" @click="selected = record.caseId">{{ $ui('查看事项') }}</a-button>
         </template>
       </a-table-column>
     </a-table>

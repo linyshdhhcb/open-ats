@@ -1,25 +1,25 @@
 <template>
   <a-form class="ats-query-form">
     <a-row class="ats-query-form-row">
-      <a-form-item label="关键字" class="ats-query-form-item">
-        <a-input style="width: 300px" v-model:value.trim="queryForm.searchWord" placeholder="标题/内容" />
+      <a-form-item :label="$ui('关键字')" class="ats-query-form-item">
+        <a-input style="width: 300px" v-model:value.trim="queryForm.searchWord" :placeholder="$ui('标题/内容')" />
       </a-form-item>
 
-      <a-form-item label="类型" class="ats-query-form-item">
-        <enum-select style="width: 150px" v-model:value="queryForm.messageType" placeholder="消息类型" enum-name="MESSAGE_TYPE_ENUM" />
+      <a-form-item :label="$ui('类型')" class="ats-query-form-item">
+        <enum-select style="width: 150px" v-model:value="queryForm.messageType" :placeholder="$ui('消息类型')" enum-name="MESSAGE_TYPE_ENUM" />
       </a-form-item>
 
-      <a-form-item label="消息时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('消息时间')" class="ats-query-form-item">
         <a-space direction="vertical" :size="12">
           <a-range-picker v-model:value="searchDate" @change="dateChange" style="width: 220px" />
         </a-space>
       </a-form-item>
 
-      <a-form-item label="已读" class="ats-query-form-item">
+      <a-form-item :label="$ui('已读')" class="ats-query-form-item">
         <a-radio-group v-model:value="queryForm.readFlag" @change="quickQuery">
-          <a-radio-button :value="null">全部</a-radio-button>
-          <a-radio-button :value="false">未读</a-radio-button>
-          <a-radio-button :value="true">已读</a-radio-button>
+          <a-radio-button :value="null">{{ $ui('全部') }}</a-radio-button>
+          <a-radio-button :value="false">{{ $ui('未读') }}</a-radio-button>
+          <a-radio-button :value="true">{{ $ui('已读') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
 
@@ -29,13 +29,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -48,8 +48,8 @@
         <span>{{ $enumPlugin.getDescByValue('MESSAGE_TYPE_ENUM', text) }}</span>
       </template>
       <template v-if="column.dataIndex === 'readFlag'">
-        <span v-show="record.readFlag">已读</span>
-        <span v-show="!record.readFlag" style="color: red">未读</span>
+        <span v-show="record.readFlag">{{ $ui('已读') }}</span>
+        <span v-show="!record.readFlag" style="color: red">{{ $ui('未读') }}</span>
       </template>
       <template v-if="column.dataIndex === 'title'">
         <span v-show="record.readFlag">
@@ -75,13 +75,14 @@
       v-model:pageSize="queryForm.pageSize"
       :total="total"
       @change="ajaxQuery"
-      :show-total="(total: number) => `共${total}条`"
+      :show-total="(total: number) => $t('list.total', { count: total })"
     />
   </div>
 
   <MessageDetail ref="messageDetailRef" @refresh="ajaxQuery" />
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Dayjs } from 'dayjs';
   import type { MessageItem } from '/@/types/notification/message-types';
   import { reactive, ref, onMounted } from 'vue';
@@ -93,16 +94,16 @@
 
   const columns = reactive([
     {
-      title: '消息',
+      get title() { return ui('消息'); },
       dataIndex: 'title',
     },
     {
-      title: '已读',
+      get title() { return ui('已读'); },
       width: 80,
       dataIndex: 'readFlag',
     },
     {
-      title: '时间',
+      get title() { return ui('时间'); },
       dataIndex: 'createTime',
       width: 180,
     },

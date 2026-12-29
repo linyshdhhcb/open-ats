@@ -34,22 +34,22 @@
   <a-card v-if="active">
     <header>
       <div>
-        <h2>应聘简历</h2>
-        <span>按负责职位查看简历，登记已确认投递意向的应聘。</span>
+        <h2>{{ $ui('应聘简历') }}</h2>
+        <span>{{ $ui('按负责职位查看简历，登记已确认投递意向的应聘。') }}</span>
       </div>
       <a-space wrap>
-        <a-select v-if="selected" aria-label="选择公司" class="company" :options="options" :value="selected.companyId"
+        <a-select v-if="selected" :aria-label="$ui('选择公司')" class="company" :options="options" :value="selected.companyId"
           @change="(id: number) => companyId = id" />
-        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
     </header>
-    <a-result v-if="!enabled" status="403" title="缺少职位查看或应聘管理权限" />
+    <a-result v-if="!enabled" status="403" :title="$ui('缺少职位查看或应聘管理权限')" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
-      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    <a-result v-else-if="!ready" status="warning" :title="$ui('招聘范围加载失败')">
+      <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
     <ResumeWorkspace v-else-if="selected" :key="selected.companyId" :company="selected" :query="query" :write="write" @denied="refresh" />
-    <a-empty v-else description="暂无有效的应聘分工，请联系招聘管理员" />
+    <a-empty v-else :description="$ui('暂无有效的应聘分工，请联系招聘管理员')" />
   </a-card>
 </template>
 

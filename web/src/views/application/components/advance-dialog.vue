@@ -59,26 +59,26 @@
 </script>
 
 <template>
-  <a-modal open title="推进应聘阶段" :mask-closable="false" :closable="!sending" :keyboard="!sending"
+  <a-modal open :title="$ui('推进应聘阶段')" :mask-closable="false" :closable="!sending" :keyboard="!sending"
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }" :ok-text="retry ? '按原请求重试' : '确认推进'"
     @cancel="cancelStage(!!retry) === 'conflict' ? emit('conflict') : emit('close')" @ok="save">
-    <p><strong>{{ row.name }}</strong> · 职位 #{{ row.openingId }} · 应聘 #{{ row.applicationId }}</p>
-    <p>流程 v{{ row.flowVersion }} · 当前阶段 {{ displayStage(row) }} · 访问 #{{ row.visitId }}</p>
+    <p><strong>{{ row.name }}</strong> {{ $ui('· 职位 #') }}{{ row.openingId }} {{ $ui('· 应聘 #') }}{{ row.applicationId }}</p>
+    <p>{{ $ui('流程 v') }}{{ row.flowVersion }} {{ $ui('· 当前阶段') }} {{ $ui(displayStage(row)) }} {{ $ui('· 访问 #') }}{{ row.visitId }}</p>
     <a-form layout="vertical" :disabled="sending || !!retry" @submit.prevent>
-      <a-form-item label="目标阶段" required>
-        <a-select v-model:value="destination" aria-label="目标阶段" :options="options" placeholder="请选择下一阶段" />
+      <a-form-item :label="$ui('目标阶段')" required>
+        <a-select v-model:value="destination" :aria-label="$ui('目标阶段')" :options="options" :placeholder="$ui('请选择下一阶段')" />
       </a-form-item>
-      <a-form-item v-if="reasons?.length" label="推进原因" :required="selected?.reasonRequired">
-        <a-select v-model:value="reasonCode" aria-label="推进原因" :options="reasons" placeholder="选择原因" allow-clear />
+      <a-form-item v-if="reasons?.length" :label="$ui('推进原因')" :required="selected?.reasonRequired">
+        <a-select v-model:value="reasonCode" :aria-label="$ui('推进原因')" :options="reasons" :placeholder="$ui('选择原因')" allow-clear />
       </a-form-item>
-      <a-form-item label="补充说明" :required="needsNote">
-        <a-textarea v-model:value="reason" aria-label="补充说明" :rows="3" :maxlength="200" show-count
-          placeholder="请勿填写联系方式等敏感信息" />
+      <a-form-item :label="$ui('补充说明')" :required="needsNote">
+        <a-textarea v-model:value="reason" :aria-label="$ui('补充说明')" :rows="3" :maxlength="200" show-count
+          :placeholder="$ui('请勿填写联系方式等敏感信息')" />
       </a-form-item>
     </a-form>
-    <p>推进不会自动安排面试。</p>
+    <p>{{ $ui('推进不会自动安排面试。') }}</p>
     <a-alert v-if="problem" v-focus-error="problem" type="warning" :message="problem" />
-    <a-alert v-if="retry" type="warning" show-icon message="结果未知，请按原请求重试。关闭后请先刷新核对阶段。" />
+    <a-alert v-if="retry" type="warning" show-icon :message="$ui('结果未知，请按原请求重试。关闭后请先刷新核对阶段。')" />
   </a-modal>
 </template>
 

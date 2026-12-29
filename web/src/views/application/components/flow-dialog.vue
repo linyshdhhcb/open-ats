@@ -86,16 +86,16 @@
     :ok-text="retry ? '按原请求重试' : editable ? '保存草稿' : operation === 'view' ? '关闭' : '确认' + operationLabels[operation]"
     @ok="save" @cancel="!busy && emit('close')">
     <a-spin v-if="loading" />
-    <a-result v-else-if="!data || !definition" status="warning" title="无法读取当前版本，请刷新列表">
-      <template #extra><a-button @click="refresh">重试</a-button></template>
+    <a-result v-else-if="!data || !definition" status="warning" :title="$ui('无法读取当前版本，请刷新列表')">
+      <template #extra><a-button @click="refresh">{{ $ui('重试') }}</a-button></template>
     </a-result>
     <template v-else>
-      <p>{{ flowStatuses[data.status] }} · 版本 v{{ data.flowVersion }} · 并发版 {{ data.version }}</p>
-      <p v-if="data.publishedAt">发布人 #{{ data.publishedBy }} · {{ new Date(data.publishedAt).toLocaleString() }}</p>
-      <p v-if="data.retiredAt">停用人 #{{ data.retiredBy }} · {{ new Date(data.retiredAt).toLocaleString() }}</p>
-      <a-alert v-if="operation === 'retire'" type="warning" message="停用后不能再绑定此版本。收件中的职位须先换版，在途应聘继续办理。" />
-      <a-alert v-if="operation === 'publish'" type="warning" message="发布后此版本只读。" :description="flowWarning" />
-      <a-input v-if="editable" v-model:value="name" :disabled="busy || !!retry" placeholder="流程名称" aria-label="流程名称" :maxlength="100" show-count />
+      <p>{{ flowStatuses[data.status] }} {{ $ui('· 版本 v') }}{{ data.flowVersion }} {{ $ui('· 并发版') }} {{ data.version }}</p>
+      <p v-if="data.publishedAt">{{ $ui('发布人 #') }}{{ data.publishedBy }} · {{ new Date(data.publishedAt).toLocaleString() }}</p>
+      <p v-if="data.retiredAt">{{ $ui('停用人 #') }}{{ data.retiredBy }} · {{ new Date(data.retiredAt).toLocaleString() }}</p>
+      <a-alert v-if="operation === 'retire'" type="warning" :message="$ui('停用后不能再绑定此版本。收件中的职位须先换版，在途应聘继续办理。')" />
+      <a-alert v-if="operation === 'publish'" type="warning" :message="$ui('发布后此版本只读。')" :description="flowWarning" />
+      <a-input v-if="editable" v-model:value="name" :disabled="busy || !!retry" :placeholder="$ui('流程名称')" :aria-label="$ui('流程名称')" :maxlength="100" show-count />
       <FlowEditor :definition="definition" :editable="editable && !busy && !retry" />
       <a-alert v-if="errorText" v-focus-error="errorText" role="alert" type="error" :message="errorText" />
     </template>

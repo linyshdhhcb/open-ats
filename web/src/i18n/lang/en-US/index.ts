@@ -6,9 +6,13 @@
  * @Email jingshuihuayue@qq.com
  */
 import antd from 'ant-design-vue/es/locale/en_US';
-import dayjs from 'dayjs/locale/eu';
+import dayjs from 'dayjs/locale/en';
 
 export default {
+  'list.total': 'Total: {count}',
+  'list.stages': 'Stages: {count}',
+  'stage.empty': 'No applications in {stage}',
+  'login.resend': 'Try again in {count}s',
   antdLocale: antd,
   dayjsLocale: dayjs,
   'setting.title': 'Setting',

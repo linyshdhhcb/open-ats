@@ -10,7 +10,7 @@
     <template #icon>
       <component :is="$antIcons[menuInfo.icon ?? '']" />
     </template>
-    <template #title>{{ menuInfo.menuName }}</template>
+    <template #title>{{ $ui(menuInfo.menuName) }}</template>
     <template v-for="item in menuInfo.children" :key="item.menuId">
       <template v-if="item.visibleFlag && !item.disabledFlag">
         <template v-if="!item.children">
@@ -18,7 +18,7 @@
             <template #icon>
               <component :is="$antIcons[item.icon ?? '']" />
             </template>
-            {{ item.menuName }}
+            {{ $ui(item.menuName) }}
           </a-menu-item>
         </template>
         <template v-else>

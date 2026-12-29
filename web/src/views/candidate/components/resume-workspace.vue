@@ -28,18 +28,18 @@
 <template>
   <TalentPool v-if="query" :company="company.companyId" :target="selected?.access.reuse && selected.access.contact ? selected.opening : undefined" />
   <div class="layout">
-    <section aria-label="选择职位">
-      <a-input-search placeholder="搜索职位名称" aria-label="搜索职位名称" :maxlength="100" allow-clear @search="search" />
+    <section :aria-label="$ui('选择职位')">
+      <a-input-search :placeholder="$ui('搜索职位名称')" :aria-label="$ui('搜索职位名称')" :maxlength="100" allow-clear @search="search" />
       <a-spin v-if="loading" />
-      <a-button v-else-if="!ready" @click="refresh">重新加载职位</a-button>
+      <a-button v-else-if="!ready" @click="refresh">{{ $ui('重新加载职位') }}</a-button>
       <template v-else>
-        <a-empty v-if="!openings.length" description="本页没有可管理应聘的职位" />
+        <a-empty v-if="!openings.length" :description="$ui('本页没有可管理应聘的职位')" />
         <a-button v-for="{ opening } in openings" :key="opening.openingId" class="job"
           :aria-pressed="opening.openingId === selected?.opening.openingId"
           :type="opening.openingId === selected?.opening.openingId ? 'primary' : 'text'"
           @click="openingId = opening.openingId">
           <strong>{{ opening.title }}</strong>
-          <small>#{{ opening.openingId }} · 部门 {{ opening.departmentId }} · {{ opening.location }}</small>
+          <small>#{{ opening.openingId }} {{ $ui('· 部门') }} {{ opening.departmentId }} · {{ opening.location }}</small>
         </a-button>
         <a-pagination simple hide-on-single-page :total="data?.total" :current="filters.pageNum" :page-size="filters.pageSize"
           @change="(pageNum: number) => filters = { ...filters, pageNum }" />

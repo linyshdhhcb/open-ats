@@ -1,8 +1,8 @@
 <template>
   <a-form class="ats-query-form">
     <a-row class="ats-query-form-row">
-      <a-form-item label="部门名称" class="ats-query-form-item">
-        <a-input style="width: 300px" v-model:value="keywords" placeholder="请输入部门名称" />
+      <a-form-item :label="$ui('部门名称')" class="ats-query-form-item">
+        <a-input style="width: 300px" v-model:value="keywords" :placeholder="$ui('请输入部门名称')" />
       </a-form-item>
 
       <a-form-item class="ats-query-form-item ats-margin-left10">
@@ -11,20 +11,20 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
         <a-button v-privilege="'system:department:add'" type="primary" @click="addDepartment()" class="ats-margin-left20">
           <template #icon>
             <PlusOutlined />
           </template>
-          新建
+          {{ $ui('新建') }}
         </a-button>
       </a-form-item>
     </a-row>
@@ -45,15 +45,15 @@
       <template #bodyCell="{ record, column }">
         <template v-if="column.dataIndex === 'action'">
           <div class="ats-table-operate">
-            <a-button @click="addDepartment(record)" v-privilege="'system:department:add'" type="link">添加下级</a-button>
-            <a-button @click="updateDepartment(record)" v-privilege="'system:department:update'" type="link">编辑</a-button>
+            <a-button @click="addDepartment(record)" v-privilege="'system:department:add'" type="link">{{ $ui('添加下级') }}</a-button>
+            <a-button @click="updateDepartment(record)" v-privilege="'system:department:update'" type="link">{{ $ui('编辑') }}</a-button>
             <a-button
               danger
               v-if="record.departmentId !== topDepartmentId"
               v-privilege="'system:department:delete'"
               @click="deleteDepartment(record.departmentId)"
               type="link"
-              >删除</a-button
+              >{{ $ui('删除') }}</a-button
             >
           </div>
         </template>
@@ -65,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Department } from '/@/types/organization/department-types';
   import { createVNode, nextTick, onBeforeMount, reactive, ref, shallowRef } from 'vue';
   import { departmentApi } from '/@/api/organization/department-api';
@@ -96,34 +97,34 @@
 
   const columns = ref([
     {
-      title: '部门名称',
+      get title() { return ui('部门名称'); },
       dataIndex: 'departmentName',
       key: 'departmentName',
     },
     {
-      title: '负责人',
+      get title() { return ui('负责人'); },
       dataIndex: 'managerName',
       key: 'managerName',
       width: 100,
     },
     {
-      title: '排序',
+      get title() { return ui('排序'); },
       dataIndex: 'sort',
       key: 'sort',
       width: 100,
     },
     {
-      title: '创建时间',
+      get title() { return ui('创建时间'); },
       dataIndex: 'createTime',
       width: 150,
     },
     {
-      title: '更新时间',
+      get title() { return ui('更新时间'); },
       dataIndex: 'updateTime',
       width: 150,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       fixed: 'right',
       width: 200,
@@ -208,7 +209,7 @@
       departmentFormModal.value?.showModal(data);
     } catch (error) {
       errorReporter.captureError(error);
-      message.error('部门表单加载失败，请刷新页面后重试');
+      message.error(ui('部门表单加载失败，请刷新页面后重试'));
     }
   }
   // 添加
@@ -228,7 +229,7 @@
   // 删除
   function deleteDepartment(id: number) {
     Modal.confirm({
-      title: '提醒',
+      get title() { return ui('提醒'); },
       icon: createVNode(ExclamationCircleOutlined),
       content: '确定要删除该部门吗?',
       okText: '删除',

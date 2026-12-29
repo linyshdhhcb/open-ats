@@ -24,28 +24,28 @@
   }
 </script>
 <template>
-  <a-button @click="open = true">我的简历评估</a-button>
-  <a-drawer v-model:open="open" title="我的简历评估" width="min(480px, 100vw)">
-    <a-button :loading="loading" @click="refresh">刷新任务</a-button>
-    <a-empty v-if="data && !data.length" description="暂无评估任务" />
+  <a-button @click="open = true">{{ $ui('我的简历评估') }}</a-button>
+  <a-drawer v-model:open="open" :title="$ui('我的简历评估')" width="min(480px, 100vw)">
+    <a-button :loading="loading" @click="refresh">{{ $ui('刷新任务') }}</a-button>
+    <a-empty v-if="data && !data.length" :description="$ui('暂无评估任务')" />
     <p v-for="task in data" :key="task.taskId">
       <a-button :disabled="busy" @click="selected = { ...task }">
-        任务 #{{ task.taskId }} · 第 {{ task.roundNo }} 轮 · {{ task.submitted ? '已提交' : '待评分' }}
+        {{ $ui('任务 #') }}{{ task.taskId }} {{ $ui('· 第') }} {{ task.roundNo }} {{ $ui('轮 ·') }} {{ task.submitted ? $ui('已提交') : $ui('待评分') }}
       </a-button>
     </p>
     <section v-if="selected">
-      <h3>任务 #{{ selected.taskId }} · 匿名材料</h3>
+      <h3>{{ $ui('任务 #') }}{{ selected.taskId }} {{ $ui('· 匿名材料') }}</h3>
       <p>{{ selected.summary }}</p>
-      <a-radio-group v-model:value="selected.score" :disabled="selected.submitted || busy" aria-label="岗位匹配度">
-        <a-radio :value="undefined">未评</a-radio>
-        <a-radio v-for="n in 5" :key="n" :value="n">{{ n }} 分</a-radio>
+      <a-radio-group v-model:value="selected.score" :disabled="selected.submitted || busy" :aria-label="$ui('岗位匹配度')">
+        <a-radio :value="undefined">{{ $ui('未评') }}</a-radio>
+        <a-radio v-for="n in 5" :key="n" :value="n">{{ n }} {{ $ui('分') }}</a-radio>
       </a-radio-group>
-      <p>1 分为不匹配，5 分为高度匹配</p>
-      <a-textarea v-model:value="selected.comment" :disabled="selected.submitted || busy" :rows="4" :maxlength="500" placeholder="填写与岗位要求相关的评语" />
+      <p>{{ $ui('1 分为不匹配，5 分为高度匹配') }}</p>
+      <a-textarea v-model:value="selected.comment" :disabled="selected.submitted || busy" :rows="4" :maxlength="500" :placeholder="$ui('填写与岗位要求相关的评语')" />
       <p v-if="!selected.submitted">
         <a-space>
-          <a-button :disabled="busy" @click="save(false)">暂存</a-button>
-          <a-button type="primary" :loading="busy" :disabled="!selected.score || !selected.comment?.trim()" @click="save(true)">提交评分</a-button>
+          <a-button :disabled="busy" @click="save(false)">{{ $ui('暂存') }}</a-button>
+          <a-button type="primary" :loading="busy" :disabled="!selected.score || !selected.comment?.trim()" @click="save(true)">{{ $ui('提交评分') }}</a-button>
         </a-space>
       </p>
     </section>

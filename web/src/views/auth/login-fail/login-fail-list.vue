@@ -9,17 +9,17 @@
   <!---------- 查询表单form begin ----------->
   <a-form class="ats-query-form">
     <a-row class="ats-query-form-row">
-      <a-form-item label="登录名" class="ats-query-form-item">
-        <a-input style="width: 300px" v-model:value="queryForm.loginName" placeholder="登录名" />
+      <a-form-item :label="$ui('登录名')" class="ats-query-form-item">
+        <a-input style="width: 300px" v-model:value="queryForm.loginName" :placeholder="$ui('登录名')" />
       </a-form-item>
-      <a-form-item label="快速筛选" class="ats-query-form-item">
+      <a-form-item :label="$ui('快速筛选')" class="ats-query-form-item">
         <a-radio-group v-model:value="queryForm.lockFlag" @change="onSearch" button-style="solid">
-          <a-radio-button :value="undefined">全部</a-radio-button>
-          <a-radio-button :value="true">已锁定</a-radio-button>
-          <a-radio-button :value="false">未锁定</a-radio-button>
+          <a-radio-button :value="undefined">{{ $ui('全部') }}</a-radio-button>
+          <a-radio-button :value="true">{{ $ui('已锁定') }}</a-radio-button>
+          <a-radio-button :value="false">{{ $ui('未锁定') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
-      <a-form-item label="锁定时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('锁定时间')" class="ats-query-form-item">
         <a-range-picker
           v-model:value="dateRange"
           :presets="defaultTimeRanges"
@@ -33,13 +33,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery" class="ats-margin-left10">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -55,7 +55,7 @@
           <template #icon>
             <DeleteOutlined />
           </template>
-          解除锁定
+          {{ $ui('解除锁定') }}
         </a-button>
       </div>
       <div class="ats-table-setting-block">
@@ -81,10 +81,10 @@
         </template>
         <template v-if="column.dataIndex === 'lockFlag'">
           <template v-if="text">
-            <a-tag color="error">已锁定</a-tag>
+            <a-tag color="error">{{ $ui('已锁定') }}</a-tag>
           </template>
           <template v-if="!text">
-            <a-tag color="success">未锁定</a-tag>
+            <a-tag color="success">{{ $ui('未锁定') }}</a-tag>
           </template>
         </template>
       </template>
@@ -102,12 +102,13 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="onSearch"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Dayjs } from 'dayjs';
   import type { LoginFail } from '/@/types/auth/login-fail-types';
   import { reactive, ref, onMounted } from 'vue';
@@ -126,31 +127,31 @@
 
   const columns = ref([
     {
-      title: '登录名',
+      get title() { return ui('登录名'); },
       dataIndex: 'loginName',
     },
     {
-      title: '用户类型',
+      get title() { return ui('用户类型'); },
       dataIndex: 'userType',
     },
     {
-      title: '登录失败次数',
+      get title() { return ui('登录失败次数'); },
       dataIndex: 'loginFailCount',
     },
     {
-      title: '锁定状态',
+      get title() { return ui('锁定状态'); },
       dataIndex: 'lockFlag',
     },
     {
-      title: '锁定开始时间',
+      get title() { return ui('锁定开始时间'); },
       dataIndex: 'loginLockBeginTime',
     },
     {
-      title: '创建时间',
+      get title() { return ui('创建时间'); },
       dataIndex: 'createTime',
     },
     {
-      title: '更新时间',
+      get title() { return ui('更新时间'); },
       dataIndex: 'updateTime',
     },
   ]);
@@ -224,7 +225,7 @@
   // 批量解除锁定
   function confirmBatchDelete() {
     Modal.confirm({
-      title: '提示',
+      get title() { return ui('提示'); },
       content: '确定要批量解除锁定这些数据吗?',
       okText: '解锁',
       okType: 'danger',
@@ -241,7 +242,7 @@
     try {
       pageLoading.show();
       await loginFailApi.batchRemove(selectedRowKeyList.value);
-      message.success('解锁成功');
+      message.success(ui('解锁成功'));
       queryData();
     } catch (e) {
       errorReporter.captureError(e);

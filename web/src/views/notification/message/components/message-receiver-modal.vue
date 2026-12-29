@@ -1,16 +1,16 @@
 <template>
-  <a-modal v-model:open="visible" title="推送人" width="1100px" ok-text="确定" cancel-text="取消" @ok="onSubmit" @cancel="onClose" :zIndex="9999">
+  <a-modal v-model:open="visible" :title="$ui('推送人')" width="1100px" :ok-text="$ui('确定')" :cancel-text="$ui('取消')" @ok="onSubmit" @cancel="onClose" :zIndex="9999">
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
-        <a-form-item label="关键词搜索" class="ats-query-form-item">
-          <a-input v-model:value="queryParam.keyword" :style="{ width: '250px' }" placeholder="请输入姓名" />
+        <a-form-item :label="$ui('关键词搜索')" class="ats-query-form-item">
+          <a-input v-model:value="queryParam.keyword" :style="{ width: '250px' }" :placeholder="$ui('请输入姓名')" />
         </a-form-item>
         <a-form-item class="ats-query-form-item">
           <a-button type="primary" @click="searchQuery">
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
         </a-form-item>
         <a-form-item class="ats-query-form-item">
@@ -18,7 +18,7 @@
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-form-item>
       </a-row>
@@ -47,13 +47,14 @@
         v-model:pageSize="queryParam.pageSize"
         :total="total"
         @change="queryList"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
   </a-modal>
 </template>
 
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Employee, EmployeeQuery } from '/@/types/organization/employee-types';
   import { reactive, ref } from 'vue';
   import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '/@/constants/common-constants';
@@ -93,12 +94,12 @@
   }
   const columns = [
     {
-      title: '姓名',
+      get title() { return ui('姓名'); },
       dataIndex: 'actualName',
       align: 'center',
     },
     {
-      title: '手机号',
+      get title() { return ui('手机号'); },
       dataIndex: 'phone',
       align: 'center',
     },

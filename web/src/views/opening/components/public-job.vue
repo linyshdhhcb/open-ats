@@ -6,14 +6,14 @@
 
 <template>
   <article>
-    <small>{{ categories[job.category][lang] }} · {{ job.location }}</small>
-    <h2>{{ lang ? job.englishTitle : job.title }}</h2>
-    <strong v-if="job.disclosePay">{{ job.currency }} {{ job.minimum }} – {{ job.maximum }} / {{ periods[job.payPeriod][lang] }}</strong>
-    <SafeMarkdown :text="lang ? job.englishDescription : job.description" />
-    <h3>{{ lang ? 'Application requirements' : '申请所需信息' }}</h3>
-    <p>{{ lang ? 'Name, contact details' : '姓名、联系方式' }}
-      <span v-for="field in job.requiredFields" :key="field"> · {{ fields[field][lang] }}</span>
-      <span v-if="!job.resumeOptional"> · {{ lang ? 'Resume' : '简历' }}</span>
+    <small>{{ $ui(categories[job.category][lang]) }} · {{ job.location }}</small>
+    <h2>{{ (lang && job.englishTitle) || job.title }}</h2>
+    <strong v-if="job.disclosePay">{{ job.currency }} {{ job.minimum }} – {{ job.maximum }} / {{ $ui(periods[job.payPeriod][lang]) }}</strong>
+    <SafeMarkdown :text="(lang && job.englishDescription) || job.description" />
+    <h3>{{ lang ? 'Application requirements' : $ui('申请所需信息') }}</h3>
+    <p>{{ lang ? 'Name, contact details' : $ui('姓名、联系方式') }}
+      <span v-for="field in job.requiredFields" :key="field"> · {{ $ui(fields[field][lang]) }}</span>
+      <span v-if="!job.resumeOptional"> · {{ lang ? 'Resume' : $ui('简历') }}</span>
     </p>
   </article>
 </template>

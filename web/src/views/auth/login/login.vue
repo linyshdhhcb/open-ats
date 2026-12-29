@@ -10,21 +10,21 @@
   <div class="login-container">
     <aside class="login-visual">
       <img class="architecture" src="/brand/atrium.webp" alt="" />
-      <div class="visual-caption"><span>OpenATS</span><h2>招聘工作空间</h2></div>
+      <div class="visual-caption"><span>OpenATS</span><h2>{{ $ui('招聘工作空间') }}</h2></div>
     </aside>
     <main class="login-panel"><div class="box-item login">
-      <div class="login-brand"><img src="/brand/openats.svg" width="42" height="42" alt="" />OpenATS</div>
-      <h1 class="login-title">员工登录</h1>
+      <div class="login-brand"><img src="/brand/openats.svg" width="42" height="42" alt="" />OpenATS<LanguageSelect class="login-language" /></div>
+      <h1 class="login-title">{{ $ui('员工登录') }}</h1>
       <a-form ref="formRef" class="login-form" :model="loginForm" :rules="rules" @validate="onFieldValidate"
         :style="{ '--login-field-gap': token.marginLG + 'px', '--login-error-color': token.colorError }">
         <LoginFormField name="loginName" :error="fieldErrors.loginName" v-slot="{ inputAttrs }">
-          <a-input v-bind="inputAttrs" v-model:value.trim="loginForm.loginName" autocomplete="username" placeholder="请输入用户名" />
+          <a-input v-bind="inputAttrs" v-model:value.trim="loginForm.loginName" autocomplete="username" :placeholder="$ui('请输入用户名')" />
         </LoginFormField>
         <LoginFormField v-if="emailCodeShowFlag" name="emailCode" :error="fieldErrors.emailCode" v-slot="{ inputAttrs }">
           <a-input-group compact>
-            <a-input v-bind="inputAttrs" style="width: calc(100% - 110px)" v-model:value="loginForm.emailCode" autocomplete="on" placeholder="请输入邮箱验证码" />
+            <a-input v-bind="inputAttrs" style="width: calc(100% - 110px)" v-model:value="loginForm.emailCode" autocomplete="on" :placeholder="$ui('请输入邮箱验证码')" />
             <a-button @click="sendSmsCode" class="code-btn" type="primary" :disabled="emailCodeButtonDisabled">
-              {{ emailCodeTips }}
+              {{ remainingSeconds ? $t('login.resend', { count: remainingSeconds }) : $ui(emailCodeTips) }}
             </a-button>
           </a-input-group>
         </LoginFormField>
@@ -33,25 +33,27 @@
             v-bind="inputAttrs"
             v-model:value="loginForm.password"
             autocomplete="current-password"
-            placeholder="请输入密码"
+            :placeholder="$ui('请输入密码')"
           />
         </LoginFormField>
         <LoginFormField name="captchaCode" :error="fieldErrors.captchaCode" v-slot="{ inputAttrs }">
-          <a-input v-bind="inputAttrs" class="captcha-input" v-model:value.trim="loginForm.captchaCode" placeholder="请输入验证码" />
-          <button type="button" class="captcha-refresh" aria-label="更换验证码" @click="refreshCaptcha">
-            <img v-if="captcha" class="captcha-img" :src="captcha.captchaBase64Image" width="125" height="43" alt="图形验证码" />
-            <span v-else-if="captchaFailed">重新获取</span>
+          <a-input v-bind="inputAttrs" class="captcha-input" v-model:value.trim="loginForm.captchaCode" :placeholder="$ui('请输入验证码')" />
+          <button type="button" class="captcha-refresh" :aria-label="$ui('更换验证码')" @click="refreshCaptcha">
+            <img v-if="captcha" class="captcha-img" :src="captcha.captchaBase64Image" width="125" height="43" :alt="$ui('图形验证码')" />
+            <span v-else-if="captchaFailed">{{ $ui('重新获取') }}</span>
           </button>
         </LoginFormField>
         <div class="login-submit">
-          <a-button type="primary" block size="large" @click="onLogin">登录</a-button>
+          <a-button type="primary" block size="large" @click="onLogin">{{ $ui('登录') }}</a-button>
         </div>
       </a-form>
-      <a class="candidate-link" href="/careers.html?login=1">前往候选人登录 <span aria-hidden="true">↗</span></a>
+      <a class="candidate-link" href="/careers.html?login=1">{{ $ui('前往候选人登录') }} <span aria-hidden="true">↗</span></a>
     </div></main>
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
+  import LanguageSelect from '/@/i18n/language-select.vue';
   import type { FormInstance } from 'ant-design-vue';
   import {
     Button as AButton, Form as AForm, Input as AInput, InputGroup as AInputGroup,
@@ -128,7 +130,7 @@
       const res = await loginApi.login(encryptPasswordForm);
       if (!useUserStore().startSession(res.data)) return;
       stop();
-      message.success('登录成功');
+      message.success(ui('登录成功'));
       //构建系统的路由
       buildRoutes();
       router.push('/home');
@@ -147,19 +149,21 @@
   let emailCodeTips = ref('获取邮箱验证码');
   let emailCodeButtonDisabled = ref(false);
   // 定时器
+  const remainingSeconds = ref(0);
   let countDownTimer: ReturnType<typeof setInterval> | undefined;
   // 开始倒计时
   function runCountDown() {
     emailCodeButtonDisabled.value = true;
     let countDown = 60;
-    emailCodeTips.value = `${countDown}秒后重新获取`;
+    remainingSeconds.value = countDown;
     countDownTimer = setInterval(() => {
       if (countDown > 1) {
         countDown--;
-        emailCodeTips.value = `${countDown}秒后重新获取`;
+        remainingSeconds.value = countDown;
       } else {
         clearInterval(countDownTimer);
         emailCodeButtonDisabled.value = false;
+        remainingSeconds.value = 0;
         emailCodeTips.value = '获取验证码';
       }
     }, 1000);
@@ -170,7 +174,7 @@
     try {
       pageLoading.show();
       await loginApi.sendLoginEmailCode(loginForm.loginName);
-      message.success('验证码发送成功!请登录邮箱查看验证码~');
+      message.success(ui('验证码发送成功!请登录邮箱查看验证码~'));
       runCountDown();
     } catch (e) {
       errorReporter.captureError(e);

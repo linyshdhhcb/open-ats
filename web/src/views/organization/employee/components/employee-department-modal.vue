@@ -6,15 +6,16 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal v-model:open="visible" title="调整部门" :footer="null" destroyOnClose>
+  <a-modal v-model:open="visible" :title="$ui('调整部门')" :footer="null" destroyOnClose>
     <DepartmentTree ref="departmentTree" :height="400" />
     <div class="footer">
-      <a-button style="margin-right: 8px" @click="closeModal">取消</a-button>
-      <a-button type="primary" @click="handleOk">提交</a-button>
+      <a-button style="margin-right: 8px" @click="closeModal">{{ $ui('取消') }}</a-button>
+      <a-button type="primary" @click="handleOk">{{ $ui('提交') }}</a-button>
     </div>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { message } from 'ant-design-vue';
   import isEmpty from 'lodash/isEmpty.js';
   import { ref } from 'vue';
@@ -51,11 +52,11 @@
     pageLoading.show();
     try {
       if (isEmpty(employeeIdList.value)) {
-        message.warning('请选择要调整的员工');
+        message.warning(ui('请选择要调整的员工'));
         return;
       }
       if (!departmentTree.value || !departmentTree.value.selectedKeys.length) {
-        message.warning('请选择要调整的部门');
+        message.warning(ui('请选择要调整的部门'));
         return;
       }
       let departmentId = departmentTree.value.selectedKeys[0];
@@ -64,7 +65,7 @@
         departmentId: departmentId,
       };
       await employeeApi.batchUpdateDepartment(params);
-      message.success('操作成功');
+      message.success(ui('操作成功'));
       emit('refresh');
       closeModal();
     } catch (error) {

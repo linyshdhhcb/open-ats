@@ -27,20 +27,20 @@
 </script>
 
 <template>
-  <a-modal :open="true" title="选用当前可用模板" :width="850" ok-text="确认替换正文" :mask-closable="false"
+  <a-modal :open="true" :title="$ui('选用当前可用模板')" :width="850" :ok-text="$ui('确认替换正文')" :mask-closable="false"
     :ok-button-props="{ disabled: !selected }" @cancel="emit('close')" @ok="selected && emit('apply', selected)">
     <a-space wrap>
-      <a-input-search placeholder="按模板名称搜索" allow-clear :maxlength="100"
+      <a-input-search :placeholder="$ui('按模板名称搜索')" allow-clear :maxlength="100"
         @search="(keyword: string) => { id = undefined; filters = { keyword: keyword.trim(), pageNum: 1 } }" />
-      <a-select v-model:value="id" placeholder="选择模板" aria-label="选择模板" :options="options"
+      <a-select v-model:value="id" :placeholder="$ui('选择模板')" :aria-label="$ui('选择模板')" :options="options"
         :loading="loading" style="width: 260px" />
       <a-pagination simple hide-on-single-page :current="filters.pageNum" :total="data?.total" :page-size="10"
         @change="(pageNum: number) => { id = undefined; filters = { ...filters, pageNum } }" />
-      <a-button v-if="!ready && !loading" @click="refresh">重试</a-button>
+      <a-button v-if="!ready && !loading" @click="refresh">{{ $ui('重试') }}</a-button>
     </a-space>
     <a-row v-if="selected" :gutter="16">
-      <a-col :xs="24" :sm="12"><h3>当前草稿</h3><JdContent :body="draft" /></a-col>
-      <a-col :xs="24" :sm="12"><h3>模板预览</h3><JdContent :body="selected" /></a-col>
+      <a-col :xs="24" :sm="12"><h3>{{ $ui('当前草稿') }}</h3><JdContent :body="draft" /></a-col>
+      <a-col :xs="24" :sm="12"><h3>{{ $ui('模板预览') }}</h3><JdContent :body="selected" /></a-col>
     </a-row>
   </a-modal>
 </template>

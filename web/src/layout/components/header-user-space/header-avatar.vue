@@ -18,13 +18,13 @@
     <template #overlay>
       <a-menu :class="['avatar-menu']">
         <a-menu-item @click="toAccount()">
-          <span>个人中心</span>
+          <span>{{ $ui('个人中心') }}</span>
         </a-menu-item>
         <a-menu-item @click="toAccount(ACCOUNT_MENU.PASSWORD.menuId)">
-          <span>修改密码</span>
+          <span>{{ $ui('修改密码') }}</span>
         </a-menu-item>
         <a-menu-item @click="onLogout">
-          <span>退出登录</span>
+          <span>{{ $ui('退出登录') }}</span>
         </a-menu-item>
       </a-menu>
     </template>

@@ -7,6 +7,7 @@
   *
 -->
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
   import { useSelectedRoleId } from '../composables/use-selected-role-id';
@@ -62,14 +63,14 @@
   }
 
   const columns = computed(() => [
-    ...(query.residual ? [{ title: '员工 ID', dataIndex: 'employeeId' }] : [
-      { title: '姓名', dataIndex: 'actualName' },
-      { title: '手机号', dataIndex: 'phone' },
-      { title: '登录账号', dataIndex: 'loginName' },
-      { title: '部门', dataIndex: 'departmentName' },
-      { title: '状态', dataIndex: 'disabledFlag' },
+    ...(query.residual ? [{ get title() { return ui('员工 ID'); }, dataIndex: 'employeeId' }] : [
+      { get title() { return ui('姓名'); }, dataIndex: 'actualName' },
+      { get title() { return ui('手机号'); }, dataIndex: 'phone' },
+      { get title() { return ui('登录账号'); }, dataIndex: 'loginName' },
+      { get title() { return ui('部门'); }, dataIndex: 'departmentName' },
+      { get title() { return ui('状态'); }, dataIndex: 'disabledFlag' },
     ]),
-    ...(canRemove.value ? [{ title: '操作', dataIndex: 'operate', width: 100 }] : []),
+    ...(canRemove.value ? [{ get title() { return ui('操作'); }, dataIndex: 'operate', width: 100 }] : []),
   ]);
   const selection = computed(() => canBatchRemove.value ? {
     selectedRowKeys: selected.value,
@@ -137,18 +138,18 @@
   <div>
     <div class="header">
       <a-space v-if="!query.residual">
-        <a-input style="width: 220px" v-model:value="query.keywords" placeholder="姓名/手机号/登录账号" @pressEnter="search()" />
-        <a-button type="primary" @click="search()">搜索</a-button>
-        <a-button @click="search(true)">重置</a-button>
+        <a-input style="width: 220px" v-model:value="query.keywords" :placeholder="$ui('姓名/手机号/登录账号')" @pressEnter="search()" />
+        <a-button type="primary" @click="search()">{{ $ui('搜索') }}</a-button>
+        <a-button @click="search(true)">{{ $ui('重置') }}</a-button>
       </a-space>
-      <span v-else>仅显示已删除或不存在的员工关联，解除后不影响正常成员。</span>
+      <span v-else>{{ $ui('仅显示已删除或不存在的员工关联，解除后不影响正常成员。') }}</span>
       <a-space>
-        <a-button @click="switchView" :disabled="saving">{{ query.residual ? '返回成员列表' : '查看残留关联' }}</a-button>
+        <a-button @click="switchView" :disabled="saving">{{ query.residual ? $ui('返回成员列表') : $ui('查看残留关联') }}</a-button>
         <a-button v-if="!query.residual && canAdd" type="primary" :loading="opening" :disabled="!ready || saving" @click="openPicker">
-          添加员工
+          {{ $ui('添加员工') }}
         </a-button>
         <a-button v-if="canBatchRemove" type="primary" danger :disabled="!ready || saving || !selected.length" @click="confirmRemoval()">
-          {{ query.residual ? '批量解除' : '批量移除' }}
+          {{ query.residual ? $ui('批量解除') : $ui('批量移除') }}
         </a-button>
       </a-space>
     </div>
@@ -164,9 +165,9 @@
       bordered
     >
       <template #bodyCell="{ text, record, column }">
-        <a-tag v-if="column.dataIndex === 'disabledFlag'" :color="text ? 'error' : 'processing'">{{ text ? '禁用' : '启用' }}</a-tag>
+        <a-tag v-if="column.dataIndex === 'disabledFlag'" :color="text ? 'error' : 'processing'">{{ text ? $ui('禁用') : $ui('启用') }}</a-tag>
         <a v-else-if="column.dataIndex === 'operate' && canRemove" @click="confirmRemoval(record.employeeId)">
-          {{ query.residual ? '解除关联' : '移除' }}
+          {{ query.residual ? $ui('解除关联') : $ui('移除') }}
         </a>
       </template>
     </a-table>
@@ -184,10 +185,10 @@
     </div>
     <EmployeeTableSelectModal v-if="canAdd && ready && !query.residual" ref="picker" @selectData="changeMembers('add', $event)" />
     <a-modal
-      :open="!!confirmation" :title="query.residual ? '解除残留关联' : '移除角色成员'"
-      ok-type="danger" ok-text="确定" @ok="removeMembers" @cancel="confirmation = undefined"
+      :open="!!confirmation" :title="query.residual ? $ui('解除残留关联') : $ui('移除角色成员')"
+      ok-type="danger" :ok-text="$ui('确定')" @ok="removeMembers" @cancel="confirmation = undefined"
     >
-      确定移除所选的 {{ confirmation?.ids.length }} 个角色关联吗？
+      {{ $ui('确定移除所选的') }} {{ confirmation?.ids.length }} {{ $ui('个角色关联吗？') }}
     </a-modal>
   </div>
 </template>

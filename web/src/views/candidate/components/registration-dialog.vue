@@ -57,33 +57,33 @@
 </script>
 
 <template>
-  <a-modal open :title="previous ? '复用本岗档案' : '手录应聘'" :width="680" :mask-closable="false" :closable="!sending"
+  <a-modal open :title="previous ? $ui('复用本岗档案') : $ui('手录应聘')" :width="680" :mask-closable="false" :closable="!sending"
     :keyboard="!sending" :confirm-loading="sending || uploading" :cancel-button-props="{ disabled: sending }"
     :ok-text="retry ? '按原请求重试' : '确认登记'" @ok="save" @cancel="emit('close')">
-    <p><strong>{{ opening.title }}</strong> · 职位 #{{ opening.openingId }}</p>
+    <p><strong>{{ opening.title }}</strong> {{ $ui('· 职位 #') }}{{ opening.openingId }}</p>
     <a-alert v-if="previous" type="info" show-icon class="hint"
-      :message="'关联应聘 #' + previous.applicationId + ' 的档案。请核实为同一人，重新填写本次资料，原简历将保留。'" />
+      :message="$ui('关联应聘 #') + previous.applicationId + $ui(' 的档案。请核实为同一人，重新填写本次资料，原简历将保留。')" />
     <a-form layout="vertical" :disabled="locked" autocomplete="off" @submit.prevent>
       <ResumeMaterial :draft="draft" v-model:uploading="uploading" v-model:problem="problem" :current="current"
         :previous="!!previous" :opening-id="opening.openingId" :contact="access.contact" :locked="locked" />
       <div class="pair">
-        <a-form-item label="投递日期（北京时间）" required>
+        <a-form-item :label="$ui('投递日期（北京时间）')" required>
           <a-date-picker v-model:value="draft.appliedDate" value-format="YYYY-MM-DD" class="full" />
         </a-form-item>
-        <a-form-item label="时间精度" required>
+        <a-form-item :label="$ui('时间精度')" required>
           <a-radio-group v-model:value="draft.precision">
-            <a-radio value="DATE">仅日期</a-radio>
-            <a-radio value="INSTANT">准确时间</a-radio>
+            <a-radio value="DATE">{{ $ui('仅日期') }}</a-radio>
+            <a-radio value="INSTANT">{{ $ui('准确时间') }}</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item v-if="draft.precision === 'INSTANT'" label="投递时刻（北京时间）" required>
+        <a-form-item v-if="draft.precision === 'INSTANT'" :label="$ui('投递时刻（北京时间）')" required>
           <a-time-picker v-model:value="draft.time" value-format="HH:mm:ss" class="full" />
         </a-form-item>
-        <a-form-item label="意向凭证编号" required>
-          <a-input v-model:value="draft.evidenceRef" :maxlength="120" placeholder="填写凭证编号，无需粘贴原文" />
+        <a-form-item :label="$ui('意向凭证编号')" required>
+          <a-input v-model:value="draft.evidenceRef" :maxlength="120" :placeholder="$ui('填写凭证编号，无需粘贴原文')" />
         </a-form-item>
       </div>
-      <a-checkbox v-model:checked="draft.intentConfirmed">已确认候选人本人有意应聘此职位</a-checkbox>
+      <a-checkbox v-model:checked="draft.intentConfirmed">{{ $ui('已确认候选人本人有意应聘此职位') }}</a-checkbox>
     </a-form>
     <a-alert v-if="problem" v-focus-error="problem" type="warning" :message="problem" show-icon class="problem" />
   </a-modal>

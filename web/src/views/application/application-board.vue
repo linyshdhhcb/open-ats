@@ -96,45 +96,45 @@
 <template>
   <a-card v-if="active">
     <header>
-      <h2>招聘看板</h2>
+      <h2>{{ $ui('招聘看板') }}</h2>
       <a-space wrap>
         <ScreenInbox v-if="board" />
         <a-radio-group v-if="browse && companies.length" v-model:value="mode" button-style="solid">
-          <a-radio-button value="owned">我负责的职位</a-radio-button>
-          <a-radio-button value="shared">只读协助</a-radio-button>
+          <a-radio-button value="owned">{{ $ui('我负责的职位') }}</a-radio-button>
+          <a-radio-button value="shared">{{ $ui('只读协助') }}</a-radio-button>
         </a-radio-group>
         <template v-if="configCompany">
-          <span>流程配置公司</span>
-          <a-select class="company" :options="configOptions" :value="configCompany.companyId" aria-label="流程配置公司"
+          <span>{{ $ui('流程配置公司') }}</span>
+          <a-select class="company" :options="configOptions" :value="configCompany.companyId" :aria-label="$ui('流程配置公司')"
             @change="(id: number) => configId = id" />
-          <a-button @click="library = true">招聘流程</a-button>
+          <a-button @click="library = true">{{ $ui('招聘流程') }}</a-button>
         </template>
-        <a-button v-if="board || flows" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+        <a-button v-if="board || flows" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
     </header>
-    <a-result v-if="!board && !flows" status="403" title="无权查看招聘看板" />
+    <a-result v-if="!board && !flows" status="403" :title="$ui('无权查看招聘看板')" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="招聘范围加载失败">
-      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    <a-result v-else-if="!ready" status="warning" :title="$ui('招聘范围加载失败')">
+      <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
-    <a-empty v-else-if="!company && configCompany" description="可在招聘流程中维护当前公司的流程版本" />
-    <a-empty v-else-if="!company" description="暂无可查看的职位。已派给你的任务可在「我的简历评估」中办理。" />
+    <a-empty v-else-if="!company && configCompany" :description="$ui('可在招聘流程中维护当前公司的流程版本')" />
+    <a-empty v-else-if="!company" :description="$ui('暂无可查看的职位。已派给你的任务可在「我的简历评估」中办理。')" />
     <template v-else>
       <div v-if="shared" class="toolbar">
-        <a-input-search class="lookup" placeholder="输入协助职位编号" aria-label="协助职位编号" enter-button="查看" :maxlength="16"
+        <a-input-search class="lookup" :placeholder="$ui('输入协助职位编号')" :aria-label="$ui('协助职位编号')" :enter-button="$ui('查看')" :maxlength="16"
           :default-value="sharedId?.toString()" @search="lookup" />
-        <span v-if="invalid" role="alert">请输入有效的正整数编号</span>
-        <span v-else>只读协助仅展示授权的应聘，不能推进阶段。</span>
+        <span v-if="invalid" role="alert">{{ $ui('请输入有效的正整数编号') }}</span>
+        <span v-else>{{ $ui('只读协助仅展示授权的应聘，不能推进阶段。') }}</span>
       </div>
       <div v-else class="toolbar">
-        <a-select class="company" :options="companyOptions" :value="company.companyId" aria-label="选择公司" @change="chooseCompany" />
-        <a-input-search :key="company.companyId" :default-value="filters.keyword" class="search" placeholder="搜索职位名称"
-          aria-label="搜索职位名称" allow-clear :maxlength="100" @search="search" />
-        <a-select v-if="choices.length" class="lookup" aria-label="选择职位" :value="selected?.value"
+        <a-select class="company" :options="companyOptions" :value="company.companyId" :aria-label="$ui('选择公司')" @change="chooseCompany" />
+        <a-input-search :key="company.companyId" :default-value="filters.keyword" class="search" :placeholder="$ui('搜索职位名称')"
+          :aria-label="$ui('搜索职位名称')" allow-clear :maxlength="100" @search="search" />
+        <a-select v-if="choices.length" class="lookup" :aria-label="$ui('选择职位')" :value="selected?.value"
           :options="choices" @change="(id: number) => selectedId = id" />
         <a-spin v-if="pending" />
-        <a-button v-else-if="!loaded" @click="reload">重新加载职位</a-button>
-        <span v-else-if="!choices.length">本页没有可查看的负责职位</span>
+        <a-button v-else-if="!loaded" @click="reload">{{ $ui('重新加载职位') }}</a-button>
+        <span v-else-if="!choices.length">{{ $ui('本页没有可查看的负责职位') }}</span>
         <a-pagination simple hide-on-single-page :current="filters.pageNum" :total="jobs?.total" :page-size="10"
           @change="(pageNum: number) => filters = { ...filters, pageNum }" />
       </div>

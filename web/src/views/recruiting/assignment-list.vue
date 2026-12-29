@@ -2,105 +2,105 @@
   <a-card v-if="active" class="assignment-page">
     <header class="topbar">
       <div>
-        <h2>招聘分工</h2>
-        <div class="muted">按公司和部门分配招聘职责，单独授权联系方式与薪资。</div>
+        <h2>{{ $ui('招聘分工') }}</h2>
+        <div class="muted">{{ $ui('按公司和部门分配招聘职责，单独授权联系方式与薪资。') }}</div>
       </div>
       <a-space wrap>
-        <a-select v-if="company" v-model:value="companyId" aria-label="选择公司" class="company"
+        <a-select v-if="company" v-model:value="companyId" :aria-label="$ui('选择公司')" class="company"
           :options="companies.map(c => ({ value: c.companyId, label: c.companyName }))" />
         <a-button :loading="context.loading.value" @click="context.refresh">
-          <template #icon><ReloadOutlined /></template>刷新
+          <template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}
         </a-button>
         <a-button v-if="allowGrant" type="primary" @click="openDialog('grant')">
-          <template #icon><PlusOutlined /></template>新增分工
+          <template #icon><PlusOutlined /></template>{{ $ui('新增分工') }}
         </a-button>
       </a-space>
     </header>
 
-    <a-result v-if="context.loading.value" title="正在读取招聘范围"><template #icon><a-spin /></template></a-result>
-    <a-result v-else-if="!context.ready.value" status="warning" title="未能读取招聘范围">
-      <template #extra><a-button @click="context.refresh">重新加载</a-button></template>
+    <a-result v-if="context.loading.value" :title="$ui('正在读取招聘范围')"><template #icon><a-spin /></template></a-result>
+    <a-result v-else-if="!context.ready.value" status="warning" :title="$ui('未能读取招聘范围')">
+      <template #extra><a-button @click="context.refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
     <template v-else>
       <div v-if="user.administratorFlag" class="admin-strip">
         <div>
-          <strong><SafetyCertificateOutlined /> 招聘管理员任命</strong>
-          <div class="muted">按企业核准名单设置公司与首位招聘管理员。系统管理权限不包含招聘数据。</div>
+          <strong><SafetyCertificateOutlined /> {{ $ui('招聘管理员任命') }}</strong>
+          <div class="muted">{{ $ui('按企业核准名单设置公司与首位招聘管理员。系统管理权限不包含招聘数据。') }}</div>
         </div>
         <a-space wrap>
-          <a-button @click="openDialog('receipt')">凭回执撤销任命</a-button>
-          <a-button :type="company ? 'default' : 'primary'" @click="openDialog('initialize')">初始化公司</a-button>
+          <a-button @click="openDialog('receipt')">{{ $ui('凭回执撤销任命') }}</a-button>
+          <a-button :type="company ? 'default' : 'primary'" @click="openDialog('initialize')">{{ $ui('初始化公司') }}</a-button>
         </a-space>
       </div>
 
       <a-alert v-if="receipt && user.administratorFlag" type="success" show-icon closable @close="receipt = null">
-        <template #message>任命已完成，请保留回执以便后续撤销</template>
+        <template #message>{{ $ui('任命已完成，请保留回执以便后续撤销') }}</template>
         <template #description>
-          公司编号 {{ receipt.companyId }}　分工编号 {{ receipt.assignmentId }}　版本 {{ receipt.version }}
+          {{ $ui('公司编号') }} {{ receipt.companyId }}　{{ $ui('分工编号') }} {{ receipt.assignmentId }}　{{ $ui('版本') }} {{ receipt.version }}
         </template>
       </a-alert>
 
-      <a-empty v-if="!company" class="empty" :description="user.administratorFlag ? '您尚无个人招聘分工' : '暂无有效招聘分工，请联系招聘管理员'" />
+      <a-empty v-if="!company" class="empty" :description="user.administratorFlag ? $ui('您尚无个人招聘分工') : $ui('暂无有效招聘分工，请联系招聘管理员')" />
       <section v-else>
         <div class="section-title">
-          <strong>{{ allowRead ? '公司分工' : '我的分工' }}</strong>
-          <a-select v-if="allowRead" aria-label="筛选部门" placeholder="全部部门" allow-clear class="department"
+          <strong>{{ allowRead ? $ui('公司分工') : $ui('我的分工') }}</strong>
+          <a-select v-if="allowRead" :aria-label="$ui('筛选部门')" :placeholder="$ui('全部部门')" allow-clear class="department"
             :value="filter.departmentId" :options="departmentOptions" @change="changeDepartment" />
         </div>
         <div v-if="configuration.length" class="configuration">
-          <span class="muted">我的配置权限</span>
-          <a-tag v-for="label in configuration" :key="label">{{ label }}</a-tag>
+          <span class="muted">{{ $ui('我的配置权限') }}</span>
+          <a-tag v-for="label in configuration" :key="label">{{ $ui(label) }}</a-tag>
         </div>
-        <a-result v-if="allowRead && !listing.ready.value && !listing.loading.value" status="warning" title="分工列表加载失败">
-          <template #extra><a-button @click="context.refresh">重新加载</a-button></template>
+        <a-result v-if="allowRead && !listing.ready.value && !listing.loading.value" status="warning" :title="$ui('分工列表加载失败')">
+          <template #extra><a-button @click="context.refresh">{{ $ui('重新加载') }}</a-button></template>
         </a-result>
         <template v-else>
           <a-table row-key="assignmentId" :data-source="rows" :loading="allowRead && listing.loading.value"
             :pagination="false" :scroll="{ x: 840 }" :locale="{ emptyText: '当前范围内没有分工记录' }">
-            <a-table-column title="员工" key="employee" :width="150">
+            <a-table-column :title="$ui('员工')" key="employee" :width="150">
               <template #default="{ record }">
                 <strong>{{ record.employeeName }}</strong>
-                <div class="muted detail">员工编号 {{ record.employeeId }}</div>
+                <div class="muted detail">{{ $ui('员工编号') }} {{ record.employeeId }}</div>
               </template>
             </a-table-column>
-            <a-table-column title="职责与范围" key="role" :width="155">
+            <a-table-column :title="$ui('职责与范围')" key="role" :width="155">
               <template #default="{ record }">
-                {{ roleNames[record.roleCode] ?? '未知角色' }}
-                <div class="muted detail">{{ record.departmentId == null ? '全公司' : company?.departmentNames?.[record.departmentId] || '部门 ' + record.departmentId }}</div>
+                {{ $ui(roleNames[record.roleCode] ?? '未知角色') }}
+                <div class="muted detail">{{ record.departmentId == null ? $ui('全公司') : company?.departmentNames?.[record.departmentId] || $ui('部门 ') + record.departmentId }}</div>
               </template>
             </a-table-column>
-            <a-table-column title="操作与敏感字段" key="permissions">
+            <a-table-column :title="$ui('操作与敏感字段')" key="permissions">
               <template #default="{ record }">
                 <a-space v-if="record.fields.length" wrap :size="4">
-                  <a-tag v-for="field in record.fields" :key="field" color="gold"><LockOutlined /> {{ fieldLabels[field] ?? field }}</a-tag>
+                  <a-tag v-for="field in record.fields" :key="field" color="gold"><LockOutlined /> {{ $ui(fieldLabels[field]) ?? field }}</a-tag>
                 </a-space>
                 <details v-if="record.actions.length > 5" :key="record.assignmentId + '-' + record.version">
-                  <summary>查看 {{ record.actions.length }} 项操作权限</summary>
+                  <summary>{{ $ui('查看') }} {{ record.actions.length }} {{ $ui('项操作权限') }}</summary>
                   <a-space wrap :size="4">
-                    <a-tag v-for="action in record.actions" :key="action">{{ actionLabels[action] ?? action }}</a-tag>
+                    <a-tag v-for="action in record.actions" :key="action">{{ $ui(actionLabels[action]) ?? action }}</a-tag>
                   </a-space>
                 </details>
                 <a-space v-else wrap :size="4">
-                  <a-tag v-for="action in record.actions" :key="action">{{ actionLabels[action] ?? action }}</a-tag>
+                  <a-tag v-for="action in record.actions" :key="action">{{ $ui(actionLabels[action]) ?? action }}</a-tag>
                 </a-space>
               </template>
             </a-table-column>
-            <a-table-column title="状态 / 有效期" key="status" :width="178">
+            <a-table-column :title="$ui('状态 / 有效期')" key="status" :width="178">
               <template #default="{ record }">
-                <a-badge :status="effectiveStatus(record, clock) === 'ACTIVE' ? 'success' : 'default'" :text="stateLabel(effectiveStatus(record, clock))" />
-                <div class="muted detail">{{ record.validUntil ? new Date(record.validUntil).toLocaleString() : '未设截止时间' }}</div>
+                <a-badge :status="effectiveStatus(record, clock) === 'ACTIVE' ? 'success' : 'default'" :text="$ui(stateLabel(effectiveStatus(record, clock)))" />
+                <div class="muted detail">{{ record.validUntil ? new Date(record.validUntil).toLocaleString() : $ui('未设截止时间') }}</div>
               </template>
             </a-table-column>
-            <a-table-column v-if="allowRevoke" key="operate" title="操作" :width="80">
+            <a-table-column v-if="allowRevoke" key="operate" :title="$ui('操作')" :width="80">
               <template #default="{ record }">
                 <a-button v-if="canRevoke(record, company, user.employeeId)" type="link" danger size="small"
-                  @click="openDialog('revoke', record)">撤销</a-button>
+                  @click="openDialog('revoke', record)">{{ $ui('撤销') }}</a-button>
                 <span v-else class="muted">—</span>
               </template>
             </a-table-column>
           </a-table>
           <a-pagination v-if="allowRead && listing.ready.value" class="pager" :current="filter.pageNum" :page-size="filter.pageSize"
-            :total="listing.data.value?.total" :show-size-changer="true" :show-total="(n: number) => '共 ' + n + ' 条'"
+            :total="listing.data.value?.total" :show-size-changer="true" :show-total="(n: number) => $t('list.total', { count: n })"
             @change="changePage" />
         </template>
       </section>

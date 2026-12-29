@@ -8,7 +8,7 @@
 <template>
   <a-form class="ats-query-form" ref="queryFormRef">
     <a-row class="ats-query-form-row">
-      <a-form-item label="时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('时间')" class="ats-query-form-item">
         <a-range-picker @change="changeCreateDate" v-model:value="createDateRange" :presets="defaultChooseTimeRange" style="width: 240px" />
       </a-form-item>
 
@@ -18,13 +18,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -35,13 +35,13 @@
     <template #bodyCell="{ text, record, column }">
       <template v-if="column.dataIndex === 'loginResult'">
         <template v-if="text === LOGIN_RESULT_ENUM.LOGIN_SUCCESS.value">
-          <a-tag color="success">登录成功</a-tag>
+          <a-tag color="success">{{ $ui('登录成功') }}</a-tag>
         </template>
         <template v-if="text === LOGIN_RESULT_ENUM.LOGIN_FAIL.value">
-          <a-tag color="error">登录失败</a-tag>
+          <a-tag color="error">{{ $ui('登录失败') }}</a-tag>
         </template>
         <template v-if="text === LOGIN_RESULT_ENUM.LOGIN_OUT.value">
-          <a-tag color="processing">退出登录</a-tag>
+          <a-tag color="processing">{{ $ui('退出登录') }}</a-tag>
         </template>
       </template>
       <template v-if="column.dataIndex === 'userAgent'">
@@ -61,11 +61,12 @@
       v-model:pageSize="queryForm.pageSize"
       :total="total"
       @change="ajaxQuery"
-      :show-total="(total: number) => `共${total}条`"
+      :show-total="(total: number) => $t('list.total', { count: total })"
     />
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { ClientInfo } from '/@/types/api-types';
   import type { LoginLog } from '/@/types/auth/login-log-types';
@@ -82,23 +83,23 @@
 
   const columns = ref([
     {
-      title: '时间',
+      get title() { return ui('时间'); },
       dataIndex: 'createTime',
       width: 150,
     },
     {
-      title: '登录方式',
+      get title() { return ui('登录方式'); },
       dataIndex: 'remark',
       ellipsis: true,
       width: 90,
     },
     {
-      title: '登录设备',
+      get title() { return ui('登录设备'); },
       dataIndex: 'userAgent',
       ellipsis: true,
     },
     {
-      title: 'IP地区',
+      get title() { return ui('IP地区'); },
       dataIndex: 'loginIpRegion',
       ellipsis: true,
     },
@@ -109,7 +110,7 @@
       width: 120,
     },
     {
-      title: '结果',
+      get title() { return ui('结果'); },
       dataIndex: 'loginResult',
       ellipsis: true,
       width: 90,

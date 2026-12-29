@@ -36,11 +36,12 @@
       </div>
     </a-upload>
     <a-modal :footer="null" :open="!!previewUrl" @cancel="closePreview">
-      <img v-if="previewUrl" :src="previewUrl" alt="文件预览" style="width: 100%" />
+      <img v-if="previewUrl" :src="previewUrl" :alt="$ui('文件预览')" style="width: 100%" />
     </a-modal>
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { UploadedFile } from '/@/types/file/file-types';
   import { computed, ref, watch, type PropType } from 'vue';
   import { Modal } from 'ant-design-vue';
@@ -163,7 +164,7 @@
   const showErrorMsgOnce = (content: string) => {
     if (showErrorModalFlag.value) {
       Modal.error({
-        title: '提示',
+        get title() { return ui('提示'); },
         content: content,
         okType: 'danger',
         centered: true,

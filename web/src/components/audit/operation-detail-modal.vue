@@ -6,46 +6,46 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal :open="visible" title="请求详情" width="60%" :footer="null" @cancel="close">
+  <a-modal :open="visible" :title="$ui('请求详情')" width="60%" :footer="null" @cancel="close">
     <div class="info-box">
       <a-row class="ats-margin-top10">
         <a-col :span="16">
           <a-row class="detail-info">
-            <a-col :span="12"> 用户id：{{ detail.operateUserId }}</a-col>
-            <a-col :span="12"> 用户名称： {{ detail.operateUserName }}</a-col>
+            <a-col :span="12"> {{ $ui('用户id：') }}{{ detail.operateUserId }}</a-col>
+            <a-col :span="12"> {{ $ui('用户名称：') }} {{ detail.operateUserName }}</a-col>
           </a-row>
           <a-row class="detail-info">
-            <a-col :span="12"> 请求url： {{ detail.url }}</a-col>
-            <a-col :span="12"> 请求日期： {{ detail.createTime }}</a-col>
+            <a-col :span="12"> {{ $ui('请求url：') }} {{ detail.url }}</a-col>
+            <a-col :span="12"> {{ $ui('请求日期：') }} {{ detail.createTime }}</a-col>
           </a-row>
           <a-row class="detail-info">
-            <a-col :span="12"> 请求IP： {{ detail.ip }}</a-col>
-            <a-col :span="12"> IP地区： {{ detail.ipRegion }}</a-col>
+            <a-col :span="12"> {{ $ui('请求IP：') }} {{ detail.ip }}</a-col>
+            <a-col :span="12"> {{ $ui('IP地区：') }} {{ detail.ipRegion }}</a-col>
           </a-row>
           <a-row class="detail-info">
-            <a-col :span="12"> 客户端： {{ detail.os }} / {{ detail.browser }}  {{ detail.device ? '/' + detail.device : detail.device }}</a-col>
+            <a-col :span="12"> {{ $ui('客户端：') }} {{ detail.os }} / {{ detail.browser }}  {{ detail.device ? '/' + detail.device : detail.device }}</a-col>
           </a-row>
         </a-col>
         <a-col :span="8">
-          <p class="detail-right-title">请求状态</p>
+          <p class="detail-right-title">{{ $ui('请求状态') }}</p>
           <a-typography-text class="detail-right" :type="detail.successFlag ? 'success' : 'danger'">
-            {{ detail.successFlag ? '成功' : '失败' }}
+            {{ detail.successFlag ? $ui('成功') : $ui('失败') }}
           </a-typography-text>
         </a-col>
       </a-row>
       <a-row class="detail-info">
-        <a-col :span="24"> 方法： {{ detail.method }}</a-col>
+        <a-col :span="24"> {{ $ui('方法：') }} {{ detail.method }}</a-col>
       </a-row>
       <a-row class="detail-info">
-        <a-col :span="24"> 说明： {{ detail.module }} - {{ detail.content }}</a-col>
+        <a-col :span="24"> {{ $ui('说明：') }} {{ detail.module }} - {{ detail.content }}</a-col>
       </a-row>
     </div>
     <div class="info-box" v-if="detail.response">
-      <h4>响应状态</h4>
+      <h4>{{ $ui('响应状态') }}</h4>
       <pre>{{ detail.response }}</pre>
     </div>
     <div class="info-box" v-if="detail.failReason">
-      <h4>请求失败原因：</h4>
+      <h4>{{ $ui('请求失败原因：') }}</h4>
       <a-card>
         {{ detail.failReason }}
       </a-card>

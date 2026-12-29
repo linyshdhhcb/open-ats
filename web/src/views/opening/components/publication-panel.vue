@@ -81,57 +81,57 @@
 
 <template>
   <section v-if="ready">
-    <h3>招聘官网</h3>
+    <h3>{{ $ui('招聘官网') }}</h3>
     <a-space wrap>
       <template v-if="current">
-        <a :href="'/careers.html?id=' + current.publicationId" target="_blank" rel="noopener">发布 #{{ current.publicationId }} · JD v{{ current.revisionNo }}</a>
-        <span>{{ new Date(current.startsAt).toLocaleString() }} 至 {{ new Date(current.endsAt).toLocaleString() }}</span>
-        <Popconfirm title="下架后原链接将失效" @confirm="save(true)"><a-button :loading="busy">下架</a-button></Popconfirm>
+        <a :href="'/careers.html?id=' + current.publicationId" target="_blank" rel="noopener">{{ $ui('发布 #') }}{{ current.publicationId }} · JD v{{ current.revisionNo }}</a>
+        <span>{{ new Date(current.startsAt).toLocaleString() }} {{ $ui('至') }} {{ new Date(current.endsAt).toLocaleString() }}</span>
+        <Popconfirm :title="$ui('下架后原链接将失效')" @confirm="save(true)"><a-button :loading="busy">{{ $ui('下架') }}</a-button></Popconfirm>
       </template>
       <a-button v-if="jd && !opening.confidential && opening.intakeStatus === 'ACCEPTING'" @click="editing = !editing">
-        {{ editing ? '收起' : current ? '发布新版本' : '发布到官网' }}
+        {{ editing ? $ui('收起') : current ? $ui('发布新版本') : $ui('发布到官网') }}
       </a-button>
-      <span v-else>普通职位开放收件并填写 JD 后可发布</span>
+      <span v-else>{{ $ui('普通职位开放收件并填写 JD 后可发布') }}</span>
     </a-space>
     <a-form v-if="editing" layout="vertical" @input="preview = false">
-      <a-form-item label="中文标题"><a-input v-model:value="content.title" :maxlength="120" /></a-form-item>
-      <a-form-item label="英文标题"><a-input v-model:value="content.englishTitle" :maxlength="120" /></a-form-item>
-      <a-form-item label="工作地"><a-input v-model:value="content.location" :maxlength="160" /></a-form-item>
-      <a-form-item label="中文职位说明 · Markdown"><a-textarea v-model:value="content.description" :rows="5" :maxlength="10000" /></a-form-item>
-      <a-form-item label="英文职位说明 · Markdown"><a-textarea v-model:value="content.englishDescription" :rows="5" :maxlength="10000" /></a-form-item>
-      <a-form-item label="招聘类型">
+      <a-form-item :label="$ui('中文标题')"><a-input v-model:value="content.title" :maxlength="120" /></a-form-item>
+      <a-form-item :label="$ui('英文标题')"><a-input v-model:value="content.englishTitle" :maxlength="120" /></a-form-item>
+      <a-form-item :label="$ui('工作地')"><a-input v-model:value="content.location" :maxlength="160" /></a-form-item>
+      <a-form-item :label="$ui('中文职位说明 · Markdown')"><a-textarea v-model:value="content.description" :rows="5" :maxlength="10000" /></a-form-item>
+      <a-form-item :label="$ui('英文职位说明 · Markdown')"><a-textarea v-model:value="content.englishDescription" :rows="5" :maxlength="10000" /></a-form-item>
+      <a-form-item :label="$ui('招聘类型')">
         <a-radio-group v-model:value="content.category" @change="changeCategory">
           <a-radio v-for="(names, key) in categories" :key="key" :value="key">{{ names[0] }}</a-radio>
         </a-radio-group>
       </a-form-item>
-      <a-form-item label="申请表必填项 · 姓名和联系方式始终必填">
+      <a-form-item :label="$ui('申请表必填项 · 姓名和联系方式始终必填')">
         <a-checkbox-group v-model:value="content.requiredFields">
           <a-checkbox v-for="(names, key) in fields" :key="key" :value="key">{{ names[0] }}</a-checkbox>
         </a-checkbox-group>
       </a-form-item>
       <a-space wrap>
-        <a-checkbox v-model:checked="content.resumeOptional">允许免简历</a-checkbox>
-        <a-checkbox v-model:checked="content.disclosePay">公开薪资</a-checkbox>
+        <a-checkbox v-model:checked="content.resumeOptional">{{ $ui('允许免简历') }}</a-checkbox>
+        <a-checkbox v-model:checked="content.disclosePay">{{ $ui('公开薪资') }}</a-checkbox>
       </a-space>
       <a-space v-if="content.disclosePay" wrap>
-        <a-input-number v-model:value="content.minimum" :precision="0" :min="1" placeholder="下限" />
-        <a-input-number v-model:value="content.maximum" :precision="0" :min="1" placeholder="上限" />
+        <a-input-number v-model:value="content.minimum" :precision="0" :min="1" :placeholder="$ui('下限')" />
+        <a-input-number v-model:value="content.maximum" :precision="0" :min="1" :placeholder="$ui('上限')" />
         <a-select v-model:value="content.currency" :options="['CNY','USD','EUR'].map(value => ({ value }))" />
         <a-select v-model:value="content.payPeriod" :options="Object.entries(periods).map(([value, label]) => ({ value, label: label[0] }))" />
       </a-space>
-      <a-form-item label="有效期 · 本地时间">
+      <a-form-item :label="$ui('有效期 · 本地时间')">
         <a-space wrap>
-          <input v-model="start" type="datetime-local" aria-label="开始时间" />
-          <input v-model="end" type="datetime-local" aria-label="结束时间" />
+          <input v-model="start" type="datetime-local" :aria-label="$ui('开始时间')" />
+          <input v-model="end" type="datetime-local" :aria-label="$ui('结束时间')" />
         </a-space>
       </a-form-item>
       <a-alert v-if="differences.length" type="warning" :message="differences.join('，')" />
-      <p v-if="!valid">请填写双语标题、职位说明和工作地，并核对有效期与薪资上下限。</p>
+      <p v-if="!valid">{{ $ui('请填写双语标题、职位说明和工作地，并核对有效期与薪资上下限。') }}</p>
       <a-space wrap>
-        <a-button @click="preview = true; lang = 0">中文预览</a-button>
+        <a-button @click="preview = true; lang = 0">{{ $ui('中文预览') }}</a-button>
         <a-button @click="preview = true; lang = 1">English</a-button>
         <a-button type="primary" :disabled="!valid || !preview" :loading="busy" @click="save(false)">
-          {{ current ? '替换原发布并使旧链接失效' : '确认发布' }}
+          {{ current ? $ui('替换原发布并使旧链接失效') : $ui('确认发布') }}
         </a-button>
       </a-space>
       <PublicJob v-if="preview" :job="content" :lang="lang" />

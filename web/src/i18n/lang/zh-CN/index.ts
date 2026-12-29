@@ -9,6 +9,10 @@ import antd from 'ant-design-vue/es/locale/zh_CN';
 import dayjs from 'dayjs/locale/zh-cn';
 
 export default {
+  'list.total': '共 {count} 条',
+  'list.stages': '共 {count} 个阶段',
+  'stage.empty': '暂无{stage}中的应聘',
+  'login.resend': '{count} 秒后重新获取',
   antdLocale: antd,
   dayjsLocale: dayjs,
   'setting.title': '网站设置',

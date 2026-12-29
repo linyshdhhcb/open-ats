@@ -1,9 +1,13 @@
 <script setup lang="ts">
+  import LanguageSelect from '/@/i18n/language-select.vue';
+  import { useI18n } from 'vue-i18n';
+  import { messages } from '/@/i18n';
+  import { ui } from '/@/i18n/ui';
   import { computed, ref, onUnmounted, watchEffect } from 'vue';
-  import { GlobalOutlined, EnvironmentOutlined, ArrowRightOutlined, CloseOutlined } from '@ant-design/icons-vue';
+  import { EnvironmentOutlined, ArrowRightOutlined, CloseOutlined } from '@ant-design/icons-vue';
   import { careersBase, post } from '/@/api/application/portal-api';
   import CareerAction from './components/career-action.vue';
-  import { Select as LocationSelect } from 'ant-design-vue';
+  import { ConfigProvider, Select as LocationSelect } from 'ant-design-vue';
   import CareerSearch from './components/career-search.vue';
   import PublicJob from './components/public-job.vue';
   import CandidateAccount from './components/candidate-account.vue';
@@ -13,7 +17,9 @@
   import './careers.css';
 
   const query = () => new URLSearchParams(location.search);
-  const lang = ref(query().get('lang') === 'en' ? 1 : 0);
+  const { locale } = useI18n();
+  const componentLocale = computed(() => messages[locale.value as keyof typeof messages].antdLocale);
+  const lang = computed(() => locale.value === 'en_US' ? 1 : 0);
   const en = computed(() => !!lang.value);
   const id = ref(query().get('id'));
   const mode = ref(query().has('portal') || query().has('draft') ? 'legacy' : query().has('login') ? 'account' : 'jobs');
@@ -51,7 +57,7 @@
   function path(target: Page, publication?: number, login = false, term = '') {
     const params = new URLSearchParams();
     if (target !== 'home') params.set('page', target);
-    if (en.value) params.set('lang', 'en');
+    params.set('lang', locale.value === 'en_US' ? 'en' : locale.value === 'zh_TW' ? 'zh-TW' : 'zh-CN');
     if (term) params.set('q', term);
     if (publication) params.set('id', String(publication));
     if (login) params.set('login', '1');
@@ -75,7 +81,10 @@
     id.value = params.get('id');
     mode.value = params.has('login') ? 'account' : params.has('portal') || params.has('draft') ? 'legacy' : 'jobs';
     page.value = target === 'campus' ? 'campus' : id.value || target === 'jobs' ? 'jobs' : target === 'about' ? 'about' : 'home';
-    lang.value = params.get('lang') === 'en' ? 1 : 0;
+    const requested = params.get('lang');
+    if (requested === 'en' || requested === 'zh-TW' || requested === 'zh-CN') {
+      locale.value = requested === 'en' ? 'en_US' : requested === 'zh-TW' ? 'zh_TW' : 'zh_CN';
+    }
     keyword.value = params.get('q') || '';
     category.value = city.value = '';
     window.scrollTo(0, 0);
@@ -86,12 +95,10 @@
   function reset() {
     visit(path(page.value));
   }
-  function switchLanguage() {
+  function switchLanguage(value: string) {
     const params = query();
-    if (en.value) params.delete('lang');
-    else params.set('lang', 'en');
-    history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
-    lang.value = 1 - lang.value;
+    params.set('lang', value === 'en_US' ? 'en' : value === 'zh_TW' ? 'zh-TW' : 'zh-CN');
+    history.replaceState(null, '', location.pathname + '?' + params + location.hash);
   }
   restore();
   watchEffect(() => {
@@ -102,12 +109,12 @@
           : '候选人中心'
         : current.value
         ? en.value
-          ? current.value.job.englishTitle
+          ? current.value.job.englishTitle || current.value.job.title
           : current.value.job.title
         : tabs[page.value][lang.value];
     const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (favicon) favicon.href = logo.value;
-    document.title = title + ' · ' + name.value;
+    document.title = ui(title) + ' · ' + name.value;
   });
   function clear() {
     token.value = '';
@@ -143,7 +150,8 @@
 </script>
 
 <template>
-  <div class="careers" :lang="en ? 'en' : 'zh-CN'" :style="{ '--brand': brandColor(site.accent) }">
+  <ConfigProvider :locale="componentLocale">
+  <div class="careers" :lang="locale.replace('_', '-')" :style="{ '--brand': brandColor(site.accent) }">
     <header class="mast">
       <div class="frame">
         <a class="brand" :href="path('home')" @click="follow($event, path('home'))">
@@ -158,11 +166,11 @@
             @click="follow($event, path(key))"
             :class="{ selected: mode === 'jobs' && page === key }"
             :aria-current="mode === 'jobs' && page === key ? 'page' : undefined"
-            >{{ labels[lang] }}</a
+            >{{ $ui(labels[lang]) }}</a
           >
         </nav>
-        <button v-if="mode === 'jobs'" class="language" @click="switchLanguage"><GlobalOutlined /> {{ en ? '中文' : 'English' }}</button>
-        <CareerAction class="sign" @click="navigate(undefined, true)">{{ token ? (en ? 'My applications' : '我的申请') : en ? 'Log in' : '登录' }}</CareerAction>
+        <LanguageSelect @change="switchLanguage" />
+        <CareerAction class="sign" @click="navigate(undefined, true)">{{ token ? (en ? 'My applications' : $ui('我的申请')) : en ? 'Log in' : $ui('登录') }}</CareerAction>
       </div>
     </header>
     <div v-if="mode !== 'jobs'" class="access-bg">
@@ -171,7 +179,7 @@
         v-else
         :key="id || 'home'"
         :publication="current?.publicationId"
-        :title="current?.job.title"
+        :title="(en && current?.job.englishTitle) || current?.job.title"
         :token="token"
         @login="token = $event"
         @logout="
@@ -183,11 +191,11 @@
     </div>
     <main v-else-if="page === 'about'" class="frame about">
       <div>
-        <h1>{{ tabs.about[lang] }}</h1>
+        <h1>{{ $ui(tabs.about[lang]) }}</h1>
         <h2>{{ name }}</h2>
         <p>{{ (en && site.aboutEn) || site.about || site.aboutEn || (en && site.introEn) || site.intro }}</p>
         <CareerAction class="more" :href="path('jobs')" @click="follow($event, path('jobs'))"
-          >{{ en ? 'Explore positions' : '查看在招职位' }} <ArrowRightOutlined
+          >{{ en ? 'Explore positions' : $ui('查看在招职位') }} <ArrowRightOutlined
         /></CareerAction>
       </div>
       <img v-if="publicUrl(site.hero)" :src="publicUrl(site.hero)" alt="" referrerpolicy="no-referrer" />
@@ -203,7 +211,7 @@
       </section>
       <div class="frame shortcuts">
         <a v-for="key in ['jobs', 'campus', 'about'] as const" :key="key" :href="path(key)" @click="follow($event, path(key))"
-          >{{ tabs[key][lang] }} <ArrowRightOutlined
+          >{{ $ui(tabs[key][lang]) }} <ArrowRightOutlined
         /></a>
       </div>
     </main>
@@ -211,28 +219,28 @@
       <section id="positions" class="frame positions">
         <div class="list-head">
           <h2>
-            {{ tabs[page][lang] }} <small>{{ visible.length }}</small>
+            {{ $ui(tabs[page][lang]) }} <small>{{ visible.length }}</small>
           </h2>
         </div>
         <div class="job-tools">
           <CareerSearch class="listing-search" v-model="keyword" :en="en" @search="search" />
           <div class="location-filter">
             <EnvironmentOutlined aria-hidden="true" />
-            <LocationSelect v-model:value="city" :aria-label="en ? 'Location' : '工作地点'"
-              :options="[{ value: '', label: en ? 'All locations' : '全部工作地点' }, ...cities.map(value => ({value, label: value}))]"
+            <LocationSelect v-model:value="city" :aria-label="en ? 'Location' : $ui('工作地点')"
+              :options="[{ value: '', label: en ? 'All locations' : $ui('全部工作地点') }, ...cities.map(value => ({value, label: value}))]"
               :virtual="false" :get-popup-container="element => element.parentElement"
               popup-class-name="career-locations" />
           </div>
         </div>
-        <div v-if="!campus" class="filters" role="group" :aria-label="en ? 'Categories' : '招聘类型'">
-          <button :aria-pressed="!category" @click="category = ''">{{ en ? 'All' : '全部' }}</button>
-          <button v-for="(label, key) in categories" :key="key" :aria-pressed="category === key" @click="category = key">{{ label[lang] }}</button>
+        <div v-if="!campus" class="filters" role="group" :aria-label="en ? 'Categories' : $ui('招聘类型')">
+          <button :aria-pressed="!category" @click="category = ''">{{ en ? 'All' : $ui('全部') }}</button>
+          <button v-for="(label, key) in categories" :key="key" :aria-pressed="category === key" @click="category = key">{{ $ui(label[lang]) }}</button>
         </div>
-        <p v-if="loading" role="status">{{ en ? 'Loading…' : '加载中…' }}</p>
-        <button v-else-if="failed" @click="load">{{ en ? 'Retry' : '加载失败，重试' }}</button>
+        <p v-if="loading" role="status">{{ en ? 'Loading…' : $ui('加载中…') }}</p>
+        <button v-else-if="failed" @click="load">{{ en ? 'Retry' : $ui('加载失败，重试') }}</button>
         <p v-else-if="!visible.length" class="career-empty" role="status">
-          {{ en ? 'No open positions found' : '暂无符合条件的在招职位' }}
-          <button v-if="keyword || city || category" @click="reset"><CloseOutlined /> {{ en ? 'Clear filters' : '清除筛选' }}</button>
+          {{ en ? 'No open positions found' : $ui('暂无符合条件的在招职位') }}
+          <button v-if="keyword || city || category" @click="reset"><CloseOutlined /> {{ en ? 'Clear filters' : $ui('清除筛选') }}</button>
         </p>
         <a
           v-for="row in visible"
@@ -243,32 +251,33 @@
           @click.prevent="navigate(row.publicationId)"
         >
           <div>
-            <b>{{ en ? row.job.englishTitle : row.job.title }}</b>
-            <span><EnvironmentOutlined /> {{ row.job.location }}　/　{{ categories[row.job.category][lang] }}</span>
+            <b>{{ en ? row.job.englishTitle || row.job.title : row.job.title }}</b>
+            <span><EnvironmentOutlined /> {{ row.job.location }}　/　{{ $ui(categories[row.job.category][lang]) }}</span>
           </div>
-          <span class="view">{{ en ? 'View job' : '查看详情' }} <ArrowRightOutlined /></span>
+          <span class="view">{{ en ? 'View job' : $ui('查看详情') }} <ArrowRightOutlined /></span>
         </a>
       </section>
     </main>
     <main v-else class="frame detail">
-      <button @click="navigate()">← {{ tabs[page][lang] }}</button>
-      <p v-if="loading">{{ en ? 'Loading…' : '加载中…' }}</p>
-      <button v-else-if="failed" @click="load">{{ en ? 'Retry' : '重新加载' }}</button>
+      <button @click="navigate()">← {{ $ui(tabs[page][lang]) }}</button>
+      <p v-if="loading">{{ en ? 'Loading…' : $ui('加载中…') }}</p>
+      <button v-else-if="failed" @click="load">{{ en ? 'Retry' : $ui('重新加载') }}</button>
       <template v-else-if="current">
         <PublicJob :job="current.job" :lang="lang" />
-        <CareerAction class="apply" @click="navigate(current.publicationId, true)">{{ en ? 'Apply' : '申请职位' }} <ArrowRightOutlined /></CareerAction>
+        <CareerAction class="apply" @click="navigate(current.publicationId, true)">{{ en ? 'Apply' : $ui('申请职位') }} <ArrowRightOutlined /></CareerAction>
       </template>
-      <p v-else>{{ en ? 'Position no longer available' : '职位已下架或暂未开放' }}</p>
+      <p v-else>{{ en ? 'Position no longer available' : $ui('职位已下架或暂未开放') }}</p>
     </main>
     <footer>
       <div class="frame">
         <strong>{{ name }}</strong>
-        <a v-if="publicUrl(site.website)" :href="publicUrl(site.website)" rel="noreferrer">{{ en ? 'Website' : '企业官网' }}</a>
-        <a v-if="publicUrl(site.privacy)" :href="publicUrl(site.privacy)" rel="noreferrer">{{ en ? 'Privacy' : '隐私政策' }}</a>
+        <a v-if="publicUrl(site.website)" :href="publicUrl(site.website)" rel="noreferrer">{{ en ? 'Website' : $ui('企业官网') }}</a>
+        <a v-if="publicUrl(site.privacy)" :href="publicUrl(site.privacy)" rel="noreferrer">{{ en ? 'Privacy' : $ui('隐私政策') }}</a>
         <a v-if="site.contact" :href="'mailto:' + encodeURIComponent(site.contact)">{{ site.contact }}</a>
-        <button @click="navigate(undefined, true)">{{ en ? 'Candidate center' : '候选人中心' }}</button>
+        <button @click="navigate(undefined, true)">{{ en ? 'Candidate center' : $ui('候选人中心') }}</button>
         <small>{{ (en && site.footerEn) || site.footer || '© ' + new Date().getFullYear() + ' ' + name }}　{{ site.registration }}</small>
       </div>
     </footer>
   </div>
+  </ConfigProvider>
 </template>

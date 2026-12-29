@@ -8,25 +8,25 @@
 <template>
   <a-form class="ats-query-form" v-privilege="'support:operateLog:query'">
     <a-row class="ats-query-form-row">
-      <a-form-item label="操作关键字" class="ats-query-form-item">
-        <a-input style="width: 150px" v-model:value="queryForm.keywords" placeholder="模块/操作内容" />
+      <a-form-item :label="$ui('操作关键字')" class="ats-query-form-item">
+        <a-input style="width: 150px" v-model:value="queryForm.keywords" :placeholder="$ui('模块/操作内容')" />
       </a-form-item>
-      <a-form-item label="请求关键字" class="ats-query-form-item">
-        <a-input style="width: 270px" v-model:value="queryForm.requestKeywords" placeholder="请求地址/请求方法/请求参数/返回结果" />
+      <a-form-item :label="$ui('请求关键字')" class="ats-query-form-item">
+        <a-input style="width: 270px" v-model:value="queryForm.requestKeywords" :placeholder="$ui('请求地址/请求方法/请求参数/返回结果')" />
       </a-form-item>
-      <a-form-item label="用户名称" class="ats-query-form-item">
-        <a-input style="width: 100px" v-model:value="queryForm.userName" placeholder="用户名称" />
+      <a-form-item :label="$ui('用户名称')" class="ats-query-form-item">
+        <a-input style="width: 100px" v-model:value="queryForm.userName" :placeholder="$ui('用户名称')" />
       </a-form-item>
 
-      <a-form-item label="请求时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('请求时间')" class="ats-query-form-item">
         <a-range-picker @change="changeCreateDate" v-model:value="createDateRange" :presets="defaultChooseTimeRange" style="width: 240px" />
       </a-form-item>
 
-      <a-form-item label="状态：" class="ats-query-form-item">
+      <a-form-item :label="$ui('状态：')" class="ats-query-form-item">
         <a-radio-group v-model:value="queryForm.successFlag" @change="onSearch">
-          <a-radio-button :value="undefined">全部</a-radio-button>
-          <a-radio-button :value="true">成功</a-radio-button>
-          <a-radio-button :value="false">失败</a-radio-button>
+          <a-radio-button :value="undefined">{{ $ui('全部') }}</a-radio-button>
+          <a-radio-button :value="true">{{ $ui('成功') }}</a-radio-button>
+          <a-radio-button :value="false">{{ $ui('失败') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
 
@@ -36,13 +36,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -61,7 +61,7 @@
         </template>
 
         <template v-if="column.dataIndex === 'successFlag'">
-          <a-tag :color="text ? 'success' : 'error'">{{ text ? '成功' : '报错' }}</a-tag>
+          <a-tag :color="text ? 'success' : 'error'">{{ text ? $ui('成功') : $ui('报错') }}</a-tag>
         </template>
 
         <template v-if="column.dataIndex === 'userAgent'">
@@ -74,7 +74,7 @@
 
         <template v-else-if="column.dataIndex === 'action'">
           <div class="ats-table-operate">
-            <a-button @click="showDetail(record.operateLogId)" type="link" v-privilege="'support:operateLog:detail'">详情</a-button>
+            <a-button @click="showDetail(record.operateLogId)" type="link" v-privilege="'support:operateLog:detail'">{{ $ui('详情') }}</a-button>
           </div>
         </template>
       </template>
@@ -91,7 +91,7 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="ajaxQuery"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
 
@@ -99,6 +99,7 @@
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { ClientInfo } from '/@/types/api-types';
   import type { AuditLog } from '/@/types/audit/operation-types';
   import { onMounted, reactive, ref } from 'vue';
@@ -115,59 +116,59 @@
 
   const columns = ref([
     {
-      title: '用户',
+      get title() { return ui('用户'); },
       dataIndex: 'operateUserName',
       width: 70,
     },
     {
-      title: '类型',
+      get title() { return ui('类型'); },
       dataIndex: 'operateUserType',
       width: 50,
       ellipsis: true,
     },
     {
-      title: '操作模块',
+      get title() { return ui('操作模块'); },
       dataIndex: 'module',
       ellipsis: true,
     },
     {
-      title: '操作内容',
+      get title() { return ui('操作内容'); },
       dataIndex: 'content',
       ellipsis: true,
     },
     {
-      title: '请求路径',
+      get title() { return ui('请求路径'); },
       dataIndex: 'url',
       ellipsis: true,
     },
     {
-      title: '返回结果',
+      get title() { return ui('返回结果'); },
       dataIndex: 'response',
       ellipsis: true,
     },
     {
-      title: 'IP地区',
+      get title() { return ui('IP地区'); },
       dataIndex: 'ipRegion',
       ellipsis: true,
       width: 150,
     },
     {
-      title: '客户端',
+      get title() { return ui('客户端'); },
       dataIndex: 'userAgent',
       ellipsis: true,
     },
     {
-      title: '操作时间',
+      get title() { return ui('操作时间'); },
       dataIndex: 'createTime',
       width: 150,
     },
     {
-      title: '状态',
+      get title() { return ui('状态'); },
       dataIndex: 'successFlag',
       width: 60,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       fixed: 'right',
       width: 60,

@@ -7,31 +7,31 @@
   *
 -->
 <template>
-  <a-modal :width="800" :open="visible" title="设置列" :destroyOnClose="true" :closable="false">
+  <a-modal :width="800" :open="visible" :title="$ui('设置列')" :destroyOnClose="true" :closable="false">
     <div v-if="!tableId">
       <a-alert type="error" show-icon class="ats-margin-bottom10">
-        <template #message> 您尚未设置 TableOperator 组件的 tableId</template>
+        <template #message> {{ $ui('您尚未设置 TableOperator 组件的 tableId') }}</template>
       </a-alert>
       <a-alert type="error" class="ats-margin-bottom10">
         <template #message>
-          1. 请在 src/constants/system/table-id-constants.ts 中配置 tableId 常量
+          {{ $ui('1. 请在 src/constants/system/table-id-constants.ts 中配置 tableId 常量') }}
           <br />
           <br />
-          2. 在自己的业务表格页面组件中使用如下：
+          {{ $ui('2. 在自己的业务表格页面组件中使用如下：') }}
           <br />
-          导入: import { TABLE_ID_CONST } from '/@/constants/system/table-id-constants';
+          {{ $ui('导入: import { TABLE_ID_CONST } from \'/@/constants/system/table-id-constants\';') }}
           <br />
-          使用: {{ '<TableOperator v-model="columns" :tableId="TABLE_ID_CONST.BUSINESS.XXX" :refresh="queryData" />' }}
+          {{ $ui('使用:') }} {{ '<TableOperator v-model="columns" :tableId="TABLE_ID_CONST.BUSINESS.XXX" :refresh="queryData" />' }}
           <br />
           <br />
-          3. 具体用法可参考员工管理
+          {{ $ui('3. 具体用法可参考员工管理') }}
         </template>
       </a-alert>
     </div>
     <div v-else>
       <a-alert type="info" show-icon class="ats-margin-bottom10">
         <template #icon><smile-outlined /></template>
-        <template #message> 可以通过拖拽行直接修改顺序哦；（ <pushpin-outlined />为固定列，不可拖拽 ）</template>
+        <template #message> {{ $ui('可以通过拖拽行直接修改顺序哦；（') }} <pushpin-outlined />{{ $ui('为固定列，不可拖拽 ）') }}</template>
       </a-alert>
       <a-table
         id="tableColumnModalTable"
@@ -59,8 +59,8 @@
           </template>
           <template v-if="column.dataIndex === 'operate'">
             <div class="ats-table-operate" v-if="!record.fixed">
-              <a-button @click="up(index)" v-show="index > 0" type="link" class="handle" size="small" style="margin-right: 12px"> 上移 </a-button>
-              <a-button @click="down(index)" type="link" class="handle" size="small" v-show="index !== tableData.length - 1"> 下移</a-button>
+              <a-button @click="up(index)" v-show="index > 0" type="link" class="handle" size="small" style="margin-right: 12px"> {{ $ui('上移') }} </a-button>
+              <a-button @click="down(index)" type="link" class="handle" size="small" v-show="index !== tableData.length - 1"> {{ $ui('下移') }}</a-button>
             </div>
           </template>
         </template>
@@ -68,13 +68,14 @@
     </div>
 
     <template #footer>
-      <a-button key="back" @click="hide">取消</a-button>
-      <a-button v-if="tableId" key="submit" type="primary" :loading="submitLoading" @click="save">保存</a-button>
-      <a-button v-if="tableId" key="back" :loading="submitLoading" @click="reset" danger style="margin-left: 20px">恢复默认</a-button>
+      <a-button key="back" @click="hide">{{ $ui('取消') }}</a-button>
+      <a-button v-if="tableId" key="submit" type="primary" :loading="submitLoading" @click="save">{{ $ui('保存') }}</a-button>
+      <a-button v-if="tableId" key="back" :loading="submitLoading" @click="reset" danger style="margin-left: 20px">{{ $ui('恢复默认') }}</a-button>
     </template>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { TableColumn, SavedColumn } from '/@/types/system/table-column-types';
   import { useLoading } from '/@/composables/use-loading';
   import { tableColumnApi } from '/@/api/system/table-column-api';
@@ -148,16 +149,16 @@
 
   const tableColumns = [
     {
-      title: '列',
+      get title() { return ui('列'); },
       dataIndex: 'title',
     },
     {
-      title: '宽度(像素)',
+      get title() { return ui('宽度(像素)'); },
       dataIndex: 'width',
       width: 150,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'operate',
       width: 150,
       rowDrag: true,
@@ -230,7 +231,7 @@
   //重置
   function reset() {
     Modal.confirm({
-      title: '确定要恢复默认吗？',
+      get title() { return ui('确定要恢复默认吗？'); },
       content: '确定恢复默认后，该信息将不可恢复',
       okText: '确定恢复',
       okType: 'danger',
@@ -239,7 +240,7 @@
           submitLoading.value = true;
           try {
             await tableColumnApi.remove(tableId);
-            message.success('恢复默认成功');
+            message.success(ui('恢复默认成功'));
             emit('change', []);
             hide();
           } catch (e) {
@@ -282,7 +283,7 @@
 
       emit('change', columnList);
       if (closeFlag) {
-        message.success('保存成功');
+        message.success(ui('保存成功'));
         hide();
       }
     } catch (e) {

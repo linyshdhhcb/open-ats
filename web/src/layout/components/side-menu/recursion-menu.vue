@@ -14,7 +14,7 @@
             <template #icon>
               <component :is="$antIcons[item.icon ?? '']" />
             </template>
-            {{ item.menuName }}
+            {{ $ui(item.menuName) }}
           </a-menu-item>
         </template>
         <template v-else>

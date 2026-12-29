@@ -34,14 +34,14 @@ export function offerAccess(company: RecruitingCompany, employeeId: number) {
 export type OfferAccess = ReturnType<typeof offerAccess>;
 
 // The server projects each row independently. Never infer an amount from the draft or a previous response.
-export function quote(access: OfferAccess, offer: Offer) {
-  if (!access.salary || !offer.amount) return '金额不可见';
-  return formatSalary(offer.amount, offer.currency, offer.period);
+export function quote(access: OfferAccess, offer: Offer, translate = (text: string) => text) {
+  if (!access.salary || !offer.amount) return translate('金额不可见');
+  return formatSalary(offer.amount, offer.currency, offer.period, translate);
 }
 
-export function formatSalary(amount: string | number, currency?: string, period?: string) {
+export function formatSalary(amount: string | number, currency?: string, period?: string, translate = (text: string) => text) {
   const unit = period === 'MONTH' ? '月' : period === 'YEAR' ? '年' : '';
-  return [amount, currency].filter(value => value != null).join(' ') + (unit ? ' / ' + unit : '');
+  return [amount, currency].filter(value => value != null).join(' ') + (unit ? ' / ' + translate(unit) : '');
 }
 
 export function canIssue(access: OfferAccess, offer: Offer) {

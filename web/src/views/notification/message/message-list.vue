@@ -2,16 +2,16 @@
   <!---------- 查询表单form begin ----------->
   <a-form class="ats-query-form">
     <a-row class="ats-query-form-row">
-      <a-form-item label="关键词" class="ats-query-form-item">
-        <a-input style="width: 150px" v-model:value="queryForm.searchWord" placeholder="关键词" />
+      <a-form-item :label="$ui('关键词')" class="ats-query-form-item">
+        <a-input style="width: 150px" v-model:value="queryForm.searchWord" :placeholder="$ui('关键词')" />
       </a-form-item>
-      <a-form-item label="类型" class="ats-query-form-item">
-        <enum-select style="width: 150px" v-model:value="queryForm.messageType" placeholder="消息类型" enum-name="MESSAGE_TYPE_ENUM" />
+      <a-form-item :label="$ui('类型')" class="ats-query-form-item">
+        <enum-select style="width: 150px" v-model:value="queryForm.messageType" :placeholder="$ui('消息类型')" enum-name="MESSAGE_TYPE_ENUM" />
       </a-form-item>
-      <a-form-item label="是否已读" class="ats-query-form-item">
+      <a-form-item :label="$ui('是否已读')" class="ats-query-form-item">
         <EnumSelect width="120px" enum-name="FLAG_NUMBER_ENUM" v-model:value="queryForm.readFlag" />
       </a-form-item>
-      <a-form-item label="创建时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('创建时间')" class="ats-query-form-item">
         <a-range-picker v-model:value="dateRange" :presets="defaultTimeRanges"  style="width: 200px" @change="onChangeCreateTime" />
       </a-form-item>
       <a-form-item class="ats-query-form-item">
@@ -19,13 +19,13 @@
           <template #icon>
             <SearchOutlined />
           </template>
-          查询
+          {{ $ui('查询') }}
         </a-button>
         <a-button @click="resetQuery" class="ats-margin-left10">
           <template #icon>
             <ReloadOutlined />
           </template>
-          重置
+          {{ $ui('重置') }}
         </a-button>
       </a-form-item>
     </a-row>
@@ -40,7 +40,7 @@
           <template #icon>
             <PlusOutlined />
           </template>
-          发送消息
+          {{ $ui('发送消息') }}
         </a-button>
       </div>
       <div class="ats-table-setting-block">
@@ -53,14 +53,14 @@
     <a-table size="small" :dataSource="tableData" :columns="columns" rowKey="messageId" bordered :loading="tableLoading" :pagination="false">
       <template #bodyCell="{ record, column, text }">
         <template v-if="column.dataIndex === 'readFlag'">
-          {{ text ? '已读' : '未读' }}
+          {{ text ? $ui('已读') : $ui('未读') }}
         </template>
         <template v-if="column.dataIndex === 'messageType'">
           {{ $enumPlugin.getDescByValue('MESSAGE_TYPE_ENUM', text) }}
         </template>
         <template v-if="column.dataIndex === 'action'">
           <div class="ats-table-operate">
-            <a-button v-privilege="'system:message:delete'" @click="onDelete(record)" danger type="link">删除</a-button>
+            <a-button v-privilege="'system:message:delete'" @click="onDelete(record)" danger type="link">{{ $ui('删除') }}</a-button>
           </div>
         </template>
       </template>
@@ -78,7 +78,7 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="queryData"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
 
@@ -86,6 +86,7 @@
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Dayjs } from 'dayjs';
   import type { MessageItem } from '/@/types/notification/message-types';
   import { onMounted, reactive, ref } from 'vue';
@@ -106,44 +107,44 @@
 
   const columns = ref([
     {
-      title: '消息类型',
+      get title() { return ui('消息类型'); },
       dataIndex: 'messageType',
       ellipsis: true,
       width: 100,
     },
     {
-      title: '消息标题',
+      get title() { return ui('消息标题'); },
       dataIndex: 'title',
       ellipsis: true,
     },
     {
-      title: '消息内容',
+      get title() { return ui('消息内容'); },
       dataIndex: 'content',
       ellipsis: true,
     },
     {
-      title: '接收人ID',
+      get title() { return ui('接收人ID'); },
       dataIndex: 'receiverUserId',
       ellipsis: true,
       width: 100,
     },
     {
-      title: '已读',
+      get title() { return ui('已读'); },
       dataIndex: 'readFlag',
       width: 50,
     },
     {
-      title: '已读时间',
+      get title() { return ui('已读时间'); },
       dataIndex: 'readTime',
       width: 150,
     },
     {
-      title: '创建时间',
+      get title() { return ui('创建时间'); },
       dataIndex: 'createTime',
       width: 150,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       fixed: 'right',
       width: 60,
@@ -215,7 +216,7 @@
   //确认删除
   function onDelete(data: MessageItem) {
     Modal.confirm({
-      title: '提示',
+      get title() { return ui('提示'); },
       content: '确定要删除选吗?',
       okText: '删除',
       okType: 'danger',
@@ -231,7 +232,7 @@
     try {
       pageLoading.show();
       await messageApi.remove(data.messageId);
-      message.success('删除成功');
+      message.success(ui('删除成功'));
       queryData();
     } catch (e) {
       errorReporter.captureError(e);

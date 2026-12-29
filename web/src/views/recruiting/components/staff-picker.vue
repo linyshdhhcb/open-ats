@@ -35,8 +35,8 @@
 </script>
 
 <template>
-  <a-select show-search allow-clear option-filter-prop="label" placeholder="搜索姓名、部门或编号"
-    :value="value || undefined" :options="options" :loading="loading" not-found-content="暂无符合条件的人员"
+  <a-select show-search allow-clear option-filter-prop="label" :placeholder="$ui('搜索姓名、部门或编号')"
+    :value="value || undefined" :options="options" :loading="loading" :not-found-content="$ui('暂无符合条件的人员')"
     @change="(id: string | undefined) => emit('update:value', id || '')" />
-  <a-button v-if="failed" type="link" @click="retry++">人员加载失败，重试</a-button>
+  <a-button v-if="failed" type="link" @click="retry++">{{ $ui('人员加载失败，重试') }}</a-button>
 </template>

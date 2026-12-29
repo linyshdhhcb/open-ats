@@ -11,13 +11,13 @@
       <template #title>
         <a-form-item>
           <a-radio-group v-model:value="iconStyle" style="margin: 8px">
-            <a-radio-button value="outlined">线框风格</a-radio-button>
-            <a-radio-button value="filled">实底风格</a-radio-button>
-            <a-radio-button value="twoTone">双色风格</a-radio-button>
+            <a-radio-button value="outlined">{{ $ui('线框风格') }}</a-radio-button>
+            <a-radio-button value="filled">{{ $ui('实底风格') }}</a-radio-button>
+            <a-radio-button value="twoTone">{{ $ui('双色风格') }}</a-radio-button>
           </a-radio-group>
         </a-form-item>
         <a-form-item>
-          <a-input-search v-model:value="searchValue" placeholder="输入英文关键词进行搜索" />
+          <a-input-search v-model:value="searchValue" :placeholder="$ui('输入英文关键词进行搜索')" />
         </a-form-item>
       </template>
 
@@ -27,7 +27,7 @@
             <component :is="$antIcons[item]" />
           </div>
           <div v-if="visibleCount < matchingIcons.length">
-            <a-button type="link" @click="showMore">显示更多图标</a-button>
+            <a-button type="link" @click="showMore">{{ $ui('显示更多图标') }}</a-button>
           </div>
         </div>
       </template>

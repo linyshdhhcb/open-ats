@@ -11,6 +11,7 @@ import type { EnumPlugin } from '/@/types/enum';
 
 declare module '@vue/runtime-core' {
   interface ComponentCustomProperties {
+    $ui: typeof import('./i18n/ui')['ui'];
     $t: Composer['t'];
     $enumPlugin: EnumPlugin;
     $lodash: Pick<typeof import('lodash'), 'isEmpty'>;

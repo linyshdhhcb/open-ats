@@ -18,28 +18,28 @@
 </script>
 
 <template>
-  <a-modal open :title="evaluation ? '填写评价' : '登记出席'" :mask-closable="false" :closable="!sending" :keyboard="!sending"
+  <a-modal open :title="evaluation ? $ui('填写评价') : $ui('登记出席')" :mask-closable="false" :closable="!sending" :keyboard="!sending"
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
     :ok-text="retry ? '按原请求重试' : evaluation ? '提交评价' : '确认登记'" @cancel="emit('close')" @ok="save">
-    <p>面试 #{{ row.interviewId }} · 应聘 #{{ row.applicationId }} · {{ row.localDate }}</p>
-    <p v-if="row.issuedVisit">本次补录仅归属发放前的原场次。</p>
-    <p>流程 v{{ row.flowVersion }} · 本场访问 #{{ row.visitId }}</p>
+    <p>{{ $ui('面试 #') }}{{ row.interviewId }} {{ $ui('· 应聘 #') }}{{ row.applicationId }} · {{ row.localDate }}</p>
+    <p v-if="row.issuedVisit">{{ $ui('本次补录仅归属发放前的原场次。') }}</p>
+    <p>{{ $ui('流程 v') }}{{ row.flowVersion }} {{ $ui('· 本场访问 #') }}{{ row.visitId }}</p>
     <a-form layout="vertical" :disabled="locked" @submit.prevent>
-      <a-form-item v-if="evaluation" label="本人评价" required>
-        <a-textarea v-model:value="input" :rows="5" :maxlength="1000" show-count placeholder="填写面试结论，不要包含联系方式等敏感信息" />
+      <a-form-item v-if="evaluation" :label="$ui('本人评价')" required>
+        <a-textarea v-model:value="input" :rows="5" :maxlength="1000" show-count :placeholder="$ui('填写面试结论，不要包含联系方式等敏感信息')" />
       </a-form-item>
       <template v-else>
-        <a-form-item label="出席情况" required>
+        <a-form-item :label="$ui('出席情况')" required>
           <a-radio-group v-model:value="choice">
-            <a-radio value="PRESENT">已出席</a-radio>
-            <a-radio value="ABSENT">缺席</a-radio>
+            <a-radio value="PRESENT">{{ $ui('已出席') }}</a-radio>
+            <a-radio value="ABSENT">{{ $ui('缺席') }}</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item v-if="choice === 'PRESENT'" label="实际出席时间（北京时间）" required extra="格式示例：2026-03-20 09:30:00">
-          <a-input v-model:value="input" placeholder="实际出席时间" :maxlength="19" />
+        <a-form-item v-if="choice === 'PRESENT'" :label="$ui('实际出席时间（北京时间）')" required :extra="$ui('格式示例：2026-03-20 09:30:00')">
+          <a-input v-model:value="input" :placeholder="$ui('实际出席时间')" :maxlength="19" />
         </a-form-item>
       </template>
     </a-form>
-    <a-alert type="warning" show-icon :message="problem || (evaluation ? '评价只能提交一次，请核对后提交。' : '出席情况登记后无法修改，请确认本人实际到场情况。')" />
+    <a-alert type="warning" show-icon :message="problem || (evaluation ? $ui('评价只能提交一次，请核对后提交。') : $ui('出席情况登记后无法修改，请确认本人实际到场情况。'))" />
   </a-modal>
 </template>

@@ -15,6 +15,7 @@ import { errorReporter } from '/@/utils/error-reporting-utils';
 import { loginApi } from '/@/api/auth/login-api';
 import constantsInfo from '/@/constants/index';
 import { privilegeDirective } from '/@/directives/permission-directive';
+import { installUiLanguage } from '/@/i18n/ui';
 import i18n from '/@/i18n/index';
 import enumPlugin from '/@/plugins/enum-plugin';
 import { buildRoutes, router } from '/@/router';
@@ -54,6 +55,7 @@ if (user.token) {
 if (user.isCurrentSession()) {
   const app = createApp(App);
   registerWorkspaceUi(app, router);
+  installUiLanguage(app, i18n.global.locale);
   app.use(store).use(router).use(i18n).use(enumPlugin, constantsInfo);
   app.directive('privilege', { mounted: privilegeDirective });
   app.config.globalProperties.$lodash = { isEmpty };

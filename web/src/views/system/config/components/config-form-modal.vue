@@ -6,25 +6,26 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal :width="form.configKey === 'careers_site' ? 820 : 520" :open="visible" :title="form.configId ? '编辑' : '添加'" ok-text="确认" cancel-text="取消" @ok="onSubmit" @cancel="onClose">
+  <a-modal :width="form.configKey === 'careers_site' ? 820 : 520" :open="visible" :title="form.configId ? $ui('编辑') : $ui('添加')" :ok-text="$ui('确认')" :cancel-text="$ui('取消')" @ok="onSubmit" @cancel="onClose">
     <a-form ref="formRef" :model="form" :rules="rules" :label-col="{ span: 5 }">
-      <a-form-item label="参数Key" name="configKey">
-        <a-input :disabled="form.configKey === 'careers_site' && !!form.configId" v-model:value="form.configKey" placeholder="请输入参数Key" />
+      <a-form-item :label="$ui('参数Key')" name="configKey">
+        <a-input :disabled="form.configKey === 'careers_site' && !!form.configId" v-model:value="form.configKey" :placeholder="$ui('请输入参数Key')" />
       </a-form-item>
-      <a-form-item label="参数名称" name="configName">
-        <a-input v-model:value="form.configName" placeholder="请输入参数名称" />
+      <a-form-item :label="$ui('参数名称')" name="configName">
+        <a-input v-model:value="form.configName" :placeholder="$ui('请输入参数名称')" />
       </a-form-item>
-      <a-form-item label="参数值" name="configValue">
+      <a-form-item :label="$ui('参数值')" name="configValue">
         <CareersEditor v-if="form.configKey === 'careers_site'" v-model="form.configValue" />
-        <a-input v-else v-model:value="form.configValue" placeholder="请输入参数值" />
+        <a-input v-else v-model:value="form.configValue" :placeholder="$ui('请输入参数值')" />
       </a-form-item>
-      <a-form-item label="备注" name="remark">
+      <a-form-item :label="$ui('备注')" name="remark">
         <textarea v-model="form.remark" style="width: 100%; height: 100px; outline: none"></textarea>
       </a-form-item>
     </a-form>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import CareersEditor from './careers-editor.vue';
   import type { FormInstance } from 'ant-design-vue';
   import type { ConfigItem } from '/@/types/system/config-types';
@@ -51,9 +52,9 @@
   };
   const form = reactive<Partial<ConfigItem>>({ ...formDefault });
   const rules = {
-    configKey: [{ required: true, message: '请输入参数key' }],
-    configName: [{ required: true, message: '请输入参数名称' }],
-    configValue: [{ required: true, message: '请输入参数值' }],
+    configKey: [{ required: true, get message() { return ui('请输入参数key'); } }],
+    configName: [{ required: true, get message() { return ui('请输入参数名称'); } }],
+    configValue: [{ required: true, get message() { return ui('请输入参数值'); } }],
   };
   // 是否展示
   const visible = ref(false);
@@ -92,7 +93,7 @@
         }
       })
       .catch(() => {
-        message.error('参数验证错误，请仔细填写表单数据!');
+        message.error(ui('参数验证错误，请仔细填写表单数据!'));
       });
   }
 

@@ -3,21 +3,22 @@
     <!--  内容区域-->
     <div class="password-form-area">
       <a-form ref="formRef" :model="form" :rules="rules" layout="vertical">
-        <a-form-item label="原密码" name="oldPassword">
-          <a-input-password class="form-item" v-model:value.trim="form.oldPassword" type="password" placeholder="请输入原密码" autocomplete="off" />
+        <a-form-item :label="$ui('原密码')" name="oldPassword">
+          <a-input-password class="form-item" v-model:value.trim="form.oldPassword" type="password" :placeholder="$ui('请输入原密码')" autocomplete="off" />
         </a-form-item>
-        <a-form-item label="新密码" name="newPassword" :help="tips">
-          <a-input-password class="form-item" v-model:value.trim="form.newPassword" type="password" placeholder="请输入新密码" autocomplete="off" />
+        <a-form-item :label="$ui('新密码')" name="newPassword" :help="tips">
+          <a-input-password class="form-item" v-model:value.trim="form.newPassword" type="password" :placeholder="$ui('请输入新密码')" autocomplete="off" />
         </a-form-item>
-        <a-form-item label="确认密码" name="confirmPwd" :help="tips">
-          <a-input-password class="form-item" v-model:value.trim="form.confirmPwd" type="password" placeholder="请输入确认密码" autocomplete="off" />
+        <a-form-item :label="$ui('确认密码')" name="confirmPwd" :help="tips">
+          <a-input-password class="form-item" v-model:value.trim="form.confirmPwd" type="password" :placeholder="$ui('请输入确认密码')" autocomplete="off" />
         </a-form-item>
       </a-form>
-      <a-button type="primary" style="margin: 20px 0 0 250px" @click="onSubmit">修改密码</a-button>
+      <a-button type="primary" style="margin: 20px 0 0 250px" @click="onSubmit">{{ $ui('修改密码') }}</a-button>
     </div>
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import { computed, onMounted, reactive, ref } from 'vue';
   import { message } from 'ant-design-vue';
@@ -54,19 +55,19 @@
   onMounted(getPasswordComplexityEnabled);
 
   const passwordComplexityEnabledRules = {
-    oldPassword: [{ required: true, message: '请输入原密码' }],
-    newPassword: [{ required: true, type: 'string', pattern: reg, message: '密码格式错误' }],
-    confirmPwd: [{ required: true, type: 'string', pattern: reg, message: '请输入确认密码' }],
+    oldPassword: [{ required: true, get message() { return ui('请输入原密码'); } }],
+    newPassword: [{ required: true, type: 'string', pattern: reg, get message() { return ui('密码格式错误'); } }],
+    confirmPwd: [{ required: true, type: 'string', pattern: reg, get message() { return ui('请输入确认密码'); } }],
   };
   const commonRules = {
-    oldPassword: [{ required: true, message: '请输入原密码' }],
+    oldPassword: [{ required: true, get message() { return ui('请输入原密码'); } }],
     newPassword: [
-      { required: true, message: '密码格式错误' },
-      { min: 8, message: '密码长度至少8位' },
+      { required: true, get message() { return ui('密码格式错误'); } },
+      { min: 8, get message() { return ui('密码长度至少8位'); } },
     ],
     confirmPwd: [
-      { required: true, message: '密码格式错误' },
-      { min: 8, message: '密码长度至少8位' },
+      { required: true, get message() { return ui('密码格式错误'); } },
+      { min: 8, get message() { return ui('密码长度至少8位'); } },
     ],
   };
 
@@ -88,13 +89,13 @@
       ?.validate()
       .then(async () => {
         if (form.newPassword !== form.confirmPwd) {
-          message.error('新密码与确认密码不一致');
+          message.error(ui('新密码与确认密码不一致'));
           return;
         }
         pageLoading.show();
         try {
           await employeeApi.updatePassword(form);
-          message.success('修改成功');
+          message.success(ui('修改成功'));
 
           form.oldPassword = '';
           form.newPassword = '';
@@ -108,7 +109,7 @@
         }
       })
       .catch(() => {
-        message.error('参数验证错误，请仔细填写表单数据!');
+        message.error(ui('参数验证错误，请仔细填写表单数据!'));
       });
   }
 </script>

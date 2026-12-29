@@ -27,46 +27,46 @@
 </script>
 
 <template>
-  <section :aria-label="node.label">
+  <section :aria-label="$ui(node.label)">
     <header>
-      <h3>{{ node.label }}</h3>
-      <a-tag v-if="ready" :color="!node.terminal ? 'processing' : 'cyan'">{{ data?.total }} 份</a-tag>
-      <small>{{ node.key }}{{ node.terminal ? ' · 已结束' : '' }}</small>
+      <h3>{{ $ui(node.label) }}</h3>
+      <a-tag v-if="ready" :color="!node.terminal ? 'processing' : 'cyan'">{{ data?.total }} {{ $ui('份') }}</a-tag>
+      <small>{{ node.key }}{{ node.terminal ? $ui(' · 已结束') : '' }}</small>
     </header>
     <a-spin v-if="loading" class="spin" />
-    <a-result v-else-if="!ready" status="warning" title="无法加载应聘" sub-title="请核对职位编号和分工权限">
-      <template #extra><a-button @click="refresh">重试</a-button></template>
+    <a-result v-else-if="!ready" status="warning" :title="$ui('无法加载应聘')" :sub-title="$ui('请核对职位编号和分工权限')">
+      <template #extra><a-button @click="refresh">{{ $ui('重试') }}</a-button></template>
     </a-result>
     <template v-else>
-      <a-empty v-if="!data?.list.length" :description="'暂无' + node.label + '中的应聘'" />
+      <a-empty v-if="!data?.list.length" :description="$t('stage.empty', { stage: $ui(node.label) })" />
       <a-card v-for="row in data?.list" :key="row.applicationId" size="small">
         <div class="identity">
           <strong>{{ row.name }}</strong>
-          <small>应聘 #{{ row.applicationId }}</small>
+          <small>{{ $ui('应聘 #') }}{{ row.applicationId }}</small>
         </div>
-        <a-tag v-if="row.closedPeriod" color="warning">已关岗轮次 · 仅限获派续办</a-tag>
-        <a-tag v-if="row.paused" color="warning">暂停中</a-tag>
-        <a-tag v-if="row.needsReassignment" color="error">跟进人待改派</a-tag>
+        <a-tag v-if="row.closedPeriod" color="warning">{{ $ui('已关岗轮次 · 仅限获派续办') }}</a-tag>
+        <a-tag v-if="row.paused" color="warning">{{ $ui('暂停中') }}</a-tag>
+        <a-tag v-if="row.needsReassignment" color="error">{{ $ui('跟进人待改派') }}</a-tag>
         <div v-if="row.paused && row.reviewDate" class="time">
-          复核日期 {{ row.reviewDate }}（北京）
-          <a-tag v-if="row.reviewDate <= reviewToday()" color="warning">已到复核日</a-tag>
+          {{ $ui('复核日期') }} {{ row.reviewDate }}{{ $ui('（北京）') }}
+          <a-tag v-if="row.reviewDate <= reviewToday()" color="warning">{{ $ui('已到复核日') }}</a-tag>
         </div>
-        <a-tag v-if="row.withdrawalPending" color="warning">撤回待核实 · 名额仍占用</a-tag>
-        <div class="time">{{ node.terminal ? '结束于' : '进入' }}{{ node.label }}<span v-if="row.enteredAt">　{{ displayTime(row.enteredAt) }}（北京）</span></div>
+        <a-tag v-if="row.withdrawalPending" color="warning">{{ $ui('撤回待核实 · 名额仍占用') }}</a-tag>
+        <div class="time">{{ node.terminal ? $ui('结束于') : $ui('进入') }}{{ $ui(node.label) }}<span v-if="row.enteredAt">　{{ displayTime(row.enteredAt) }}{{ $ui('（北京）') }}</span></div>
         <footer>
-          <small>投递于 {{ row.appliedDate }}</small>
+          <small>{{ $ui('投递于') }} {{ row.appliedDate }}</small>
           <a-space wrap>
             <ScreenPanel v-if="access.advance && access.contact && node.screening && !row.paused && !row.closedPeriod"
               :application-id="row.applicationId" :name="row.name" />
-            <a-button v-if="access.detail" type="link" size="small" @click="emit('detail', row.applicationId)">详情</a-button>
-            <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">{{ row.targets?.length === 1 && row.targets[0].targetStage === 'INTERVIEW' && row.flowVersion === 1 ? '推进到面试' : '推进' }}</a-button>
+            <a-button v-if="access.detail" type="link" size="small" @click="emit('detail', row.applicationId)">{{ $ui('详情') }}</a-button>
+            <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">{{ row.targets?.length === 1 && row.targets[0].targetStage === 'INTERVIEW' && row.flowVersion === 1 ? $ui('推进到面试') : $ui('推进') }}</a-button>
             <template v-if="caseSource(caseAccess(access, hasWebPermission), row)">
-              <a-button v-if="row.visitId" size="small" @click="emit('transfer', row, 'TRANSFER')">转荐</a-button>
-              <a-button size="small" @click="emit('transfer', row, 'CORRECTION')">错投更正</a-button>
+              <a-button v-if="row.visitId" size="small" @click="emit('transfer', row, 'TRANSFER')">{{ $ui('转荐') }}</a-button>
+              <a-button size="small" @click="emit('transfer', row, 'CORRECTION')">{{ $ui('错投更正') }}</a-button>
             </template>
             <template v-for="action in actions" :key="action">
               <a-button v-if="actionKey(access, row, action)" size="small" :danger="action === 'ELIMINATE'"
-                @click="emit('act', row, action)">{{ actionLabels[action] }}</a-button>
+                @click="emit('act', row, action)">{{ $ui(actionLabels[action]) }}</a-button>
             </template>
           </a-space>
         </footer>

@@ -7,7 +7,7 @@
 -->
 <template>
   <!---------- 登录与密码策略表单 begin ----------->
-  <a-card title="登录与密码策略">
+  <a-card :title="$ui('登录与密码策略')">
     <a-form
       :model="form"
       :rules="rules"
@@ -19,91 +19,92 @@
       class="ats-query-form"
     >
       <a-form-item
-        label="配置双因子登录模式"
+        :label="$ui('配置双因子登录模式')"
         class="ats-query-form-item"
-        extra="在用户登录时，需要同时提供用户名和密码以及其他形式的身份验证信息，例如短信验证码等"
+        :extra="$ui('在用户登录时，需要同时提供用户名和密码以及其他形式的身份验证信息，例如短信验证码等')"
       >
-        <a-switch v-model:checked="form.twoFactorLoginEnabled" checked-children="开启 " un-checked-children="关闭 " />
+        <a-switch v-model:checked="form.twoFactorLoginEnabled" :checked-children="$ui('开启 ')" :un-checked-children="$ui('关闭 ')" />
       </a-form-item>
       <a-form-item
-        label="最大连续登录失败次数"
+        :label="$ui('最大连续登录失败次数')"
         class="ats-query-form-item"
-        extra="连续登录失败超过一定次数，则需要锁定；默认5次；0则不锁定；"
+        :extra="$ui('连续登录失败超过一定次数，则需要锁定；默认5次；0则不锁定；')"
         name="loginFailMaxTimes"
       >
-        <a-input-number :min="0" :max="10" v-model:value="form.loginFailMaxTimes" placeholder="最大连续登录失败次数" addon-after="次" />
+        <a-input-number :min="0" :max="10" v-model:value="form.loginFailMaxTimes" :placeholder="$ui('最大连续登录失败次数')" :addon-after="$ui('次')" />
       </a-form-item>
       <a-form-item
         name="loginFailLockMinutes"
-        label="连续登录失败锁定分钟"
+        :label="$ui('连续登录失败锁定分钟')"
         class="ats-query-form-item"
-        extra="连续登录失败锁定的时间；默认30分钟，0则不锁定"
+        :extra="$ui('连续登录失败锁定的时间；默认30分钟，0则不锁定')"
       >
-        <a-input-number :min="0" v-model:value="form.loginFailLockMinutes" placeholder="连续登录失败锁定时分钟" addon-after="分钟" />
+        <a-input-number :min="0" v-model:value="form.loginFailLockMinutes" :placeholder="$ui('连续登录失败锁定时分钟')" :addon-after="$ui('分钟')" />
       </a-form-item>
       <a-form-item
         name="loginActiveTimeoutMinutes"
-        label="登录后无操作自动退出的分钟"
+        :label="$ui('登录后无操作自动退出的分钟')"
         class="ats-query-form-item"
-        extra="如：登录1小时没操作自动退出当前登录状态；默认30分钟"
+        :extra="$ui('如：登录1小时没操作自动退出当前登录状态；默认30分钟')"
       >
-        <a-input-number :min="-1" v-model:value="form.loginActiveTimeoutMinutes" placeholder="登录后无操作自动退出的分钟" addon-after="分钟" />
+        <a-input-number :min="-1" v-model:value="form.loginActiveTimeoutMinutes" :placeholder="$ui('登录后无操作自动退出的分钟')" :addon-after="$ui('分钟')" />
       </a-form-item>
       <a-form-item
-        label="开启密码复杂度"
+        :label="$ui('开启密码复杂度')"
         class="ats-query-form-item"
-        extra="密码长度为8-20位且必须包含字母、数字、特殊符号（如：@#$%^&*()_+-=）等三种字符"
+        :extra="$ui('密码长度为8-20位且必须包含字母、数字、特殊符号（如：@#$%^&*()_+-=）等三种字符')"
       >
-        <a-switch v-model:checked="form.passwordComplexityEnabled" checked-children="开启 " un-checked-children="关闭 " />
+        <a-switch v-model:checked="form.passwordComplexityEnabled" :checked-children="$ui('开启 ')" :un-checked-children="$ui('关闭 ')" />
       </a-form-item>
       <a-form-item
         name="regularChangePasswordMonths"
-        label="定期修改密码时间间隔"
+        :label="$ui('定期修改密码时间间隔')"
         class="ats-query-form-item"
-        extra="定期修改密码时间间隔，默认3个月"
+        :extra="$ui('定期修改密码时间间隔，默认3个月')"
       >
-        <a-input-number :min="-1" :max="6" v-model:value="form.regularChangePasswordMonths" placeholder="定期修改密码时间间隔" addon-after="月" />
+        <a-input-number :min="-1" :max="6" v-model:value="form.regularChangePasswordMonths" :placeholder="$ui('定期修改密码时间间隔')" :addon-after="$ui('月')" />
       </a-form-item>
       <a-form-item
         name="regularChangePasswordNotAllowRepeatTimes"
-        label="定期修改密码不允许重复次数"
+        :label="$ui('定期修改密码不允许重复次数')"
         class="ats-query-form-item"
-        extra="定期修改密码不允许重复次数，默认：3次以内密码不能相同"
+        :extra="$ui('定期修改密码不允许重复次数，默认：3次以内密码不能相同')"
       >
         <a-input-number
           :min="-1"
           :max="6"
           v-model:value="form.regularChangePasswordNotAllowRepeatTimes"
-          placeholder="相同密码不允许重复次数"
-          addon-after="次"
+          :placeholder="$ui('相同密码不允许重复次数')"
+          :addon-after="$ui('次')"
         />
       </a-form-item>
       <a-form-item
-        label="文件安全检测"
+        :label="$ui('文件安全检测')"
         class="ats-query-form-item"
-        extra="对文件类型、恶意文件进行检测；（具体请看后端： SecurityFileService 类 checkFile 方法 ）"
+        :extra="$ui('对文件类型、恶意文件进行检测；（具体请看后端： SecurityFileService 类 checkFile 方法 ）')"
       >
-        <a-switch v-model:checked="form.fileDetectFlag" checked-children="开启 " un-checked-children="关闭 " />
+        <a-switch v-model:checked="form.fileDetectFlag" :checked-children="$ui('开启 ')" :un-checked-children="$ui('关闭 ')" />
       </a-form-item>
       <a-form-item
         name="maxUploadFileSizeMb"
-        label="上传文件大小限制"
+        :label="$ui('上传文件大小限制')"
         class="ats-query-form-item"
-        extra="上传文件大小限制，默认 50 mb ( 0 表示不限制)"
+        :extra="$ui('上传文件大小限制，默认 50 mb ( 0 表示不限制)')"
       >
-        <a-input-number :min="0" v-model:value="form.maxUploadFileSizeMb" placeholder="上传文件大小限制" addon-after="mb(兆)" />
+        <a-input-number :min="0" v-model:value="form.maxUploadFileSizeMb" :placeholder="$ui('上传文件大小限制')" :addon-after="$ui('mb(兆)')" />
       </a-form-item>
       <br />
       <a-form-item :wrapper-col="{ span: 14, offset: 6 }">
-        <a-button type="primary" style="margin-right: 20px" @click.prevent="onSubmit">保存配置</a-button>
-        <a-button style="margin-right: 20px" @click="reset">恢复三级等保默认配置</a-button>
-        <a-button danger @click="clear">清除所有配置</a-button>
+        <a-button type="primary" style="margin-right: 20px" @click.prevent="onSubmit">{{ $ui('保存配置') }}</a-button>
+        <a-button style="margin-right: 20px" @click="reset">{{ $ui('恢复三级等保默认配置') }}</a-button>
+        <a-button danger @click="clear">{{ $ui('清除所有配置') }}</a-button>
       </a-form-item>
     </a-form>
   </a-card>
   <!---------- 请求参数加密 end ----------->
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import { onMounted, reactive, ref } from 'vue';
   import { securityPolicyApi } from '/@/api/system/security-policy-api';
@@ -161,12 +162,12 @@
   });
 
   const rules = {
-    loginFailMaxTimes: [{ required: true, message: '请输入 最大连续登录失败次数' }],
-    loginFailLockMinutes: [{ required: true, message: '请输入 连续登录失败锁定分钟' }],
-    loginActiveTimeoutMinutes: [{ required: true, message: '请输入 最低活跃时间分钟' }],
-    regularChangePasswordMonths: [{ required: true, message: '请输入 定期修改密码时间间隔' }],
-    regularChangePasswordNotAllowRepeatTimes: [{ required: true, message: '请输入 定期修改密码时间间隔' }],
-    maxUploadFileSizeMb: [{ required: true, message: '请输入 上传文件大小限制' }],
+    loginFailMaxTimes: [{ required: true, get message() { return ui('请输入 最大连续登录失败次数'); } }],
+    loginFailLockMinutes: [{ required: true, get message() { return ui('请输入 连续登录失败锁定分钟'); } }],
+    loginActiveTimeoutMinutes: [{ required: true, get message() { return ui('请输入 最低活跃时间分钟'); } }],
+    regularChangePasswordMonths: [{ required: true, get message() { return ui('请输入 定期修改密码时间间隔'); } }],
+    regularChangePasswordNotAllowRepeatTimes: [{ required: true, get message() { return ui('请输入 定期修改密码时间间隔'); } }],
+    maxUploadFileSizeMb: [{ required: true, get message() { return ui('请输入 上传文件大小限制'); } }],
   };
 
   //获取配置
@@ -204,7 +205,7 @@
       ?.validate()
       .then(save)
       .catch(() => {
-        message.error('参数验证错误，请仔细填写表单数据!');
+        message.error(ui('参数验证错误，请仔细填写表单数据!'));
       });
   }
 
@@ -230,7 +231,7 @@
   // 清除所有配置
   function clear() {
     Modal.confirm({
-      title: '提示',
+      get title() { return ui('提示'); },
       content: '确定要清除登录与密码策略吗?这样系统不安全哦',
       okText: '清除登录与密码策略',
       okType: 'danger',

@@ -7,46 +7,46 @@
 -->
 <template>
   <a-drawer
-    :title="form.employeeId ? '编辑' : '添加'"
+    :title="form.employeeId ? $ui('编辑') : $ui('添加')"
     :width="600"
     :open="visible"
     :body-style="{ paddingBottom: '80px' }"
     @close="onClose"
     destroyOnClose
   >
-    <a-alert message="超管需要直接在数据库表 t_employee修改哦" type="error" closable />
+    <a-alert :message="$ui('超管需要直接在数据库表 t_employee修改哦')" type="error" closable />
     <br />
     <a-form ref="formRef" :model="form" :rules="rules" layout="vertical">
-      <a-form-item label="姓名" name="actualName">
-        <a-input v-model:value.trim="form.actualName" placeholder="请输入姓名" />
+      <a-form-item :label="$ui('姓名')" name="actualName">
+        <a-input v-model:value.trim="form.actualName" :placeholder="$ui('请输入姓名')" />
       </a-form-item>
-      <a-form-item label="手机号" name="phone">
-        <a-input v-model:value.trim="form.phone" placeholder="请输入手机号" />
+      <a-form-item :label="$ui('手机号')" name="phone">
+        <a-input v-model:value.trim="form.phone" :placeholder="$ui('请输入手机号')" />
       </a-form-item>
-      <a-form-item label="部门" name="departmentId">
+      <a-form-item :label="$ui('部门')" name="departmentId">
         <DepartmentTreeSelect width="100%" :init="false" v-model:value="form.departmentId" />
       </a-form-item>
-      <a-form-item label="登录名" name="loginName">
-        <a-input v-model:value.trim="form.loginName" placeholder="请输入登录名" />
-        <p class="hint">初始密码默认为：随机</p>
+      <a-form-item :label="$ui('登录名')" name="loginName">
+        <a-input v-model:value.trim="form.loginName" :placeholder="$ui('请输入登录名')" />
+        <p class="hint">{{ $ui('初始密码默认为：随机') }}</p>
       </a-form-item>
-      <a-form-item label="邮箱" name="email">
-        <a-input v-model:value.trim="form.email" placeholder="请输入邮箱" />
+      <a-form-item :label="$ui('邮箱')" name="email">
+        <a-input v-model:value.trim="form.email" :placeholder="$ui('请输入邮箱')" />
       </a-form-item>
-      <a-form-item label="性别" name="gender">
-        <enum-select style="width: 100%" v-model:value="form.gender" placeholder="请选择性别" enum-name="GENDER_ENUM" />
+      <a-form-item :label="$ui('性别')" name="gender">
+        <enum-select style="width: 100%" v-model:value="form.gender" :placeholder="$ui('请选择性别')" enum-name="GENDER_ENUM" />
       </a-form-item>
-      <a-form-item label="状态" name="disabledFlag">
-        <a-select v-model:value="form.disabledFlag" placeholder="请选择状态">
-          <a-select-option :value="0">启用</a-select-option>
-          <a-select-option :value="1">禁用</a-select-option>
+      <a-form-item :label="$ui('状态')" name="disabledFlag">
+        <a-select v-model:value="form.disabledFlag" :placeholder="$ui('请选择状态')">
+          <a-select-option :value="0">{{ $ui('启用') }}</a-select-option>
+          <a-select-option :value="1">{{ $ui('禁用') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="职务" name="positionId">
-        <PositionSelect v-model:value="form.positionId" placeholder="请选择职务" />
+      <a-form-item :label="$ui('职务')" name="positionId">
+        <PositionSelect v-model:value="form.positionId" :placeholder="$ui('请选择职务')" />
       </a-form-item>
 
-      <a-form-item v-if="showRoles" label="角色">
+      <a-form-item v-if="showRoles" :label="$ui('角色')">
         <a-select
           v-model:value="selectedRoleIds"
           mode="multiple"
@@ -54,20 +54,21 @@
           optionFilterProp="label"
           :loading="loadingRoles"
           :disabled="!canAddRole && !canRemoveRole"
-          placeholder="暂不分配角色"
+          :placeholder="$ui('暂不分配角色')"
         />
-        <span v-if="roleLoadFailed">可分配角色加载失败，仍可保存员工资料。</span>
-        <span v-else-if="form.disabledFlag || initiallyDisabled">禁用员工不能新增角色，请先启用并保存。</span>
+        <span v-if="roleLoadFailed">{{ $ui('可分配角色加载失败，仍可保存员工资料。') }}</span>
+        <span v-else-if="form.disabledFlag || initiallyDisabled">{{ $ui('禁用员工不能新增角色，请先启用并保存。') }}</span>
       </a-form-item>
     </a-form>
     <div class="footer">
-      <a-button style="margin-right: 8px" @click="onClose">取消</a-button>
-      <a-button type="primary" style="margin-right: 8px" @click="onSubmit(false)">保存</a-button>
-      <a-button v-if="!form.employeeId" type="primary" @click="onSubmit(true)">保存并继续添加</a-button>
+      <a-button style="margin-right: 8px" @click="onClose">{{ $ui('取消') }}</a-button>
+      <a-button type="primary" style="margin-right: 8px" @click="onSubmit(false)">{{ $ui('保存') }}</a-button>
+      <a-button v-if="!form.employeeId" type="primary" @click="onSubmit(true)">{{ $ui('保存并继续添加') }}</a-button>
     </div>
   </a-drawer>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { Employee, EmployeeForm, EmployeeRoleOption } from '/@/types/organization/employee-types';
   import { message } from 'ant-design-vue';
@@ -201,22 +202,22 @@
   // 表单规则
   const rules = {
     actualName: [
-      { required: true, message: '姓名不能为空' },
-      { max: 30, message: '姓名不能大于30个字符', trigger: 'blur' },
+      { required: true, get message() { return ui('姓名不能为空'); } },
+      { max: 30, get message() { return ui('姓名不能大于30个字符'); }, trigger: 'blur' },
     ],
     phone: [
-      { required: true, message: '手机号不能为空' },
-      { pattern: regular.phone, message: '请输入正确的手机号码', trigger: 'blur' },
+      { required: true, get message() { return ui('手机号不能为空'); } },
+      { pattern: regular.phone, get message() { return ui('请输入正确的手机号码'); }, trigger: 'blur' },
     ],
     loginName: [
-      { required: true, message: '登录账号不能为空' },
-      { max: 30, message: '登录账号不能大于30个字符', trigger: 'blur' },
+      { required: true, get message() { return ui('登录账号不能为空'); } },
+      { max: 30, get message() { return ui('登录账号不能大于30个字符'); }, trigger: 'blur' },
     ],
-    gender: [{ required: true, message: '性别不能为空' }],
-    departmentId: [{ required: true, message: '部门不能为空' }],
-    disabledFlag: [{ required: true, message: '状态不能为空' }],
-    leaveFlag: [{ required: true, message: '在职状态不能为空' }],
-    email: [{ required: true, message: '请输入邮箱' }],
+    gender: [{ required: true, get message() { return ui('性别不能为空'); } }],
+    departmentId: [{ required: true, get message() { return ui('部门不能为空'); } }],
+    disabledFlag: [{ required: true, get message() { return ui('状态不能为空'); } }],
+    leaveFlag: [{ required: true, get message() { return ui('在职状态不能为空'); } }],
+    email: [{ required: true, get message() { return ui('请输入邮箱'); } }],
   };
 
   // 校验表单
@@ -238,7 +239,7 @@
     if (!formRef.value) return;
     const validateFormRes = await validateForm(formRef.value);
     if (!validateFormRes) {
-      message.error('参数验证错误，请仔细填写表单数据!');
+      message.error(ui('参数验证错误，请仔细填写表单数据!'));
       return;
     }
     pageLoading.show();
@@ -252,7 +253,7 @@
   async function addEmployee(keepAdding: boolean) {
     try {
       let { data } = await employeeApi.create(employeePayload());
-      message.success('添加成功');
+      message.success(ui('添加成功'));
       emit('show-account', form.loginName, data);
       if (keepAdding) {
         reset();
@@ -269,7 +270,7 @@
   async function updateEmployee(keepAdding: boolean) {
     try {
       await employeeApi.update(employeePayload());
-      message.success('更新成功');
+      message.success(ui('更新成功'));
       if (keepAdding) {
         reset();
       } else {

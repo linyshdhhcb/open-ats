@@ -128,59 +128,59 @@
 </script>
 
 <template>
-  <a-modal open :title="label + '应聘'" :mask-closable="false" :closable="!sending" :keyboard="!sending"
+  <a-modal open :title="label + $ui('应聘')" :mask-closable="false" :closable="!sending" :keyboard="!sending"
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }" :ok-button-props="{ disabled: !allowed, danger: action === 'ELIMINATE' || action === 'WITHDRAW' }"
     :ok-text="retry ? '按原请求重试' : '确认' + label" @cancel="cancelStage(!!retry, !!data) === 'conflict' ? emit('conflict') : emit('close')" @ok="save">
-    <p><strong>{{ row.name }}</strong> · 职位 #{{ row.openingId }} · 应聘 #{{ row.applicationId }} · 流程 v{{ row.flowVersion }}</p>
-    <p>当前阶段 {{ displayStage(row) }} · {{ action === 'REACTIVATE' ? '原终结访问' : '访问' }} #{{ key?.visitId }}</p>
+    <p><strong>{{ row.name }}</strong> {{ $ui('· 职位 #') }}{{ row.openingId }} {{ $ui('· 应聘 #') }}{{ row.applicationId }} {{ $ui('· 流程 v') }}{{ row.flowVersion }}</p>
+    <p>{{ $ui('当前阶段') }} {{ $ui(displayStage(row)) }} · {{ action === 'REACTIVATE' ? $ui('原终结访问') : $ui('访问') }} #{{ key?.visitId }}</p>
     <a-spin v-if="loading" />
     <template v-else-if="data">
-      <a-alert v-if="!allowed" type="warning" :message="'暂时无法' + label" :description="data.blockers.join('；') || '当前没有符合条件的选项。'" />
+      <a-alert v-if="!allowed" type="warning" :message="$ui('暂时无法') + label" :description="data.blockers.join('；') || $ui('当前没有符合条件的选项。')" />
       <a-alert v-for="warning in data.warnings" :key="warning" type="warning" :message="warning" />
       <template v-if="allowed">
-        <a-alert v-if="data.withdrawalPending" type="warning" message="撤回后承诺待核实，继续占用名额"
-          description="当前阶段和访问保持不变。不得接受或确认到岗，待答复时仍可据实登记拒绝。" />
+        <a-alert v-if="data.withdrawalPending" type="warning" :message="$ui('撤回后承诺待核实，继续占用名额')"
+          :description="$ui('当前阶段和访问保持不变。不得接受或确认到岗，待答复时仍可据实登记拒绝。')" />
         <a-alert v-else type="info" :message="impact[action]" />
         <a-form layout="vertical" :disabled="sending || !!retry" @submit.prevent>
-          <a-form-item v-if="useTarget" :label="label + '阶段'" required>
-            <a-select v-model:value="stage" :options="options" :aria-label="label + '阶段'" />
+          <a-form-item v-if="useTarget" :label="label + $ui('阶段')" required>
+            <a-select v-model:value="stage" :options="options" :aria-label="label + $ui('阶段')" />
           </a-form-item>
-          <a-form-item v-if="action !== 'REACTIVATE' && action !== 'RESUME'" :label="label + '原因'" required>
-            <a-select v-model:value="code" :options="reasons" :aria-label="label + '原因'" :disabled="sending || !!retry || action === 'WITHDRAW' || (action === 'RETURN' && !selected)" />
+          <a-form-item v-if="action !== 'REACTIVATE' && action !== 'RESUME'" :label="label + $ui('原因')" required>
+            <a-select v-model:value="code" :options="reasons" :aria-label="label + $ui('原因')" :disabled="sending || !!retry || action === 'WITHDRAW' || (action === 'RETURN' && !selected)" />
           </a-form-item>
           <template v-if="intent">
-            <a-form-item label="本人意向依据编号" required
-              extra="以字母或数字开头，允许点、下划线和短横线，最多 120 字。请勿填写网址或文件路径。">
-              <a-input v-model:value="evidence" aria-label="本人意向依据编号" :maxlength="120" show-count
-                placeholder="核实本人意向后，填写凭证编号" />
+            <a-form-item :label="$ui('本人意向依据编号')" required
+              :extra="$ui('以字母或数字开头，允许点、下划线和短横线，最多 120 字。请勿填写网址或文件路径。')">
+              <a-input v-model:value="evidence" :aria-label="$ui('本人意向依据编号')" :maxlength="120" show-count
+                :placeholder="$ui('核实本人意向后，填写凭证编号')" />
             </a-form-item>
-            <a-form-item label="核实时间（北京）" required>
-              <a-input v-model:value="verified" aria-label="核实时间（北京）" :maxlength="19" placeholder="YYYY-MM-DD HH:mm:ss" />
+            <a-form-item :label="$ui('核实时间（北京）')" required>
+              <a-input v-model:value="verified" :aria-label="$ui('核实时间（北京）')" :maxlength="19" placeholder="YYYY-MM-DD HH:mm:ss" />
             </a-form-item>
           </template>
-          <a-form-item v-if="action !== 'REACTIVATE' && action !== 'RESUME' && !data.withdrawalPending" label="补充说明" :required="needsNote">
-            <a-textarea v-model:value="note" :rows="3" :maxlength="200" show-count aria-label="补充说明" :aria-invalid="problem.includes('补充说明')"
-              placeholder="请勿填写联系方式、薪资和简历内容" />
+          <a-form-item v-if="action !== 'REACTIVATE' && action !== 'RESUME' && !data.withdrawalPending" :label="$ui('补充说明')" :required="needsNote">
+            <a-textarea v-model:value="note" :rows="3" :maxlength="200" show-count :aria-label="$ui('补充说明')" :aria-invalid="problem.includes('补充说明')"
+              :placeholder="$ui('请勿填写联系方式、薪资和简历内容')" />
           </a-form-item>
           <template v-if="action === 'PAUSE'">
-            <a-form-item label="恢复条件" required>
-              <a-textarea v-model:value="condition" aria-label="恢复条件" :aria-invalid="problem.includes('恢复条件')" :maxlength="200" :rows="2" show-count />
+            <a-form-item :label="$ui('恢复条件')" required>
+              <a-textarea v-model:value="condition" :aria-label="$ui('恢复条件')" :aria-invalid="problem.includes('恢复条件')" :maxlength="200" :rows="2" show-count />
             </a-form-item>
-            <a-form-item label="复核日期（北京）" html-for="pause-review-date" required>
+            <a-form-item :label="$ui('复核日期（北京）')" html-for="pause-review-date" required>
               <a-date-picker id="pause-review-date" v-model:value="review" value-format="YYYY-MM-DD"
                 :disabled-date="(day: Dayjs) => day.format('YYYY-MM-DD') < reviewToday()" />
             </a-form-item>
-            <a-form-item label="跟进人" required>
-              <a-radio-group :value="data.handlerAssignmentId" aria-label="跟进人">
-                <a-radio :value="data.handlerAssignmentId">本人（负责人分工 #{{ data.handlerAssignmentId }}）</a-radio>
+            <a-form-item :label="$ui('跟进人')" required>
+              <a-radio-group :value="data.handlerAssignmentId" :aria-label="$ui('跟进人')">
+                <a-radio :value="data.handlerAssignmentId">{{ $ui('本人（负责人分工 #') }}{{ data.handlerAssignmentId }}）</a-radio>
               </a-radio-group>
             </a-form-item>
-            <a-form-item v-if="data.dispositions?.length" label="逐项确认处理方式" required>
+            <a-form-item v-if="data.dispositions?.length" :label="$ui('逐项确认处理方式')" required>
               <a-checkbox-group v-model:value="confirmed">
                 <div v-for="(item, i) in data.dispositions" :key="item.type + item.id">
                   <a-checkbox :value="i">
-                    {{ item.type === 'INTERVIEW' ? '保留原场面试，允许补录' : '录用草稿失效，恢复后需重拟' }}
-                    #{{ item.id }} · v{{ item.version }} <span v-if="item.handlerAssignmentId">· 分工 #{{ item.handlerAssignmentId }}</span>
+                    {{ item.type === 'INTERVIEW' ? $ui('保留原场面试，允许补录') : $ui('录用草稿失效，恢复后需重拟') }}
+                    #{{ item.id }} · v{{ item.version }} <span v-if="item.handlerAssignmentId">{{ $ui('· 分工 #') }}{{ item.handlerAssignmentId }}</span>
                   </a-checkbox>
                 </div>
               </a-checkbox-group>
@@ -188,19 +188,19 @@
           </template>
           <template v-if="action === 'RESUME'">
             <p v-for="item in data.dispositions" :key="item.type + item.id">
-              {{ item.type === 'INTERVIEW' ? '保留原场面试' : '旧草稿不再生效' }} #{{ item.id }} · v{{ item.version }}
+              {{ item.type === 'INTERVIEW' ? $ui('保留原场面试') : $ui('旧草稿不再生效') }} #{{ item.id }} · v{{ item.version }}
             </p>
-            <p>暂停 #{{ data.pauseId }} · 复核日期 {{ data.reviewDate }}</p>
-            <p v-if="data.resumeCondition">恢复条件 · {{ data.resumeCondition }}</p>
-            <a-form-item label="恢复依据编号" required extra="以字母或数字开头，允许点、下划线和短横线。请勿填写网址或文件路径。">
-              <a-input v-model:value="evidence" aria-label="恢复依据编号" :aria-invalid="problem.includes('恢复依据编号')" :maxlength="120" show-count />
+            <p>{{ $ui('暂停 #') }}{{ data.pauseId }} {{ $ui('· 复核日期') }} {{ data.reviewDate }}</p>
+            <p v-if="data.resumeCondition">{{ $ui('恢复条件 ·') }} {{ data.resumeCondition }}</p>
+            <a-form-item :label="$ui('恢复依据编号')" required :extra="$ui('以字母或数字开头，允许点、下划线和短横线。请勿填写网址或文件路径。')">
+              <a-input v-model:value="evidence" :aria-label="$ui('恢复依据编号')" :aria-invalid="problem.includes('恢复依据编号')" :maxlength="120" show-count />
             </a-form-item>
           </template>
         </a-form>
       </template>
     </template>
-    <a-alert v-else type="warning" message="无法核对办理影响，请关闭窗口刷新看板。" />
-    <a-button v-if="data && !loading && !retry && !sending" type="link" @click="refresh">重新核对影响</a-button>
+    <a-alert v-else type="warning" :message="$ui('无法核对办理影响，请关闭窗口刷新看板。')" />
+    <a-button v-if="data && !loading && !retry && !sending" type="link" @click="refresh">{{ $ui('重新核对影响') }}</a-button>
     <a-alert v-if="problem" v-focus-error="problem" type="error" role="alert" :message="problem" />
   </a-modal>
 </template>

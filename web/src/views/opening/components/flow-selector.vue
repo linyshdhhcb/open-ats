@@ -28,9 +28,9 @@
 
 <template>
   <a-select :value="selection?.flowRevisionId" :disabled="disabled" :options="options" allow-clear :loading="loading"
-    aria-label="选择招聘流程" placeholder="选择已发布流程" show-search :filter-option="false"
+    :aria-label="$ui('选择招聘流程')" :placeholder="$ui('选择已发布流程')" show-search :filter-option="false"
     @search="(keyword: string) => filters = { keyword: keyword.trim(), pageNum: 1 }" @change="choose" />
   <a-pagination simple hide-on-single-page :disabled="disabled" :current="filters.pageNum" :page-size="10" :total="data?.total"
     @change="(pageNum: number) => filters = { ...filters, pageNum }" />
-  <a-button v-if="!ready && !loading" type="link" :disabled="disabled" @click="refresh">重新加载流程</a-button>
+  <a-button v-if="!ready && !loading" type="link" :disabled="disabled" @click="refresh">{{ $ui('重新加载流程') }}</a-button>
 </template>

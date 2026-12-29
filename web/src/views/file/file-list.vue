@@ -9,22 +9,22 @@
   <!---------- 查询表单form begin ----------->
   <a-form class="ats-query-form" v-privilege="'support:file:query'">
     <a-row class="ats-query-form-row">
-      <a-form-item label="文件夹类型" class="ats-query-form-item">
-        <EnumSelect width="150px" v-model:value="queryForm.folderType" enumName="FILE_FOLDER_TYPE_ENUM" placeholder="文件夹类型" />
+      <a-form-item :label="$ui('文件夹类型')" class="ats-query-form-item">
+        <EnumSelect width="150px" v-model:value="queryForm.folderType" enumName="FILE_FOLDER_TYPE_ENUM" :placeholder="$ui('文件夹类型')" />
       </a-form-item>
-      <a-form-item label="文件名" class="ats-query-form-item">
-        <a-input style="width: 150px" v-model:value="queryForm.fileName" placeholder="文件名" />
+      <a-form-item :label="$ui('文件名')" class="ats-query-form-item">
+        <a-input style="width: 150px" v-model:value="queryForm.fileName" :placeholder="$ui('文件名')" />
       </a-form-item>
-      <a-form-item label="文件Key" class="ats-query-form-item">
-        <a-input style="width: 150px" v-model:value="queryForm.fileKey" placeholder="文件Key" />
+      <a-form-item :label="$ui('文件Key')" class="ats-query-form-item">
+        <a-input style="width: 150px" v-model:value="queryForm.fileKey" :placeholder="$ui('文件Key')" />
       </a-form-item>
-      <a-form-item label="文件类型" class="ats-query-form-item">
-        <a-input style="width: 150px" v-model:value="queryForm.fileType" placeholder="文件类型" />
+      <a-form-item :label="$ui('文件类型')" class="ats-query-form-item">
+        <a-input style="width: 150px" v-model:value="queryForm.fileType" :placeholder="$ui('文件类型')" />
       </a-form-item>
-      <a-form-item label="创建人" class="ats-query-form-item">
-        <a-input style="width: 150px" v-model:value="queryForm.creatorName" placeholder="创建人" />
+      <a-form-item :label="$ui('创建人')" class="ats-query-form-item">
+        <a-input style="width: 150px" v-model:value="queryForm.creatorName" :placeholder="$ui('创建人')" />
       </a-form-item>
-      <a-form-item label="创建时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('创建时间')" class="ats-query-form-item">
         <a-range-picker v-model:value="dateRange" :presets="defaultTimeRanges" style="width: 220px" @change="onChangeCreateTime" />
       </a-form-item>
       <a-form-item class="ats-query-form-item">
@@ -33,13 +33,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -55,7 +55,7 @@
           <template #icon>
             <cloud-upload-outlined />
           </template>
-          上传文件
+          {{ $ui('上传文件') }}
         </a-button>
       </div>
       <div class="ats-table-setting-block">
@@ -84,8 +84,8 @@
         </template>
         <template v-if="column.dataIndex === 'action'">
           <div class="ats-table-operate">
-            <a-button @click="view(record)" type="link">查看</a-button>
-            <a-button @click="download(record)" type="link">下载</a-button>
+            <a-button @click="view(record)" type="link">{{ $ui('查看') }}</a-button>
+            <a-button @click="download(record)" type="link">{{ $ui('下载') }}</a-button>
           </div>
         </template>
       </template>
@@ -103,17 +103,17 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="queryData"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
 
     <FilePreviewModal ref="filePreviewModalRef" />
 
-    <a-modal v-model:open="uploadModalFlag" title="上传文件" @onCancel="hideUploadModal" @ok="hideUploadModal">
+    <a-modal v-model:open="uploadModalFlag" :title="$ui('上传文件')" @onCancel="hideUploadModal" @ok="hideUploadModal">
       <FileUpload
         list-type="text"
         :maxUploadSize="5"
-        buttonText="点击上传文件"
+        :buttonText="$ui('点击上传文件')"
         :defaultFileList="[]"
         :multiple="true"
         :folder="FILE_FOLDER_TYPE_ENUM.COMMON.value"
@@ -122,6 +122,7 @@
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Dayjs } from 'dayjs';
   import type { StoredFile } from '/@/types/file/file-types';
   import { onMounted, reactive, ref } from 'vue';
@@ -140,50 +141,50 @@
 
   const columns = ref([
     {
-      title: '主键ID',
+      get title() { return ui('主键ID'); },
       dataIndex: 'fileId',
       ellipsis: true,
       width: 70,
     },
     {
-      title: '文件夹',
+      get title() { return ui('文件夹'); },
       dataIndex: 'folderType',
       ellipsis: true,
       width: 70,
     },
     {
-      title: '文件名称',
+      get title() { return ui('文件名称'); },
       dataIndex: 'fileName',
       ellipsis: true,
       width: 200,
     },
     {
-      title: '文件大小',
+      get title() { return ui('文件大小'); },
       dataIndex: 'fileSize',
       customRender: ({ text }: { text: number }) => getFileSize(text),
       ellipsis: true,
       width: 100,
     },
     {
-      title: '文件类型',
+      get title() { return ui('文件类型'); },
       dataIndex: 'fileType',
       ellipsis: true,
       width: 80,
     },
     {
-      title: '上传时间',
+      get title() { return ui('上传时间'); },
       dataIndex: 'createTime',
       ellipsis: true,
       width: 150,
     },
     {
-      title: '文件Key',
+      get title() { return ui('文件Key'); },
       dataIndex: 'fileKey',
       ellipsis: true,
       width: 100,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       width: 120,
       fixed: 'right',

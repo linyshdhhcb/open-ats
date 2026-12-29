@@ -86,46 +86,46 @@
 <template>
   <div class="identity">
     <div class="account-actions">
-      <button @click="emit('jobs')">← 浏览职位</button>
-      <button v-if="token" :disabled="busy" @click="run(logout)">退出登录</button>
+      <button @click="emit('jobs')">{{ $ui('← 浏览职位') }}</button>
+      <button v-if="token" :disabled="busy" @click="run(logout)">{{ $ui('退出登录') }}</button>
     </div>
     <CandidatePortal v-if="child" :access="child" @close="run(close)" />
     <form v-else-if="!token" @submit.prevent="run(login)">
-      <h1>候选人登录</h1>
-      <p>{{ title ? '登录后申请 · ' + title : '查看申请进度、预约面试和答复录用通知' }}</p>
-      <label>电子邮箱<input v-model.trim="email" type="email" placeholder="请输入邮箱地址" autocomplete="email" maxlength="120" required /></label>
-      <label>邮件核验码</label>
+      <h1>{{ $ui('候选人登录') }}</h1>
+      <p>{{ title ? $ui('登录后申请 · ') + title : $ui('查看申请进度、预约面试和答复录用通知') }}</p>
+      <label>{{ $ui('电子邮箱') }}<input v-model.trim="email" type="email" :placeholder="$ui('请输入邮箱地址')" autocomplete="email" maxlength="120" required /></label>
+      <label>{{ $ui('邮件核验码') }}</label>
       <div class="proof">
-        <input v-model.trim="proof" aria-label="邮件核验码" placeholder="粘贴邮件中的核验码" maxlength="64" autocomplete="one-time-code" required />
-        <button type="button" :disabled="busy || !email" @click="run(send)">发送核验码</button>
+        <input v-model.trim="proof" :aria-label="$ui('邮件核验码')" :placeholder="$ui('粘贴邮件中的核验码')" maxlength="64" autocomplete="one-time-code" required />
+        <button type="button" :disabled="busy || !email" @click="run(send)">{{ $ui('发送核验码') }}</button>
       </div>
-      <CareerAction class="primary" type="submit" :disabled="busy">登录</CareerAction>
-      <p>首次验证邮箱后自动创建账号。历史申请需逐份核验关联。</p>
-      <a href="?portal">使用原访问码办理单份申请</a>
+      <CareerAction class="primary" type="submit" :disabled="busy">{{ $ui('登录') }}</CareerAction>
+      <p>{{ $ui('首次验证邮箱后自动创建账号。历史申请需逐份核验关联。') }}</p>
+      <a href="?portal">{{ $ui('使用原访问码办理单份申请') }}</a>
     </form>
     <section v-else>
-      <h1>我的申请</h1>
-      <CareerAction v-if="publication" class="primary" :disabled="busy" @click="run(() => open())">新建申请 · {{ title }}</CareerAction>
-      <p v-if="!entries.length && !busy">暂无已关联的草稿或应聘。</p>
+      <h1>{{ $ui('我的申请') }}</h1>
+      <CareerAction v-if="publication" class="primary" :disabled="busy" @click="run(() => open())">{{ $ui('新建申请 ·') }} {{ title }}</CareerAction>
+      <p v-if="!entries.length && !busy">{{ $ui('暂无已关联的草稿或应聘。') }}</p>
       <button v-for="row in entries" :key="row.accessId" class="entry" :disabled="busy" @click="run(() => open(row.accessId))">
         <strong>{{ row.title }} · #{{ row.applicationId || row.accessId }}</strong
-        ><span>{{ row.stage }} →</span>
+        ><span>{{ $ui(row.stage) }} →</span>
       </button>
       <details>
-        <summary>关联历史申请</summary>
-        <p>仅可关联与登录邮箱一致的单份申请。请填写原访问码并再次核验。</p>
+        <summary>{{ $ui('关联历史申请') }}</summary>
+        <p>{{ $ui('仅可关联与登录邮箱一致的单份申请。请填写原访问码并再次核验。') }}</p>
         <form @submit.prevent="run(bind)">
-          <label>原访问码<input v-model.trim="reference" maxlength="64" autocomplete="off" required /></label>
+          <label>{{ $ui('原访问码') }}<input v-model.trim="reference" maxlength="64" autocomplete="off" required /></label>
           <div class="proof">
-            <input v-model.trim="confirmation" aria-label="历史申请核验码" placeholder="历史申请核验码" required maxlength="64" />
-            <button type="button" :disabled="!reference || busy" @click="run(requestBinding)">发送核验邮件</button>
+            <input v-model.trim="confirmation" :aria-label="$ui('历史申请核验码')" :placeholder="$ui('历史申请核验码')" required maxlength="64" />
+            <button type="button" :disabled="!reference || busy" @click="run(requestBinding)">{{ $ui('发送核验邮件') }}</button>
           </div>
-          <CareerAction class="primary" type="submit" :disabled="busy">确认关联</CareerAction>
+          <CareerAction class="primary" type="submit" :disabled="busy">{{ $ui('确认关联') }}</CareerAction>
         </form>
       </details>
     </section>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="info" role="status">{{ info }}</p>
+    <p v-if="error" role="alert">{{ $ui(error) }}</p>
+    <p v-if="info" role="status">{{ $ui(info) }}</p>
   </div>
 </template>
 

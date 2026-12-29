@@ -6,11 +6,11 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal v-model:open="visible" :zIndex="9999" :width="500" title="提示" :closable="false" :maskClosable="false">
+  <a-modal v-model:open="visible" :zIndex="9999" :width="500" :title="$ui('提示')" :closable="false" :maskClosable="false">
     <!--  -->
     <ul>
-      <li>登录名: {{ showLoginName }}</li>
-      <li>密码: {{ showLoginPassword }}</li>
+      <li>{{ $ui('登录名:') }} {{ showLoginName }}</li>
+      <li>{{ $ui('密码:') }} {{ showLoginPassword }}</li>
     </ul>
     <template #footer>
       <a-button
@@ -20,12 +20,13 @@
 密码：${showLoginPassword}`"
         size="middle"
         @click="copy"
-        >复制密码并关闭</a-button
+        >{{ $ui('复制密码并关闭') }}</a-button
       >
     </template>
   </a-modal>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { message } from 'ant-design-vue';
   import Clipboard from 'clipboard';
   import { ref } from 'vue';
@@ -46,14 +47,14 @@
   function handleCopy() {
     let clipboard = new Clipboard('.account-copy');
     clipboard.on('success', () => {
-      message.info('复制成功');
+      message.info(ui('复制成功'));
       console.log('复制成功');
       //  释放内存
       clipboard.destroy();
     });
     clipboard.on('error', () => {
       // 不支持复制
-      message.error('浏览器不支持复制，请您手动选择复制');
+      message.error(ui('浏览器不支持复制，请您手动选择复制'));
       // 释放内存
       clipboard.destroy();
     });

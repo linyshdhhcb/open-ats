@@ -7,19 +7,19 @@
   *
 -->
 <template>
-  <a-card title="角色列表" class="role-container" style="padding: 0">
+  <a-card :title="$ui('角色列表')" class="role-container" style="padding: 0">
     <template #extra>
-      <a-button type="primary" size="small" @click="showRoleFormModal()" v-if="hasWebPermission('system:role:add')" :disabled="!ready">添加</a-button>
+      <a-button type="primary" size="small" @click="showRoleFormModal()" v-if="hasWebPermission('system:role:add')" :disabled="!ready">{{ $ui('添加') }}</a-button>
     </template>
     <a-spin v-if="loading" />
-    <a-button v-else-if="!ready" @click="queryAllRole">重新加载</a-button>
+    <a-button v-else-if="!ready" @click="queryAllRole">{{ $ui('重新加载') }}</a-button>
     <a-menu v-else mode="vertical" v-model:selectedKeys="selectedKeys">
       <a-menu-item v-for="item in roleList" :key="item.roleId">
         <a-popover placement="right">
           <template #content>
             <div style="display: flex; flex-direction: column">
-              <a-button type="text" @click="deleteRole(item.roleId)" v-if="hasWebPermission('system:role:delete')">删除</a-button>
-              <a-button type="text" @click="showRoleFormModal(item)" v-if="hasWebPermission('system:role:update')">编辑</a-button>
+              <a-button type="text" @click="deleteRole(item.roleId)" v-if="hasWebPermission('system:role:delete')">{{ $ui('删除') }}</a-button>
+              <a-button type="text" @click="showRoleFormModal(item)" v-if="hasWebPermission('system:role:update')">{{ $ui('编辑') }}</a-button>
             </div>
           </template>
           {{ item.roleName }}
@@ -30,6 +30,7 @@
   <RoleFormModal v-if="ready" ref="roleFormModal" @refresh="queryAllRole" />
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Role } from '/@/types/permission/role-types';
   import { message, Modal } from 'ant-design-vue';
   import { computed, ref, watch } from 'vue';
@@ -68,7 +69,7 @@
     }
     const current = capture();
     Modal.confirm({
-      title: '提示',
+      get title() { return ui('提示'); },
       content: '确定要删除该角色么？',
       okText: '确定',
       okType: 'danger',
@@ -78,7 +79,7 @@
         try {
           await roleApi.remove(roleId);
           if (!current()) return;
-          message.info('删除成功');
+          message.info(ui('删除成功'));
           queryAllRole();
         } catch (e) {
           errorReporter.captureError(e);

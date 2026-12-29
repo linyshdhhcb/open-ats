@@ -8,15 +8,15 @@
 <template>
   <a-form class="ats-query-form" v-privilege="'support:loginLog:query'" ref="queryFormRef">
     <a-row class="ats-query-form-row">
-      <a-form-item label="用户名称" class="ats-query-form-item">
-        <a-input style="width: 300px" v-model:value="queryForm.userName" placeholder="用户名称" />
+      <a-form-item :label="$ui('用户名称')" class="ats-query-form-item">
+        <a-input style="width: 300px" v-model:value="queryForm.userName" :placeholder="$ui('用户名称')" />
       </a-form-item>
 
-      <a-form-item label="用户IP" class="ats-query-form-item">
+      <a-form-item :label="$ui('用户IP')" class="ats-query-form-item">
         <a-input style="width: 120px" v-model:value="queryForm.ip" placeholder="IP" />
       </a-form-item>
 
-      <a-form-item label="时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('时间')" class="ats-query-form-item">
         <a-range-picker @change="changeCreateDate" v-model:value="createDateRange" :presets="defaultChooseTimeRange" style="width: 240px" />
       </a-form-item>
 
@@ -26,13 +26,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -56,13 +56,13 @@
       <template #bodyCell="{ text, record, column }">
         <template v-if="column.dataIndex === 'loginResult'">
           <template v-if="text === LOGIN_RESULT_ENUM.LOGIN_SUCCESS.value">
-            <a-tag color="success">登录成功</a-tag>
+            <a-tag color="success">{{ $ui('登录成功') }}</a-tag>
           </template>
           <template v-if="text === LOGIN_RESULT_ENUM.LOGIN_FAIL.value">
-            <a-tag color="error">登录失败</a-tag>
+            <a-tag color="error">{{ $ui('登录失败') }}</a-tag>
           </template>
           <template v-if="text === LOGIN_RESULT_ENUM.LOGIN_OUT.value">
-            <a-tag color="processing">退出登录</a-tag>
+            <a-tag color="processing">{{ $ui('退出登录') }}</a-tag>
           </template>
         </template>
 
@@ -87,12 +87,13 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="ajaxQuery"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { Row } from 'ant-design-vue';
   import type { ClientInfo } from '/@/types/api-types';
@@ -112,17 +113,17 @@
 
   const columns = ref([
     {
-      title: '用户ID',
+      get title() { return ui('用户ID'); },
       dataIndex: 'userId',
       width: 70,
     },
     {
-      title: '用户名',
+      get title() { return ui('用户名'); },
       dataIndex: 'userName',
       ellipsis: true,
     },
     {
-      title: '类型',
+      get title() { return ui('类型'); },
       dataIndex: 'userType',
       width: 50,
       ellipsis: true,
@@ -133,27 +134,27 @@
       ellipsis: true,
     },
     {
-      title: 'IP地区',
+      get title() { return ui('IP地区'); },
       dataIndex: 'loginIpRegion',
       ellipsis: true,
     },
     {
-      title: '设备信息',
+      get title() { return ui('设备信息'); },
       dataIndex: 'userAgent',
       ellipsis: true,
     },
     {
-      title: '结果',
+      get title() { return ui('结果'); },
       dataIndex: 'loginResult',
       ellipsis: true,
     },
     {
-      title: '备注',
+      get title() { return ui('备注'); },
       dataIndex: 'remark',
       ellipsis: true,
     },
     {
-      title: '时间',
+      get title() { return ui('时间'); },
       dataIndex: 'createTime',
       width: 150,
     },

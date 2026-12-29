@@ -23,7 +23,7 @@
     }"
   >
     <!---全局loading--->
-    <a-spin :spinning="spinning" tip="加载中…" size="large">
+    <a-spin :spinning="spinning" :tip="$ui('加载中…')" size="large">
       <!--- 路由 -->
       <RouterView />
     </a-spin>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useI18n } from 'vue-i18n';
   import dayjs from 'dayjs';
   import { computed, watchEffect } from 'vue';
   import { messages } from './i18n';
@@ -39,8 +40,9 @@
   import { ConfigProvider as AConfigProvider, Spin as ASpin, theme } from 'ant-design-vue';
   import { themeColors } from '/@/styles/theme-colors';
 
-  const antdLocale = computed(() => messages[useAppConfigStore().language].antdLocale);
-  const dayjsLocale = computed(() => messages[useAppConfigStore().language].dayjsLocale);
+  const { locale } = useI18n();
+  const antdLocale = computed(() => messages[locale.value as keyof typeof messages].antdLocale);
+  const dayjsLocale = computed(() => messages[locale.value as keyof typeof messages].dayjsLocale);
   watchEffect(() => dayjs.locale(dayjsLocale.value));
 
   // 全局loading

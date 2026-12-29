@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { vFocusError } from '/@/directives/focus-error-directive';
   import { computed, onScopeDispose, shallowRef } from 'vue';
   import { message } from 'ant-design-vue';
@@ -46,7 +47,7 @@
       if (result.data.openingId === body.openingId && result.data.version === body.expectedVersion + 1 &&
         result.data.resultVersion === next && result.data.resultId > 0 && (!expected || result.data.resultId === expected))
         message.success(label + '已登记，当前状态以刷新后的详情为准');
-      else message.warning('回执不匹配，请核对最新职位信息');
+      else message.warning(ui('回执不匹配，请核对最新职位信息'));
       emit('refresh');
     } catch (error) {
       if (!allowed()) return;
@@ -66,25 +67,25 @@
 </script>
 
 <template>
-  <a-modal v-if="allowed()" open :title="seat ? label + '席位' : '处理满额提示'" :mask-closable="false"
+  <a-modal v-if="allowed()" open :title="seat ? label + $ui('席位') : $ui('处理满额提示')" :mask-closable="false"
     :closable="!busy" :keyboard="!busy" :cancel-button-props="{ disabled: busy }" :confirm-loading="busy"
     :ok-text="retry ? '按原请求重试' : seat ? '确认' + label : label" @ok="save"
     @cancel="retry ? emit('refresh') : emit('close')">
-    <p>{{ opening.title }} · 职位 #{{ opening.openingId }} · 轮次 #{{ opening.periodId }}</p>
+    <p>{{ opening.title }} {{ $ui('· 职位 #') }}{{ opening.openingId }} {{ $ui('· 轮次 #') }}{{ opening.periodId }}</p>
     <template v-if="seat">
-      <p>第 {{ seat.seatNo }} 席 · 名额 #{{ seat.seatId }} · {{ seatGroups[seat.groupCode] }}{{ seat.frozen ? ' · 已冻结' : '' }}</p>
-      <a-alert type="warning" :message="seat.frozen ? '仅解除本次冻结，仍有承诺或异常时不能再次发放。' :
-        '冻结后不可新发放。既有承诺、答复和到岗仍按原约办理，不影响职位收件。'" />
+      <p>{{ $ui('第') }} {{ seat.seatNo }} {{ $ui('席 · 名额 #') }}{{ seat.seatId }} · {{ seatGroups[seat.groupCode] }}{{ seat.frozen ? $ui(' · 已冻结') : '' }}</p>
+      <a-alert type="warning" :message="seat.frozen ? $ui('仅解除本次冻结，仍有承诺或异常时不能再次发放。') :
+        $ui('冻结后不可新发放。既有承诺、答复和到岗仍按原约办理，不影响职位收件。')" />
       <a-form layout="vertical">
-        <a-form-item :label="label + '原因'" required>
-          <a-textarea v-model:value="reason" :aria-label="label + '原因'" :rows="3" show-count :maxlength="200"
-            :disabled="busy || !!retry" placeholder="请勿填写薪资、联系方式等敏感信息" />
+        <a-form-item :label="label + $ui('原因')" required>
+          <a-textarea v-model:value="reason" :aria-label="label + $ui('原因')" :rows="3" show-count :maxlength="200"
+            :disabled="busy || !!retry" :placeholder="$ui('请勿填写薪资、联系方式等敏感信息')" />
         </a-form-item>
       </a-form>
     </template>
     <template v-else>
-      <p>本轮 {{ opening.effectiveCount }} 席均已到岗。<span v-if="opening.fullNotifiedAt">提示于 {{ displayTime(opening.fullNotifiedAt) }}（北京）。</span></p>
-      <a-alert type="info" message="仅结束这一次提示。职位保持当前状态，不自动停收或关岗。" />
+      <p>{{ $ui('本轮') }} {{ opening.effectiveCount }} {{ $ui('席均已到岗。') }}<span v-if="opening.fullNotifiedAt">{{ $ui('提示于') }} {{ displayTime(opening.fullNotifiedAt) }}{{ $ui('（北京）。') }}</span></p>
+      <a-alert type="info" :message="$ui('仅结束这一次提示。职位保持当前状态，不自动停收或关岗。')" />
     </template>
     <a-alert v-if="problem" v-focus-error="problem" type="error" :message="problem" role="alert" />
   </a-modal>

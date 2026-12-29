@@ -15,7 +15,7 @@
 </script>
 
 <template>
-  <p>以下资料公开展示。图片可填写站内路径或 HTTPS 链接。留空名称时使用企业名称，确认保存后生效。</p>
+  <p>{{ $ui('以下资料公开展示。图片可填写站内路径或 HTTPS 链接。留空名称时使用企业名称，确认保存后生效。') }}</p>
   <div class="preview">
     <img v-if="publicUrl(site.hero)" :src="publicUrl(site.hero)" alt="" referrerpolicy="no-referrer" />
     <div>
@@ -23,12 +23,12 @@
       {{ site.name }}
       <h2>{{ site.headline }}</h2>
       <p>{{ site.intro }}</p>
-      <span :style="{ backgroundColor: brandColor(site.accent) }">搜索职位</span>
+      <span :style="{ backgroundColor: brandColor(site.accent) }">{{ $ui('搜索职位') }}</span>
     </div>
   </div>
   <div class="settings">
     <label v-for="(label, key) in siteLabels" :key="key">
-      {{ label }}
+      {{ $ui(label) }}
       <a-textarea v-if="key === 'about' || key === 'aboutEn'" :value="site[key]" :maxlength="2000" @update:value="update(key, $event)" />
       <a-input v-else :value="site[key]" :maxlength="512" @update:value="update(key, $event)" />
     </label>

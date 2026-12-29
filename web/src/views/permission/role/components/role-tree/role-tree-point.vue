@@ -10,7 +10,7 @@
   <div class="point">
     <div class="point-label">
       <template v-for="module in props.tree" :key="module.menuId">
-        <a-checkbox @change="emits('selectCheckbox', module)" :value="module.menuId">{{ module.menuName }} </a-checkbox>
+        <a-checkbox @change="emits('selectCheckbox', module)" :value="module.menuId">{{ $ui(module.menuName) }} </a-checkbox>
       </template>
     </div>
   </div>

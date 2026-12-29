@@ -6,9 +6,9 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-result status="404" title="对不起，您访问的内容不存在！">
+  <a-result status="404" :title="$ui('对不起，您访问的内容不存在！')">
     <template #extra>
-      <a-button type="primary" @click="goHome">返回首页</a-button>
+      <a-button type="primary" @click="goHome">{{ $ui('返回首页') }}</a-button>
     </template>
   </a-result>
 </template>

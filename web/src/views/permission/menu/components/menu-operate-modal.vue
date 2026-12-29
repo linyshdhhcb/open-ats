@@ -9,105 +9,106 @@
   <a-drawer
     :body-style="{ paddingBottom: '80px' }"
     :maskClosable="true"
-    :title="form.menuId ? '编辑' : '添加'"
+    :title="form.menuId ? $ui('编辑') : $ui('添加')"
     :open="visible"
     :width="600"
     @close="onClose"
     destroyOnClose
   >
     <a-form ref="formRef" :labelCol="{ span: 5 }" :labelWrap="true" :model="form" :rules="rules">
-      <a-form-item label="菜单类型" name="menuType">
+      <a-form-item :label="$ui('菜单类型')" name="menuType">
         <a-radio-group v-model:value="form.menuType" button-style="solid">
           <a-radio-button v-for="item in MENU_TYPE_ENUM" :key="item.value" :value="item.value">
             {{ item.desc }}
           </a-radio-button>
         </a-radio-group>
       </a-form-item>
-      <a-form-item :label="form.menuType === MENU_TYPE_ENUM.CATALOG.value ? '上级目录' : '上级菜单'">
+      <a-form-item :label="form.menuType === MENU_TYPE_ENUM.CATALOG.value ? $ui('上级目录') : $ui('上级菜单')">
         <MenuTreeSelect :treeData="options ?? []" v-model:value="form.parentId" />
       </a-form-item>
       <!--      目录 菜单 start   -->
       <template v-if="form.menuType === MENU_TYPE_ENUM.CATALOG.value || form.menuType === MENU_TYPE_ENUM.MENU.value">
-        <a-form-item label="菜单名称" name="menuName">
-          <a-input v-model:value="form.menuName" placeholder="请输入菜单名称" />
+        <a-form-item :label="$ui('菜单名称')" name="menuName">
+          <a-input v-model:value="form.menuName" :placeholder="$ui('请输入菜单名称')" />
         </a-form-item>
-        <a-form-item label="菜单图标" name="icon">
+        <a-form-item :label="$ui('菜单图标')" name="icon">
           <IconSelect @updateIcon="selectIcon">
             <template #iconSelect>
-              <a-input v-model:value="form.icon" placeholder="请输入菜单图标" style="width: 200px" />
+              <a-input v-model:value="form.icon" :placeholder="$ui('请输入菜单图标')" style="width: 200px" />
               <component :is="$antIcons[form.icon ?? '']" class="ats-margin-left15" style="font-size: 20px" />
             </template>
           </IconSelect>
         </a-form-item>
-        <a-form-item v-if="form.menuType === MENU_TYPE_ENUM.MENU.value" label="路由地址" name="path">
-          <a-input v-model:value="form.path" placeholder="请输入路由地址" />
+        <a-form-item v-if="form.menuType === MENU_TYPE_ENUM.MENU.value" :label="$ui('路由地址')" name="path">
+          <a-input v-model:value="form.path" :placeholder="$ui('请输入路由地址')" />
         </a-form-item>
         <template v-if="form.menuType === MENU_TYPE_ENUM.MENU.value">
-          <a-form-item label="组件地址" name="component" help="比如 部门管理：/organization/department/department-list.vue">
-            <a-input v-model:value="form.component" placeholder="请输入组件地址 默认带有开头/@/views" />
+          <a-form-item :label="$ui('组件地址')" name="component" :help="$ui('比如 部门管理：/organization/department/department-list.vue')">
+            <a-input v-model:value="form.component" :placeholder="$ui('请输入组件地址 默认带有开头/@/views')" />
           </a-form-item>
         </template>
-        <a-form-item v-if="form.menuType === MENU_TYPE_ENUM.MENU.value" label="是否缓存" name="cacheFlag">
-          <a-switch v-model:checked="form.cacheFlag" checked-children="开启缓存" un-checked-children="不缓存" />
+        <a-form-item v-if="form.menuType === MENU_TYPE_ENUM.MENU.value" :label="$ui('是否缓存')" name="cacheFlag">
+          <a-switch v-model:checked="form.cacheFlag" :checked-children="$ui('开启缓存')" :un-checked-children="$ui('不缓存')" />
         </a-form-item>
-        <a-form-item label="显示状态" name="visibleFlag">
-          <a-switch v-model:checked="form.visibleFlag" checked-children="显示" un-checked-children="不显示" />
+        <a-form-item :label="$ui('显示状态')" name="visibleFlag">
+          <a-switch v-model:checked="form.visibleFlag" :checked-children="$ui('显示')" :un-checked-children="$ui('不显示')" />
         </a-form-item>
-        <a-form-item label="禁用状态" name="disabledFlag">
+        <a-form-item :label="$ui('禁用状态')" name="disabledFlag">
           <a-switch
             v-model:checked="form.disabledFlag"
             :checkedValue="false"
             :unCheckedValue="true"
-            checked-children="启用"
-            un-checked-children="禁用"
+            :checked-children="$ui('启用')"
+            :un-checked-children="$ui('禁用')"
           />
         </a-form-item>
       </template>
       <!--      目录 菜单 end   -->
       <!--      功能点 start   -->
       <template v-if="form.menuType === MENU_TYPE_ENUM.POINTS.value">
-        <a-form-item label="功能点名称" name="menuName">
-          <a-input v-model:value="form.menuName" placeholder="请输入功能点名称" />
+        <a-form-item :label="$ui('功能点名称')" name="menuName">
+          <a-input v-model:value="form.menuName" :placeholder="$ui('请输入功能点名称')" />
         </a-form-item>
-        <a-form-item label="功能点关联菜单">
+        <a-form-item :label="$ui('功能点关联菜单')">
           <MenuTreeSelect :treeData="options ?? []" v-model:value="form.contextMenuId" />
         </a-form-item>
-        <a-form-item label="功能点状态" name="funcDisabledFlag">
+        <a-form-item :label="$ui('功能点状态')" name="funcDisabledFlag">
           <a-switch
             v-model:checked="form.disabledFlag"
             :checkedValue="false"
             :unCheckedValue="true"
-            checked-children="启用"
-            un-checked-children="禁用"
+            :checked-children="$ui('启用')"
+            :un-checked-children="$ui('禁用')"
           />
         </a-form-item>
-        <a-form-item label="权限类型" name="permsType">
+        <a-form-item :label="$ui('权限类型')" name="permsType">
           <a-radio-group v-model:value="form.permsType">
             <a-radio v-for="item in MENU_PERMS_TYPE_ENUM" :key="item.value" :value="item.value">
               {{ item.desc }}
             </a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="前端权限" name="webPerms" help="用于前端按钮等功能的展示和隐藏，搭配v-privilege使用">
-          <a-input v-model:value="form.webPerms" placeholder="请输入前端权限" />
+        <a-form-item :label="$ui('前端权限')" name="webPerms" :help="$ui('用于前端按钮等功能的展示和隐藏，搭配v-privilege使用')">
+          <a-input v-model:value="form.webPerms" :placeholder="$ui('请输入前端权限')" />
         </a-form-item>
-        <a-form-item label="后端权限" name="apiPerms" help="填写后端 @PreAuthorize 校验的权限码，多个权限码用英文逗号分隔">
-          <a-input v-model:value="form.apiPerms" placeholder="请输入后端权限" />
+        <a-form-item :label="$ui('后端权限')" name="apiPerms" :help="$ui('填写后端 @PreAuthorize 校验的权限码，多个权限码用英文逗号分隔')">
+          <a-input v-model:value="form.apiPerms" :placeholder="$ui('请输入后端权限')" />
         </a-form-item>
       </template>
       <!--      功能点 end   -->
-      <a-form-item label="排序" name="sort" help="值越小越靠前">
-        <a-input-number v-model:value="form.sort" :min="0" placeholder="请输入排序" style="width: 100px" />
+      <a-form-item :label="$ui('排序')" name="sort" :help="$ui('值越小越靠前')">
+        <a-input-number v-model:value="form.sort" :min="0" :placeholder="$ui('请输入排序')" style="width: 100px" />
       </a-form-item>
     </a-form>
     <div class="footer">
-      <a-button style="margin-right: 8px" @click="onClose">取消</a-button>
-      <a-button style="margin-right: 8px" type="primary" :disabled="!ready || saving" @click="onSubmit(false)">提交 </a-button>
-      <a-button v-if="!form.menuId" type="primary" :disabled="!ready || saving" @click="onSubmit(true)">提交并添加下一个 </a-button>
+      <a-button style="margin-right: 8px" @click="onClose">{{ $ui('取消') }}</a-button>
+      <a-button style="margin-right: 8px" type="primary" :disabled="!ready || saving" @click="onSubmit(false)">{{ $ui('提交') }} </a-button>
+      <a-button v-if="!form.menuId" type="primary" :disabled="!ready || saving" @click="onSubmit(true)">{{ $ui('提交并添加下一个') }} </a-button>
     </div>
   </a-drawer>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { MenuEntry } from '/@/types/permission/menu-types';
   import { message } from 'ant-design-vue';
@@ -206,15 +207,15 @@
   }
 
   const rules = {
-    menuType: [{ required: true, message: '菜单类型不能为空' }],
-    permsType: [{ required: true, message: '权限类型不能为空' }],
+    menuType: [{ required: true, get message() { return ui('菜单类型不能为空'); } }],
+    permsType: [{ required: true, get message() { return ui('权限类型不能为空'); } }],
     menuName: [
-      { required: true, message: '菜单名称不能为空' },
-      { max: 20, message: '菜单名称不能大于20个字符', trigger: 'blur' },
+      { required: true, get message() { return ui('菜单名称不能为空'); } },
+      { max: 20, get message() { return ui('菜单名称不能大于20个字符'); }, trigger: 'blur' },
     ],
     path: [
-      { required: true, message: '路由地址不能为空' },
-      { max: 100, message: '路由地址不能大于100个字符', trigger: 'blur' },
+      { required: true, get message() { return ui('路由地址不能为空'); } },
+      { max: 100, get message() { return ui('路由地址不能大于100个字符'); }, trigger: 'blur' },
     ],
   };
 
@@ -237,7 +238,7 @@
     const validateFormRes = await validateForm(formRef.value);
     if (!current() || saving.value) return;
     if (!validateFormRes) {
-      message.error('参数验证错误，请仔细填写表单数据!');
+      message.error(ui('参数验证错误，请仔细填写表单数据!'));
       return;
     }
     saving.value = true;

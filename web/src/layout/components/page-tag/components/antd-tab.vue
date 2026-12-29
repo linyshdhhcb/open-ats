@@ -14,7 +14,7 @@
           <a-tab-pane v-for="item in tagNav" :key="item.menuName">
             <template #tab>
               <span>
-                {{ item.menuTitle }}
+                {{ $ui(item.menuTitle) }}
                 <close-outlined @click.stop="closeTag(item, false)" v-if="item.menuName !== HOME_PAGE_NAME" class="ats-page-tag-close" />
               </span>
             </template>
@@ -23,8 +23,8 @@
       </div>
       <template #overlay>
         <a-menu>
-          <a-menu-item @click="closeByMenu(false)">关闭其他</a-menu-item>
-          <a-menu-item @click="closeByMenu(true)">关闭所有</a-menu-item>
+          <a-menu-item @click="closeByMenu(false)">{{ $ui('关闭其他') }}</a-menu-item>
+          <a-menu-item @click="closeByMenu(true)">{{ $ui('关闭所有') }}</a-menu-item>
         </a-menu>
       </template>
     </a-dropdown>
@@ -38,8 +38,8 @@
       </div>
       <template #overlay>
         <a-menu>
-          <a-menu-item @click="closeByMenu(false)">关闭其他</a-menu-item>
-          <a-menu-item @click="closeByMenu(true)">关闭所有</a-menu-item>
+          <a-menu-item @click="closeByMenu(false)">{{ $ui('关闭其他') }}</a-menu-item>
+          <a-menu-item @click="closeByMenu(true)">{{ $ui('关闭所有') }}</a-menu-item>
         </a-menu>
       </template>
     </a-dropdown>

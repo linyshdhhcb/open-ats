@@ -1,17 +1,17 @@
 <template>
   <div class="center-container">
     <!--  页面标题-->
-    <div class="header-title">个人中心</div>
+    <div class="header-title">{{ $ui('个人中心') }}</div>
 
     <!--  内容区域-->
     <div class="center-form-area">
       <a-row>
         <a-col flex="350px">
           <a-form ref="formRef" :model="form" :rules="rules" layout="vertical">
-            <a-form-item label="登录账号" name="loginName">
-              <a-input class="form-item" v-model:value.trim="form.loginName" placeholder="请输入登录账号" disabled />
+            <a-form-item :label="$ui('登录账号')" name="loginName">
+              <a-input class="form-item" v-model:value.trim="form.loginName" :placeholder="$ui('请输入登录账号')" disabled />
             </a-form-item>
-            <a-form-item label="部门" name="departmentId">
+            <a-form-item :label="$ui('部门')" name="departmentId">
               <DepartmentTreeSelect
                 class="form-item"
                 width="100%"
@@ -20,30 +20,30 @@
                 disabled
               />
             </a-form-item>
-            <a-form-item label="员工名称" name="actualName">
-              <a-input class="form-item" v-model:value.trim="form.actualName" placeholder="请输入员工名称" />
+            <a-form-item :label="$ui('员工名称')" name="actualName">
+              <a-input class="form-item" v-model:value.trim="form.actualName" :placeholder="$ui('请输入员工名称')" />
             </a-form-item>
-            <a-form-item label="性别" name="gender">
-              <enum-select class="form-item" v-model:value="form.gender" placeholder="请选择性别" enum-name="GENDER_ENUM" />
+            <a-form-item :label="$ui('性别')" name="gender">
+              <enum-select class="form-item" v-model:value="form.gender" :placeholder="$ui('请选择性别')" enum-name="GENDER_ENUM" />
             </a-form-item>
-            <a-form-item label="手机号码" name="phone">
-              <a-input class="form-item" v-model:value.trim="form.phone" placeholder="请输入手机号码" />
+            <a-form-item :label="$ui('手机号码')" name="phone">
+              <a-input class="form-item" v-model:value.trim="form.phone" :placeholder="$ui('请输入手机号码')" />
             </a-form-item>
-            <a-form-item label="邮箱" name="email">
-              <a-input v-model:value.trim="form.email" placeholder="请输入邮箱" />
+            <a-form-item :label="$ui('邮箱')" name="email">
+              <a-input v-model:value.trim="form.email" :placeholder="$ui('请输入邮箱')" />
             </a-form-item>
-            <a-form-item label="职务" name="positionId">
-              <PositionSelect v-model:value="form.positionId" placeholder="请选择职务" />
+            <a-form-item :label="$ui('职务')" name="positionId">
+              <PositionSelect v-model:value="form.positionId" :placeholder="$ui('请选择职务')" />
             </a-form-item>
-            <a-form-item label="备注" name="remark">
-              <a-textarea class="form-item" v-model:value="form.remark" placeholder="请输入备注" :rows="4" />
+            <a-form-item :label="$ui('备注')" name="remark">
+              <a-textarea class="form-item" v-model:value="form.remark" :placeholder="$ui('请输入备注')" :rows="4" />
             </a-form-item>
           </a-form>
-          <a-button type="primary" @click="onSubmit">更新个人信息</a-button>
+          <a-button type="primary" @click="onSubmit">{{ $ui('更新个人信息') }}</a-button>
         </a-col>
         <a-col flex="auto">
           <a-form style="padding-left: 80px" layout="vertical">
-            <a-form-item label="头像" name="avatar">
+            <a-form-item :label="$ui('头像')" name="avatar">
               <br />
               <a-upload
                 name="avatar"
@@ -57,13 +57,13 @@
                 <div v-if="avatarUrl" class="avatar-container">
                   <img :src="avatarUrl" class="avatar-image" alt="avatar" />
                   <div class="overlay">
-                    <span>更新头像</span>
+                    <span>{{ $ui('更新头像') }}</span>
                   </div>
                 </div>
                 <div v-else>
                   <loading-outlined v-if="updateAvatarLoading" />
                   <plus-outlined v-else />
-                  <div class="ant-upload-text">上传头像</div>
+                  <div class="ant-upload-text">{{ $ui('上传头像') }}</div>
                 </div>
               </a-upload>
             </a-form-item>
@@ -74,6 +74,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { FormInstance } from 'ant-design-vue';
   import type { SessionInfo } from '/@/types/auth/login-types';
   import { onMounted, reactive, ref } from 'vue';
@@ -123,15 +124,15 @@
   const form = reactive<Partial<SessionInfo>>({ ...formDefault });
   const rules = {
     actualName: [
-      { required: true, message: '姓名不能为空' },
-      { max: 30, message: '姓名不能大于30个字符', trigger: 'blur' },
+      { required: true, get message() { return ui('姓名不能为空'); } },
+      { max: 30, get message() { return ui('姓名不能大于30个字符'); }, trigger: 'blur' },
     ],
     phone: [
-      { required: true, message: '手机号不能为空' },
-      { pattern: regular.phone, message: '请输入正确的手机号码', trigger: 'blur' },
+      { required: true, get message() { return ui('手机号不能为空'); } },
+      { pattern: regular.phone, get message() { return ui('请输入正确的手机号码'); }, trigger: 'blur' },
     ],
-    gender: [{ required: true, message: '性别不能为空' }],
-    email: [{ required: true, message: '请输入邮箱' }],
+    gender: [{ required: true, get message() { return ui('性别不能为空'); } }],
+    email: [{ required: true, get message() { return ui('请输入邮箱'); } }],
   };
   // 头像地址
   const avatarUrl = useAvatar();
@@ -192,7 +193,7 @@
       let updateAvatarForm = { avatar: file.fileKey };
       await employeeApi.updateAvatar(updateAvatarForm);
       useUserStore().avatarVersion++;
-      message.success('更新成功');
+      message.success(ui('更新成功'));
       // 重新获取详情，刷新整体缓存
       await getLoginInfo();
     } catch (e) {
@@ -207,7 +208,7 @@
     pageLoading.show();
     try {
       await employeeApi.updateProfile(form);
-      message.success('更新成功');
+      message.success(ui('更新成功'));
       // 重新获取详情，刷新整体缓存
       await getLoginInfo();
     } catch (error) {
@@ -225,7 +226,7 @@
         updateEmployee();
       })
       .catch(() => {
-        message.error('参数验证错误，请仔细填写表单数据!');
+        message.error(ui('参数验证错误，请仔细填写表单数据!'));
       });
   }
 

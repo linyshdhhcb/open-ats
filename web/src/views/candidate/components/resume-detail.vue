@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { onScopeDispose, shallowRef, watch } from 'vue';
   import { Popconfirm } from 'ant-design-vue';
   import { hasWebPermission } from '/@/directives/permission-directive';
@@ -6,7 +7,7 @@
   import { message } from 'ant-design-vue';
   async function reserve() {
     await talentApi.labels('add', props.applicationId, '未分类', []);
-    message.success('已加入我的人才库');
+    message.success(ui('已加入我的人才库'));
   }
   import ResumeMarkdown from './resume-markdown.vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
@@ -68,87 +69,87 @@
 </script>
 
 <template>
-  <a-drawer open title="应聘详情" width="min(580px, 100vw)" @close="emit('close')">
+  <a-drawer open :title="$ui('应聘详情')" width="min(580px, 100vw)" @close="emit('close')">
     <a-spin v-if="loading" />
-    <a-result v-else-if="!data" status="warning" title="无法加载应聘详情">
+    <a-result v-else-if="!data" status="warning" :title="$ui('无法加载应聘详情')">
       <template #extra>
-        <a-button @click="refresh">重试</a-button>
-        <a-button type="link" @click="emit('denied')">刷新分工</a-button>
+        <a-button @click="refresh">{{ $ui('重试') }}</a-button>
+        <a-button type="link" @click="emit('denied')">{{ $ui('刷新分工') }}</a-button>
       </template>
     </a-result>
     <template v-else>
       <a-descriptions :title="data.name" :column="1" size="small">
-        <a-descriptions-item label="应聘编号">#{{ data.applicationId }} · {{ displayStage(data) }} · 流程 v{{ data.flowVersion }}</a-descriptions-item>
-        <a-descriptions-item v-if="data.paused" label="暂停中">
-          复核日期 {{ data.reviewDate || '未显示' }}（北京） <a-tag v-if="data.needsReassignment" color="error">跟进人待改派</a-tag>
+        <a-descriptions-item :label="$ui('应聘编号')">#{{ data.applicationId }} · {{ $ui(displayStage(data)) }} {{ $ui('· 流程 v') }}{{ data.flowVersion }}</a-descriptions-item>
+        <a-descriptions-item v-if="data.paused" :label="$ui('暂停中')">
+          {{ $ui('复核日期') }} {{ data.reviewDate || $ui('未显示') }}{{ $ui('（北京）') }} <a-tag v-if="data.needsReassignment" color="error">{{ $ui('跟进人待改派') }}</a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="投递来源">{{ data.sourceName }} · {{ data.entryMode === 'CAREERS' ? '本人提交' : 'HR 手录' }}</a-descriptions-item>
-        <a-descriptions-item label="投递时间（北京）">{{ data.appliedAt ? displayTime(data.appliedAt) : data.appliedDate + '（仅日期）' }}</a-descriptions-item>
-        <a-descriptions-item label="受理时间（北京）">{{ displayTime(data.acceptedAt) }}</a-descriptions-item>
-        <a-descriptions-item label="录入时间（北京）">{{ displayTime(data.createdAt) }}</a-descriptions-item>
-        <a-descriptions-item v-if="data.terminalAt" label="终结时间（北京）">{{ displayTime(data.terminalAt) }}</a-descriptions-item>
-        <a-descriptions-item v-if="data.terminalRecordedAt" label="终结登记时间（北京）">{{ displayTime(data.terminalRecordedAt) }}</a-descriptions-item>
-        <a-descriptions-item v-if="contact && data.phone" label="电话">{{ data.phone }}</a-descriptions-item>
-        <a-descriptions-item v-if="contact && data.email" label="邮箱">{{ data.email }}</a-descriptions-item>
+        <a-descriptions-item :label="$ui('投递来源')">{{ data.sourceName }} · {{ data.entryMode === 'CAREERS' ? $ui('本人提交') : $ui('HR 手录') }}</a-descriptions-item>
+        <a-descriptions-item :label="$ui('投递时间（北京）')">{{ data.appliedAt ? displayTime(data.appliedAt) : data.appliedDate + $ui('（仅日期）') }}</a-descriptions-item>
+        <a-descriptions-item :label="$ui('受理时间（北京）')">{{ displayTime(data.acceptedAt) }}</a-descriptions-item>
+        <a-descriptions-item :label="$ui('录入时间（北京）')">{{ displayTime(data.createdAt) }}</a-descriptions-item>
+        <a-descriptions-item v-if="data.terminalAt" :label="$ui('终结时间（北京）')">{{ displayTime(data.terminalAt) }}</a-descriptions-item>
+        <a-descriptions-item v-if="data.terminalRecordedAt" :label="$ui('终结登记时间（北京）')">{{ displayTime(data.terminalRecordedAt) }}</a-descriptions-item>
+        <a-descriptions-item v-if="contact && data.phone" :label="$ui('电话')">{{ data.phone }}</a-descriptions-item>
+        <a-descriptions-item v-if="contact && data.email" :label="$ui('邮箱')">{{ data.email }}</a-descriptions-item>
       </a-descriptions>
-      <a-button v-if="contact && hasWebPermission('application:register')" @click="reserve">加入人才库</a-button>
+      <a-button v-if="contact && hasWebPermission('application:register')" @click="reserve">{{ $ui('加入人才库') }}</a-button>
       <section v-if="contact && data.email && hasWebPermission('application:register')">
-        <a-alert v-if="data.portalReview" type="warning" message="需要人工核实联系渠道，请通过已知联系方式确认本人身份。" />
-        <Popconfirm title="请先核实本人意向。重新签发将使该应聘的旧访问码和会话失效。" @confirm="issuePortal">
-          <a-button :loading="issuing">签发本人访问码</a-button>
+        <a-alert v-if="data.portalReview" type="warning" :message="$ui('需要人工核实联系渠道，请通过已知联系方式确认本人身份。')" />
+        <Popconfirm :title="$ui('请先核实本人意向。重新签发将使该应聘的旧访问码和会话失效。')" @confirm="issuePortal">
+          <a-button :loading="issuing">{{ $ui('签发本人访问码') }}</a-button>
         </Popconfirm>
-        <p v-if="reference">请通过已核实的独立渠道交给本人，关闭后不再展示。
-          <a href="/careers.html?portal" target="_blank" rel="noopener">候选人自助</a>
+        <p v-if="reference">{{ $ui('请通过已核实的独立渠道交给本人，关闭后不再展示。') }}
+          <a href="/careers.html?portal" target="_blank" rel="noopener">{{ $ui('候选人自助') }}</a>
           <code style="overflow-wrap:anywhere">{{ reference }}</code>
         </p>
       </section>
-      <a-divider orientation="left">阶段记录（北京时间）</a-divider>
+      <a-divider orientation="left">{{ $ui('阶段记录（北京时间）') }}</a-divider>
       <ol>
         <li v-for="visit in data.history" :key="visit.visitId">
-          <strong>{{ displayStage(visit) }}</strong> · v{{ visit.flowVersion }} · 访问 #{{ visit.visitId }}
-          <a-tag v-if="!visit.exitedAt" color="processing">当前</a-tag>
-          <span>停留 {{ displayDuration(visit.durationSeconds) }}</span>
+          <strong>{{ $ui(displayStage(visit)) }}</strong> · v{{ visit.flowVersion }} {{ $ui('· 访问 #') }}{{ visit.visitId }}
+          <a-tag v-if="!visit.exitedAt" color="processing">{{ $ui('当前') }}</a-tag>
+          <span>{{ $ui('停留') }} {{ displayDuration(visit.durationSeconds, $ui) }}</span>
           <span v-if="visit.pausedSeconds != null && visit.netSeconds != null">
-            · 暂停 {{ displayDuration(visit.pausedSeconds) }} · 净停留 {{ displayDuration(visit.netSeconds) }}
+            {{ $ui('· 暂停') }} {{ displayDuration(visit.pausedSeconds, $ui) }} {{ $ui('· 净停留') }} {{ displayDuration(visit.netSeconds, $ui) }}
           </span>
           <div v-for="pause in visit.pauses" :key="pause.pauseId">
-            暂停 #{{ pause.pauseId }} · {{ displayTime(pause.startedAt) }} 至 {{ pause.endedAt ? displayTime(pause.endedAt) : '查询时' }}
-            · 复核日期 {{ pause.reviewDate }}
-            <span v-if="pause.endKind"> · {{ pause.endKind === 'RESUME' ? '已恢复' : pause.endKind === 'WITHDRAW' ? '本人已撤回' : '已结束' }}</span>
-            <div v-if="pause.endRecordedAt && canViewEnd(pause.endKind)">暂停结束登记 · {{ displayTime(pause.endRecordedAt) }}</div>
-            <div v-if="pause.endedBy && pause.endedAt && canViewEnd(pause.endKind)">结束经办人 #{{ pause.endedBy }}</div>
-            <div v-if="contact && pause.reasonCode">暂停原因 {{ pause.reasonCode }} {{ pause.reasonNote }}</div>
-            <div v-if="contact && pause.resumeCondition">恢复条件 {{ pause.resumeCondition }}</div>
+            {{ $ui('暂停 #') }}{{ pause.pauseId }} · {{ displayTime(pause.startedAt) }} {{ $ui('至') }} {{ pause.endedAt ? displayTime(pause.endedAt) : $ui('查询时') }}
+            {{ $ui('· 复核日期') }} {{ pause.reviewDate }}
+            <span v-if="pause.endKind"> · {{ pause.endKind === 'RESUME' ? $ui('已恢复') : pause.endKind === 'WITHDRAW' ? $ui('本人已撤回') : $ui('已结束') }}</span>
+            <div v-if="pause.endRecordedAt && canViewEnd(pause.endKind)">{{ $ui('暂停结束登记 ·') }} {{ displayTime(pause.endRecordedAt) }}</div>
+            <div v-if="pause.endedBy && pause.endedAt && canViewEnd(pause.endKind)">{{ $ui('结束经办人 #') }}{{ pause.endedBy }}</div>
+            <div v-if="contact && pause.reasonCode">{{ $ui('暂停原因') }} {{ pause.reasonCode }} {{ pause.reasonNote }}</div>
+            <div v-if="contact && pause.resumeCondition">{{ $ui('恢复条件') }} {{ pause.resumeCondition }}</div>
           </div>
-          <div>{{ displayTime(visit.enteredAt) }} 至 {{ visit.exitedAt ? displayTime(visit.exitedAt) : '查询时' }}</div>
-          <div v-if="visit.exitRecordedAt">退出登记 · {{ displayTime(visit.exitRecordedAt) }}</div>
-          <a-tag v-if="visit.exitAction === 'RETURN'">已退回</a-tag>
-          <a-tag v-if="visit.exitAction === 'ELIMINATE'">已淘汰</a-tag>
-          <a-tag v-if="visit.exitAction === 'CORRECT' || visit.exitAction === 'CORRECTION'">错投已更正</a-tag>
-          <a-tag v-if="visit.exitAction === 'WITHDRAW'">本人已撤回</a-tag>
-          <p v-if="contact && visit.reasonCode">离开本阶段的原因 {{ visit.reasonLabel || visit.reasonCode }}</p>
-          <p v-if="contact && visit.exitReason">离开本阶段的说明 {{ visit.exitReason }}</p>
-          <p v-if="contact && visit.reason">进入本阶段的说明 {{ visit.reason }}</p>
+          <div>{{ displayTime(visit.enteredAt) }} {{ $ui('至') }} {{ visit.exitedAt ? displayTime(visit.exitedAt) : $ui('查询时') }}</div>
+          <div v-if="visit.exitRecordedAt">{{ $ui('退出登记 ·') }} {{ displayTime(visit.exitRecordedAt) }}</div>
+          <a-tag v-if="visit.exitAction === 'RETURN'">{{ $ui('已退回') }}</a-tag>
+          <a-tag v-if="visit.exitAction === 'ELIMINATE'">{{ $ui('已淘汰') }}</a-tag>
+          <a-tag v-if="visit.exitAction === 'CORRECT' || visit.exitAction === 'CORRECTION'">{{ $ui('错投已更正') }}</a-tag>
+          <a-tag v-if="visit.exitAction === 'WITHDRAW'">{{ $ui('本人已撤回') }}</a-tag>
+          <p v-if="contact && visit.reasonCode">{{ $ui('离开本阶段的原因') }} {{ visit.reasonLabel || visit.reasonCode }}</p>
+          <p v-if="contact && visit.exitReason">{{ $ui('离开本阶段的说明') }} {{ visit.exitReason }}</p>
+          <p v-if="contact && visit.reason">{{ $ui('进入本阶段的说明') }} {{ visit.reason }}</p>
         </li>
       </ol>
-      <a-divider orientation="left">简历 v{{ data.resumeVersion }}</a-divider>
+      <a-divider orientation="left">{{ $ui('简历 v') }}{{ data.resumeVersion }}</a-divider>
       <template v-if="contact && data.formSnapshot">
         <p v-for="(label, key) in { EDUCATION: '教育经历', EXPERIENCE: '工作经历', PORTFOLIO: '作品链接' }" :key="key">
-          <template v-if="data.answers?.[key]">{{ label }} · {{ data.answers?.[key] }}</template>
+          <template v-if="data.answers?.[key]">{{ $ui(label) }} · {{ data.answers?.[key] }}</template>
         </p>
       </template>
       <template v-if="contact && (data.resumeText || data.attached)">
         <template v-if="data.attached">
-          <a-button v-if="hasWebPermission('application:preview')" @click="original('preview')">预览 PDF 文字</a-button>
-          <a-button v-if="hasWebPermission('application:download')" @click="original('download')">下载 PDF 原件</a-button>
-          <a-alert v-if="fileError" message="原件不可用，请刷新权限" />
+          <a-button v-if="hasWebPermission('application:preview')" @click="original('preview')">{{ $ui('预览 PDF 文字') }}</a-button>
+          <a-button v-if="hasWebPermission('application:download')" @click="original('download')">{{ $ui('下载 PDF 原件') }}</a-button>
+          <a-alert v-if="fileError" :message="$ui('原件不可用，请刷新权限')" />
           <p v-if="originalText">{{ originalText }}</p>
         </template>
         <ResumeMarkdown v-if="data.bodyFormat === 'MARKDOWN' && data.resumeText" :text="data.resumeText" />
         <p v-else-if="data.resumeText">{{ data.resumeText }}</p>
       </template>
-      <a-alert v-else-if="contact && data.formSnapshot" type="info" message="免简历申请 · 以提交表单为首版材料" />
-      <a-alert v-else type="info" message="联系方式和简历正文未开放。" show-icon />
+      <a-alert v-else-if="contact && data.formSnapshot" type="info" :message="$ui('免简历申请 · 以提交表单为首版材料')" />
+      <a-alert v-else type="info" :message="$ui('联系方式和简历正文未开放。')" show-icon />
     </template>
   </a-drawer>
 </template>

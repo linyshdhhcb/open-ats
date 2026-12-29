@@ -6,19 +6,19 @@
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-result v-if="!canRead" status="403" title="无权查看菜单配置" />
+  <a-result v-if="!canRead" status="403" :title="$ui('无权查看菜单配置')" />
   <div v-else-if="active">
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
-        <a-form-item label="关键字" class="ats-query-form-item">
-          <a-input style="width: 300px" v-model:value="queryForm.keywords" placeholder="菜单名称/路由地址/组件路径/权限字符串" />
+        <a-form-item :label="$ui('关键字')" class="ats-query-form-item">
+          <a-input style="width: 300px" v-model:value="queryForm.keywords" :placeholder="$ui('菜单名称/路由地址/组件路径/权限字符串')" />
         </a-form-item>
 
-        <a-form-item label="类型" class="ats-query-form-item">
-          <EnumSelect width="120px" v-model:value="queryForm.menuType" placeholder="请选择类型" enum-name="MENU_TYPE_ENUM" />
+        <a-form-item :label="$ui('类型')" class="ats-query-form-item">
+          <EnumSelect width="120px" v-model:value="queryForm.menuType" :placeholder="$ui('请选择类型')" enum-name="MENU_TYPE_ENUM" />
         </a-form-item>
 
-        <a-form-item label="禁用" class="ats-query-form-item">
+        <a-form-item :label="$ui('禁用')" class="ats-query-form-item">
           <EnumSelect width="120px" enum-name="FLAG_NUMBER_ENUM" v-model:value="queryForm.disabledFlag" />
         </a-form-item>
 
@@ -28,35 +28,35 @@
               <template #icon>
                 <SearchOutlined />
               </template>
-              查询
+              {{ $ui('查询') }}
             </a-button>
 
             <a-button @click="resetQuery">
               <template #icon>
                 <ReloadOutlined />
               </template>
-              重置
+              {{ $ui('重置') }}
             </a-button>
           </a-button-group>
           <a-button class="ats-margin-left20" @click="moreQueryConditionFlag = !moreQueryConditionFlag">
             <template #icon>
               <MoreOutlined />
             </template>
-            {{ moreQueryConditionFlag ? '收起' : '展开' }}
+            {{ moreQueryConditionFlag ? $ui('收起') : $ui('展开') }}
           </a-button>
         </a-form-item>
       </a-row>
 
       <a-row class="ats-query-form-row" v-show="moreQueryConditionFlag">
-        <a-form-item label="外链" class="ats-query-form-item">
+        <a-form-item :label="$ui('外链')" class="ats-query-form-item">
           <EnumSelect width="120px" enum-name="FLAG_NUMBER_ENUM" v-model:value="queryForm.frameFlag" />
         </a-form-item>
 
-        <a-form-item label="缓存" class="ats-query-form-item">
+        <a-form-item :label="$ui('缓存')" class="ats-query-form-item">
           <EnumSelect width="120px" enum-name="FLAG_NUMBER_ENUM" v-model:value="queryForm.cacheFlag" />
         </a-form-item>
 
-        <a-form-item label="显示" class="ats-query-form-item">
+        <a-form-item :label="$ui('显示')" class="ats-query-form-item">
           <EnumSelect width="120px" enum-name="FLAG_NUMBER_ENUM" v-model:value="queryForm.visibleFlag" />
         </a-form-item>
       </a-row>
@@ -69,14 +69,14 @@
             <template #icon>
               <PlusOutlined />
             </template>
-            添加菜单
+            {{ $ui('添加菜单') }}
           </a-button>
 
           <a-button v-if="canDelete" type="primary" danger @click="batchDelete" :disabled="!hasSelected">
             <template #icon>
               <DeleteOutlined />
             </template>
-            批量删除
+            {{ $ui('批量删除') }}
           </a-button>
         </div>
         <div class="ats-table-setting-block">
@@ -137,10 +137,10 @@
                 size="small"
                 @click="showAddSub(record)"
               >
-                添加下级
+                {{ $ui('添加下级') }}
               </a-button>
-              <a-button v-if="canUpdate" type="link" size="small" @click="showDrawer(record)">编辑</a-button>
-              <a-button v-if="canDelete" danger type="link" @click="singleDelete(record)">删除</a-button>
+              <a-button v-if="canUpdate" type="link" size="small" @click="showDrawer(record)">{{ $ui('编辑') }}</a-button>
+              <a-button v-if="canDelete" danger type="link" @click="singleDelete(record)">{{ $ui('删除') }}</a-button>
             </div>
           </template>
         </template>
@@ -151,6 +151,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { MenuEntry } from '/@/types/permission/menu-types';
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
   import { message, Modal } from 'ant-design-vue';
@@ -236,7 +237,7 @@
     const current = capture();
     const menuNameArray = menuArray.map((e) => e.menuName);
     Modal.confirm({
-      title: '确定要删除如下菜单吗?',
+      get title() { return ui('确定要删除如下菜单吗?'); },
       icon: createVNode(ExclamationCircleOutlined),
       content: join(menuNameArray, '、'),
       okText: '删除',
@@ -256,7 +257,7 @@
       try {
         await menuApi.batchRemove(menuIdList);
         if (!current()) return;
-        message.success('删除成功!');
+        message.success(ui('删除成功!'));
         query();
       } catch (e) {
         errorReporter.captureError(e);

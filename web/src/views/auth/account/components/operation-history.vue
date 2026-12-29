@@ -8,15 +8,15 @@
 <template>
   <a-form class="ats-query-form">
     <a-row class="ats-query-form-row">
-      <a-form-item label="请求时间" class="ats-query-form-item">
+      <a-form-item :label="$ui('请求时间')" class="ats-query-form-item">
         <a-range-picker @change="changeCreateDate" v-model:value="createDateRange" :presets="defaultChooseTimeRange" style="width: 240px" />
       </a-form-item>
 
-      <a-form-item label="快速筛选" class="ats-query-form-item">
+      <a-form-item :label="$ui('快速筛选')" class="ats-query-form-item">
         <a-radio-group v-model:value="queryForm.successFlag" @change="onSearch">
-          <a-radio-button :value="undefined">全部</a-radio-button>
-          <a-radio-button :value="true">成功</a-radio-button>
-          <a-radio-button :value="false">失败</a-radio-button>
+          <a-radio-button :value="undefined">{{ $ui('全部') }}</a-radio-button>
+          <a-radio-button :value="true">{{ $ui('成功') }}</a-radio-button>
+          <a-radio-button :value="false">{{ $ui('失败') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
 
@@ -26,13 +26,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -42,14 +42,14 @@
   <a-table size="small" :loading="tableLoading" :dataSource="tableData" :columns="columns" bordered rowKey="operateLogId" :pagination="false">
     <template #bodyCell="{ text, record, column }">
       <template v-if="column.dataIndex === 'successFlag'">
-        <a-tag :color="text ? 'success' : 'error'">{{ text ? '成功' : '失败' }}</a-tag>
+        <a-tag :color="text ? 'success' : 'error'">{{ text ? $ui('成功') : $ui('失败') }}</a-tag>
       </template>
       <template v-if="column.dataIndex === 'userAgent'">
         <div>{{ record.browser }} / {{ record.os }} / {{ record.device }}</div>
       </template>
       <template v-if="column.dataIndex === 'action'">
         <div class="ats-table-operate">
-          <a-button @click="showDetail(record.operateLogId)" type="link">详情</a-button>
+          <a-button @click="showDetail(record.operateLogId)" type="link">{{ $ui('详情') }}</a-button>
         </div>
       </template>
     </template>
@@ -66,13 +66,14 @@
       v-model:pageSize="queryForm.pageSize"
       :total="total"
       @change="ajaxQuery"
-      :show-total="(total: number) => `共${total}条`"
+      :show-total="(total: number) => $t('list.total', { count: total })"
     />
   </div>
 
   <OperationDetailModal ref="detailModal" />
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { ClientInfo } from '/@/types/api-types';
   import type { AuditLog } from '/@/types/audit/operation-types';
   import { onMounted, reactive, ref } from 'vue';
@@ -87,40 +88,40 @@
 
   const columns = ref([
     {
-      title: '操作模块',
+      get title() { return ui('操作模块'); },
       dataIndex: 'module',
       ellipsis: true,
       width: 120,
     },
     {
-      title: '操作内容',
+      get title() { return ui('操作内容'); },
       dataIndex: 'content',
       ellipsis: true,
     },
     {
-      title: 'IP地区',
+      get title() { return ui('IP地区'); },
       dataIndex: 'ipRegion',
       ellipsis: true,
       width: 120,
     },
     {
-      title: '客户端',
+      get title() { return ui('客户端'); },
       dataIndex: 'userAgent',
       ellipsis: true,
       width: 140,
     },
     {
-      title: '时间',
+      get title() { return ui('时间'); },
       dataIndex: 'createTime',
       width: 150,
     },
     {
-      title: '结果',
+      get title() { return ui('结果'); },
       dataIndex: 'successFlag',
       width: 60,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       fixed: 'right',
       width: 60,

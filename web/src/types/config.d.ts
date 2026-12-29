@@ -8,7 +8,7 @@
 /**
  *  语言 i18n
  */
-export type LanguageType = 'zh_CN' | 'en_US';
+export type LanguageType = 'zh_CN' | 'zh_TW' | 'en_US';
 
 /**
  * 四种布局: 左侧、左侧展开、顶部、混合

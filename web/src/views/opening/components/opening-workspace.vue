@@ -82,77 +82,77 @@
 <template>
   <div class="ats-list-toolbar">
     <template v-if="readable">
-      <a-input-search v-model:value="keyword" placeholder="搜索职位" aria-label="搜索职位" allow-clear
+      <a-input-search v-model:value="keyword" :placeholder="$ui('搜索职位')" :aria-label="$ui('搜索职位')" allow-clear
         class="keyword" :maxlength="100" @search="search" />
       <a-select :value="filters.departmentId" :options="options" class="department" allow-clear
-        placeholder="全部部门" aria-label="筛选部门" @change="selectDepartment" />
+        :placeholder="$ui('全部部门')" :aria-label="$ui('筛选部门')" @change="selectDepartment" />
       <a-select :value="filters.ownerEmployeeId" :options="owners" class="department" allow-clear show-search option-filter-prop="label"
-        placeholder="负责人编号" :loading="ownerMatch.loading.value" @search="(text: string) => ownerKeyword = text.trim()"
-        @blur="ownerKeyword = ''" aria-label="筛选负责人" @change="(ownerEmployeeId?: number) => filters = { ...filters, ownerEmployeeId, pageNum: 1 }" />
+        :placeholder="$ui('负责人编号')" :loading="ownerMatch.loading.value" @search="(text: string) => ownerKeyword = text.trim()"
+        @blur="ownerKeyword = ''" :aria-label="$ui('筛选负责人')" @change="(ownerEmployeeId?: number) => filters = { ...filters, ownerEmployeeId, pageNum: 1 }" />
       <a-select :value="filters.intakeStatus" :options="intakeOptions" class="department" allow-clear
-        placeholder="全部收件状态" aria-label="筛选收件状态" @change="(intakeStatus?: IntakeStatus) => filters = { ...filters, intakeStatus, pageNum: 1 }" />
+        :placeholder="$ui('全部收件状态')" :aria-label="$ui('筛选收件状态')" @change="(intakeStatus?: IntakeStatus) => filters = { ...filters, intakeStatus, pageNum: 1 }" />
       <a-select :value="filters.confidential == null ? undefined : Number(filters.confidential)" class="department" allow-clear
-        :options="[{ label: '普通职位', value: 0 }, { label: '保密职位', value: 1 }]" placeholder="全部保密范围" aria-label="筛选保密范围"
+        :options="[{ label: $ui('普通职位'), value: 0 }, { label: $ui('保密职位'), value: 1 }]" :placeholder="$ui('全部保密范围')" :aria-label="$ui('筛选保密范围')"
         @change="(v?: number) => filters = { ...filters, confidential: v == null ? undefined : v === 1, pageNum: 1 }" />
     </template>
     <a-button v-if="createDepartments.length" type="primary" @click="edit()">
-      <template #icon><PlusOutlined /></template>新建职位
+      <template #icon><PlusOutlined /></template>{{ $ui('新建职位') }}
     </a-button>
   </div>
   <a-alert v-if="receipt" class="receipt" type="success" show-icon closable @close="receipt = undefined"
-    :message="'已创建职位 #' + receipt.openingId + '，共 ' + receipt.seatIds.length + ' 个名额'" />
-  <a-alert v-if="!readable" type="info" show-icon message="当前分工仅可创建职位，查看职位需要单独授权。" />
-  <a-result v-else-if="!ready && !loading" status="warning" title="职位列表加载失败">
-    <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    :message="$ui('已创建职位 #') + receipt.openingId + $ui('，共 ') + receipt.seatIds.length + $ui(' 个名额')" />
+  <a-alert v-if="!readable" type="info" show-icon :message="$ui('当前分工仅可创建职位，查看职位需要单独授权。')" />
+  <a-result v-else-if="!ready && !loading" status="warning" :title="$ui('职位列表加载失败')">
+    <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
   </a-result>
   <template v-else>
     <a-table :data-source="data?.list ?? []" :loading="loading" row-key="openingId" :pagination="false"
       :locale="{ emptyText: '当前范围内暂无招聘职位' }" :scroll="{ x: 1270 }">
-      <a-table-column title="职位名称" key="title" :width="205">
+      <a-table-column :title="$ui('职位名称')" key="title" :width="205">
         <template #default="{ record }">
           <a-button type="link" class="title" @click="detail = record.openingId">{{ record.title }}</a-button>
-          <div class="muted"><a-tag v-if="record.confidential" color="gold">保密</a-tag>职位 #{{ record.openingId }} · {{ company.departmentNames?.[record.departmentId] || '部门 ' + record.departmentId }}</div>
+          <div class="muted"><a-tag v-if="record.confidential" color="gold">{{ $ui('保密') }}</a-tag>{{ $ui('职位 #') }}{{ record.openingId }} · {{ company.departmentNames?.[record.departmentId] || $ui('部门 ') + record.departmentId }}</div>
         </template>
       </a-table-column>
-      <a-table-column title="工作地" key="location" data-index="location" :ellipsis="true" />
-      <a-table-column title="负责人" key="ownerEmployeeId" :width="130">
-        <template #default="{ record }">{{ record.ownerEmployeeId === user.employeeId ? '本人' : '员工' }} #{{ record.ownerEmployeeId }}</template>
+      <a-table-column :title="$ui('工作地')" key="location" data-index="location" :ellipsis="true" />
+      <a-table-column :title="$ui('负责人')" key="ownerEmployeeId" :width="130">
+        <template #default="{ record }">{{ record.ownerEmployeeId === user.employeeId ? $ui('本人') : $ui('员工') }} #{{ record.ownerEmployeeId }}</template>
       </a-table-column>
-      <a-table-column title="收件状态" key="intake" :width="104">
-        <template #default="{ record }">{{ intakeLabels[record.intakeStatus as IntakeStatus] || '待核实' }}
-          <div class="muted">流程 v{{ record.flowVersion }}</div>
+      <a-table-column :title="$ui('收件状态')" key="intake" :width="104">
+        <template #default="{ record }">{{ $ui(intakeLabels[record.intakeStatus as IntakeStatus]) || $ui('待核实') }}
+          <div class="muted">{{ $ui('流程 v') }}{{ record.flowVersion }}</div>
         </template>
       </a-table-column>
-      <a-table-column title="可承诺 / 有效席" key="availableCount" :width="155">
+      <a-table-column :title="$ui('可承诺 / 有效席')" key="availableCount" :width="155">
         <template #default="{ record }">
           <strong>{{ record.availableCount }}</strong> / {{ record.effectiveCount }}
-          <div class="muted">已冻结 {{ record.frozenCount }}</div>
-          <a-tag v-if="!balanced(record)" color="warning">待核实</a-tag>
-          <a-tag v-else-if="pendingNotice(record)" color="processing">满额待处理</a-tag>
+          <div class="muted">{{ $ui('已冻结') }} {{ record.frozenCount }}</div>
+          <a-tag v-if="!balanced(record)" color="warning">{{ $ui('待核实') }}</a-tag>
+          <a-tag v-else-if="pendingNotice(record)" color="processing">{{ $ui('满额待处理') }}</a-tag>
         </template>
       </a-table-column>
-      <a-table-column title="席位状态" key="groups" :width="228">
+      <a-table-column :title="$ui('席位状态')" key="groups" :width="228">
         <template #default="{ record }">
-          <div>空闲 {{ record.idleCount }} · 待答复 {{ record.waitingResponseCount }} · 待入职 {{ record.pendingArrivalCount }}</div>
-          <div>待释放或异常 {{ record.pendingReleaseCount }} · 已到岗 {{ record.arrivedCount }}</div>
+          <div>{{ $ui('空闲') }} {{ record.idleCount }} {{ $ui('· 待答复') }} {{ record.waitingResponseCount }} {{ $ui('· 待入职') }} {{ record.pendingArrivalCount }}</div>
+          <div>{{ $ui('待释放或异常') }} {{ record.pendingReleaseCount }} {{ $ui('· 已到岗') }} {{ record.arrivedCount }}</div>
         </template>
       </a-table-column>
-      <a-table-column title="目标到岗日" key="targetDate" :width="135">
-        <template #default="{ record }">{{ record.targetDate || '未指定' }}</template>
+      <a-table-column :title="$ui('目标到岗日')" key="targetDate" :width="135">
+        <template #default="{ record }">{{ record.targetDate || $ui('未指定') }}</template>
       </a-table-column>
-      <a-table-column title="操作" key="actions" :width="212">
+      <a-table-column :title="$ui('操作')" key="actions" :width="212">
         <template #default="{ record }">
-          <a-button type="link" size="small" @click="detail = record.openingId">详情</a-button>
+          <a-button type="link" size="small" @click="detail = record.openingId">{{ $ui('详情') }}</a-button>
           <template v-for="command in commands" :key="command">
             <a-button v-if="allowed(record, command)" type="link" size="small" @click="edit(record, command)">
-              {{ command === 'setConfidentiality' ? (record.confidential ? '取消保密' : '设为保密') : commandLabels[command] }}
+              {{ command === 'setConfidentiality' ? (record.confidential ? $ui('取消保密') : $ui('设为保密')) : $ui(commandLabels[command]) }}
             </a-button>
           </template>
         </template>
       </a-table-column>
     </a-table>
     <a-pagination v-if="ready" :current="filters.pageNum" :page-size="filters.pageSize" :total="data?.total"
-      :show-total="(n: number) => '共 ' + n + ' 条'" show-size-changer class="pager" @change="paginate" />
+      :show-total="(n: number) => $t('list.total', { count: n })" show-size-changer class="pager" @change="paginate" />
   </template>
   <OpeningDetailDrawer v-if="detail && readable" :company="company" :opening-id="detail" @revised="refresh" @close="detail = undefined" @denied="emit('denied')" />
   <OpeningDialog v-if="dialog && canSubmit()" :company="company" :target="dialog.target" :command="dialog.command" :departments="createDepartments"

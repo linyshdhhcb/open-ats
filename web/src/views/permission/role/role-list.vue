@@ -7,7 +7,7 @@
   *
 -->
 <template>
-  <a-result v-if="!canRead" status="403" title="无权查看角色列表" />
+  <a-result v-if="!canRead" status="403" :title="$ui('无权查看角色列表')" />
   <div v-else-if="active" class="height100">
     <a-row :gutter="10" type="flex" class="height100">
       <a-col flex="200px">
@@ -15,7 +15,7 @@
       </a-col>
       <a-col flex="1" class="role-setting">
         <RoleSetting v-if="selectRoleId" />
-        <a-empty v-else description="请选择角色" />
+        <a-empty v-else :description="$ui('请选择角色')" />
       </a-col>
     </a-row>
   </div>

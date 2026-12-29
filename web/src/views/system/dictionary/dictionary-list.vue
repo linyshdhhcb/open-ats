@@ -8,10 +8,10 @@
 <template>
   <a-form v-if="canQuery" class="ats-query-form">
     <a-row class="ats-query-form-row">
-      <a-form-item label="关键字" class="ats-query-form-item">
-        <a-input style="width: 300px" v-model:value="queryForm.keywords" placeholder="编码/名称/备注" />
+      <a-form-item :label="$ui('关键字')" class="ats-query-form-item">
+        <a-input style="width: 300px" v-model:value="queryForm.keywords" :placeholder="$ui('编码/名称/备注')" />
       </a-form-item>
-      <a-form-item label="禁用" class="ats-query-form-item">
+      <a-form-item :label="$ui('禁用')" class="ats-query-form-item">
         <BooleanSelect v-model:value="queryForm.disabledFlag" style="width: 150px" />
       </a-form-item>
       <a-form-item class="ats-query-form-item ats-margin-left10">
@@ -20,13 +20,13 @@
             <template #icon>
               <SearchOutlined />
             </template>
-            查询
+            {{ $ui('查询') }}
           </a-button>
           <a-button @click="resetQuery">
             <template #icon>
               <ReloadOutlined />
             </template>
-            重置
+            {{ $ui('重置') }}
           </a-button>
         </a-button-group>
       </a-form-item>
@@ -40,14 +40,14 @@
           <template #icon>
             <PlusOutlined />
           </template>
-          新建
+          {{ $ui('新建') }}
         </a-button>
 
         <a-button @click="confirmBatchDelete" v-privilege="'support:dict:delete'" type="primary" danger :disabled="selectedRowKeyList.length === 0">
           <template #icon>
             <DeleteOutlined />
           </template>
-          批量删除
+          {{ $ui('批量删除') }}
         </a-button>
       </div>
       <div v-if="canQuery" class="ats-table-setting-block">
@@ -55,7 +55,7 @@
       </div>
     </a-row>
 
-    <a-empty v-if="!canQuery" description="没有字典查询权限" />
+    <a-empty v-if="!canQuery" :description="$ui('没有字典查询权限')" />
     <a-table
       v-else
       size="small"
@@ -78,14 +78,14 @@
             :checked="!record.disabledFlag"
             :disabled="updating"
             @change="(checked: boolean) => handleChangeDisabled(checked, record)"
-            checked-children="启用中"
-            un-checked-children="已禁用"
+            :checked-children="$ui('启用中')"
+            :un-checked-children="$ui('已禁用')"
           />
-          <span v-else>{{ record.disabledFlag ? '已禁用' : '启用中' }}</span>
+          <span v-else>{{ record.disabledFlag ? $ui('已禁用') : $ui('启用中') }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'action'">
           <div class="ats-table-operate">
-            <a-button @click="addOrUpdateDict(record)" v-privilege="'support:dict:update'" type="link">编辑</a-button>
+            <a-button @click="addOrUpdateDict(record)" v-privilege="'support:dict:update'" type="link">{{ $ui('编辑') }}</a-button>
           </div>
         </template>
       </template>
@@ -102,7 +102,7 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="ajaxQuery"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
 
@@ -112,6 +112,7 @@
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Dictionary } from '/@/types/system/dictionary-types';
   import DictionaryFormModal from './components/dictionary-form-modal.vue';
   import DictionaryDataModal from './components/dictionary-data-modal.vue';
@@ -135,29 +136,29 @@
       dataIndex: 'dictId',
     },
     {
-      title: '编码',
+      get title() { return ui('编码'); },
       dataIndex: 'dictCode',
     },
     {
-      title: '名称',
+      get title() { return ui('名称'); },
       dataIndex: 'dictName',
     },
     {
-      title: '备注',
+      get title() { return ui('备注'); },
       dataIndex: 'remark',
     },
     {
-      title: '状态',
+      get title() { return ui('状态'); },
       width: 90,
       dataIndex: 'disabledFlag',
     },
     {
-      title: '更新时间',
+      get title() { return ui('更新时间'); },
       width: 160,
       dataIndex: 'updateTime',
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'action',
       fixed: 'right',
       width: 50,
@@ -223,7 +224,7 @@
     try {
       await dictionaryApi.toggleDisabled(dict.dictId);
       dict.disabledFlag = !enabled;
-      message.success('操作成功');
+      message.success(ui('操作成功'));
       await onSearch();
     } catch (e) {
       errorReporter.captureError(e);
@@ -237,7 +238,7 @@
 
   function confirmBatchDelete() {
     Modal.confirm({
-      title: '提示',
+      get title() { return ui('提示'); },
       content: '确定要删除选中的字典吗?',
       okText: '删除',
       okType: 'danger',
@@ -253,7 +254,7 @@
     try {
       pageLoading.show();
       await dictionaryApi.batchRemove(selectedRowKeyList.value);
-      message.success('删除成功');
+      message.success(ui('删除成功'));
       await ajaxQuery();
     } catch (e) {
       errorReporter.captureError(e);

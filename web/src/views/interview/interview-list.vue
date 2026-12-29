@@ -31,23 +31,23 @@
   <a-card v-if="active">
     <header>
       <div>
-        <h2>线下面试</h2>
-        <span>日程按开始时间排序，计划时间以面试地点所在时区为准。</span>
+        <h2>{{ $ui('线下面试') }}</h2>
+        <span>{{ $ui('日程按开始时间排序，计划时间以面试地点所在时区为准。') }}</span>
       </div>
       <a-space wrap>
-        <a-select v-if="selected" class="company" aria-label="选择公司" :options="companies" :value="selected.value"
+        <a-select v-if="selected" class="company" :aria-label="$ui('选择公司')" :options="companies" :value="selected.value"
           @change="(id: number) => companyId = id" />
-        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
     </header>
-    <a-result v-if="!read && !schedule" status="403" title="无权管理线下面试" />
+    <a-result v-if="!read && !schedule" status="403" :title="$ui('无权管理线下面试')" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="面试分工加载失败">
-      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    <a-result v-else-if="!ready" status="warning" :title="$ui('面试分工加载失败')">
+      <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
     <InterviewAgenda v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
       :read="read" :schedule="schedule && selected.access.schedule" :result="result" @denied="refresh" />
-    <a-empty v-else description="暂无有效的排期或面试官分工" />
+    <a-empty v-else :description="$ui('暂无有效的排期或面试官分工')" />
   </a-card>
 </template>
 

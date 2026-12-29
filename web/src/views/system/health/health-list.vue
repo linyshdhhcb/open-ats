@@ -7,15 +7,15 @@
 -->
 <template>
   <a-card size="small" :bordered="false" :hoverable="true">
-    <a-alert message="服务心跳" description="查看各服务实例的 IP、进程号和最近一次心跳时间。" />
+    <a-alert :message="$ui('服务心跳')" :description="$ui('查看各服务实例的 IP、进程号和最近一次心跳时间。')" />
 
     <a-form class="ats-query-form">
       <a-row class="ats-query-form-row">
-        <a-form-item label="关键字" class="ats-query-form-item">
-          <a-input style="width: 300px" v-model:value="queryForm.keywords" placeholder="关键字" />
+        <a-form-item :label="$ui('关键字')" class="ats-query-form-item">
+          <a-input style="width: 300px" v-model:value="queryForm.keywords" :placeholder="$ui('关键字')" />
         </a-form-item>
 
-        <a-form-item label="心跳时间" class="ats-query-form-item">
+        <a-form-item :label="$ui('心跳时间')" class="ats-query-form-item">
           <a-range-picker @change="changeCreateDate" v-model:value="createDateRange" :presets="defaultChooseTimeRange" style="width: 240px" />
         </a-form-item>
 
@@ -25,13 +25,13 @@
               <template #icon>
                 <SearchOutlined />
               </template>
-              查询
+              {{ $ui('查询') }}
             </a-button>
             <a-button @click="resetQuery">
               <template #icon>
                 <ReloadOutlined />
               </template>
-              重置
+              {{ $ui('重置') }}
             </a-button>
           </a-button-group>
         </a-form-item>
@@ -61,12 +61,13 @@
         v-model:pageSize="queryForm.pageSize"
         :total="total"
         @change="ajaxQuery"
-        :show-total="(total: number) => `共${total}条`"
+        :show-total="(total: number) => $t('list.total', { count: total })"
       />
     </div>
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Heartbeat } from '/@/types/system/health-types';
   import { onMounted, reactive, ref } from 'vue';
   import { healthApi } from '/@/api/system/health-api';
@@ -91,27 +92,27 @@
 
   const columns = ref([
     {
-      title: '项目路径',
+      get title() { return ui('项目路径'); },
       dataIndex: 'projectPath',
       ellipsis: true,
     },
     {
-      title: '服务器ip',
+      get title() { return ui('服务器ip'); },
       dataIndex: 'serverIp',
       ellipsis: true,
     },
     {
-      title: '进程号',
+      get title() { return ui('进程号'); },
       dataIndex: 'processNo',
       width: 100,
     },
     {
-      title: '进程开启时间',
+      get title() { return ui('进程开启时间'); },
       dataIndex: 'processStartTime',
       width: 150,
     },
     {
-      title: '心跳当前时间',
+      get title() { return ui('心跳当前时间'); },
       dataIndex: 'heartBeatTime',
       width: 150,
     },

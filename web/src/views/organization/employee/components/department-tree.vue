@@ -8,7 +8,7 @@
 <template>
   <a-card class="tree-container">
     <a-row class="ats-margin-bottom10">
-      <a-input v-model:value.trim="keywords" placeholder="请输入部门名称" />
+      <a-input v-model:value.trim="keywords" :placeholder="$ui('请输入部门名称')" />
     </a-row>
     <a-tree
       v-if="departmentTreeData.length > 0"
@@ -28,7 +28,7 @@
         <div>{{ item.departmentName }}</div>
       </template>
     </a-tree>
-    <div class="no-data" v-else>暂无结果</div>
+    <div class="no-data" v-else>{{ $ui('暂无结果') }}</div>
   </a-card>
 </template>
 <script setup lang="ts">

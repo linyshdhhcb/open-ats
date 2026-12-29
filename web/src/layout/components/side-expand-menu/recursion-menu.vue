@@ -9,7 +9,7 @@
   <div class="recursion-container" v-show="topMenu.children && topMenu.children.length > 0">
     <!-- 顶部顶级菜单名称 -->
     <div class="top-menu">
-      <span class="ant-menu">{{ topMenu.menuName }}</span>
+      <span class="ant-menu">{{ $ui(topMenu.menuName) }}</span>
     </div>
     <!-- 次级菜单展示 -->
     <div class="bottom-menu">
@@ -21,7 +21,7 @@
                 <template #icon v-if="item.icon">
                   <component :is="$antIcons[item.icon ?? '']" />
                 </template>
-                {{ item.menuName }}
+                {{ $ui(item.menuName) }}
               </a-menu-item>
             </template>
             <template v-else>

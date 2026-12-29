@@ -11,9 +11,9 @@
             <input
               v-model="keyword"
               type="search"
-              :aria-label="en ? 'Find jobs' : '搜索职位'"
-              :placeholder="en ? 'Search by job title or city' : '搜索职位名称或工作城市'"
+              :aria-label="en ? 'Find jobs' : $ui('搜索职位')"
+              :placeholder="en ? 'Search by job title or city' : $ui('搜索职位名称或工作城市')"
             />
-            <CareerAction type="submit">{{ en ? 'Search' : '搜索职位' }}</CareerAction>
+            <CareerAction type="submit">{{ en ? 'Search' : $ui('搜索职位') }}</CareerAction>
           </form>
 </template>

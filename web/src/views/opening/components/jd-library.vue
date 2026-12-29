@@ -39,42 +39,42 @@
 </script>
 
 <template>
-  <a-drawer :open="true" :title="company.companyName + (history ? ' · 模板历史' : ' · JD 模板')" width="min(950px, 100vw)"
+  <a-drawer :open="true" :title="company.companyName + (history ? $ui(' · 模板历史') : $ui(' · JD 模板'))" width="min(950px, 100vw)"
     :mask-closable="false" @close="emit('close')">
     <div class="ats-list-toolbar">
-      <a-button v-if="history" @click="inspect()">返回模板列表</a-button>
+      <a-button v-if="history" @click="inspect()">{{ $ui('返回模板列表') }}</a-button>
       <template v-else>
-        <a-input-search placeholder="按模板名称搜索" style="width: 210px" :maxlength="100" allow-clear
+        <a-input-search :placeholder="$ui('按模板名称搜索')" style="width: 210px" :maxlength="100" allow-clear
           @search="(value: string) => filters = { ...filters, keyword: value.trim() || undefined, pageNum: 1 }" />
-        <a-select placeholder="全部部门" style="width: 150px" allow-clear :options="departments"
+        <a-select :placeholder="$ui('全部部门')" style="width: 150px" allow-clear :options="departments"
           @change="(departmentId?: number) => filters = { ...filters, departmentId, pageNum: 1 }" />
-        <a-select placeholder="全部状态" style="width: 130px" allow-clear
-          :options="[{ label: '启用', value: 'ACTIVE' }, { label: '停用', value: 'DISABLED' }]"
+        <a-select :placeholder="$ui('全部状态')" style="width: 130px" allow-clear
+          :options="[{ label: $ui('启用'), value: 'ACTIVE' }, { label: $ui('停用'), value: 'DISABLED' }]"
           @change="(status?: JdTemplate['status']) => filters = { ...filters, status, pageNum: 1 }" />
-        <a-button v-if="writable && ready" type="primary" @click="dialog = { valid: capture() }">新建模板</a-button>
+        <a-button v-if="writable && ready" type="primary" @click="dialog = { valid: capture() }">{{ $ui('新建模板') }}</a-button>
       </template>
     </div>
-    <a-button v-if="!ready && !loading" @click="refresh">重新加载</a-button>
+    <a-button v-if="!ready && !loading" @click="refresh">{{ $ui('重新加载') }}</a-button>
     <a-table v-else :data-source="data?.list ?? []" :loading="loading" :row-key="history ? 'revisionNo' : 'templateId'"
       :pagination="false" :scroll="{ x: 710 }" size="small">
-      <a-table-column title="模板名称" key="name" data-index="name" :ellipsis="true" />
-      <a-table-column title="范围" key="scope" :width="125">
-        <template #default="{ record }">{{ record.departmentId ? company.departmentNames?.[record.departmentId] || '部门 ' + record.departmentId : '全公司' }}</template>
+      <a-table-column :title="$ui('模板名称')" key="name" data-index="name" :ellipsis="true" />
+      <a-table-column :title="$ui('范围')" key="scope" :width="125">
+        <template #default="{ record }">{{ record.departmentId ? company.departmentNames?.[record.departmentId] || $ui('部门 ') + record.departmentId : $ui('全公司') }}</template>
       </a-table-column>
-      <a-table-column title="版本" key="revisionNo" data-index="revisionNo" :width="65" />
-      <a-table-column title="状态" key="status" :width="70">
-        <template #default="{ record }">{{ record.status === 'ACTIVE' ? '启用' : '停用' }}</template>
+      <a-table-column :title="$ui('版本')" key="revisionNo" data-index="revisionNo" :width="65" />
+      <a-table-column :title="$ui('状态')" key="status" :width="70">
+        <template #default="{ record }">{{ record.status === 'ACTIVE' ? $ui('启用') : $ui('停用') }}</template>
       </a-table-column>
-      <a-table-column title="修订时间" key="createdAt" :width="165">
+      <a-table-column :title="$ui('修订时间')" key="createdAt" :width="165">
         <template #default="{ record }">{{ new Date(record.createdAt).toLocaleString() }}</template>
       </a-table-column>
-      <a-table-column title="操作" key="actions" :width="180">
+      <a-table-column :title="$ui('操作')" key="actions" :width="180">
         <template #default="{ record }">
-          <a-button type="link" size="small" @click="selected = record">{{ history ? '对比' : '预览' }}</a-button>
-          <a-button v-if="!history" type="link" size="small" @click="inspect(record)">历史</a-button>
+          <a-button type="link" size="small" @click="selected = record">{{ history ? $ui('对比') : $ui('预览') }}</a-button>
+          <a-button v-if="!history" type="link" size="small" @click="inspect(record)">{{ $ui('历史') }}</a-button>
           <template v-if="!history && writable && record.status === 'ACTIVE'">
-            <a-button type="link" size="small" @click="dialog = { row: record, valid: capture() }">修订</a-button>
-            <a-button type="link" danger size="small" @click="dialog = { row: record, disable: true, valid: capture() }">停用</a-button>
+            <a-button type="link" size="small" @click="dialog = { row: record, valid: capture() }">{{ $ui('修订') }}</a-button>
+            <a-button type="link" danger size="small" @click="dialog = { row: record, disable: true, valid: capture() }">{{ $ui('停用') }}</a-button>
           </template>
         </template>
       </a-table-column>
@@ -86,7 +86,7 @@
         <h3>{{ selected.name }} · v{{ selected.revisionNo }}</h3><JdContent :body="selected" />
       </a-col>
       <a-col v-if="history" :xs="24" :sm="12">
-        <h3>当前版本 · v{{ history.revisionNo }}</h3><JdContent :body="history" />
+        <h3>{{ $ui('当前版本 · v') }}{{ history.revisionNo }}</h3><JdContent :body="history" />
       </a-col>
     </a-row>
     <JdDialog v-if="dialog && current()" :company="company" :target="{ row: dialog.row, disable: dialog.disable }"

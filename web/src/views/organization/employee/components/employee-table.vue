@@ -8,20 +8,20 @@
 <template>
   <a-card class="employee-container">
     <div class="header">
-      <a-typography-title :level="5">部门人员</a-typography-title>
+      <a-typography-title :level="5">{{ $ui('部门人员') }}</a-typography-title>
       <div class="query-operate">
         <a-radio-group v-model:value="params.disabledFlag" style="margin: 8px; flex-shrink: 0" @change="queryEmployeeByKeyword(false)">
-          <a-radio-button :value="undefined">全部</a-radio-button>
-          <a-radio-button :value="false">启用</a-radio-button>
-          <a-radio-button :value="true">禁用</a-radio-button>
+          <a-radio-button :value="undefined">{{ $ui('全部') }}</a-radio-button>
+          <a-radio-button :value="false">{{ $ui('启用') }}</a-radio-button>
+          <a-radio-button :value="true">{{ $ui('禁用') }}</a-radio-button>
         </a-radio-group>
-        <a-input-search v-model:value.trim="params.keyword" placeholder="姓名/手机号/登录账号" @search="queryEmployeeByKeyword(true)">
+        <a-input-search v-model:value.trim="params.keyword" :placeholder="$ui('姓名/手机号/登录账号')" @search="queryEmployeeByKeyword(true)">
           <template #enterButton>
             <a-button type="primary">
               <template #icon>
                 <SearchOutlined />
               </template>
-              查询
+              {{ $ui('查询') }}
             </a-button>
           </template>
         </a-input-search>
@@ -29,14 +29,14 @@
           <template #icon>
             <ReloadOutlined />
           </template>
-          重置
+          {{ $ui('重置') }}
         </a-button>
       </div>
     </div>
     <div class="btn-group">
-      <a-button class="btn" type="primary" @click="showDrawer()" v-privilege="'system:employee:add'">添加成员</a-button>
-      <a-button class="btn" @click="updateEmployeeDepartment" v-privilege="'system:employee:department:update'">调整部门</a-button>
-      <a-button class="btn" @click="batchDelete" v-privilege="'system:employee:delete'">批量删除</a-button>
+      <a-button class="btn" type="primary" @click="showDrawer()" v-privilege="'system:employee:add'">{{ $ui('添加成员') }}</a-button>
+      <a-button class="btn" @click="updateEmployeeDepartment" v-privilege="'system:employee:department:update'">{{ $ui('调整部门') }}</a-button>
+      <a-button class="btn" @click="batchDelete" v-privilege="'system:employee:delete'">{{ $ui('批量删除') }}</a-button>
 
       <span class="table-column-operate">
         <TableOperator :key="Number(canReadRoles)" v-model="columns" :tableId="TABLE_ID_CONST.SYSTEM.EMPLOYEE" :refresh="queryEmployee" />
@@ -56,26 +56,26 @@
     >
       <template #bodyCell="{ text, record, column }">
         <template v-if="column.dataIndex === 'administratorFlag'">
-          <a-tag color="error" v-if="text">超管</a-tag>
+          <a-tag color="error" v-if="text">{{ $ui('超管') }}</a-tag>
         </template>
         <template v-if="column.dataIndex === 'disabledFlag'">
-          <a-tag :color="text ? 'error' : 'processing'">{{ text ? '禁用' : '启用' }}</a-tag>
+          <a-tag :color="text ? 'error' : 'processing'">{{ text ? $ui('禁用') : $ui('启用') }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'gender'">
           <span>{{ $enumPlugin.getDescByValue('GENDER_ENUM', text) }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'operate'">
           <div class="ats-table-operate">
-            <a-button v-privilege="'system:employee:update'" type="link" size="small" @click="showDrawer(record)">编辑</a-button>
+            <a-button v-privilege="'system:employee:update'" type="link" size="small" @click="showDrawer(record)">{{ $ui('编辑') }}</a-button>
             <a-button
               v-privilege="'system:employee:password:reset'"
               type="link"
               size="small"
               @click="resetPassword(record.employeeId, record.loginName)"
-              >重置密码</a-button
+              >{{ $ui('重置密码') }}</a-button
             >
             <a-button v-privilege="'system:employee:disabled'" type="link" @click="updateDisabled(record.employeeId, record.disabledFlag)">{{
-              record.disabledFlag ? '启用' : '禁用'
+              record.disabledFlag ? $ui('启用') : $ui('禁用')
             }}</a-button>
           </div>
         </template>
@@ -101,6 +101,7 @@
   </a-card>
 </template>
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import type { Employee, EmployeeQuery } from '/@/types/organization/employee-types';
   import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
   import { message, Modal } from 'ant-design-vue';
@@ -138,61 +139,61 @@
   const canReadRoles = computed(() => hasWebPermission('system:employee:role:query'));
   const baseColumns = [
     {
-      title: '姓名',
+      get title() { return ui('姓名'); },
       dataIndex: 'actualName',
       width: 85,
     },
     {
-      title: '性别',
+      get title() { return ui('性别'); },
       dataIndex: 'gender',
       width: 70,
     },
     {
-      title: '登录账号',
+      get title() { return ui('登录账号'); },
       dataIndex: 'loginName',
       width: 100,
     },
     {
-      title: '手机号',
+      get title() { return ui('手机号'); },
       dataIndex: 'phone',
       width: 85,
     },
     {
-      title: '邮箱',
+      get title() { return ui('邮箱'); },
       dataIndex: 'email',
       width: 100,
       ellipsis: true,
     },
     {
-      title: '超管',
+      get title() { return ui('超管'); },
       dataIndex: 'administratorFlag',
       width: 60,
     },
     {
-      title: '状态',
+      get title() { return ui('状态'); },
       dataIndex: 'disabledFlag',
       width: 60,
     },
     {
-      title: '职务',
+      get title() { return ui('职务'); },
       dataIndex: 'positionName',
       width: 100,
       ellipsis: true,
     },
     {
-      title: '角色',
+      get title() { return ui('角色'); },
       dataIndex: 'roleNameList',
       customRender: ({ record }: { record: Employee }) => record.roleNameList?.join(',') ?? '',
       width: 100,
     },
     {
-      title: '部门',
+      get title() { return ui('部门'); },
       dataIndex: 'departmentName',
       ellipsis: true,
       width: 200,
     },
     {
-      title: '操作',
+      get title() { return ui('操作'); },
       dataIndex: 'operate',
       width: 140,
     },
@@ -285,13 +286,13 @@
   // 批量删除员工
   function batchDelete() {
     if (!hasSelected.value) {
-      message.warning('请选择要删除的员工');
+      message.warning(ui('请选择要删除的员工'));
       return;
     }
     const actualNameArray = selectedRows.value.map((e) => e.actualName);
     const employeeIdArray = selectedRows.value.map((e) => e.employeeId);
     Modal.confirm({
-      title: '确定要删除如下员工吗?',
+      get title() { return ui('确定要删除如下员工吗?'); },
       icon: createVNode(ExclamationCircleOutlined),
       content: join(actualNameArray, ','),
       okText: '删除',
@@ -300,7 +301,7 @@
         pageLoading.show();
         try {
           await employeeApi.batchRemove(employeeIdArray);
-          message.success('删除成功');
+          message.success(ui('删除成功'));
           queryEmployee();
           selectedRowKeys.value = [];
           selectedRows.value = [];
@@ -320,7 +321,7 @@
 
   function updateEmployeeDepartment() {
     if (!hasSelected.value) {
-      message.warning('请选择要调整部门的员工');
+      message.warning(ui('请选择要调整部门的员工'));
       return;
     }
     const employeeIdArray = selectedRows.value.map((e) => e.employeeId);
@@ -339,7 +340,7 @@
   // 重置密码
   function resetPassword(id: number, name: string) {
     Modal.confirm({
-      title: '提醒',
+      get title() { return ui('提醒'); },
       icon: createVNode(ExclamationCircleOutlined),
       content: '确定要重置密码吗?',
       okText: '确定',
@@ -348,7 +349,7 @@
         pageLoading.show();
         try {
           let { data: passWord } = await employeeApi.resetPassword(id);
-          message.success('重置成功');
+          message.success(ui('重置成功'));
           employeePasswordDialog.value?.showModal(name, passWord);
           queryEmployee();
         } catch (error) {
@@ -365,7 +366,7 @@
   // 禁用 / 启用
   function updateDisabled(id: number, disabledFlag: boolean) {
     Modal.confirm({
-      title: '提醒',
+      get title() { return ui('提醒'); },
       icon: createVNode(ExclamationCircleOutlined),
       content: `确定要${disabledFlag ? '启用' : '禁用'}吗?`,
       okText: '确定',

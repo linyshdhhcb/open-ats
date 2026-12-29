@@ -31,23 +31,23 @@
   <a-card v-if="active">
     <header>
       <div>
-        <h2>录用单</h2>
-        <span>草稿不占名额。发放后请通知候选人，可通过本人自助或线下答复。</span>
+        <h2>{{ $ui('录用单') }}</h2>
+        <span>{{ $ui('草稿不占名额。发放后请通知候选人，可通过本人自助或线下答复。') }}</span>
       </div>
       <a-space wrap>
-        <a-select v-if="selected" class="company" aria-label="选择公司" :options="companies" :value="selected.value"
+        <a-select v-if="selected" class="company" :aria-label="$ui('选择公司')" :options="companies" :value="selected.value"
           @change="(id: number) => companyId = id" />
-        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>刷新</a-button>
+        <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
     </header>
-    <a-result v-if="!read && !create" status="403" title="无权管理录用单" />
+    <a-result v-if="!read && !create" status="403" :title="$ui('无权管理录用单')" />
     <a-spin v-else-if="loading" />
-    <a-result v-else-if="!ready" status="warning" title="录用分工加载失败">
-      <template #extra><a-button @click="refresh">重新加载</a-button></template>
+    <a-result v-else-if="!ready" status="warning" :title="$ui('录用分工加载失败')">
+      <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
     <OfferWorkspace v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
       :read="read" :create="create && selected.access.create" :detail="detail" @denied="refresh" />
-    <a-empty v-else description="暂无有效的录用分工" />
+    <a-empty v-else :description="$ui('暂无有效的录用分工')" />
   </a-card>
 </template>
 

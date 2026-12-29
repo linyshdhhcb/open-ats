@@ -25,13 +25,13 @@
 </script>
 
 <template>
-  <a-form-item label="按登记时点回查统计（北京）" html-for="metric-as-of" extra="不选时间时显示当前修订结果。">
+  <a-form-item :label="$ui('按登记时点回查统计（北京）')" html-for="metric-as-of" :extra="$ui('不选时间时显示当前修订结果。')">
     <a-space wrap>
       <a-date-picker id="metric-as-of" v-model:value="asOf" show-time value-format="YYYY-MM-DD HH:mm:ss" />
-      <a-button :loading="loading" @click="search">查看统计差异</a-button>
+      <a-button :loading="loading" @click="search">{{ $ui('查看统计差异') }}</a-button>
     </a-space>
-    <p v-if="asOf && (!instant || Date.parse(instant) > Date.now())" role="alert">请选择不晚于当前时间的登记时点。</p>
+    <p v-if="asOf && (!instant || Date.parse(instant) > Date.now())" role="alert">{{ $ui('请选择不晚于当前时间的登记时点。') }}</p>
   </a-form-item>
   <CorrectionMetrics v-if="ready && data" :rows="data" />
-  <a-alert v-else-if="key && !loading" type="warning" message="当前无法核实统计，请重新核对权限和登记时点。" />
+  <a-alert v-else-if="key && !loading" type="warning" :message="$ui('当前无法核实统计，请重新核对权限和登记时点。')" />
 </template>

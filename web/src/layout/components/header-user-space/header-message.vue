@@ -22,7 +22,7 @@
           <a-tabs class="dropdown-tabs" centered :tabBarStyle="{ textAlign: 'center' }" style="width: 300px; z-index: 1030">
             <a-tab-pane key="message">
               <template #tab>
-                未读消息
+                {{ $ui('未读消息') }}
                 <a-badge :count="unreadMessageCount" :show-zero="false" :offset="[-5, -15]" />
               </template>
               <a-list class="tab-pane" size="small">
@@ -40,7 +40,7 @@
                   </a-list-item-meta>
                 </a-list-item>
                 <a-list-item v-if="unreadMessageCount > 3">
-                  <a-button type="link" @click="gotoMessage" style="margin: 0 auto"> 查看更多</a-button>
+                  <a-button type="link" @click="gotoMessage" style="margin: 0 auto"> {{ $ui('查看更多') }}</a-button>
                 </a-list-item>
               </a-list>
             </a-tab-pane>
