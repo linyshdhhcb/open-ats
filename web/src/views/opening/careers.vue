@@ -22,7 +22,13 @@
   const category = ref('');
   const city = ref('');
   const site = ref<Site>({});
-  const name = computed(() => (en.value && site.value.nameEn) || site.value.name || (en.value ? 'Careers' : '人才招聘'));
+  const defaultLogo = '/brand/openats.svg';
+  const failedLogo = ref('');
+  const logo = computed(() => {
+    const configured = publicUrl(site.value.logo?.trim());
+    return configured && configured !== failedLogo.value ? configured : defaultLogo;
+  });
+  const name = computed(() => (en.value && site.value.nameEn) || site.value.name || 'OpenATS');
   const jobs = ref<(Publication & { job: PublicationContent })[]>([]);
   const current = computed(() => jobs.value.find((row) => String(row.publicationId) === id.value));
   const tabs = { home: ['首页', 'Home'], jobs: ['全部职位', 'All jobs'], campus: ['校园招聘', 'Graduates'], about: ['关于我们', 'About us'] };
@@ -99,6 +105,8 @@
           ? current.value.job.englishTitle
           : current.value.job.title
         : tabs[page.value][lang.value];
+    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (favicon) favicon.href = logo.value;
     document.title = title + ' · ' + name.value;
   });
   function clear() {
@@ -139,7 +147,7 @@
     <header class="mast">
       <div class="frame">
         <a class="brand" :href="path('home')" @click="follow($event, path('home'))">
-          <img v-if="publicUrl(site.logo)" :src="publicUrl(site.logo)" alt="" referrerpolicy="no-referrer" />
+          <img :src="logo" @error="failedLogo = ($event.currentTarget as HTMLImageElement).src" alt="" referrerpolicy="no-referrer" />
           <strong>{{ name }}</strong>
         </a>
         <nav>
