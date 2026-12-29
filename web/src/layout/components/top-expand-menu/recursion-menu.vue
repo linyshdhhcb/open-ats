@@ -9,11 +9,11 @@
   <div class="recursion-container" v-show="topMenu.children && topMenu.children.length > 0">
     <!-- 顶部logo区域 -->
     <div class="logo" @click="onGoHome" :style="{ width: sideMenuWidth + 'px' }" v-if="!collapsed">
-      <span aria-hidden="true" style="font-weight: 700; margin-inline: 8px; color: #4385ed">OA</span>
+      <img src="/brand/openats.svg" width="30" height="30" alt="" style="margin-inline: 8px" />
       <div class="title" >{{ websiteName }}</div>
     </div>
     <div class="min-logo" @click="onGoHome" v-if="collapsed">
-      <span aria-hidden="true" style="font-weight: 700; margin-inline: 8px; color: #4385ed">OA</span>
+      <img src="/brand/openats.svg" width="30" height="30" alt="" style="margin-inline: 8px" />
     </div>
     <!-- 次级菜单展示 -->
     <a-menu :selectedKeys="selectedKeys" theme="light" :openKeys="openKeys" mode="inline">

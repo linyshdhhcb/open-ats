@@ -1,5 +1,6 @@
 <template>
   <div class="login-field">
+    <label :for="'staff-' + name">{{ labels[name] }}</label>
     <a-form-item :name="name" no-style>
       <slot :input-attrs="inputAttrs" />
     </a-form-item>
@@ -14,8 +15,10 @@
   import { FormItem as AFormItem } from 'ant-design-vue';
 
   const props = defineProps<{ name: string; error?: string }>();
+  const labels: Record<string,string> = { loginName: '用户名', password: '密码', captchaCode: '图形验证码', emailCode: '邮箱验证码' };
   const errorId = computed(() => `login-${props.name}-error`);
   const inputAttrs = computed(() => ({
+    id: 'staff-' + props.name,
     'aria-invalid': props.error ? 'true' as const : undefined,
     'aria-describedby': props.error ? errorId.value : undefined,
   }));

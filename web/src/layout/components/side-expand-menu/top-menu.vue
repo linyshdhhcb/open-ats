@@ -9,7 +9,7 @@
   <div class="top-menu-container">
     <!-- 顶部logo区域 -->
     <div class="logo" @click="onGoHome">
-      <span aria-hidden="true" style="font-weight: 700; margin-inline: 8px; color: #4385ed">OA</span>
+      <img src="/brand/openats.svg" width="30" height="30" alt="" style="margin-inline: 8px" />
       <div class="title ats-logo">{{ websiteName }}</div>
     </div>
     <!-- 一级菜单展示 -->

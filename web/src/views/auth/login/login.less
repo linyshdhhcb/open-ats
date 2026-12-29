@@ -1,34 +1,41 @@
 .login-container {
+  box-sizing: border-box;
   min-height: 100vh;
+  min-height: 100svh;
   display: grid;
-  place-items: center;
-  padding: 24px;
-  background: #f3f5f8;
-  .login {
-    width: min(100%, 408px);
-    padding: 40px 36px 20px;
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(22, 40, 66, .08);
-    .login-title {
-      color: #192b43;
-      font-size: 26px;
-      font-weight: 650;
-      margin-bottom: 28px;
-    }
-    .captcha-input { width: 54%; }
-    .login-submit { padding-bottom: var(--login-field-gap); }
-    .captcha-refresh {
-      width: 125px;
-      aspect-ratio: 125 / 43;
-      max-width: 44%;
-      margin-left: 2%;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      vertical-align: middle;
-      cursor: pointer;
-      img { display: block; width: 100%; height: auto; }
-    }
-  }
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  padding: 16px;
+  background: #fff;
+  color: #17283e;
+}
+.login-visual {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #344b64;
+  .architecture { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+  &::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(12,28,49,.8)); }
+}
+.visual-caption {
+  position: absolute; z-index: 1; bottom: 8%; left: 8%; color: white;
+  span { font-size: 17px; font-weight: 650; }
+  h2 { margin: 10px 0 0; color: inherit; font-size: clamp(32px,4vw,68px); letter-spacing: -.04em; }
+}
+.login-panel { display: grid; place-items: center; padding: 48px 24px; }
+.login { width: min(100%, 360px); }
+.login-brand { display: flex; align-items: center; gap: 10px; font: 700 25px/1.2 Arial,sans-serif; letter-spacing: -.04em; }
+.login-title { margin: 34px 0 25px; font-size: 30px; color: #182a40; font-weight: 650; }
+.login-form {
+  :deep(label) { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 550; color: #34465c; }
+  :deep(input.ant-input:not(.ant-input-affix-wrapper input)), :deep(.ant-input-affix-wrapper) { height: 44px; border-radius: 8px; }
+  .captcha-input { width: calc(100% - 137px); }
+  .captcha-refresh { width: 125px; height: 43px; margin-left: 12px; padding: 0; border: 0; border-radius: 6px; background: #f1f5fb; vertical-align: middle; overflow: hidden; cursor: pointer; img { display: block; width: 100%; } }
+  .login-submit button { height: 46px; border-radius: 8px; background: #2156dc; font-weight: 600; }
+}
+.candidate-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 20px; color: #345485; }
+@media (max-width: 700px) {
+  .login-container { grid-template-columns: 1fr; grid-template-rows: clamp(110px,21vh,180px) auto; align-content: start; padding: 10px; }
+  .login-panel { padding: 28px 16px; }
+  .visual-caption { bottom: 16px; left: 20px; span { display: none; } h2 { font-size: 24px; } }
+  .login-title { margin: 22px 0 18px; font-size: 26px; }
 }

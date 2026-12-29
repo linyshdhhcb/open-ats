@@ -8,8 +8,13 @@
 -->
 <template>
   <div class="login-container">
-    <div class="box-item login">
-      <div class="login-title">OpenATS</div>
+    <aside class="login-visual">
+      <img class="architecture" src="/brand/atrium.webp" alt="" />
+      <div class="visual-caption"><span>OpenATS</span><h2>招聘工作空间</h2></div>
+    </aside>
+    <main class="login-panel"><div class="box-item login">
+      <div class="login-brand"><img src="/brand/openats.svg" width="42" height="42" alt="" />OpenATS</div>
+      <h1 class="login-title">员工登录</h1>
       <a-form ref="formRef" class="login-form" :model="loginForm" :rules="rules" @validate="onFieldValidate"
         :style="{ '--login-field-gap': token.marginLG + 'px', '--login-error-color': token.colorError }">
         <LoginFormField name="loginName" :error="fieldErrors.loginName" v-slot="{ inputAttrs }">
@@ -42,7 +47,8 @@
           <a-button type="primary" block size="large" @click="onLogin">登录</a-button>
         </div>
       </a-form>
-    </div>
+      <a class="candidate-link" href="/careers.html?login=1">前往候选人登录 <span aria-hidden="true">↗</span></a>
+    </div></main>
   </div>
 </template>
 <script setup lang="ts">

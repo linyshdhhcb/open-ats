@@ -10,7 +10,7 @@
   <div class="header-main">
     <!-- 1、logo区域 -->
     <div class="logo" @click="onGoHome">
-      <span aria-hidden="true" style="font-weight: 700; margin-inline: 8px; color: #4385ed">OA</span>
+      <img src="/brand/openats.svg" width="30" height="30" alt="" style="margin-inline: 8px" />
       <div class="title ats-logo title-light" v-if="sideMenuTheme === 'light'">{{ websiteName }}</div>
       <div class="title ats-logo title-dark" v-if="sideMenuTheme === 'dark'">{{ websiteName }}</div>
     </div>
