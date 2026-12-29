@@ -14,6 +14,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import getpass
+import hashlib
 import http.client
 import json
 import psycopg
@@ -51,7 +52,7 @@ def launch(args, work, env, name):
                     proc.wait()
 
 
-def run(secret, check, demo_data=False, mail_port=None):
+def run(secret, check, demo_data=False, mail_port=None, candidate_password=None):
     if not __debug__:
         raise SystemExit("Run without Python optimization so checks are enabled.")
     if not JAR.is_file() or not (DIST / "index.html").is_file():
@@ -100,7 +101,7 @@ def run(secret, check, demo_data=False, mail_port=None):
                     time.sleep(.5)
                 else:
                     raise RuntimeError("Packaged server not ready")
-                serve(port, names, check, demo_data)
+                serve(port, names, check, demo_data, db, candidate_password)
 
 
 LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官"]
@@ -195,7 +196,8 @@ def seed(db, secret, env, check=False):
     return names
 
 
-def serve(port, names, check, demo_data):
+def serve(port, names, check, demo_data, db=None, candidate_password=None):
+    candidate_email = "candidate@example.invalid"
     class Handler(SimpleHTTPRequestHandler):
         extensions_map = {".js": "application/javascript", ".css": "text/css", ".mjs": "application/javascript"}
 
@@ -224,9 +226,45 @@ def serve(port, names, check, demo_data):
                 headers["X-Portal-Session"] = self.headers["X-Portal-Session"]
             upstream = http.client.HTTPConnection(HOST, port, timeout=30)
             try:
-                upstream.request(self.command, self.path[4:], self.rfile.read(int(size)), headers)
+                path = self.path[4:]
+                if path == "/portal/account/test-login":
+                    if not candidate_password or self.command != "POST":
+                        return self.send_error(404)
+                    if int(size) > 1024:
+                        return self.send_error(413)
+                    try:
+                        form = json.loads(self.rfile.read(int(size)))
+                    except (UnicodeError, ValueError):
+                        return self.send_error(400)
+                    if (not isinstance(form, dict) or form.get("email") != candidate_email
+                            or not isinstance(form.get("password"), str)
+                            or not secrets.compare_digest(form["password"].encode(), candidate_password.encode())):
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(json.dumps({"code": 1, "msg": "测试账号或密码错误"}).encode())
+                        return
+                    # Only this launcher's disposable database and fixed fictional identity.
+                    proof = secrets.token_urlsafe(24)
+                    with psycopg.connect(**db) as conn:
+                        conn.execute("""INSERT INTO t_portal_account(email,proof_hash,proof_until)
+                            VALUES (%s,%s,now()+interval '1 minute') ON CONFLICT(email) DO UPDATE
+                            SET proof_hash=excluded.proof_hash,proof_until=excluded.proof_until""",
+                            (candidate_email, hashlib.sha256(proof.encode()).hexdigest()))
+                    path = "/portal/account/login"
+                    payload = json.dumps({"email": candidate_email, "proof": proof}).encode()
+                    headers = {"Content-Type": "application/json"}
+                else:
+                    payload = self.rfile.read(int(size))
+                upstream.request(self.command, path, payload, headers)
                 response = upstream.getresponse()
                 body = response.read()
+                if candidate_password and path == "/portal/account/site" and response.status == 200:
+                    site = json.loads(body)
+                    if site.get("code") == 0:
+                        site["data"]["testCandidateEmail"] = candidate_email
+                        body = json.dumps(site).encode()
             except (OSError, http.client.HTTPException):
                 return self.send_error(502)
             finally:
@@ -257,6 +295,31 @@ def serve(port, names, check, demo_data):
             with opener.open(url + "/api/login/getCaptcha", timeout=15) as response:
                 assert json.load(response)["data"]
             if check:
+                def account(action, data, session=None):
+                    headers = {"Content-Type": "application/json"}
+                    if session:
+                        headers["X-Portal-Session"] = session
+                    req = urllib.request.Request(url + "/api/portal/account/" + action,
+                                                 json.dumps(data).encode(), headers)
+                    with opener.open(req, timeout=10) as result:
+                        return json.load(result)
+
+                assert account("site", {})["data"].get("testCandidateEmail") == (candidate_email if candidate_password else None)
+                if candidate_password:
+                    for email, password in [(candidate_email, "incorrect"), ("other@example.invalid", candidate_password)]:
+                        assert account("test-login", {"email": email, "password": password})["code"] != 0
+                    login = account("test-login", {"email": candidate_email, "password": candidate_password})
+                    assert login["code"] == 0
+                    assert account("mine", {}, login["data"])["data"] == []
+                    assert account("logout", {}, login["data"])["code"] == 0
+                    assert account("mine", {}, login["data"])["code"] != 0
+                else:
+                    try:
+                        account("test-login", {})
+                    except urllib.error.HTTPError as error:
+                        assert error.code == 404
+                    else:
+                        raise AssertionError("Disabled test login must be unavailable")
                 with opener.open(url + "/careers.html", timeout=10) as page:
                     assert page.read() == (DIST / "careers.html").read_bytes()
                 with opener.open(url + "/api/careers/jobs", timeout=15) as response:
@@ -280,14 +343,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mail-port", type=int, help="optional loopback-only SMTP test inbox port (no relay)")
     parser.add_argument("--check", action="store_true", help="verify startup and exit")
+    parser.add_argument("--candidate-test-login", action="store_true", help="enable a disposable candidate password")
     parser.add_argument("--demo-data", action="store_true", help="add fictional openings, candidates and one interview")
     args = parser.parse_args()
+    candidate_password = secrets.token_urlsafe(24) if args.candidate_test_login else None
     if args.check:
-        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port)
+        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port, candidate_password)
     elif sys.stdin.isatty():
         secret = getpass.getpass("本次本机演示专用临时密码（至少12位，含大小写、数字和特殊字符） ")
         if secret != getpass.getpass("再次输入 "):
             sys.exit("两次输入不一致")
-        run(secret, False, args.demo_data, args.mail_port)
+        if candidate_password:
+            print("候选人测试账号 candidate@example.invalid，临时密码", candidate_password)
+        run(secret, False, args.demo_data, args.mail_port, candidate_password)
     else:
         sys.exit("Use an interactive terminal or --check")

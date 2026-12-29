@@ -27,7 +27,7 @@
   const keyword = ref('');
   const category = ref('');
   const city = ref('');
-  const site = ref<Site>({});
+  const site = ref<Site & { testCandidateEmail?: string }>({});
   const defaultLogo = '/brand/openats.svg';
   const failedLogo = ref('');
   const logo = computed(() => {
@@ -181,6 +181,7 @@
         :publication="current?.publicationId"
         :title="(en && current?.job.englishTitle) || current?.job.title"
         :token="token"
+        :test-email="site.testCandidateEmail"
         @login="token = $event"
         @logout="
           clear();

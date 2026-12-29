@@ -4,20 +4,25 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-TW.md) · English
 
-OpenATS is an open-source applicant tracking system for a single employer. Candidates apply through a branded careers site. Recruiters, hiring managers and interviewers work on the same application from screening through offer response and arrival. Employers can host the system themselves and adapt their workflows.
+**v0.3 open-source preview** · [Feature status](docs/STATUS.md) · [Acceptance results](docs/versions/v0.3/acceptance.md)
 
-**Current release status: v0.3 local preview candidate.** [Feature status](docs/STATUS.md) · [Acceptance results and limitations](docs/versions/v0.3/delivery.md)
+OpenATS is a self-hosted applicant tracking system for a single employer. It suits small and midsize companies that recruit mainly through **their own careers site, applications entered by HR, and employee referrals**. Recruiters, hiring managers and interviewers work on the same application.
 
-## Hiring workflow
+## Two limits to check before trying it
 
-| Stage | What you can do |
+- **External job-board integrations are deferred.** Automatic job posting, application imports and reporting by external channel are unavailable. HR can enter applications received through other sites manually.
+- **Single-level offer approval has not been implemented.** Recruiters can issue offers that meet a configured approval-exemption rule. Teams that require a manager to approve every offer inside the ATS will need this feature before adopting that workflow.
+
+## Verified hiring workflow
+
+In a local browser test, a candidate applied through the careers site with a PDF and submitted additional material. Staff screened the application, conducted the interview and issued an offer. The candidate accepted online, and HR confirmed the actual start date, all on the same application. [Browser acceptance record](docs/versions/v0.3/acceptance.md)
+
+| Stage | What candidates and staff can do |
 | --- | --- |
-| Publish and apply | Brand your careers site, publish jobs, receive direct applications and employee referrals |
-| Screen and interview | Review anonymized resumes, advance applications, schedule or reschedule interviews and collect feedback |
-| Offer and arrival | Draft and issue offers, record online or offline responses, release headcount and confirm a hire's arrival |
-| Recruiting operations | Manage talent pools, assign responsibilities, review recruiting metrics and audit activity |
-
-External job-board integrations and their metrics are deferred. Single-level approval is not enabled.
+| Publish and apply | Brand the careers site and publish jobs. Candidates can apply, track progress and submit additional text or a PDF. |
+| Screen and interview | Assign anonymized reviews, review scores and advance applications. Candidates can book or reschedule interviews, and interviewers can record feedback. |
+| Offer and start | Draft and issue an offer. Candidates can accept or decline online, or HR can record an offline response. HR confirms when the hire actually starts. |
+| Recruiting operations | Manage talent pools and employee referrals, control access by role, and review recruiting metrics and audit records. |
 
 **Interface languages:** Simplified Chinese, Traditional Chinese and English. Use the language selector on the careers site or staff sign-in page, or open Settings in the staff workspace. Employer content and candidate submissions retain their original wording.
 

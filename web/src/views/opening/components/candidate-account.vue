@@ -4,7 +4,7 @@
   import CareerAction from './career-action.vue';
   import CandidatePortal from '../../application/candidate-portal.vue';
 
-  const props = defineProps<{ publication?: number; token: string; title?: string }>();
+  const props = defineProps<{ publication?: number; token: string; title?: string; testEmail?: string }>();
   const emit = defineEmits<{ login: [string]; logout: []; jobs: [] }>();
   interface Item {
     accessId: number;
@@ -13,6 +13,13 @@
     applicationId?: number;
   }
   const email = ref('');
+  const testing = ref(false);
+  const password = ref('');
+  function toggleTestLogin() {
+    testing.value = !testing.value;
+    email.value = testing.value ? props.testEmail || '' : '';
+    password.value = proof.value = error.value = info.value = '';
+  }
   const proof = ref('');
   const reference = ref('');
   const confirmation = ref('');
@@ -44,7 +51,10 @@
     info.value = '请查收登录核验码，10 分钟内有效。';
   }
   async function login() {
-    const key = await account('login', { email: email.value, proof: proof.value });
+    const key = testing.value && props.testEmail
+      ? await account('test-login', { email: email.value, password: password.value })
+      : await account('login', { email: email.value, proof: proof.value });
+    password.value = '';
     proof.value = email.value = '';
     emit('login', key);
     await refresh(key);
@@ -94,13 +104,15 @@
       <h1>{{ $ui('候选人登录') }}</h1>
       <p>{{ title ? $ui('登录后申请 · ') + title : $ui('查看申请进度、预约面试和答复录用通知') }}</p>
       <label>{{ $ui('电子邮箱') }}<input v-model.trim="email" type="email" :placeholder="$ui('请输入邮箱地址')" autocomplete="email" maxlength="120" required /></label>
-      <label>{{ $ui('邮件核验码') }}</label>
-      <div class="proof">
+      <label v-if="testing">{{ $ui('测试账号密码') }}<input v-model="password" type="password" autocomplete="current-password" required /></label>
+      <label v-else>{{ $ui('邮件核验码') }}</label>
+      <div v-if="!testing" class="proof">
         <input v-model.trim="proof" :aria-label="$ui('邮件核验码')" :placeholder="$ui('粘贴邮件中的核验码')" maxlength="64" autocomplete="one-time-code" required />
         <button type="button" :disabled="busy || !email" @click="run(send)">{{ $ui('发送核验码') }}</button>
       </div>
       <CareerAction class="primary" type="submit" :disabled="busy">{{ $ui('登录') }}</CareerAction>
-      <p>{{ $ui('首次验证邮箱后自动创建账号。历史申请需逐份核验关联。') }}</p>
+      <button v-if="testEmail" type="button" :disabled="busy" @click="toggleTestLogin">{{ testing ? $ui('使用邮箱验证码') : $ui('使用测试账号密码') }}</button>
+      <p v-if="!testing">{{ $ui('首次验证邮箱后自动创建账号。历史申请需逐份核验关联。') }}</p>
       <a href="?portal">{{ $ui('使用原访问码办理单份申请') }}</a>
     </form>
     <section v-else>

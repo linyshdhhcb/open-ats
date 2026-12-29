@@ -39,6 +39,14 @@ npm run dev
 
 - `server/pom.xml` 是唯一后端构建入口。默认 dev，沿用 dev、test、pre、prod 环境名，通过 SPRING_PROFILES_ACTIVE 选择。各环境都需要独立注入连接与存储信息，未复制原生产参数。
 - `web` 中先执行 `npm run typecheck` 做严格类型检查，再执行 `npm run build` 输出 dist。默认 API 为同源 /api，反向代理需移除 /api 前缀再转发。开发模式直连本地后端，若自定义地址请在 web/.env.local 设置 VITE_APP_API_URL，并同步 OPENATS_WEB_ORIGIN。
-- 文件、日志默认在运行目录 .runtime 下。真实简历接入前须重构本地文件访问与对象授权。SMTP、云存储不随包提供凭据。切勿使用未经验证的邮箱配置开启双因子。
+- 招聘简历支持 Markdown 正文和私有 PDF（单份最多 10 MB）。PDF 原件保存在 PostgreSQL 的 `t_resume_asset`，通过 `t_resume` 关联版本。候选人按申请补件，员工通过申请接口读取。预览返回提取文本，下载返回原始 PDF，两项操作分别校验权限。人才库共享另有授权范围和截止时间。
+- 备份简历及权限时应备份完整业务数据库。仅复制 `.runtime` 无法恢复简历。还原到独立库后，用接替人和原负责人分别复测同一份材料，并复核已到期的共享。见 [v0.3 简历验收记录](../versions/v0.3/acceptance.md#简历原件与权限恢复专项验收)。
+- 本地运行日志默认位于 `.runtime`。SMTP、云存储凭据由使用方配置。
 - 原始裁剪附表描述上游工程。当前交付范围、验证结果和风险以迁移结果为准。JAR 和 dist 可重新生成，不需要提交。
 
+
+### 候选人测试登录
+
+需要在本机跳过邮件投递测试候选人流程时，完成前后端构建后运行 `python scripts/preview.py --demo-data --candidate-test-login`。预览启动器使用临时数据库，只监听本机。终端显示本次生成的候选人密码，账号为 `candidate@example.invalid`。在招聘官网登录页选择「使用测试账号密码」，登录后可从职位详情开始申请。
+
+每次启动生成新密码；退出预览后清理该次数据。省略此参数时只有原有邮箱登录方式。正式后端没有测试密码入口。验证两种模式可分别执行 `python scripts/preview.py --demo-data --check` 和 `python scripts/preview.py --demo-data --candidate-test-login --check`。
