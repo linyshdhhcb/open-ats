@@ -6,6 +6,7 @@
  * @Email jingshuihuayue@qq.com
  */
 
+import type { LanguageType } from '/@/types/config';
 import zh_TW from './lang/zh-TW/index';
 import en_US from './lang/en-US/index';
 import zh_CN from './lang/zh-CN/index';
@@ -13,17 +14,17 @@ import { createI18n } from 'vue-i18n';
 import { getInitializedLanguage } from '/@/store/system/app-config-store';
 
 // 语言选择数组
-export const i18nList = [
+export const i18nList: { label: string; value: LanguageType }[] = [
   {
-    text: '简体中文',
+    label: '简体中文',
     value: 'zh_CN',
   },
   {
-    text: '繁體中文',
+    label: '繁體中文',
     value: 'zh_TW',
   },
   {
-    text: 'English',
+    label: 'English',
     value: 'en_US',
   },
 ];

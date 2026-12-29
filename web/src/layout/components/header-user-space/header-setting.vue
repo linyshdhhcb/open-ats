@@ -10,9 +10,7 @@
   <a-drawer :title="$t('setting.title')" placement="right" width="min(450px, 100vw)" v-model:open="visible">
     <a-form layout="horizontal" :label-col="{ span: 8 }">
       <a-form-item :label="$ui('语言/Language')">
-        <a-select v-model:value="formState.language" @change="changeLanguage" style="width: 120px">
-          <a-select-option v-for="item in i18nList" :key="item.value" :value="item.value">{{ item.text }} </a-select-option>
-        </a-select>
+        <LanguageSelect @change="changeLanguage" />
       </a-form-item>
       <a-form-item :label="$t('setting.color')">
         <div class="color-container">
@@ -118,7 +116,7 @@
   import { ui } from '/@/i18n/ui';
   import type { AppConfig, LanguageType } from '/@/types/config';
   import { h, reactive } from 'vue';
-  import { i18nList } from '/@/i18n/index';
+  import LanguageSelect from '/@/i18n/language-select.vue';
   import { useI18n } from 'vue-i18n';
   import { LAYOUT_ENUM } from '/@/constants/layout-enums';
   import { useAppConfigStore } from '/@/store/system/app-config-store';
@@ -155,6 +153,7 @@
   function reset() {
     Object.assign(formState, appDefaultConfig);
     appConfigStore.reset();
+    locale.value = appDefaultConfig.language;
   }
 
   const appConfigStore = useAppConfigStore();
@@ -202,7 +201,7 @@
 
 
   function changeLanguage(languageValue: LanguageType) {
-    locale.value = languageValue;
+    formState.language = languageValue;
     appConfigStore.$patch({
       language: languageValue,
     });

@@ -1,19 +1,26 @@
 <script setup lang="ts">
+import { Select as ASelect } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
+import type { LanguageType } from '/@/types/config';
 import { i18nList } from './index';
+
 const { locale } = useI18n();
-const emit = defineEmits<{ change: [string] }>();
-function select(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
-  locale.value = value;
-  emit('change', value);
+const emit = defineEmits<{ change: [LanguageType] }>();
+
+function select(value: unknown) {
+  const language = i18nList.find(item => item.value === value);
+  if (language) {
+    locale.value = language.value;
+    emit('change', language.value);
+  }
 }
 </script>
+
 <template>
-  <select class="language-select" :aria-label="$ui('界面语言')" :value="locale" @change="select">
-    <option v-for="item in i18nList" :key="item.value" :value="item.value">{{ item.text }}</option>
-  </select>
+  <ASelect class="language-select" :aria-label="$ui('界面语言')" :value="locale"
+    :options="i18nList" :virtual="false" @change="select" />
 </template>
+
 <style scoped>
-.language-select { min-height: 36px; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; color: #24364a; font: 14px/1.4 system-ui, sans-serif; }
+.language-select { min-width: 7rem; }
 </style>
