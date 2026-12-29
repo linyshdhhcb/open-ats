@@ -64,7 +64,7 @@
     ['accepted','同批已接受'],['averageAcceptDays','应聘至接受均值（天）'],['fills','期间填补次数'],
     ['arrivals','期间实际到岗'],['referred','内推归属'],['disputed','内推争议'],['referralAccepted','内推接受'],['referralArrived','内推到岗'],
   ];
-  function number(value?: number) { return value == null ? '无数据' : Number(value.toFixed(2)); }
+  function number(value?: number) { return value == null ? ui('无数据') : Number(value.toFixed(2)); }
   function delta(a?: number,b?: number) { return a == null || b == null ? '—' : (a>b ? '+' : '') + number(a-b); }
   const stage = (key:string) => displayStage({ stage:key, flowVersion:1 });
 </script>

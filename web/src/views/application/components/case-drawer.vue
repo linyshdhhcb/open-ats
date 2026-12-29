@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { hasWebPermission } from '/@/directives/permission-directive';
@@ -15,7 +16,7 @@
   const scope = computed(() => caseAccess(props.access, hasWebPermission));
   const side = shallowRef<CaseSide>('TARGET');
   const status = shallowRef<CaseStatus>();
-  const statuses = Object.entries(caseLabels).filter(([key]) => key !== (correction ? 'ACCEPTED' : 'CORRECTED')).map(([value, label]) => ({ value, label }));
+  const statuses = computed(() => Object.entries(caseLabels).filter(([key]) => key !== (correction ? 'ACCEPTED' : 'CORRECTED')).map(([value, label]) => ({ value, label: ui(label) })));
   const pageNum = shallowRef(1);
   const selected = shallowRef<number>();
   watch([side, status], () => { pageNum.value = 1; }, { flush: 'sync' });

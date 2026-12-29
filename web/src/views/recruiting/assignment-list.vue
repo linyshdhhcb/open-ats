@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
   import type { Assignment, AssignmentReceipt } from '/@/types/recruiting/assignment-types';
@@ -133,7 +134,7 @@
   const companies = computed(() => context.data.value?.companies ?? []);
   const companyId = ref<number>();
   const company = computed(() => companies.value.find((item) => item.companyId === companyId.value));
-  const departmentOptions = computed(() => company.value?.departmentIds.map(value => ({ value, label: company.value?.departmentNames?.[value] || '部门 ' + value })) ?? []);
+  const departmentOptions = computed(() => company.value?.departmentIds.map(value => ({ value, label: company.value?.departmentNames?.[value] || ui('部门 ') + value })) ?? []);
   const clock = ref(Date.now());
   const manager = computed(() => canManage(company.value, user.employeeId, clock.value));
   const configuration = computed(() => manager.value ? configPermissions(company.value, user.employeeId) : []);

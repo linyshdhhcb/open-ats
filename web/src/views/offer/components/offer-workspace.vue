@@ -19,7 +19,7 @@
   const offerLabel = (row: Offer) => offerLabels[row.status];
   const workLabel = (row: Offer) => row.workStatus && statusLabels[row.workStatus];
   const workStatus = shallowRef<WorkStatus>();
-  const statuses = Object.entries(statusLabels).map(([value, label]) => ({ value, label }));
+  const statuses = computed(() => Object.entries(statusLabels).map(([value, label]) => ({ value, label: ui(label) })));
   const creating = shallowRef(false);
   const offerId = shallowRef<number>();
   const key = computed(() => props.read && props.access.read

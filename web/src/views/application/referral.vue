@@ -70,7 +70,7 @@
             <a-list-item>
               <a-button type="link" @click="selected = item">#{{ item.row.id }} {{ item.row.name }}</a-button>
               {{ item.row.title }} {{ $ui('· 推荐人') }} {{ item.row.employeeName }}
-              <a-tag>{{ item.row.disputed ? $ui('归属争议') : labels[item.row.status] }}</a-tag>
+              <a-tag>{{ item.row.disputed ? $ui('归属争议') : $ui(labels[item.row.status]) }}</a-tag>
             </a-list-item>
           </template>
         </a-list>

@@ -117,7 +117,7 @@
         <a-input-number v-model:value="content.minimum" :precision="0" :min="1" :placeholder="$ui('下限')" />
         <a-input-number v-model:value="content.maximum" :precision="0" :min="1" :placeholder="$ui('上限')" />
         <a-select v-model:value="content.currency" :options="['CNY','USD','EUR'].map(value => ({ value }))" />
-        <a-select v-model:value="content.payPeriod" :options="Object.entries(periods).map(([value, label]) => ({ value, label: label[0] }))" />
+        <a-select v-model:value="content.payPeriod" :options="Object.entries(periods).map(([value, label]) => ({ value, label: $ui(label[0]) }))" />
       </a-space>
       <a-form-item :label="$ui('有效期 · 本地时间')">
         <a-space wrap>

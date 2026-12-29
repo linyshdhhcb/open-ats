@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
+  import { computed } from 'vue';
   import { shallowRef, watch } from 'vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { hasWebPermission } from '/@/directives/permission-directive';
@@ -11,7 +13,7 @@
   const props = defineProps<{ company: RecruitingCompany }>();
   const emit = defineEmits<{ denied: []; close: [] }>();
   const filters = shallowRef<FlowQuery>({ companyId: props.company.companyId, pageNum: 1, pageSize: 10 });
-  const statuses = Object.entries(flowStatuses).map(([value, label]) => ({ value, label }));
+  const statuses = computed(() => Object.entries(flowStatuses).map(([value, label]) => ({ value, label: ui(label) })));
   const operations = Object.keys(operationLabels) as FlowOperation[];
   const dialog = shallowRef<{ row: Flow; operation: FlowOperation; valid: () => boolean }>();
   const { data, ready, loading, refresh, capture } = useAuthorizedQuery(() => filters.value, async key => {

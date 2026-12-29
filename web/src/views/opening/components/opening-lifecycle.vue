@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
   import { openingApi } from '/@/api/opening/opening-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
@@ -22,7 +23,7 @@
   const status = shallowRef<DispositionStatus>();
   const kind = shallowRef<WorkKind>();
   const period = shallowRef<number>();
-  const kinds = Object.entries(workKinds).map(([value, label]) => ({ value, label }));
+  const kinds = computed(() => Object.entries(workKinds).map(([value, label]) => ({ value, label: ui(label) })));
   const selection = shallowRef<{ action: LifecycleAction; current: () => boolean; row?: Disposition }>();
   watch([period, status, kind, open], () => {
     selection.value = undefined;

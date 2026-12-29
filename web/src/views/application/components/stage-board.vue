@@ -31,7 +31,7 @@
   const pauseFilter = shallowRef('all');
   const selected = shallowRef<string>();
   const nodes = computed(() => [...(flow.value?.nodes ?? [])].sort((a, b) => a.order - b.order));
-  const options = computed(() => nodes.value.map(node => ({ label: node.label + ' · ' + node.key, value: node.key })));
+  const options = computed(() => nodes.value.map(node => ({ label: ui(node.label) + ' · ' + node.key, value: node.key })));
   const page = shallowRef(1);
   const visible = computed(() => selected.value ? nodes.value.filter(node => node.key === selected.value) :
     nodes.value.slice((page.value - 1) * 4, page.value * 4));

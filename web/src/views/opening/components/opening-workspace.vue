@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -18,11 +19,11 @@
     ? allowedDepartments(props.company, user.employeeId, 'OPENING_READ') : []);
   const createDepartments = computed(() => hasWebPermission('opening:create')
     ? allowedDepartments(props.company, user.employeeId, 'OPENING_CREATE') : []);
-  const options = computed(() => readDepartments.value.map(value => ({ label: props.company.departmentNames?.[value] || '部门 ' + value, value })));
+  const options = computed(() => readDepartments.value.map(value => ({ label: props.company.departmentNames?.[value] || ui('部门 ') + value, value })));
   const readable = computed(() => !!readDepartments.value.length);
   const keyword = shallowRef('');
   const commands = Object.keys(commandLabels) as OpeningCommand[];
-  const intakeOptions = Object.entries(intakeLabels).map(([value, label]) => ({ value, label }));
+  const intakeOptions = computed(() => Object.entries(intakeLabels).map(([value, label]) => ({ value, label: ui(label) })));
   const filters = shallowRef<{ intakeStatus?: IntakeStatus; confidential?: boolean; ownerEmployeeId?: number; keyword?: string; departmentId?: number; pageNum: number; pageSize: number }>({ pageNum: 1, pageSize: 10 });
   const query = computed(() => readable.value ? { companyId: props.company.companyId, ...filters.value } : null);
   const { data, loading, ready, capture, refresh } = useAuthorizedQuery(() => query.value, async key => {
@@ -42,7 +43,7 @@
   });
   const owners = computed(() => [...new Set((ownerQuery.value ? ownerMatch.data.value ?? [] : data.value?.list ?? []).map(row => row.ownerEmployeeId)
     .concat(filters.value.ownerEmployeeId ? [filters.value.ownerEmployeeId] : []))]
-    .map(value => ({ value, label: (user.employeeId === value ? '本人' : '员工') + ' #' + value })));
+    .map(value => ({ value, label: ui(user.employeeId === value ? '本人' : '员工') + ' #' + value })));
   const detail = shallowRef<number>();
   const dialog = shallowRef<{ command?: OpeningCommand; target?: Opening; current: () => boolean }>();
   const receipt = shallowRef<OpeningReceipt>();

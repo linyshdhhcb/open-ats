@@ -44,7 +44,7 @@
   const kind = shallowRef<WorkKind>();
   const page = shallowRef(1);
   const pageSize = 8;
-  const kinds = Object.entries(workKinds).map(([value, label]) => ({ value, label }));
+  const kinds = computed(() => Object.entries(workKinds).map(([value, label]) => ({ value, label: ui(label) })));
   const disabled: Record<string, string> = { MESSAGE: '消息通知', PUBLISH: '职位发布' };
   watch(preview, data => {
     page.value = 1;
