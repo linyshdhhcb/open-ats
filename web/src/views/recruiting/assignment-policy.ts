@@ -25,10 +25,12 @@ export const actionLabels: Record<string, string> = {
   APPLICATION_CASE_DECISION: '办理转荐',
   APPLICATION_CORRECT: '确认错录更正',
   APPLICATION_METRIC_ADJUST: '调整统计归属',
+  OFFER_APPROVE: '审批录用条款',
   OFFER_READ: '查看录用单',
   OFFER_RESPOND: '登记线下答复',
   OFFER_REASSIGN: '改派释放事项',
   OFFER_RELEASE: '核实释放名额',
+  ONBOARD_EXPORT: '导出入职交接',
   OFFER_ARRIVAL: '核实到岗',
   OFFER_ISSUE: '发放录用单',
   OFFER_CREATE: '创建录用草稿',
@@ -62,9 +64,10 @@ const permitted: Record<GrantRole, RecruitingAction[]> = {
   R03: [...shared, 'OPENING_REASSIGN', 'OFFER_REASSIGN', 'OPENING_REASSIGN_DISPOSITION'],
   R04: [...shared, 'APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE',
     'INTERVIEW_SCHEDULE', 'INTERVIEW_ATTENDANCE', 'OFFER_READ', 'OFFER_ISSUE', 'OFFER_CREATE', 'SALARY_WRITE',
-    'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL', 'APPLICATION_RETURN_STAGE', 'APPLICATION_ELIMINATE',
+    'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL', 'ONBOARD_EXPORT', 'APPLICATION_RETURN_STAGE', 'APPLICATION_ELIMINATE',
     'APPLICATION_REACTIVATE', 'APPLICATION_WITHDRAW', 'APPLICATION_PAUSE', 'APPLICATION_RESUME', 'APPLICATION_CASE_READ',
     'APPLICATION_CASE_CREATE', 'APPLICATION_CASE_DECISION', 'APPLICATION_CORRECT', 'APPLICATION_METRIC_ADJUST'],
+  R11: ['OFFER_APPROVE'],
   R09: ['INTERVIEW_RESULT', 'INTERVIEW_ATTENDANCE'],
 };
 
@@ -79,8 +82,8 @@ const groups: { title: string; codes: RecruitingAction[] }[] = [
   { title: '转荐与更正', codes: ['APPLICATION_CASE_READ', 'APPLICATION_CASE_CREATE', 'APPLICATION_CASE_DECISION',
     'APPLICATION_CORRECT', 'APPLICATION_METRIC_ADJUST'] },
   { title: '面试', codes: ['INTERVIEW_SCHEDULE', 'INTERVIEW_RESULT', 'INTERVIEW_ATTENDANCE'] },
-  { title: '录用与入职', codes: ['OFFER_READ', 'OFFER_CREATE', 'SALARY_WRITE', 'OFFER_ISSUE', 'OFFER_RESPOND',
-    'OFFER_REASSIGN', 'OFFER_RELEASE', 'OFFER_ARRIVAL'] },
+  { title: '录用与入职', codes: ['OFFER_APPROVE', 'OFFER_READ', 'OFFER_CREATE', 'SALARY_WRITE', 'OFFER_ISSUE', 'OFFER_RESPOND',
+    'OFFER_REASSIGN', 'OFFER_RELEASE', 'OFFER_ARRIVAL', 'ONBOARD_EXPORT'] },
 ];
 
 // A missing scope is not an implicit grant. Intersect the approved company list with the local role vocabulary.
@@ -89,7 +92,7 @@ export function grantOptions(role: GrantRole, scope?: GrantScope) {
   const actions = Array.isArray(permitted[role]) ? permitted[role].filter(code => approved.has(code)) : [];
   if (role === 'R09' && !actions.includes('INTERVIEW_RESULT')) actions.length = 0;
   const fields = (['CONTACT', 'SALARY'] as RecruitingField[]).filter(code =>
-    role !== 'R09' && actions.length && Array.isArray(scope?.grantableFields) && scope.grantableFields.includes(code));
+    role !== 'R09' && (role !== 'R11' || code === 'SALARY') && actions.length && Array.isArray(scope?.grantableFields) && scope.grantableFields.includes(code));
   const sections = groups.map(group => ({
     title: group.title, codes: group.codes.filter(code => actions.includes(code)),
   })).filter(group => group.codes.length);
@@ -100,8 +103,9 @@ export function validateGrant(role: GrantRole, scope: GrantScope | undefined, ac
   const available = grantOptions(role, scope);
   if (!available.actions.length) return '当前角色无可授权操作，请核对核准名单';
   if (!actions.length) return '请至少选择一项操作权限';
-  if (actions.length > 38 || actions.length !== new Set(actions).size || fields.length !== new Set(fields).size ||
+  if (actions.length > 39 || actions.length !== new Set(actions).size || fields.length !== new Set(fields).size ||
     actions.some(action => !available.actions.includes(action)) || fields.some(field => !available.fields.includes(field)) ||
+    (role === 'R11' && (!fields.includes('SALARY') || !actions.includes('OFFER_APPROVE'))) ||
     (role === 'R09' && !actions.includes('INTERVIEW_RESULT'))) {
     return '所选权限与当前核准范围不符，请重新选择';
   }
@@ -132,5 +136,5 @@ export function canManage(company: RecruitingCompany | undefined, employeeId: nu
 
 export function canRevoke(item: Assignment, company: RecruitingCompany | undefined, employeeId: number) {
   return item.companyId === company?.companyId && item.employeeId !== employeeId &&
-    (item.roleCode === 'R09' || item.roleCode === 'R04' || item.roleCode === 'R03') && effectiveStatus(item) === 'ACTIVE' && canManage(company, employeeId);
+    (item.roleCode === 'R11' || item.roleCode === 'R09' || item.roleCode === 'R04' || item.roleCode === 'R03') && effectiveStatus(item) === 'ACTIVE' && canManage(company, employeeId);
 }

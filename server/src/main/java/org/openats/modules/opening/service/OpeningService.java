@@ -570,6 +570,9 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean frozen(Long seat) { return mapper.frozenForOffer(seat); }
+
+    @Override
     public boolean active(Claim claim) {
         return mapper.active(claim) != null;
     }

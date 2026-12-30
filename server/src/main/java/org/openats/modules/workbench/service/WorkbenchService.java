@@ -29,6 +29,7 @@ public class WorkbenchService {
     private final EmployeeAccess access;
     private final OpeningAccess recruiting;
     private final WorkbenchMapper mapper;
+    private final org.openats.modules.offer.api.ReviewQueue reviews;
 
     public record Counts(long pending, long overdue, long done) {}
     public record Owner(Long id, String name) {}
@@ -130,6 +131,15 @@ public class WorkbenchService {
         Instant now = Instant.now();
         for (Scope scope : scopes) {
             if (team && scope.managers().isEmpty()) continue;
+            if (!team && actor.equals(staff.currentStaffId()) && staff.has("offer:review")
+                    && scope.grants().stream().anyMatch(g -> g.actions().contains("OFFER_APPROVE"))) {
+                for (var t : reviews.currentReviews(scope.company())) {
+                    String key = "APPROVE-"+t.offerId()+"-"+t.roundNo()+"-"+t.taskVersion();
+                    result.put(key,new WorkItem(key,scope.company(),"OFFER","PENDING",actor,null,
+                            null,t.title(),null,null,null,null,null,null,null,null,null,t.roundNo(),t.offerId(),
+                            null,true,null,false,false,false,null));
+                }
+            }
             var rows = mapper.facts(actor,scope.company(),team,scope.managers());
             var grants = team ? recruiting.activeAssignments(scope.company(),rows.stream()
                     .map(Fact::assignmentId).distinct().toList()) : scope.grants().stream()

@@ -94,7 +94,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         org.openats.modules.workbench.service.WorkbenchService.class,
         org.openats.modules.workbench.service.ReminderService.class,
         org.openats.modules.interview.service.InvitationService.class,
-        InterviewService.class, OfferService.class, OfferActionService.class
+        InterviewService.class, OfferService.class, OfferActionService.class, org.openats.modules.offer.service.OfferCatalog.class, org.openats.modules.offer.service.OfferReviewService.class, org.openats.modules.offer.service.OfferLifecycleService.class, org.openats.modules.offer.service.JoiningService.class, org.openats.modules.offer.service.HandoffService.class
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ManagementAccessTest {
@@ -131,8 +131,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(234, matrix.size());
-        assertEquals(107, actions.size());
+        assertEquals(248, matrix.size());
+        assertEquals(108, actions.size());
     }
 
     @Test

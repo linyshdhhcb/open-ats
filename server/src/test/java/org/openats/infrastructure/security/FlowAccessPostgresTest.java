@@ -305,6 +305,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         rule.setCompanyId(company);
         rule.setDepartmentId(WEST);
         rule.setVersion("v1");
+        rule.setApprovalMode("EXEMPT");
         rule.setIssueEnabled(true);
         bean(org.openats.modules.offer.config.OfferProperties.class).setRules(List.of(rule));
         var move = command(success(register("applicant")), "advance");
@@ -925,6 +926,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         rule.setCompanyId(company);
         rule.setDepartmentId(WEST);
         rule.setVersion("v1");
+        rule.setApprovalMode("EXEMPT");
         rule.setIssueEnabled(true);
         bean(org.openats.modules.offer.config.OfferProperties.class).setRules(List.of(rule));
         var intake = success(register("applicant"));
@@ -976,7 +978,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1, count("SELECT count(*) FROM t_stage_visit WHERE stage='WAIT_RESPONSE' AND exited_at IS NULL"));
         var action = new HashMap<String, Object>(Map.of("offerId", offer, "contentVersion", 1,
                 "expectedVersion", 2, "occupationId", sent.required("occupationId").asLong(), "requestId", "reply",
-                "decision", accepted ? "ACCEPT" : "REJECT", "respondedAt", sent.required("issuedAt").asText(),
+                "decision", accepted ? "ACCEPT" : "REJECT", "issueSeq", 1, "respondedAt", sent.required("issuedAt").asText(),
                 "evidence", "verified"));
         if (withdraw && !accepted) {
             recordIntent("WAIT_RESPONSE", offer);
@@ -993,6 +995,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         assertFalse(view.required("currentVisit").asBoolean());
         action.remove("decision");
         action.remove("respondedAt");
+        action.remove("issueSeq");
         action.put("expectedVersion", 3);
         action.put("requestId", "confirm");
         if (accepted) {

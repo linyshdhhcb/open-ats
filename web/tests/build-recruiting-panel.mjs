@@ -9,6 +9,10 @@ const modules = {
   'virtual:grant-test': `
     import { createApp, h, reactive, ref } from 'vue';
     import Ant from 'ant-design-vue';
+    import { installUiLanguage } from '/@/i18n/ui';
+    import Dispatch from '/@/views/offer/components/dispatch-actions.vue';
+    import Joining from '/@/views/offer/components/joining-panel.vue';
+    import Handoff from '/@/views/offer/components/handoff-panel.vue';
     import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue';
     import '/@/styles/application.less';
     import ResumeDetail from '/@/views/candidate/components/resume-detail.vue';
@@ -31,7 +35,12 @@ const modules = {
     const sample = window.sample;
     const body = ref(copyBody());
     const submitJD = () => openingApi.reviseJD(revisionBody(sample.target, body.value, undefined, 'panel-revision'));
-    createApp({render: () => sample.operation === 'openingList' ? h(OpeningList)
+    const app = createApp({render: () => sample.operation === 'joining'
+      ? h('main', { style:'padding:16px;max-width:680px' }, [
+          h(Joining,{plan:sample.row.joining,reasonText:sample.row.delayReason}), h(Handoff,{row:sample.row,company:1})
+        ])
+      : sample.operation === 'dispatch' ? h(Dispatch,{row:sample.row,company:1})
+      : sample.operation === 'openingList' ? h(OpeningList)
       : sample.operation === 'resumeDetail' ? h(ResumeDetail, {applicationId: sample.detail.applicationId,
           openingId:sample.detail.openingId,contact:!!sample.contact})
       : ['returnStage','eliminate','reactivate','withdraw','pause','resume'].includes(sample.operation)
@@ -57,7 +66,11 @@ const modules = {
       ? h(OpeningDialog, {company: sample.company, departments: sample.company.departmentIds,
           target: sample.target, command: sample.operation, canSubmit:()=>true})
       : h(Dialog, {mode:'grant', company:sample.company,
-      receipt:null, canSubmit:()=>true})}).use(Ant).component('PlusOutlined', PlusOutlined).component('ReloadOutlined', ReloadOutlined).mount('#app');
+      receipt:null, canSubmit:()=>true})}).use(Ant).component('PlusOutlined', PlusOutlined).component('ReloadOutlined', ReloadOutlined);
+    const locale = ref(sample.language || 'zh_CN');
+    installUiLanguage(app, locale);
+    window.switchPanelLanguage = language => locale.value = language;
+    app.mount('#app');
   `,
   '/@/directives/permission-directive': 'export const hasWebPermission = key => window.sample.permissions?.includes(key);',
   '/@/store/auth/user-store': 'export const useUserStore = () => ({ employeeId: window.sample.actor, token: true, isCurrentSession: () => true });',

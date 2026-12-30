@@ -3,7 +3,7 @@
 import psycopg
 
 
-def populate_demo(db, business_actions):
+def populate_demo(db, business_actions, single_approval=False):
     """Populate only the new cluster created by the local preview launcher."""
     ids = {}
     manager = "OPENING_READ OPENING_REASSIGN OFFER_REASSIGN OPENING_REASSIGN_DISPOSITION".split()
@@ -14,7 +14,7 @@ def populate_demo(db, business_actions):
         "OPENING_REASSIGN_DISPOSITION",
         "INTERVIEW_RESULT",
     }
-    assert len(hr) == 38
+    assert len(hr) == 39
     with psycopg.connect(**db) as c, c.transaction():
 
         def one(query, *args):
@@ -27,7 +27,7 @@ def populate_demo(db, business_actions):
             raise RuntimeError("Expected a fresh preview company")
         c.execute("INSERT INTO t_recruiting_department VALUES(1,1)")
         c.execute(
-            "INSERT INTO t_recruiting_member SELECT 1,n,1 FROM generate_series(2,6) n"
+            "INSERT INTO t_recruiting_member SELECT 1,n,1 FROM generate_series(2,%s) n", (7 if single_approval else 6,)
         )
         for n, role, actions in [
             (2, "R02", ["MANAGE_ASSIGNMENTS"]),
@@ -35,13 +35,14 @@ def populate_demo(db, business_actions):
             (4, "R03", manager),
             (5, "R04", second),
             (6, "R09", ["INTERVIEW_RESULT"]),
+            *([(7, "R11", ["OFFER_APPROVE"])] if single_approval else []),
         ]:
             ids[n] = one(
                 "INSERT INTO t_recruiting_assignment(company_id,employee_id,role_code,actions,fields,granted_by) VALUES(1,%s,%s,%s,%s,%s) RETURNING assignment_id",
                 n,
                 role,
                 ",".join(sorted(actions)),
-                "CONTACT,SALARY" if n == 3 else "",
+                "CONTACT,SALARY" if n == 3 else "SALARY" if n == 7 else "",
                 1 if n == 2 else 2,
             )
         flow = one(

@@ -32,6 +32,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class OfferService {
     private final CurrentStaff identity;
     private final OfferMapper mapper;
+    private final OfferCatalog catalog;
+
+    @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
+    public ApiResponse<?> history(Long id) {
+        var view = detail(id).getData();
+        if (view==null) return denied();
+        return ApiResponse.ok(catalog.history(id,view.amount()!=null));
+    }
     private final DraftAccess applications;
     private final ApplicationAccess openings;
     private final OfferTerms terms;
@@ -54,14 +62,43 @@ public class OfferService {
         }
         boolean legacy = input.getVisitId() == null && input.getFlowVersion() == null;
         if (!legacy && (input.getVisitId() == null || input.getFlowVersion() == null)) return invalid();
-        var old = mapper.prior(subject.companyId(), subject.actorId(), input.getRequestId());
+        boolean revision = input.getReviseOfferId()!=null;
+        if (revision != (input.getDraftVersion()!=null) || revision != (input.getContentVersion()!=null)) return invalid();
+        if (revision && recruiting.grants(subject.companyId(),subject.actorId()).stream().noneMatch(g ->
+                subject.assignmentId().equals(g.id()) && g.fields().contains("SALARY"))) return denied();
+        var current = revision ? mapper.lock(input.getReviseOfferId()) : null;
+        if (revision && (current==null || !current.getCompanyId().equals(subject.companyId())
+                || !current.getApplicationId().equals(input.getApplicationId()) || !current.getSeatId().equals(input.getSeatId())
+                || !current.getAssignmentId().equals(subject.assignmentId()))) return denied();
+        if (revision) {
+            var replay = mapper.history(current.getOfferId()).stream()
+                    .filter(r -> subject.actorId().equals(r.getAuthorId()) && input.getRequestId().equals(r.getRevisionRequest()))
+                    .findFirst();
+            if (replay.isPresent()) {
+                var prior = replay.get();
+                if (legacy ? subject.flowVersion()==null || subject.flowVersion()!=1 || prior.getApplicationVersion()!=2L
+                        : !input.getVisitId().equals(prior.getVisitId()) || !input.getFlowVersion().equals(subject.flowVersion()))
+                    return invalid();
+                if (!prior.getDraftVersion().equals(input.getDraftVersion()+1)
+                        || prior.getContentVersion()!=input.getContentVersion()+1
+                        || !prior.getApplicationVersion().equals(input.getExpectedVersion())
+                        || !Objects.equals(prior.getAgreedDate(),date) || prior.getAmount().compareTo(amount)!=0
+                        || !prior.getPeriod().equals(input.getPeriod()) || !prior.getCurrency().equals(input.getCurrency())
+                        || !catalog.same(prior,input)) return invalid();
+                return ApiResponse.ok(new OfferReceiptVO(current.getOfferId(),prior.getDraftVersion(),prior.getContentVersion()));
+            }
+            if (!"DRAFT".equals(current.getStatus()) || !current.getContentVersion().equals(input.getContentVersion())
+                    || !current.getVersion().equals(input.getDraftVersion()) || !current.getVisitId().equals(subject.visitId())
+                    || !current.getApplicationVersion().equals(subject.version())) return invalid();
+        }
+        var old = revision ? null : mapper.prior(subject.companyId(), subject.actorId(), input.getRequestId());
         if (old != null) {
             if (!old.getApplicationId().equals(input.getApplicationId())
                     || !old.getApplicationVersion().equals(input.getExpectedVersion())
                     || !old.getAssignmentId().equals(subject.assignmentId())
                     || !old.getSeatId().equals(input.getSeatId()) || old.getAmount().compareTo(amount) != 0
                     || !old.getCurrency().equals(input.getCurrency()) || !old.getPeriod().equals(input.getPeriod())
-                    || !Objects.equals(old.getAgreedDate(), date)) return invalid();
+                    || !catalog.same(old,input) || !Objects.equals(old.getAgreedDate(), date)) return invalid();
             var visit = applications.visits(subject.companyId(), List.of(old.getVisitId())).get(old.getVisitId());
             if (visit == null || (legacy ? visit.flowVersion() != 1 || old.getApplicationVersion() != 2L
                     : !input.getVisitId().equals(old.getVisitId()) || !input.getFlowVersion().equals(visit.flowVersion())))
@@ -98,13 +135,25 @@ public class OfferService {
         row.setCurrency(input.getCurrency());
         row.setPeriod(input.getPeriod());
         row.setAgreedDate(date);
-        if (mapper.create(row, input.getRequestId()) != 1 || mapper.content(row) != 1) {
+        if (!catalog.prepare(row,input)) return invalid();
+        row.setContentVersion(revision ? current.getContentVersion()+1 : 1L);
+        row.setDraftVersion(revision ? current.getVersion()+1 : 1L);
+        if (revision) {
+            row.setOfferId(current.getOfferId());
+            row.setVersion(current.getVersion());
+            row.setRevisionRequest(input.getRequestId());
+            if (mapper.revise(row)!=1) return invalid();
+        } else if (mapper.create(row,input.getRequestId())!=1) {
             throw new IllegalStateException("录用草稿写入不完整");
         }
-        return receipt(row);
+        if (revision) mapper.supersede(row.getOfferId());
+        if (mapper.content(row) != 1) {
+            throw new IllegalStateException("录用草稿写入不完整");
+        }
+        return ApiResponse.ok(new OfferReceiptVO(row.getOfferId(),row.getDraftVersion(),row.getContentVersion()));
     }
 
-    private static boolean changed(OfferEntity row, Terms seat, String department) {
+    static boolean changed(OfferEntity row, Terms seat, String department) {
         return !row.getTitle().equals(seat.title()) || !row.getLocation().equals(seat.location())
                 || !row.getSeatLocation().equals(seat.seatLocation()) || !row.getSeatNo().equals(seat.seatNo())
                 || !row.getDepartmentId().equals(seat.departmentId()) || !row.getDepartmentName().equals(department);
@@ -137,7 +186,8 @@ public class OfferService {
                 || !subject.assignmentId().equals(seat.assignmentId()) || !"OPEN".equals(seat.status())
                 || changed(row, seat, directory.lockDepartmentName(seat.departmentId()))) return conflict();
         var rule = preview(seat);
-        if (rule == null || !rule.isIssueEnabled() || !input.getRuleVersion().equals(rule.getVersion())) return conflict();
+        if (rule == null || !input.getRuleVersion().equals(rule.getVersion()) || !authorized(row,rule,true)) return conflict();
+        row.setApprovalMode(rule.getApprovalMode());
         var reservation = terms.occupy(seat, row.getOfferId(), row.getContentVersion());
         if (reservation == null) return conflict();
         // Every failure after claiming the seat must abort the transaction.
@@ -147,7 +197,7 @@ public class OfferService {
         row.setCreatedBy(subject.actorId());
         row.setRuleVersion(rule.getVersion());
         applications.waitForResponse(subject, row.getApplicationId(), row.getIssuedAt());
-        if (mapper.markIssued(row) != 1 || mapper.recordIssue(row, input.getRequestId()) != 1) {
+        if (mapper.markIssued(row) != 1 || mapper.recordIssue(row, input.getRequestId()) != 1 || mapper.dispatch(row,1,input.getRequestId())!=1) {
             throw new IllegalStateException("录用发放记录写入不完整");
         }
         return issued(row);
@@ -219,13 +269,14 @@ public class OfferService {
         var visits = applications.visits(rows.get(0).getCompanyId(), rows.stream().map(OfferEntity::getVisitId).distinct().toList());
         var priorDuties = terms.priorDuties(rows.get(0).getCompanyId(), rows.stream().map(OfferEntity::getOfferId).toList());
         List<OfferVO> result = new ArrayList<>();
+        var databaseTime=mapper.now();
         for (var row : rows) {
             var seat = current.get(row.getSeatId());
             if (seat == null || !row.getCompanyId().equals(seat.companyId())
                     || !row.getOpeningId().equals(seat.openingId())) continue;
             boolean rejected = "REJECTED".equals(row.getStatus());
             boolean pending = "PENDING_RELEASE".equals(row.getWorkStatus());
-            boolean manage = pending && !seat.confidential() && grants.stream().anyMatch(g -> g.manager()
+            boolean manage = rejected && pending && !seat.confidential() && grants.stream().anyMatch(g -> g.manager()
                     && g.permits(row.getDepartmentId(), "OFFER_REASSIGN"));
             Long assignment = rejected ? row.getHandlerAssignmentId() : seat.assignmentId();
             var grant = grants.stream().filter(g -> g.id().equals(assignment)
@@ -237,13 +288,13 @@ public class OfferService {
             boolean actionable = "OCCUPIED".equals(seat.status()) && (priorDuty == null || priorDuty.allows(assignment));
             boolean issued = !"DRAFT".equals(row.getStatus());
             boolean changed = !issued && changed(row, seat, names.get(seat.departmentId()));
-            var match = issued || changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
-            String rule = issued ? row.getRuleVersion() : match == null ? null : match.getVersion();
+            var match = row.correcting() ? preview(seat) : issued || changed || !"OPEN".equals(seat.status()) ? null : preview(seat);
+            String rule = issued && !row.correcting() ? row.getRuleVersion() : match == null ? null : match.getVersion();
             var visit = visits.get(row.getVisitId());
             boolean withdrawalPending = visit != null && visit.withdrawalPending() &&
                     ("ISSUED".equals(row.getStatus()) || "ACCEPTED".equals(row.getStatus()));
             boolean active = priorDuty == null && visit != null && visit.draft() && row.getApplicationVersion().equals(visit.currentVersion());
-            boolean canIssue = active && match != null && match.isIssueEnabled() && !row.isApplicationIssued()
+            boolean canIssue = active && match != null && !row.isApplicationIssued() && authorized(row,match,false)
                     && rights.contains("OFFER_ISSUE");
             String amount = actor.equals(seat.ownerId()) && grant.isPresent() && seat.assignmentId().equals(assignment)
                     && grant.get().fields().contains("SALARY") ? row.getAmount().toPlainString() : null;
@@ -256,16 +307,41 @@ public class OfferService {
                     rejected ? row.getHandlerEmployeeId() : null, row.getOnboardingId(),
                     Objects.toString(row.getPlannedDate(), null), Objects.toString(row.getActualDate(), null),
                     Objects.toString(row.getVerifiedAt(), null),
-                    actionable && "ISSUED".equals(row.getStatus()) && rights.contains("OFFER_RESPOND"),
-                    actionable && manage, actionable && pending && rights.contains("OFFER_RELEASE"),
+                    actionable && OfferActionService.live(row,databaseTime) && "ISSUED".equals(row.getStatus()) && rights.contains("OFFER_RESPOND"),
+                    actionable && manage, actionable && rejected && pending && rights.contains("OFFER_RELEASE"),
                     actionable && !withdrawalPending && "PENDING_ARRIVAL".equals(row.getWorkStatus())
                             && rights.contains("OFFER_ARRIVAL"),
-                    row.getVisitId(), visit == null ? null : visit.flowVersion(), active, withdrawalPending));
+                    row.getVisitId(), visit == null ? null : visit.flowVersion(), active, withdrawalPending,row.getIssueSeq(),
+                    Objects.toString(row.getDeadline(),null),row.getDispatchState(),
+                    actionable && rights.contains("OFFER_ISSUE"),
+                    actionable && amount!=null && rights.containsAll(List.of("OFFER_ISSUE","OFFER_CREATE","SALARY_WRITE")),
+                    actionable && rights.contains("OFFER_RELEASE"),
+                    rights.contains("OFFER_ARRIVAL") ? row.getHandoff() : null, rights.contains("ONBOARD_EXPORT"),
+                    actionable && !withdrawalPending && rights.contains("OFFER_ARRIVAL")
+                            && identity.has("offer:confirmArrival") ? row.getDelayReason() : null,
+                    actionable && rights.contains("OFFER_ARRIVAL") && "PENDING_ARRIVAL".equals(row.getWorkStatus())
+                            ? new org.openats.modules.application.api.Joining.Plan(row.getOfferId(),row.getVersion(),
+                            row.getPlannedDate(),row.getRequestedDate(),row.isPlanConfirmed(),row.getMaterialRevision(),row.isMaterialVerified()) : null));
         }
         return result;
     }
 
-    private OfferProperties.Rule preview(Terms seat) {
+    boolean authorized(OfferEntity row, OfferProperties.Rule rule, boolean lock) {
+        if (!rule.isIssueEnabled()) return false;
+        var decision = mapper.latest(row.getOfferId());
+        if (decision==null || !row.getContentVersion().equals(decision.contentVersion())) return rule.exempt();
+        if (!rule.single() || !"APPROVED".equals(decision.status()) || !rule.getVersion().equals(decision.ruleVersion())
+                || decision.reviewerId().equals(row.getAuthorId()) || decision.reviewerId().equals(decision.submitterId()))
+            return false;
+        if (lock && !directory.lockActiveEmployeeIds(List.of(decision.reviewerId())).contains(decision.reviewerId()))
+            return false;
+        if (recruiting.reviewers(row.getCompanyId(),row.getDepartmentId()).stream().noneMatch(r ->
+                r.assignmentId().equals(decision.reviewerAssignment()) && r.employeeId().equals(decision.reviewerId()))) return false;
+        row.setApprovalRound(decision.roundNo());
+        return true;
+    }
+
+    OfferProperties.Rule preview(Terms seat) {
         var matching = properties.getRules().stream().filter(r -> seat.companyId().equals(r.getCompanyId())
                 && seat.departmentId().equals(r.getDepartmentId())).toList();
         if (matching.size() != 1) return null;

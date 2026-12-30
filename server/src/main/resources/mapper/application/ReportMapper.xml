@@ -76,7 +76,7 @@
             UNION ALL SELECT a.opening_id,g.employee_id,v.exited_at FROM base a JOIN t_stage_visit v USING(application_id)
                 JOIN t_recruiting_assignment g ON g.assignment_id=v.exit_assignment_id
                 WHERE v.exit_action NOT IN ('ISSUE','ACCEPT','REJECT','ARRIVE')
-            UNION ALL SELECT a.opening_id,i.issued_by,i.issued_at FROM base a JOIN t_offer_issue i USING(application_id)
+            UNION ALL SELECT a.opening_id,d.issued_by,d.issued_at FROM base a JOIN t_offer_issue i USING(application_id) JOIN t_offer_dispatch d USING(offer_id)
             UNION ALL SELECT a.opening_id,r.recorded_by,r.recorded_at FROM base a JOIN t_offer_issue i USING(application_id)
                 JOIN t_offer_response r ON r.offer_id=i.offer_id
             UNION ALL SELECT a.opening_id,b.verified_by,b.verified_at FROM base a JOIN t_offer_issue i USING(application_id)

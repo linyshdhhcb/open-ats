@@ -124,7 +124,7 @@ openats:
 
 仅在开发分支和隔离测试库执行。新库用 baseline.sql，已有 T07 隔离库先快照，再以库所有者执行 psql -v ON_ERROR_STOP=1 -f database/migrations/008_issue.sql。迁移增加占用历史、发放凭据及菜单 364，扩展名额和单据状态。升级失败先确认事务回滚，撤销已提交变更时恢复配套快照及应用版本，避免单独删除发放事实。
 
-在测试环境配置 openats.offer.rules 的 company-id、department-id、version 和 issue-enabled。默认关闭发放。只允许一条公司与部门匹配的规则，版本最长 64 字符。修改适用条件时使用新版本并重启，旧预览不能直接提交。该配置仅用于本轮隔离验证，未配置真实企业规则。
+在测试环境配置 openats.offer.rules 的 company-id、department-id、version、issue-enabled 和 approval-mode。默认关闭发放。只允许一条公司与部门匹配的规则，版本最长 64 字符。修改适用条件时使用新版本并重启，旧预览不能直接提交。该配置仅用于本轮隔离验证，未配置真实企业规则。
 
 发放需独立菜单权限 364（offer:issue），页面同时需要 360、361、362。核准名单 actions 及当前职位负责人 R04 同一分工须有 OFFER_READ 和 OFFER_ISSUE。无 SALARY 字段也可按授权发放，响应不包含金额。原有角色和分工不会自动增权。
 
@@ -257,3 +257,46 @@ openats:
 开发分支的隔离库在 041 之后执行 [042](migrations/042_interview_invitations.sql)。新增批次与发送项两张表，沿用本人访问和授权事件。旧应聘没有自动同意面试联系。仅向获准发邀约的经办人授予菜单 319，保留已有的查询、排期及联系字段限制。
 
 备份数据库时同步保留应用版本、招聘核准名单和 Offer 发放规则，配置不随 SQL 备份恢复。恢复时先停止发送实例，恢复库首次启动设置 `OPENATS_INVITATION_DISPATCH_ENABLED=false`。保留升级前快照以及切换后的批次、尝试号、收件器受理记录与差额清单。已调用但结果不明的尝试保持未知，先核对再开放分发。已有多轮或新增评价时禁止旧应用直接接管新结构。
+
+## 录用条款（043）
+
+开发分支临时隔离库在 042 之后执行 [043](migrations/043_offer_terms.sql)。新库直接用 baseline.sql。新增一张主体级配置修订表，沿用录用内容主键存储版本，旧条款的新增字段保持空值。未授予任何账号新菜单。R02 沿用模板查询及维护权限（373、374）；拟稿、历史查看沿用 363、362，并按实际分工核权。
+
+先停写再迁移。断言旧报价、原答复、占用与到岗数据不变。旧应用只读首版，已有多版条款时禁止直接切回旧应用；回退需停写并恢复配套备份。
+
+## 录用审批资格与送审（044）
+
+只在开发分支的临时隔离库验证。先将拟使用的 openats.offer.rules 数组单独保存为 JSON，使用下列命令只读核对。不要传入完整环境文件。输出只含主体、部门和状态。空清单、冲突、未映射和无效版本返回非零。未列出的部门默认阻断。
+
+```powershell
+Get-Content -Raw -Encoding utf8 ./offer-rules.json | python -I -B -X utf8 scripts/preview_offer_rules.py
+```
+
+- 每个主体和部门匹配唯一规则，修改时同步更换 version。issue-enabled 是总开关。approval-mode 选 EXEMPT 明确免审或 SINGLE 单级审批。不得批量将旧规则默认设为免审。SINGLE 目前可送审及改派，决议及批准后发放留 T04。
+- 旧库在 043 之后以单个事务执行 [044](migrations/044_offer_review.sql)，先核对菜单 359 未被自定义功能占用。新库使用 baseline.sql。保留旧业务记录。没有默认增加员工授权。
+- 在 openats.recruiting.approvals 对应主体的 member-employee-ids 和 approver-employee-ids 同时列入审批员工，actions 包含 OFFER_APPROVE，fields 包含 SALARY。员工角色分配录用菜单 360 及本人审批 359，再由 R02 在招聘分工中单独授予 R11、审批录用条款和薪资字段。无需授予全岗录用查询或发放。
+- 经办人在录用详情查看适用模式，使用原有发放权限 364 送审、改派。变更规则导致旧任务失效时先重新拟稿。旧程序不认识待审批约束，禁止直接回切带待审数据的库。
+
+下例为虚构的规则数组，供预检。将数组放在 openats.offer.rules 下，其他主体和部门沿用各自核对后的配置。预检只检查配置，不代替运行时人员与分工校验。
+
+```json
+[
+  {"companyId": 1, "departmentId": 10, "version": "hr-v2", "issueEnabled": true, "approvalMode": "EXEMPT"},
+  {"companyId": 1, "departmentId": 20, "version": "tech-v2", "issueEnabled": true, "approvalMode": "SINGLE"}
+]
+```
+
+## v0.5 发放、入职与交接（045–048）
+
+适用开发分支的临时隔离库。空库只执行一次 baseline.sql。已有 042 库先停止写入和调度，备份库及同版配置，依次执行 043、044，再依次执行下列脚本。每个脚本使用单独事务，失败即停。恢复时用匹配的应用和库快照，不可将旧应用直接连到已重发的库。
+
+| 顺序 | 变化 | 复核项 |
+| --- | --- | --- |
+| [045](migrations/045_offer_decision.sql) | 决议、审批轮次及发放依据 | 历史审批信息留空，禁止补造批准 |
+| [046](migrations/046_offer_dispatch.sql) | 发放轮次、处置记录和答复关联 | 每份旧发放有且只有一个序号 1，截止为空，旧答复仍关联原版 |
+| [047](migrations/047_onboarding.sql) | 延期、日期确认、资料修订与核验 | 计划日、实际到岗及核实人保留。入职 PDF 随库备份，不从简历表读取 |
+| [048](migrations/048_onboarding_handoff.sql) | 人工和文件交接凭据 | 历史不生成交接回执。新库和升级库均需向运行角色授予新增表及序列所需权限 |
+
+- 更正沿用菜单 364，另需 363 和同一经办分工的薪资读写权。核实失效释放沿用 367。计划办理和交接使用 368。资料原件与核验另查 334。交接文件导出需 R04 分工显式授予 ONBOARD_EXPORT，并在该主体核准清单启用。旧角色无自动增权。
+- 预览文件固定为 UTF-8 CSV，表头为 `offerId,version,plannedDate,actualDate`。使用 ISO 日期，一批不超过 100 行、20 KB。文件无需姓名、薪资或附件。预览凭据在当前进程保留 10 分钟，重启后重新预览，HR 逐行确认。未确认的行不会到岗。
+- 从仓库根目录执行 `python database/verify_postgres.py` 验证临时库迁移与恢复。该命令自行创建回环集群，不读取日常实例连接。服务端隔离测试需要 PostgreSQL 的 initdb、pg_ctl、pg_dump 和 pg_restore 位于 PATH。

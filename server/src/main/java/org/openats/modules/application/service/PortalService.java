@@ -33,6 +33,16 @@ public class PortalService {
     private static final String CONTACT_NOTICE = "INTERVIEW-1";
     private final PortalMapper portal;
     private final org.openats.modules.application.mapper.TalentMapper talent;
+    private final org.openats.modules.application.api.Joining joining;
+
+    @Transactional
+    public ApiResponse<PortalVO> joining(String session, org.openats.modules.application.api.Joining.Command input) {
+        var user=portal.bySession(digest(session));
+        if (user==null || user.getApplicationId()==null || !joining.apply(user.getCompanyId(),
+                user.getApplicationId(),user.getAccessId(),input)) return invalid();
+        return profile(user);
+    }
+
     private final org.openats.modules.application.api.OnlineOffer online;
 
     @Transactional
@@ -237,7 +247,7 @@ public class PortalService {
                 NOTICE, portal.history(row.getAccessId(),"TALENT"), CONTACT_NOTICE,
                 portal.history(row.getAccessId(),CONTACT), portal.progress(row.getAccessId()), booking.options(row.getApplicationId()),
                 target == null ? null : target.version(), portal.withdrawal(row.getApplicationId()), online.current(row.getApplicationId()),
-                target == null ? null : portal.supplementRequest(row.getApplicationId()), booking.cancelledRounds(row.getApplicationId())));
+                target == null ? null : portal.supplementRequest(row.getApplicationId()), booking.cancelledRounds(row.getApplicationId()),joining.plan(row.getApplicationId()),online.notice(row.getApplicationId())));
     }
 
     @Transactional

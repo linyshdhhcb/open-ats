@@ -74,9 +74,9 @@
 </script>
 
 <template>
-  <a-modal open :title="actionLabels[action]" :confirm-loading="sending" :closable="!sending" :keyboard="!sending"
+  <a-modal open :title="$ui(actionLabels[action])" :confirm-loading="sending" :closable="!sending" :keyboard="!sending"
     :mask-closable="false" :cancel-button-props="{ disabled: sending }" @cancel="cancel" @ok="save"
-    :ok-text="retry ? '按原请求核实' : confirmText[action]" :cancel-text="retry ? '刷新详情' : '取消'">
+    :ok-text="$ui(retry ? '按原请求核实' : confirmText[action])" :cancel-text="$ui(retry ? '刷新详情' : '取消')">
     <p>{{ $ui('录用单 #') }}{{ row.offerId }} {{ $ui('· 内容 v') }}{{ row.contentVersion }} {{ $ui('· 占用轮次 #') }}{{ row.occupationId }}</p>
     <p>{{ $ui('应聘 #') }}{{ row.applicationId }} {{ $ui('· 流程 v') }}{{ row.flowVersion }} {{ $ui('· 拟稿访问 #') }}{{ row.visitId }}</p>
     <a-form layout="vertical" :disabled="locked" @submit.prevent>

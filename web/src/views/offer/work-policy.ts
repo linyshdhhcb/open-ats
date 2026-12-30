@@ -49,7 +49,7 @@ export function workCommand(action: WorkAction, access: OfferAccess, row: Offer,
     if (!Number.isFinite(stamp) || beijing(stamp) !== time) return '请填写有效的北京时间，例如 2026-03-20 09:30:00';
     if (!row.issuedAt || !Number.isFinite(Date.parse(row.issuedAt)) || stamp < Date.parse(row.issuedAt) || stamp > now)
       return '请核对答复时间，须在发放后且不晚于当前时间';
-    return { action, body: { ...common, decision, respondedAt: new Date(stamp).toISOString() } };
+    return { action, body: { ...common, ...(row.issueSeq ? { issueSeq: row.issueSeq } : {}), decision, respondedAt: new Date(stamp).toISOString() } };
   }
   if (action === 'confirmArrival' && row.onboardingId) {
     const actualDate = form.actualDate;

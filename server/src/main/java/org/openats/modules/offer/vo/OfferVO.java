@@ -12,4 +12,6 @@ public record OfferVO(Long offerId, Long openingId, Long applicationId, Long sea
                       String workStatus, Long responseId, String respondedAt, Long handlerAssignmentId,
                       Long handlerEmployeeId, Long onboardingId, String plannedDate, String actualDate,
                       String verifiedAt, boolean canRespond, boolean canReassign, boolean canRelease,
-                      boolean canConfirmArrival, Long visitId, Integer flowVersion, boolean currentVisit, boolean withdrawalPending) {}
+                      boolean canConfirmArrival, Long visitId, Integer flowVersion, boolean currentVisit, boolean withdrawalPending,
+                      Integer issueSeq, String deadline, String dispatchState, boolean canManageIssue,
+                      boolean canCorrect, boolean canSettle, String handoff, boolean canExport, String delayReason, org.openats.modules.application.api.Joining.Plan joining) {}

@@ -80,8 +80,8 @@
           AND NOT EXISTS (SELECT FROM t_interview_waiver w WHERE w.participation_id=p.participation_id)
     </sql>
     <sql id="offers">
-        SELECT CASE o.status WHEN 'DRAFT' THEN 'DRAFT' WHEN 'ISSUED' THEN 'RESPOND'
-                   WHEN 'REJECTED' THEN 'RELEASE' ELSE 'ARRIVAL' END,
+        SELECT CASE WHEN dispatch.state IN ('WITHDRAWN','EXPIRED','ABANDONED') THEN 'RELEASE' WHEN dispatch.state IN ('EDITING','NOTIFIED') THEN 'DRAFT' ELSE CASE o.status WHEN 'DRAFT' THEN 'DRAFT' WHEN 'ISSUED' THEN 'RESPOND'
+                   WHEN 'REJECTED' THEN 'RELEASE' ELSE 'ARRIVAL' END END,
                o.offer_id,CASE WHEN o.status='REJECTED' THEN r.handler_assignment_id ELSE seat.owner_assignment_id END,
                b.visit_id,NULL,NULL,NULL,o.offer_id,NULL,
                coalesce(r.recorded_at,i.issued_at,o.created_at),
@@ -91,10 +91,14 @@
         FROM base b JOIN t_offer o ON o.visit_id=b.visit_id
         JOIN t_opening_seat seat ON seat.seat_id=o.seat_id
         LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
+        LEFT JOIN t_offer_dispatch dispatch ON dispatch.offer_id=o.offer_id AND dispatch.state!='REPLACED'
         LEFT JOIN t_offer_response r ON r.offer_id=o.offer_id
         LEFT JOIN t_onboarding n ON n.offer_id=o.offer_id
         WHERE NOT b.paused
-          AND (o.status!='DRAFT' OR (NOT b.closed AND b.exited_at IS NULL AND o.application_version=b.version
+          AND coalesce(dispatch.state,'') != 'RELEASED'
+          AND NOT (coalesce(dispatch.state,'') IN ('EDITING','NOTIFIED') AND EXISTS
+              (SELECT FROM t_offer_review a WHERE a.offer_id=o.offer_id AND a.status='PENDING'))
+          AND (o.status!='DRAFT' OR (NOT EXISTS (SELECT FROM t_offer_review a WHERE a.offer_id=o.offer_id AND a.status='PENDING') AND NOT b.closed AND b.exited_at IS NULL AND o.application_version=b.version
                 AND NOT EXISTS (SELECT FROM t_offer_issue iss WHERE iss.application_id=b.application_id)))
           AND (o.status!='ACCEPTED' OR NOT EXISTS (SELECT FROM t_portal_withdrawal w
                 WHERE w.application_id=b.application_id AND w.pending))

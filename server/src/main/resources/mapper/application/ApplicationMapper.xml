@@ -294,9 +294,14 @@
         SELECT company_id,application_id,'WAIT_RESPONSE',stage,#{at},#{s.actorId},'录用单已发放',flow_version
         FROM t_stage_visit WHERE company_id=#{s.companyId} AND application_id=#{id} AND visit_id=#{s.visitId}
     </insert>
+    <update id="closePortal">
+        UPDATE t_portal_access SET session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL,
+            pending_email=NULL,new_proof_hash=NULL
+        WHERE company_id=#{company} AND application_id=#{application}
+    </update>
     <update id="transition">
         UPDATE t_application SET stage=#{after},version=version+1
-        <if test="after == 'ARRIVED' or after == 'REJECTED'">
+        <if test="after == 'ARRIVED' or after == 'REJECTED' or after == 'OFFER_CLOSED'">
             ,terminal_at=#{factAt},terminal_recorded_at=#{at}
         </if>
         WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before}
@@ -304,7 +309,7 @@
     <update id="exitVisit">
         UPDATE t_stage_visit SET exited_at=#{at},next_stage=#{after},exit_assignment_id=#{assignment},
             exit_recorded_at=statement_timestamp(),
-            exit_action=CASE #{after} WHEN 'PENDING_ARRIVAL' THEN 'ACCEPT' WHEN 'REJECTED' THEN 'REJECT' ELSE 'ARRIVE' END
+            exit_action=CASE #{after} WHEN 'PENDING_ARRIVAL' THEN 'ACCEPT' WHEN 'REJECTED' THEN 'REJECT' WHEN 'OFFER_CLOSED' THEN 'OFFER_CLOSED' ELSE 'ARRIVE' END
         WHERE company_id=#{company} AND application_id=#{application} AND stage=#{before} AND exited_at IS NULL
     </update>
     <insert id="enterVisit">

@@ -71,7 +71,7 @@ class RecruitingAccessPostgresTest extends RecruitingPostgresFixture {
         var actions = List.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
                 "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
                 "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "OFFER_READ", "OFFER_CREATE",
-                "SALARY_WRITE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL",
+                "SALARY_WRITE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL", "ONBOARD_EXPORT",
                 "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY", "OPENING_BIND_FLOW", "OPENING_REVISE_JD",
                 "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE", "OPENING_FREEZE_SEAT", "OPENING_UNFREEZE_SEAT",
                 "OPENING_CLOSE", "OPENING_REOPEN", "OPENING_RESOLVE_DISPOSITION", "APPLICATION_RETURN_STAGE",
@@ -98,7 +98,7 @@ class RecruitingAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(saved, success(send(MANAGER, "grant", request)));
         var grants = context(HR).required(0).required("assignments");
         assertEquals(json.valueToTree(List.of("OPENING_READ")), grants.required(0).required("actions"));
-        assertEquals(38, grants.required(1).required("actions").size());
+        assertEquals(39, grants.required(1).required("actions").size());
         assertTrue(String.join(",", actions).length() > 320);
         for (var invalid : List.of(List.of("UNKNOWN"), List.of("APPLICATION_PAUSE", "APPLICATION_PAUSE"),
                 List.of("OPENING_REASSIGN_DISPOSITION"), List.of("FLOW_EDIT"), combined)) {

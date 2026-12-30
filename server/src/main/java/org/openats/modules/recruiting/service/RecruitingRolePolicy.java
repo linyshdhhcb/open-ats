@@ -27,11 +27,12 @@ final class RecruitingRolePolicy {
             "R03", sharedWith("OPENING_REASSIGN", "OFFER_REASSIGN", "OPENING_REASSIGN_DISPOSITION"),
             "R04", sharedWith("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
                     "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "OFFER_READ", "OFFER_CREATE",
-                    "SALARY_WRITE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL",
+                    "SALARY_WRITE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL", "ONBOARD_EXPORT",
                     "APPLICATION_RETURN_STAGE", "APPLICATION_ELIMINATE", "APPLICATION_REACTIVATE",
                     "APPLICATION_WITHDRAW", "APPLICATION_PAUSE", "APPLICATION_RESUME",
                     "APPLICATION_CASE_READ", "APPLICATION_CASE_CREATE", "APPLICATION_CASE_DECISION",
                     "APPLICATION_CORRECT", "APPLICATION_METRIC_ADJUST"),
+            "R11", Set.of("OFFER_APPROVE"),
             "R09", Set.of("INTERVIEW_RESULT", "INTERVIEW_ATTENDANCE"));
     private static final Set<String> FIELDS = Set.of("CONTACT", "SALARY");
 
@@ -46,6 +47,7 @@ final class RecruitingRolePolicy {
     }
 
     static List<String> fields(String role, Approval approved) {
+        if ("R11".equals(role)) return approved.getFields().contains("SALARY") ? List.of("SALARY") : List.of();
         if (!"R03".equals(role) && !"R04".equals(role)) return List.of();
         return FIELDS.stream().filter(approved.getFields()::contains).sorted().toList();
     }
@@ -61,6 +63,7 @@ final class RecruitingRolePolicy {
         return switch (role) {
             case "R03" -> approved.getManagerEmployeeIds().contains(target);
             case "R04" -> true;
+            case "R11" -> approved.getApproverEmployeeIds().contains(target) && fields.equals(List.of("SALARY"));
             case "R09" -> approved.getInterviewerEmployeeIds().contains(target)
                     && actions.contains("INTERVIEW_RESULT") && fields.isEmpty();
             default -> false;

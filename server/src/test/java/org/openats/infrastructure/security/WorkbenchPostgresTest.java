@@ -324,6 +324,7 @@ class WorkbenchPostgresTest extends RecruitingPostgresFixture {
         rule.setCompanyId(company);
         rule.setDepartmentId(WEST);
         rule.setVersion("v1");
+        rule.setApprovalMode("EXEMPT");
         rule.setIssueEnabled(true);
         bean(OfferProperties.class).setRules(List.of(rule));
         var saved = success(call(HR,"/offer/create",Map.of("applicationId",id,"expectedVersion",2,"seatId",seat,
@@ -336,7 +337,7 @@ class WorkbenchPostgresTest extends RecruitingPostgresFixture {
                 "ruleVersion","v1","requestId","issue")));
         var reply = Map.of("offerId",offer,"occupationId",issued.required("occupationId").asLong(),"contentVersion",1,
                 "expectedVersion",2,"requestId","accept","evidence","fixture","decision","ACCEPT",
-                "respondedAt",issued.required("issuedAt").asText());
+                "issueSeq",1,"respondedAt",issued.required("issuedAt").asText());
         success(call(HR,"/offer/respondOffline",reply));
         var arrival = only(HR,"ARRIVAL");
         assertEquals(offer,arrival.required("offerId").asLong());

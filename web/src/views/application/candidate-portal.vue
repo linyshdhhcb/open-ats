@@ -2,9 +2,10 @@
   import { ui } from '/@/i18n/ui';
   import { useI18n } from 'vue-i18n';
   import { ref, onMounted, onScopeDispose } from 'vue';
-  import { uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
+  import { readPortalPdf, uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
 
   import { displaySlotTime } from '../interview/schedule-policy';
+  import ResumeMarkdown from '../candidate/components/resume-markdown.vue';
   import { formatSalary } from '../offer/offer-policy';
   import PortalIntake from './portal-intake.vue';
   import PortalConsent from './components/portal-consent.vue';
@@ -61,6 +62,28 @@
     if (!offer || !window.confirm(offer.title + '\n' + ui(prompt))) return;
     profile.value = await portalApi.respond(session.value, offer, decision);
     notice.value = decision === 'ACCEPT' ? '已接受录用，待到岗' : '已拒绝录用';
+  }
+  const delayedDate = ref('');
+  const explanation = ref('');
+  async function join(operation: string, file?: File) {
+    const plan = profile.value?.joining;
+    if (!plan || (operation === 'UPLOAD' && !file)) return;
+    if (operation === 'ABANDON' && !window.confirm(ui('确认放弃入职？'))) return;
+    const token = session.value;
+    const updated = await portalApi.joining(token, { offerId: plan.offerId, version: plan.version, operation,
+      date: operation === 'DELAY' ? delayedDate.value : undefined,
+      reason: explanation.value.trim() || operation, pdf: file ? await readPortalPdf(file) : undefined });
+    if (token === session.value) {
+      profile.value = updated;
+      delayedDate.value = explanation.value = '';
+      notice.value = '已提交';
+    }
+  }
+  function uploadJoining(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) run(() => join('UPLOAD', file));
   }
   async function withdraw() {
     if (!profile.value?.activeVersion || !window.confirm(ui('确认撤回本次应聘？普通阶段撤回后无法恢复，录用阶段将由招聘团队核实。'))) return;
@@ -208,14 +231,35 @@
           </form>
           <p v-if="profile.withdrawal">{{ profile.withdrawal === 'PENDING' ? $ui('已登记撤回意向，等待招聘团队核实') : $ui('已撤回应聘') }}</p>
           <template v-else-if="profile.activeVersion">
+          <section v-if="profile.joining">
+            <h2>{{ $ui('入职计划') }}</h2>
+            <p>{{ profile.joining.plannedDate || $ui('未约定') }} · {{ $ui(profile.joining.planConfirmed ? '已确认' : '待确认') }}</p>
+            <p v-if="profile.joining.requestedDate">{{ $ui('延期审核中') }} · {{ profile.joining.requestedDate }}</p>
+            <button v-else-if="profile.joining.plannedDate && !profile.joining.planConfirmed" @click="run(() => join('CONFIRM'))">{{ $ui('确认计划日') }}</button>
+            <label>{{ $ui('入职资料') }} PDF · 10 MB · v{{ profile.joining.materialRevision }}
+              {{ $ui(profile.joining.materialVerified ? '已核验' : '待核验') }}
+              <input type="file" accept="application/pdf" @change="uploadJoining" />
+            </label>
+            <label>{{ $ui('申请原因') }}<input v-model="explanation" maxlength="200" /></label>
+            <template v-if="profile.joining.plannedDate && !profile.joining.requestedDate">
+              <label>{{ $ui('拟延期至') }}<input v-model="delayedDate" type="date" /></label>
+              <button :disabled="!explanation.trim() || !delayedDate" @click="run(() => join('DELAY'))">{{ $ui('申请延期') }}</button>
+            </template>
+            <button class="secondary" :disabled="!explanation.trim()" @click="run(() => join('ABANDON'))">{{ $ui('放弃入职') }}</button>
+          </section>
+          <p v-if="profile.offerNotice">{{ $ui(profile.offerNotice === 'CORRECTING' ? '录用条款更正中，旧版已失效，请等待重新发放。'
+            : profile.offerNotice === 'WITHDRAWN' ? '录用已撤回' : '录用已过期') }}</p>
           <section v-if="profile.offer">
             <h2>{{ $ui('录用通知 ·') }} {{ profile.offer.title }}</h2>
+            <p v-if="profile.offer.deadline">{{ $ui('答复截止时间') }} {{ new Date(profile.offer.deadline).toLocaleString() }}</p>
             <p>{{ profile.offer.location }} {{ $ui('· 约定到岗日') }} {{ profile.offer.agreedDate || $ui('未约定') }}</p>
+            <ResumeMarkdown v-if="profile.offer.body" :text="profile.offer.body" />
+            <p v-for="(item, index) in profile.offer.items" :key="index">{{ item.label }} · {{ formatSalary(item.amount, profile.offer.currency, profile.offer.period, $ui) }}</p>
             <p>{{ $ui('薪资') }} {{ formatSalary(profile.offer.amount, profile.offer.currency, profile.offer.period, $ui) }}</p>
             <button @click="run(() => respond('ACCEPT'))">{{ $ui('接受录用') }}</button>
             <button class="secondary" @click="run(() => respond('REJECT'))">{{ $ui('拒绝录用') }}</button>
           </section>
-          <button class="secondary" @click="run(withdraw)">{{ $ui('撤回本次应聘') }}</button>
+          <button v-if="!profile.joining" class="secondary" @click="run(withdraw)">{{ $ui('撤回本次应聘') }}</button>
           <h2>{{ $ui('补充本次应聘材料') }}</h2>
           <p v-if="profile.supplementRequest" role="status">{{ $ui('招聘团队补件要求 ·') }} {{ profile.supplementRequest }}</p>
           <form @submit.prevent="run(supplement)">

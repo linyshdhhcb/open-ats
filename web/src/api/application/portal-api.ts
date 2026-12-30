@@ -4,8 +4,11 @@ export interface PortalProfile extends ConsentProfile {
   email: string;
   applicationId?: number;
   publicationId?: number;
-  offer?: { offerId: number; version: number; contentVersion: number; occupationId: number; title: string;
-    location: string; amount: number; currency: string; period: string; agreedDate?: string | null };
+  offerNotice?: string;
+  joining?: { offerId: number; version: number; plannedDate?: string; requestedDate?: string;
+    planConfirmed: boolean; materialRevision: number; materialVerified: boolean };
+  offer?: { offerId: number; version: number; contentVersion: number; occupationId: number; deadline?: string; issueSeq?: number; title: string;
+    location: string; amount: number; currency: string; period: string; agreedDate?: string | null; body?: string; items?: { label: string; amount: string }[] };
   supplementRequest?: string;
   activeVersion?: number;
   withdrawal?: string;
@@ -52,11 +55,12 @@ export interface IntakeState {
 export const portalApi = {
   respond: (session: string, offer: NonNullable<PortalProfile['offer']>, decision: 'ACCEPT' | 'REJECT') =>
     post<PortalProfile>('respond', { offerId: offer.offerId, version: offer.version, contentVersion: offer.contentVersion,
-      occupationId: offer.occupationId, decision }, session),
+      occupationId: offer.occupationId, issueSeq: offer.issueSeq, decision }, session),
   withdraw: (session: string, version: number) => post<PortalProfile>('withdraw/' + version, {}, session),
   book: (session: string, optionId: number, previous?: number, arrangementVersion?: number) => post<PortalProfile>('book', { optionId, previous, arrangementVersion }, session),
   supplement: (session: string, data: { requestId: string; resumeText: string; assetId?: string }) =>
     post<void>('supplement', data, session),
+  joining: (session: string, body: Record<string, unknown>) => post<PortalProfile>('joining', body, session),
   intake: (session: string) => post<IntakeState | undefined>('intake', {}, session),
   upload: (session: string, data: { name: string; pdf: string }) => post<{ assetId: string }>('upload', data, session),
   write: (session: string, submit: boolean, data: { revision: number; publicationId: number; confirmVersion: boolean;
@@ -73,7 +77,7 @@ export const portalApi = {
   logout: (session: string) => post<void>('logout', {}, session),
 };
 
-export async function uploadPortalPdf(session: string, file: File) {
+export async function readPortalPdf(file: File) {
       if (!/\.pdf$/i.test(file.name) || file.size > 10485760) throw new Error('请选择不超过 10 MB 的 PDF');
       const pdf = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -81,5 +85,9 @@ export async function uploadPortalPdf(session: string, file: File) {
         reader.onerror = () => reject(new Error('无法读取文件'));
         reader.readAsDataURL(file);
       });
-      return portalApi.upload(session, { name: file.name, pdf });
+      return pdf;
+}
+
+export async function uploadPortalPdf(session: string, file: File) {
+  return portalApi.upload(session, { name: file.name, pdf: await readPortalPdf(file) });
 }

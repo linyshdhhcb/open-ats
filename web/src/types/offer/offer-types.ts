@@ -35,6 +35,16 @@ export interface OfferCreate extends OfferTerms {
 }
 
 export interface Offer extends OfferReceipt, OfferTerms {
+  issueSeq?: number;
+  deadline?: string;
+  dispatchState?: string;
+  canCorrect?: boolean;
+  joining?: import('../../api/application/portal-api').PortalProfile['joining'];
+  canSettle?: boolean;
+  handoff?: string;
+  delayReason?: string;
+  canExport?: boolean;
+  canManageIssue?: boolean;
   flowVersion: number;
   visitId: number;
   currentVisit: boolean;
@@ -88,10 +98,76 @@ interface WorkRequest {
 }
 
 export interface WorkCommands {
-  respondOffline: WorkRequest & { decision: 'ACCEPT' | 'REJECT'; respondedAt: string };
+  respondOffline: WorkRequest & { issueSeq?: number; decision: 'ACCEPT' | 'REJECT'; respondedAt: string };
   reassign: WorkRequest & { responseId: number; previousAssignmentId: number; newEmployeeId: number };
   confirmRelease: WorkRequest & { responseId: number; revoked: true };
   confirmArrival: WorkRequest & { onboardingId: number; actualDate: string };
 }
 export type WorkAction = keyof WorkCommands;
 export type WorkCommand = { [K in WorkAction]: { action: K; body: WorkCommands[K] } }[WorkAction];
+
+export interface OfferConfig {
+  companyId: number;
+  kind: 'ITEM' | 'TEMPLATE';
+  code: string;
+  label: string;
+  revision: number;
+  enabled: boolean;
+  required: boolean;
+  visible: boolean;
+  period?: 'MONTH' | 'YEAR';
+  body?: string;
+}
+
+export interface OfferVersion extends Partial<OfferTerms> {
+  contentVersion: number;
+  applicationVersion: number;
+  amount?: string;
+  snapshot?: {
+    templateCode?: string;
+    templateRevision?: number;
+    body?: string;
+    validDays: number;
+    items: { code: string; label: string; amount: string; revision: number; visible: boolean }[];
+  };
+}
+
+export interface ReviewOptions {
+  mode: 'EXEMPT' | 'SINGLE' | 'BLOCKED' | 'STALE' | 'UNMAPPED' | 'RETURNED';
+  feedback?: string;
+  ruleVersion?: string;
+  roundNo: number;
+  taskVersion: number;
+  reviewerAssignment?: number;
+  reviewers: { assignmentId: number; employeeId: number; name: string }[];
+}
+
+export interface SubmitReview {
+  offerId: number;
+  expectedVersion: number;
+  contentVersion: number;
+  roundNo: number;
+  taskVersion: number;
+  ruleVersion: string;
+  requestId: string;
+  reason: string;
+  reviewerAssignment: number;
+}
+
+export interface ReviewTask extends Omit<OfferVersion, 'applicationVersion'> {
+  offerId: number;
+  title: string;
+  roundNo: number;
+  taskVersion: number;
+  ruleVersion: string;
+}
+export interface ReviewDecision {
+  offerId: number;
+  roundNo: number;
+  taskVersion: number;
+  contentVersion: number;
+  ruleVersion: string;
+  requestId: string;
+  reason: string;
+  decision: 'APPROVED' | 'RETURNED';
+}

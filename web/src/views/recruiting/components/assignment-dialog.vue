@@ -23,6 +23,7 @@
         <a-form-item v-if="mode === 'grant'" :label="$ui('招聘角色')" required>
           <a-radio-group v-model:value="roleCode">
             <a-radio value="R04">{{ $ui('招聘 HR') }}</a-radio>
+            <a-radio value="R11">{{ $ui('录用审批人') }}</a-radio>
             <a-radio value="R09">{{ $ui('面试官') }}</a-radio>
             <a-radio value="R03">{{ $ui('招聘负责人') }}</a-radio>
           </a-radio-group>
@@ -149,6 +150,10 @@
     scope.value = value;
     actions.value = roleCode.value === 'R09' && options.value.actions.includes('INTERVIEW_RESULT') ? ['INTERVIEW_RESULT'] : [];
     fields.value = [];
+    if (roleCode.value === 'R11') {
+      actions.value = [...options.value.actions];
+      fields.value = [...options.value.fields];
+    }
   }
   watch(roleCode, () => {
     setScope();

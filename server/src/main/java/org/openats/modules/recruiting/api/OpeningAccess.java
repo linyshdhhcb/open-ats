@@ -4,6 +4,8 @@ import java.util.List;
 
 /** Verified effective grants. Writes serialize with revocation for the same company. */
 public interface OpeningAccess {
+    record Reviewer(Long assignmentId, Long employeeId, String name) {}
+    List<Reviewer> reviewers(Long company, Long department);
     record Grant(Long id, Long department, boolean manager, List<String> actions, List<String> fields) {
         public boolean permits(Long dept, String action) {
             return (department == null || department.equals(dept)) && actions.contains(action);

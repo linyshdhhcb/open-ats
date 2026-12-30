@@ -21,5 +21,9 @@ public class OfferProperties {
         private Long departmentId;
         private String version;
         private boolean issueEnabled;
+        private String approvalMode;
+
+        public boolean exempt() { return issueEnabled && "EXEMPT".equals(approvalMode); }
+        public boolean single() { return issueEnabled && "SINGLE".equals(approvalMode); }
     }
 }

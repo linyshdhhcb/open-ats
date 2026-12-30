@@ -24,8 +24,8 @@ test('A32 configuration is personal, company-bound, explicit and never offered f
   }
 });
 
-test('A33 full role catalogs are grouped once and the 38 permitted HR actions fit', () => {
-  const sizes = { R03: 17, R04: 38, R09: 2 };
+test('A33 full role catalogs are grouped once and the 39 permitted HR actions fit', () => {
+  const sizes = { R03: 17, R04: 39, R09: 2 };
   for (const [role, size] of Object.entries(sizes)) {
     const { actions, sections, fields } = grantOptions(role, all);
     assert.equal(actions.length, size);
@@ -79,4 +79,14 @@ test('expired or malformed assignment times cannot grant local management or rev
   assert.equal(effectiveStatus({ ...timed, validUntil: 'not a date' }), 'INACTIVE');
   assert.equal(canManage({ ...company, assignments: [timed] }, 5, end), false);
   assert.equal(canRevoke({ ...timed, roleCode: 'R04', employeeId: 8, validUntil: '2001-01-01' }, company, 5), false);
+});
+
+test('R11 grants are limited to approval and salary together', () => {
+  const options = grantOptions('R11', all);
+  assert.deepEqual(options.actions, ['OFFER_APPROVE']);
+  assert.deepEqual(options.fields, ['SALARY']);
+  assert.equal(validateGrant('R11', all, ['OFFER_APPROVE'], ['SALARY']), undefined);
+  assert.ok(validateGrant('R11', all, ['OFFER_APPROVE'], []));
+  assert.ok(validateGrant('R11', all, ['OFFER_ISSUE'], ['SALARY']));
+  assert.ok(validateGrant('R04', all, ['OFFER_APPROVE'], ['SALARY']));
 });

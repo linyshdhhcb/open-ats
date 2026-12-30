@@ -52,7 +52,7 @@ def launch(args, work, env, name):
                     proc.wait()
 
 
-def run(secret, check, demo_data=False, mail_port=None, candidate_password=None, on_ready=None):
+def run(secret, check, demo_data=False, mail_port=None, candidate_password=None, on_ready=None, single_approval=False):
     if not __debug__:
         raise SystemExit("Run without Python optimization so checks are enabled.")
     if not JAR.is_file() or not (DIST / "index.html").is_file():
@@ -60,7 +60,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None,
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith(("OPENATS_", "SPRING_", "SERVER_", "PG", "REDIS_", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"))}
     with temporary_database() as db, tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as tmp:
-        names = seed(db, secret, env, check)
+        names = seed(db, secret, env, check, single_approval)
         if mail_port is not None:
             if not 1024 <= mail_port <= 65535:
                 raise ValueError("Expected a local SMTP test port between 1024 and 65535")
@@ -70,7 +70,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None,
                                               "mail.smtp.ssl.socketFactory.class": ""}}}
             env["SPRING_APPLICATION_JSON"] = json.dumps(config)
         if demo_data:
-            populate_demo(db, BUSINESS)
+            populate_demo(db, BUSINESS, single_approval)
         work = Path(tmp)
         redis_port = free_port()
         password = secrets.token_hex(24)
@@ -104,7 +104,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None,
                 serve(port, names, check, demo_data, db, candidate_password, on_ready)
 
 
-LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官"]
+LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官", "录用审批人"]
 
 
 # Disposable demo identities only. Business assignments still require R02 approval in the UI.
@@ -129,17 +129,17 @@ BUSINESS = """
     APPLICATION_REACTIVATE APPLICATION_WITHDRAW APPLICATION_PAUSE APPLICATION_RESUME
     APPLICATION_CASE_READ APPLICATION_CASE_CREATE APPLICATION_CASE_DECISION APPLICATION_CORRECT
     APPLICATION_METRIC_ADJUST INTERVIEW_RESULT INTERVIEW_SCHEDULE INTERVIEW_ATTENDANCE
-    OFFER_READ OFFER_CREATE SALARY_WRITE OFFER_ISSUE OFFER_RESPOND OFFER_REASSIGN OFFER_RELEASE OFFER_ARRIVAL
+    OFFER_READ OFFER_CREATE SALARY_WRITE OFFER_ISSUE OFFER_RESPOND OFFER_REASSIGN OFFER_RELEASE OFFER_ARRIVAL ONBOARD_EXPORT
 """.split()
 
 
-def check_demo(c, env):
+def check_demo(c, env, menus_by_employee):
     policy, = json.loads(env["SPRING_APPLICATION_JSON"])["openats"]["recruiting"]["approvals"]
-    assert policy["adminEmployeeId"] == 2 and policy["memberEmployeeIds"] == [2, 3, 4, 5, 6]
+    assert policy["adminEmployeeId"] == 2 and policy["memberEmployeeIds"] == list(menus_by_employee)
     assert policy["managerEmployeeIds"] == [4] and policy["interviewerEmployeeIds"] == [6]
     assert policy["departmentIds"] == [1] and policy["fields"] == ["CONTACT", "SALARY"]
     assert set(policy["configActions"]) == set(CONFIG) and len(policy["configActions"]) == 6
-    assert len(set(policy["actions"])) == len(policy["actions"]) == 42
+    assert len(set(policy["actions"])) == len(policy["actions"]) == 43 + int(7 in menus_by_employee)
     assert not set(CONFIG).intersection(policy["actions"])
     assert {"OPENING_REASSIGN_DISPOSITION", "APPLICATION_METRIC_ADJUST", "APPLICATION_CORRECT",
             "INTERVIEW_RESULT", "OFFER_ARRIVAL"}.issubset(policy["actions"])
@@ -148,11 +148,11 @@ def check_demo(c, env):
             SELECT re.employee_id,m.menu_id,m.api_perms,m.web_perms
             FROM t_role_employee re JOIN t_role_menu rm USING(role_id)
             JOIN t_menu m USING(menu_id)
-            WHERE re.employee_id BETWEEN 2 AND 6 AND NOT m.disabled_flag AND NOT m.deleted_flag"""):
+            WHERE re.employee_id BETWEEN 2 AND 7 AND NOT m.disabled_flag AND NOT m.deleted_flag"""):
         actual.setdefault(employee, set()).add(menu)
         if menu in (318, 319) or 369 <= menu <= 397:
             assert api and api == web
-    assert actual == {n: set(menus) for n, (_, menus) in DEMO_MENUS.items()}
+    assert actual == {n: set(menus) for n, (_, menus) in menus_by_employee.items()}
     assert set(range(369, 398)).issubset(set.union(*actual.values()))
     assert set(CONFIG.values()).issubset(actual[2]) and actual[2].isdisjoint({321, 331, 341, 361})
     for employee in (3, 4, 5, 6):
@@ -167,11 +167,14 @@ def check_demo(c, env):
     assert c.execute("SELECT count(*) FROM t_recruiting_assignment").fetchone() == (0,)
 
 
-def seed(db, secret, env, check=False):
+def seed(db, secret, env, check=False, single_approval=False):
+    menus_by_employee = dict(DEMO_MENUS)
+    if single_approval:
+        menus_by_employee[7] = ("offer_approver", [50, 360, 359])
     names = {1: "admin"}
     with psycopg.connect(**db) as c, c.transaction():
         create_admin(c, secret)
-        for n in range(2, 7):
+        for n in menus_by_employee:
             names[n] = f"p{n}{secrets.token_hex(4)}"
             uid = secrets.token_hex(16)
             hashed = PasswordHasher(time_cost=2, memory_cost=16384, parallelism=1).hash(
@@ -179,21 +182,24 @@ def seed(db, secret, env, check=False):
             c.execute("""INSERT INTO t_employee(employee_id, employee_uid, login_name, login_pwd,
                 actual_name, department_id, disabled_flag, deleted_flag, administrator_flag)
                 VALUES (%s,%s,%s,%s,%s,1,false,false,false)""", (n, uid, names[n], hashed, LABELS[n]))
-        for employee, (code, menus) in DEMO_MENUS.items():
+        for employee, (code, menus) in menus_by_employee.items():
             role = c.execute("INSERT INTO t_role(role_name, role_code) VALUES (%s,%s) RETURNING role_id",
                              (LABELS[employee], code)).fetchone()[0]
             c.execute("INSERT INTO t_role_employee(role_id, employee_id) VALUES (%s,%s)", (role, employee))
             for menu in menus:
                 c.execute("INSERT INTO t_role_menu(role_id, menu_id) VALUES (%s,%s)", (role, menu))
-        assert c.execute("SELECT count(*) FROM t_employee").fetchone() == (6,)
+        assert c.execute("SELECT count(*) FROM t_employee").fetchone() == (1 + len(menus_by_employee),)
         approval = dict(approvalRef="sample", companyName="Example", departmentIds=[1], adminEmployeeId=2,
-                        memberEmployeeIds=[2, 3, 4, 5, 6], interviewerEmployeeIds=[6], managerEmployeeIds=[4],
+                        memberEmployeeIds=list(menus_by_employee), interviewerEmployeeIds=[6], managerEmployeeIds=[4],
                         fields=["CONTACT", "SALARY"], actions=BUSINESS, configActions=list(CONFIG))
-        rule = dict(companyId=1, departmentId=1, version="fixture-v1", issueEnabled=True)
+        rule = dict(companyId=1, departmentId=1, version="fixture-v1", issueEnabled=True, approvalMode="EXEMPT")
+        if single_approval:
+            approval.update(approverEmployeeIds=[7], actions=BUSINESS + ["OFFER_APPROVE"])
+            rule.update(approvalMode="SINGLE", version="fixture-single-v1")
         env["SPRING_APPLICATION_JSON"] = json.dumps({"openats": {
             "offer": {"rules": [rule]}, "recruiting": {"approvals": [approval]}}})
         if check:
-            check_demo(c, env)
+            check_demo(c, env, menus_by_employee)
     return names
 
 
@@ -329,7 +335,7 @@ def serve(port, names, check, demo_data, db=None, candidate_password=None, on_re
                     assert len(result["data"]) == int(demo_data)
                     if demo_data:
                         assert json.loads(result["data"][0]["content"])["title"] == "数据分析师"
-                print("PASS ephemeral database, six identities, v0.4 menus, packaged web, captcha and careers")
+                print(f"PASS ephemeral database, {len(names)} identities, v0.5 menus, packaged web, captcha and careers")
                 return
             if on_ready is not None:
                 return on_ready(url, port, names, db)
@@ -347,17 +353,18 @@ if __name__ == "__main__":
     parser.add_argument("--mail-port", type=int, help="optional loopback-only SMTP test inbox port (no relay)")
     parser.add_argument("--check", action="store_true", help="verify startup and exit")
     parser.add_argument("--candidate-test-login", action="store_true", help="enable a disposable candidate password")
+    parser.add_argument("--single-approval", action="store_true", help="enable an independent R11 demo approver")
     parser.add_argument("--demo-data", action="store_true", help="add fictional openings, candidates and one interview")
     args = parser.parse_args()
     candidate_password = secrets.token_urlsafe(24) if args.candidate_test_login else None
     if args.check:
-        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port, candidate_password)
+        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port, candidate_password, single_approval=args.single_approval)
     elif sys.stdin.isatty():
         secret = getpass.getpass("本次本机演示专用临时密码（至少12位，含大小写、数字和特殊字符） ")
         if secret != getpass.getpass("再次输入 "):
             sys.exit("两次输入不一致")
         if candidate_password:
             print("候选人测试账号 candidate@example.invalid，临时密码", candidate_password)
-        run(secret, False, args.demo_data, args.mail_port, candidate_password)
+        run(secret, False, args.demo_data, args.mail_port, candidate_password, single_approval=args.single_approval)
     else:
         sys.exit("Use an interactive terminal or --check")

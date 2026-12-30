@@ -262,6 +262,7 @@ class OpeningClosurePostgresTest extends RecruitingPostgresFixture {
         rule.setCompanyId(company);
         rule.setDepartmentId(WEST);
         rule.setVersion("v1");
+        rule.setApprovalMode("EXEMPT");
         rule.setIssueEnabled(true);
         bean(org.openats.modules.offer.config.OfferProperties.class).setRules(List.of(rule));
     }
@@ -279,10 +280,11 @@ class OpeningClosurePostgresTest extends RecruitingPostgresFixture {
         rejected(issue(unused));
         var action = new HashMap<String, Object>(Map.of("offerId", active, "contentVersion", 1,
                 "expectedVersion", 2, "occupationId", sent.required("occupationId").asLong(), "requestId", "reply",
-                "decision", "ACCEPT", "respondedAt", sent.required("issuedAt").asText(), "evidence", "verified"));
+                "decision", "ACCEPT", "issueSeq", 1, "respondedAt", sent.required("issuedAt").asText(), "evidence", "verified"));
         success(request(HR, "/offer/respondOffline", action));
         action.remove("decision");
         action.remove("respondedAt");
+        action.remove("issueSeq");
         action.put("expectedVersion", 3);
         action.put("requestId", "confirm");
         action.put("onboardingId", db.queryForObject("SELECT onboarding_id FROM t_onboarding", Long.class));

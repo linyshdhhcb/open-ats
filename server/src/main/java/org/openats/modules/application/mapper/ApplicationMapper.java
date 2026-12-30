@@ -62,6 +62,7 @@ public interface ApplicationMapper {
     int waitForResponse(@Param("s") Subject subject, @Param("id") Long id);
     int finishInterview(@Param("s") Subject subject, @Param("id") Long id, @Param("at") java.time.Instant at);
     int startResponse(@Param("s") Subject subject, @Param("id") Long id, @Param("at") java.time.Instant at);
+    int closePortal(org.openats.modules.application.api.DraftAccess.Transition change);
     int transition(Transition change);
     int exitVisit(Transition change);
     int enterVisit(Transition change);

@@ -8,6 +8,8 @@
   import { canManage, flowLibraryAccess } from '../recruiting/assignment-policy';
   import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
   import FlowLibrary from '../application/components/flow-library.vue';
+  import OfferLibrary from '../offer/components/offer-library.vue';
+  const offers = shallowRef(false);
   import JdLibrary from './components/jd-library.vue';
   import OpeningWorkspace from './components/opening-workspace.vue';
 
@@ -38,7 +40,7 @@
     async () => (await assignmentApi.context()).data
   );
   const companies = computed(() => (data.value?.companies ?? []).filter(company => jobAccess(company) || libraryAccess(company) || flowAccess(company)));
-  watch(data, () => { library.value = false; flowLibrary.value = false; }, { flush: 'sync' });
+  watch(data, () => { offers.value = false; library.value = false; flowLibrary.value = false; }, { flush: 'sync' });
   const choices = computed(() => companies.value.map(c => ({ value: c.companyId, label: c.companyName })));
   const selected = computed(() => companies.value.find(c => c.companyId === companyId.value) ?? companies.value[0]);
   watch(() => user.token, () => { companyId.value = undefined; }, { flush: 'sync' });
@@ -55,6 +57,7 @@
         <a-select v-if="selected" :aria-label="$ui('选择公司')" class="company" :options="choices" :value="selected.companyId"
           @change="(id: number) => companyId = id" />
         <a-button v-if="selected && flowAccess(selected)" @click="flowLibrary = true">{{ $ui('招聘流程') }}</a-button>
+        <a-button v-if="selected && libraryAccess(selected)" @click="offers = true">{{ $ui('薪资与录用模板') }}</a-button>
         <a-button v-if="selected && libraryAccess(selected)" @click="library = true">{{ $ui('JD 模板') }}</a-button>
         <a-button :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
@@ -69,6 +72,9 @@
     <a-empty v-else :description="$ui('没有可用的职位分工，请联系招聘管理员')" />
     <FlowLibrary v-if="flowLibrary && selected && flowAccess(selected)" :key="selected.companyId" :company="selected"
       @close="flowLibrary = false" @denied="refresh" />
+    <OfferLibrary v-if="offers && selected && libraryAccess(selected)" :key="'offer-' + selected.companyId" :company="selected.companyId"
+      :writable="!!selected.configActions?.includes('TEMPLATE_SAVE') && hasWebPermission('opening:templateSave')"
+      @close="offers = false" @denied="refresh" />
     <JdLibrary v-if="library && selected && libraryAccess(selected)" :key="selected.companyId" :company="selected"
       :writable="!!selected.configActions?.includes('TEMPLATE_SAVE') && hasWebPermission('opening:templateSave')"
       @close="library = false" @denied="refresh" />

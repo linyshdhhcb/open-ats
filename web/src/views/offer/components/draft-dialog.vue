@@ -12,6 +12,9 @@
   import type { OfferReceipt, OfferTerms } from '/@/types/offer/offer-types';
   import { useUserStore } from '/@/store/auth/user-store';
 
+  import BasePay from './base-pay.vue';
+  import TermsFields from './terms-fields.vue';
+  const extras = shallowRef<InstanceType<typeof TermsFields>>();
   const props = defineProps<{ companyId: number; access: OfferAccess }>();
   const emit = defineEmits<{ close: []; saved: [receipt: OfferReceipt]; denied: [] }>();
   const jobPage = shallowRef(1);
@@ -70,12 +73,15 @@
     if (sending.value || !current()) return;
     let command = retry.value;
     if (!command) {
-      const body = draftBody(props.access, opening.value, selected.value, seatId.value, draft, requestId());
+      const body = draftBody(props.access, opening.value, selected.value, seatId.value, { ...draft, amount: String(draft.amount ?? '') }, requestId());
       if (typeof body === 'string') {
         problem.value = body;
         return;
       }
-      command = () => offerApi.create(body);
+      const values = extras.value?.values();
+      if (!values) { problem.value = '请核对模板和必填薪资项'; return; }
+      const request = { ...body, ...values };
+      command = () => offerApi.create(request);
     }
     problem.value = '';
     sending.value = true;
@@ -101,7 +107,7 @@
 
 <template>
   <a-modal open :title="$ui('新建录用草稿')" :width="660" :mask-closable="false" :closable="!sending" :keyboard="!sending"
-    :confirm-loading="sending" :cancel-button-props="{ disabled: sending }" :ok-text="retry ? '按原请求重试' : '保存草稿'"
+    :confirm-loading="sending" :cancel-button-props="{ disabled: sending }" :ok-text="$ui(retry ? '按原请求重试' : '保存草稿')"
     @cancel="emit('close')" @ok="save">
     <p>{{ $ui('保存草稿不会占用名额。约定入职日可留空，不会自动采用名额目标日。') }}</p>
     <a-form layout="vertical" :disabled="locked" autocomplete="off" @submit.prevent>
@@ -127,28 +133,17 @@
         </a-form-item>
       </div>
       <p v-if="opening">{{ opening.title }} · {{ opening.location }} {{ $ui('· 部门编号') }} {{ opening.departmentId }}</p>
-      <div class="terms">
-        <a-form-item :label="$ui('报价金额')" required>
-          <a-input v-model:value="draft.amount" inputmode="decimal" :placeholder="$ui('报价金额')" :maxlength="13" />
-        </a-form-item>
-        <a-form-item :label="$ui('币种')" required>
-          <a-auto-complete v-model:value="draft.currency" :aria-label="$ui('币种')" :placeholder="$ui('例如 CNY')"
-            :options="['CNY','USD','EUR','HKD','JPY','GBP','SGD'].map(value => ({ value }))" />
-        </a-form-item>
-        <a-form-item :label="$ui('计薪周期')" required>
-          <a-select v-model:value="draft.period" :aria-label="$ui('计薪周期')"
-            :options="[{ value: 'MONTH', label: $ui('月薪') }, { value: 'YEAR', label: $ui('年薪') }]" />
-        </a-form-item>
-      </div>
+      <BasePay v-model:amount="draft.amount" v-model:period="draft.period" v-model:currency="draft.currency" />
+      <TermsFields :key="selected?.applicationId" ref="extras" :company="companyId" :period="draft.period" :currency="draft.currency" />
     </a-form>
-    <a-alert v-if="problem" v-focus-error="problem" type="warning" show-icon :message="problem" />
+    <a-alert v-if="problem" v-focus-error="problem" type="warning" show-icon :message="$ui(problem)" />
   </a-modal>
 </template>
 
 <style scoped lang="less">
-  .pair, .terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
-  .terms { grid-template-columns: 2fr 1fr 1fr; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+
   :deep(.ant-form-item) { margin-bottom: 14px; }
   .ant-picker { width: 100%; }
-  @media (max-width: 580px) { .pair, .terms { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 580px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 </style>

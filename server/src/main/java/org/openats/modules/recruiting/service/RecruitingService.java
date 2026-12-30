@@ -31,6 +31,21 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
     private final CurrentStaff identity;
     private final EmployeeDirectory directory;
     private final RecruitingMapper mapper;
+    private final org.openats.modules.permission.api.EmployeeAccess employeeAccess;
+
+    @Override
+    public List<Reviewer> reviewers(Long company, Long department) {
+        var approved = policyFor(mapper.company(company,false));
+        if (approved==null || !approved.getDepartmentIds().contains(department)) return List.of();
+        var rows = mapper.eligibleRows(company,department).stream()
+                .filter(a -> "R11".equals(a.getRoleCode())).toList();
+        if (rows.isEmpty()) return List.of();
+        var profiles = directory.membershipProfiles(rows.stream().map(AssignmentEntity::getEmployeeId).distinct().toList());
+        return rows.stream().filter(a -> {
+            var employee = profiles.get(a.getEmployeeId());
+            return "ACTIVE".equals(status(a,employee,approved)) && employeeAccess.permitted(employee).test("offer:review");
+        }).map(a -> new Reviewer(a.getAssignmentId(),a.getEmployeeId(),profiles.get(a.getEmployeeId()).getActualName())).toList();
+    }
     private final RecruitingApprovalProperties policy;
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
@@ -47,10 +62,11 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
         if (company == null) return denied();
         Approval a = policyFor(mapper.company(company, false));
         if (a == null) return denied();
-        if (Set.of("R03", "R04", "R09").contains(purpose)) {
+        if (Set.of("R03", "R04", "R09", "R11").contains(purpose)) {
             if (!identity.has("recruiting:assignment:grant") || !manager(company, actor, a)) return denied();
             var permitted = switch (purpose) {
                 case "R03" -> a.getManagerEmployeeIds();
+                case "R11" -> a.getApproverEmployeeIds();
                 case "R09" -> a.getInterviewerEmployeeIds();
                 default -> a.getMemberEmployeeIds();
             };
@@ -312,7 +328,7 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
             case "R02" -> row.getEmployeeId().equals(approved.getAdminEmployeeId())
                     && row.getDepartmentId() == null && "MANAGE_ASSIGNMENTS".equals(row.getActions())
                     && row.getFields().isEmpty();
-            case "R03", "R04", "R09" -> RecruitingRolePolicy.allowed(row.getRoleCode(), row.getEmployeeId(),
+            case "R03", "R04", "R09", "R11" -> RecruitingRolePolicy.allowed(row.getRoleCode(), row.getEmployeeId(),
                     values(row.getActions()), values(row.getFields()), approved);
             default -> false;
         };

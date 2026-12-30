@@ -1,7 +1,7 @@
 import type { RecruitingCompany } from '/@/types/recruiting/assignment-types';
 import type { OpeningSeat, Opening, OpeningDetail } from '/@/types/opening/opening-types';
 import type { BoardCard } from '/@/types/application/application-types';
-import type { Offer, OfferCreate, OfferTerms, OfferIssue } from '/@/types/offer/offer-types';
+import type { OfferConfig, Offer, OfferCreate, OfferTerms, OfferIssue } from '/@/types/offer/offer-types';
 
 export function availableSeat(seat: OpeningSeat) {
   return seat.status === 'OPEN' && seat.groupCode === 'IDLE' && seat.available === true && seat.frozen === false && seat.anomaly === false;
@@ -17,6 +17,7 @@ export function offerAccess(company: RecruitingCompany, employeeId: number) {
     ['OPENING_READ', 'APPLICATION_READ', 'OFFER_CREATE', 'SALARY_WRITE'].every(action => item.actions.includes(action)));
   return {
     companyId: company.companyId,
+    review: active.some(a => a.roleCode === 'R11' && a.actions.includes('OFFER_APPROVE') && a.fields.includes('SALARY')),
     read: readers.length > 0 || reassign,
     reassign,
     respondOffline: readers.some(item => item.actions.includes('OFFER_RESPOND')),
@@ -75,4 +76,20 @@ export function draftBody(access: OfferAccess, job: OpeningDetail | undefined, c
   return { flowVersion: card.flowVersion, visitId: card.visitId,
     applicationId: card.applicationId, expectedVersion: card.version, seatId, amount, currency, period,
     ...(agreedDate ? { agreedDate } : {}), requestId };
+}
+
+/** Submit configured references only. Labels, visibility and rendered text belong to the server. */
+export function termPayload(fields: OfferConfig[], template: OfferConfig | undefined, code: string | undefined,
+  validDays: number, amounts: Record<string, string>, currency: string, period: string) {
+  if ((code && (!template?.enabled || template.kind !== 'TEMPLATE' || template.code !== code)) ||
+      !Number.isSafeInteger(validDays) || validDays < 1 || validDays > 2147483647) return;
+  const applicable = fields.filter(c => c.enabled && c.kind === 'ITEM' && c.period === period);
+  const items = [];
+  for (const field of applicable) {
+    const value = amounts[field.code];
+    if (!value && !field.required) continue;
+    if (!value || !/^[0-9]{1,10}([.][0-9]{1,2})?$/.test(value) || !/[1-9]/.test(value)) return;
+    items.push({ code: field.code, revision: field.revision, amount: String(value), currency: currency.trim().toUpperCase(), period });
+  }
+  return { templateCode: code || undefined, templateRevision: code ? template?.revision : undefined, validDays, items };
 }

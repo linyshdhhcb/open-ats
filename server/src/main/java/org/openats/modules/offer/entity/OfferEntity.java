@@ -8,6 +8,18 @@ import lombok.Setter;
 @Getter
 @Setter
 public class OfferEntity {
+    private String termsSnapshot;
+    private Long originalContent;
+    private Integer issueSeq;
+    private java.time.Instant deadline;
+    private String dispatchState;
+    public boolean correcting() { return "EDITING".equals(dispatchState) || "NOTIFIED".equals(dispatchState); }
+    private String approvalMode;
+    private Integer approvalRound;
+    private boolean inReview;
+    private Long authorId;
+    private Long draftVersion;
+    private String revisionRequest;
     private Long offerId;
     private Long companyId;
     private Long openingId;
@@ -35,6 +47,12 @@ public class OfferEntity {
     private String ruleVersion;
     private boolean applicationIssued;
     private String workStatus;
+    private String handoff;
+    private String delayReason;
+    private LocalDate requestedDate;
+    private boolean planConfirmed;
+    private int materialRevision;
+    private boolean materialVerified;
     private Long responseId;
     private java.time.Instant respondedAt;
     private Long handlerAssignmentId;

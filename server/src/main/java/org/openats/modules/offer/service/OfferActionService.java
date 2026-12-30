@@ -28,13 +28,30 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OfferActionService implements org.openats.modules.application.api.OnlineOffer {
     @Override
+    public String notice(Long application) {
+        if (application==null) return null;
+        var id=actions.issued(application);
+        if (id==null) return null;
+        var row=offers.find(id);
+        if (row==null || row.getDispatchState()==null) return null;
+        if (row.correcting()) return "CORRECTING";
+        if ("WITHDRAWN".equals(row.getDispatchState())) return "WITHDRAWN";
+        if ("EXPIRED".equals(row.getDispatchState()) || "LIVE".equals(row.getDispatchState()) && !live(row,offers.now())) return "EXPIRED";
+        return null;
+    }
+
+    @Override
     public Terms current(Long application) {
         Long id = application == null ? null : actions.issued(application);
         if (id == null) return null;
         var row = offers.find(id);
-        if (row == null || !"ISSUED".equals(row.getStatus()) || row.getIssuedAt() == null) return null;
+        if (row == null || !"ISSUED".equals(row.getStatus()) || row.getIssuedAt() == null || !live(row,offers.now())) return null;
+        var snapshot = catalog.snapshot(row);
         return new Terms(id,row.getVersion(),row.getContentVersion(),row.getOccupationId(),row.getTitle(),
-                row.getLocation(),row.getAmount(),row.getCurrency(),row.getPeriod(),row.getAgreedDate());
+                row.getLocation(),row.getAmount(),row.getCurrency(),row.getPeriod(),row.getAgreedDate(),
+                snapshot==null ? null : snapshot.body(), snapshot==null ? java.util.List.of() :
+                snapshot.items().stream().filter(OfferCatalog.Line::visible)
+                        .map(i -> new org.openats.modules.application.api.OnlineOffer.Item(i.label(),i.amount())).toList(),row.getIssueSeq(),java.util.Objects.toString(row.getDeadline(),null));
     }
 
     @Override
@@ -51,12 +68,13 @@ public class OfferActionService implements org.openats.modules.application.api.O
         if (!input.contentVersion().equals(row.getContentVersion()) || !input.occupationId().equals(row.getOccupationId())
                 || !seat.seatId().equals(row.getSeatId()) || !company.equals(seat.companyId())) return false;
         String prior = actions.onlineDecision(input.offerId(),accessId);
-        if (prior != null) return prior.equals(input.decision()) && row.getVersion() == input.version()+1;
-        Instant now = Instant.now();
+        if (prior != null) return sequence(row,input.issueSeq()) && prior.equals(input.decision()) && row.getVersion() == input.version()+1;
+        Instant now = offers.now();
+        if (!live(row,now) || !sequence(row,input.issueSeq())) return false;
         if (!"ISSUED".equals(row.getStatus()) || !input.version().equals(row.getVersion())
                 || !"OCCUPIED".equals(seat.status()) || now.isBefore(row.getIssuedAt())
                 || applications.withdrawalPending(company,application)) return false;
-        var claim = new OfferTerms.Claim(company,seat.seatId(),row.getOfferId(),row.getContentVersion(),row.getOccupationId(),now);
+        var claim = new OfferTerms.Claim(company,seat.seatId(),row.getOfferId(),row.getOriginalContent(),row.getOccupationId(),now);
         if (!terms.active(claim)) return false;
         var key = new OfferActionEntity();
         key.setOfferId(row.getOfferId());
@@ -80,12 +98,20 @@ public class OfferActionService implements org.openats.modules.application.api.O
         return accept ? "ACCEPTED" : "REJECTED";
     }
 
+    private static boolean sequence(OfferEntity row,Integer seq) {
+        return seq==null ? row.getDeadline()==null && Integer.valueOf(1).equals(row.getIssueSeq()) : seq.equals(row.getIssueSeq());
+    }
+    static boolean live(OfferEntity row,Instant now) {
+        return "LIVE".equals(row.getDispatchState()) && (row.getDeadline()==null || now.isBefore(row.getDeadline()));
+    }
+
     private static final ZoneId BUSINESS = ZoneId.of("Asia/Shanghai");
     private final CurrentStaff identity;
     private final OpeningAccess access;
     private final OfferTerms terms;
     private final DraftAccess applications;
     private final OfferMapper offers;
+    private final OfferCatalog catalog;
     private final OfferActionMapper actions;
     private static final com.fasterxml.jackson.databind.ObjectWriter COMMAND = new ObjectMapper()
             .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule()).writer();
@@ -141,12 +167,12 @@ public class OfferActionService implements org.openats.modules.application.api.O
         }
         if (!input.getExpectedVersion().equals(row.getVersion()) || !input.getContentVersion().equals(row.getContentVersion())
                 || !input.getOccupationId().equals(row.getOccupationId()) || !"OCCUPIED".equals(seat.status())) return conflict();
-        var claim = new OfferTerms.Claim(company, row.getSeatId(), row.getOfferId(), row.getContentVersion(),
+        var claim = new OfferTerms.Claim(company, row.getSeatId(), row.getOfferId(), row.getOriginalContent(),
                 row.getOccupationId(), key.getRecordedAt());
         if (!terms.active(claim)) return conflict();
         String status = row.getStatus();
         if (input instanceof OfferRespondOfflineDTO reply) {
-            if (!"ISSUED".equals(status) || reply.getRespondedAt().isBefore(row.getIssuedAt())
+            if (!live(row,offers.now()) || !sequence(row,reply.getIssueSeq()) || !"ISSUED".equals(status) || reply.getRespondedAt().isBefore(row.getIssuedAt())
                     || reply.getRespondedAt().isAfter(key.getRecordedAt())) return conflict();
             boolean accept = "ACCEPT".equals(reply.getDecision());
             if (accept && applications.withdrawalPending(company, row.getApplicationId())) return conflict();

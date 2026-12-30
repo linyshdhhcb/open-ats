@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { workCommand, permitted, beijing } from '../src/views/offer/work-policy.ts';
 import test from 'node:test';
-import { offerAccess, formatSalary, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
+import { termPayload, offerAccess, formatSalary, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
 
 test('员工和候选人共用计薪周期展示', () => {
   assert.equal(formatSalary('12000.00', 'CNY', 'MONTH'), '12000.00 CNY / 月');
@@ -177,4 +177,16 @@ test('separate actions require a live grant with read on the same assignment and
     }
     for (const evidence of ['  ', 'a'.repeat(201)]) assert.equal(typeof command(action, row, { evidence }), 'string');
   }
+});
+
+test('offer terms pin revisions and exclude labels, internal flags and stale fields', () => {
+  const item = { code: 'BONUS', enabled: true, kind: 'ITEM', period: 'YEAR', revision: 3, required: true, visible: true };
+  const template = { code: 'JOB', enabled: true, kind: 'TEMPLATE', revision: 2, body: 'private' };
+  const build = (value, selected = template) => termPayload([item, { ...item, code: 'OLD', enabled: false },
+    { ...item, code: 'MONTHLY', period: 'MONTH' }], selected, 'JOB', 7,
+    { BONUS: value, OLD: '7', MONTHLY: '5' }, 'eur', 'YEAR');
+  for (const invalid of ['', '0.00', '-1', '1.234', '1e3']) assert.equal(build(invalid), undefined);
+  assert.equal(build('23', { ...template, enabled: false }), undefined);
+  assert.deepEqual(build('420.10'), { templateCode: 'JOB', templateRevision: 2, validDays: 7,
+    items: [{ code: 'BONUS', revision: 3, amount: '420.10', period: 'YEAR', currency: 'EUR' }] });
 });

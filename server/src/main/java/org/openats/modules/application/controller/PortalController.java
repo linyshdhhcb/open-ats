@@ -19,6 +19,14 @@ public class PortalController {
     private final PortalService service;
 
     @NoNeedLogin
+    @Operation(summary = "本人确认入职计划、延期、补交资料或放弃")
+    @PostMapping("/portal/joining")
+    public ApiResponse<PortalVO> joining(@RequestHeader(value="X-Portal-Session",defaultValue="") String session,
+            @Valid @RequestBody org.openats.modules.application.api.Joining.Command input) {
+        return service.joining(session,input);
+    }
+
+    @NoNeedLogin
     @Operation(summary = "本人答复已发放录用")
     @PostMapping("/portal/respond")
     public ApiResponse<PortalVO> respond(@RequestHeader(value="X-Portal-Session", defaultValue="") String session,

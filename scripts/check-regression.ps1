@@ -18,11 +18,11 @@ Write-Host "Isolated build directory $work"
 New-Item -ItemType Directory -Path "$work/server","$work/database" | Out-Null
 Copy-Item "$root/server/src","$root/server/pom.xml" "$work/server" -Recurse
 Copy-Item "$root/database/baseline.sql" "$work/database"
+Copy-Item -LiteralPath "$root/database/migrations" -Destination "$work/database" -Recurse
 Set-Content "$work/settings.xml" '<settings/>'
 $replayArgs = @()
 if ($V03Snapshot) {
     $snapshot = (Resolve-Path -LiteralPath $V03Snapshot).Path
-    Copy-Item -LiteralPath "$root/database/migrations" -Destination "$work/database" -Recurse
     $replayArgs = @('-Dopenats.replayV03=true', "-Dopenats.v03Snapshot=$snapshot")
 }
 Invoke-RegressionStep Maven "$work/server" { mvn -o -gs ../settings.xml -s ../settings.xml @replayArgs clean package }

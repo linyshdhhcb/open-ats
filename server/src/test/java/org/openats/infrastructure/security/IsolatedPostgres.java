@@ -23,6 +23,8 @@ final class IsolatedPostgres implements AutoCloseable {
     private final Path bin;
     private final Path root;
     private final Path data;
+    private String password;
+    private int port;
 
     IsolatedPostgres(Path temp) throws IOException {
         bin = Arrays.stream(System.getenv("PATH").split(File.pathSeparator))
@@ -37,7 +39,7 @@ final class IsolatedPostgres implements AutoCloseable {
     DriverManagerDataSource start() throws Exception {
         Path baseline = Path.of("database/baseline.sql");
         String schema = Files.readString(Files.exists(baseline) ? baseline : Path.of("..").resolve(baseline));
-        String password = UUID.randomUUID().toString();
+        password = UUID.randomUUID().toString();
         Path passwordFile = Files.writeString(root.resolve("init.pw"), password + "\n");
         try {
             run("initdb", "-D", data.toString(), "-U", "fixture_owner", "--no-locale", "-E", "UTF8",
@@ -46,7 +48,6 @@ final class IsolatedPostgres implements AutoCloseable {
             Files.deleteIfExists(passwordFile);
         }
 
-        int port;
         try (var socket = new ServerSocket(0, 1, InetAddress.getByName(HOST))) {
             port = socket.getLocalPort();
         }
@@ -70,10 +71,24 @@ final class IsolatedPostgres implements AutoCloseable {
         return source;
     }
 
+    JdbcTemplate restoreSnapshot() throws Exception {
+        String name="copy_"+UUID.randomUUID().toString().replace("-","");
+        String url="jdbc:postgresql://"+HOST+":"+port+"/";
+        var admin=new JdbcTemplate(new DriverManagerDataSource(url+"postgres","fixture_owner",password));
+        if (!Files.isSameFile(data,Path.of(admin.queryForObject("show data_directory",String.class))))
+            throw new IllegalStateException("Unexpected fixture directory");
+        admin.execute("CREATE DATABASE "+name+" TEMPLATE template0");
+        var archive=root.resolve(name+".dump");
+        run("pg_dump","-Fc","-h",HOST,"-p",String.valueOf(port),"-U","fixture_owner","-d","openats_fixture","-f",archive.toString());
+        run("pg_restore","--exit-on-error","--single-transaction","-h",HOST,"-p",String.valueOf(port),"-U","fixture_owner","-d",name,archive.toString());
+        return new JdbcTemplate(new DriverManagerDataSource(url+name,"fixture_owner",password));
+    }
+
     private void run(String tool, String... args) throws IOException, InterruptedException {
         var builder = new ProcessBuilder(bin.resolve(tool + EXTENSION).toString());
         builder.command().addAll(Arrays.asList(args));
         builder.environment().keySet().removeIf(key -> key.toUpperCase(Locale.ROOT).startsWith("PG"));
+        if (tool.equals("pg_dump") || tool.equals("pg_restore")) builder.environment().put("PGPASSWORD",password);
         var child = builder.directory(root.toFile()).redirectErrorStream(true)
                 .redirectOutput(root.resolve("control.log").toFile()).start();
         try {

@@ -219,4 +219,7 @@
         FROM t_opening o JOIN t_recruiting_member m ON m.company_id=o.company_id AND m.employee_id=#{actor}
         ORDER BY o.opening_id
     </select>
+    <select id="frozenForOffer" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_opening_seat_freeze WHERE seat_id=#{seat} AND ended_at IS NULL)
+    </select>
 </mapper>

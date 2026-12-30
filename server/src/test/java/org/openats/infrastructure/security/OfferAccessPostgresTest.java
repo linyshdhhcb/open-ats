@@ -29,7 +29,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     private static final List<String> ACTIONS = List.of("OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
             "APPLICATION_REGISTER", "APPLICATION_ADVANCE", "OFFER_CREATE", "OFFER_READ", "SALARY_WRITE", "OFFER_ISSUE",
             "OPENING_FREEZE_SEAT", "OPENING_UNFREEZE_SEAT", "OPENING_CLOSE",
-            "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL", "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY");
+            "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL", "ONBOARD_EXPORT", "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY");
     private static final String AMOUNT = "9876543210.12";
     private long company;
     private long opening;
@@ -79,10 +79,10 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     @AfterEach
     void cleanOffers() {
         bean(OfferProperties.class).setRules(List.of());
-        db.batchUpdate("DELETE FROM t_referral_reward","DELETE FROM t_referral_decision","DELETE FROM t_referral",
+        db.batchUpdate("DELETE FROM t_offer_config_revision","DELETE FROM t_referral_reward","DELETE FROM t_referral_decision","DELETE FROM t_referral",
                 "DELETE FROM t_opening_publication","UPDATE t_opening SET jd_revision_no=NULL","DELETE FROM t_opening_jd_revision",
                 "DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response", "DELETE FROM t_portal_access",
-                "DELETE FROM t_offer_issue", "DELETE FROM t_seat_occupation",
+                "DELETE FROM t_offer_issue", "DELETE FROM t_offer_review_event", "DELETE FROM t_offer_review", "DELETE FROM t_seat_occupation",
                 "DELETE FROM t_offer_content", "DELETE FROM t_offer", "DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
@@ -380,7 +380,11 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         var replay = success(save(form));
         hidden(replay);
         assertEquals(receipt, replay);
+        hidden(success(perform(HR,get("/offer/catalog/{company}",company))));
         hidden(success(save(draft("write-only"))));
+        var rewrite = draft("hidden-revision");
+        rewrite.putAll(Map.of("reviseOfferId",id,"draftVersion",1,"contentVersion",1));
+        rejected(save(rewrite));
         counts(2);
         success(send(MANAGER, "revoke", revoke(owner, "stop")));
         denied(detail(HR, id));
@@ -496,6 +500,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
 
     private void allowIssue() {
         var active = rule(WEST, "v1");
+        active.setApprovalMode("EXEMPT");
         active.setIssueEnabled(true);
         bean(OfferProperties.class).setRules(List.of(active));
     }
@@ -685,6 +690,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         var view = success(detail(HR, (Long) form.get("offerId")));
         assertTrue(view.required("canIssue").asBoolean());
         var changed = rule(WEST, "v2");
+        changed.setApprovalMode("EXEMPT");
         changed.setIssueEnabled(true);
         var original = policy.getRules().get(0);
         policy.setRules(List.of(original, changed));
@@ -800,6 +806,354 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(snapshot, baseline(company));
     }
 
+    @Test
+    void deadlineWhileBlocked() throws Exception {
+        var issue=issued("date-lock");
+        assertEquals(1,count("""
+            SELECT count(*) FROM t_offer_dispatch WHERE deadline =
+            timezone('Asia/Shanghai',(timezone('Asia/Shanghai',issued_at)::date+7)::timestamp)
+            """));
+        var source=java.util.Objects.requireNonNull(db.getDataSource());
+        var pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (var blocker=source.getConnection();var sql=blocker.createStatement()) {
+            blocker.setAutoCommit(false);
+            sql.execute("select offer_id from t_offer for update");
+            var waiting=pool.submit(() -> respond(reply(issue,"ACCEPT")));
+            boolean locked=false;
+            for (int i=0;i<250 && !locked;i++) {
+                try(var result=sql.executeQuery("select exists(select from pg_locks where not granted and pg_backend_pid()=any(pg_blocking_pids(pid)))")) {
+                    result.next();
+                    locked=result.getBoolean(1);
+                }
+                if (!locked) Thread.sleep(20);
+            }
+            assertTrue(locked);
+            sql.executeUpdate("update t_offer_dispatch set issued_at=now()-interval '7 days',deadline=clock_timestamp()");
+            blocker.commit();
+            rejected(waiting.get(10,TimeUnit.SECONDS));
+        } finally { pool.shutdownNow(); }
+        assertEquals(0,count("select count(*) from t_offer_response"));
+        assertEquals(1,count("select count(*) from t_seat_occupation where released_at is null"));
+        var dispute=action(issue,2,"dispute");
+        dispute.put("operation","DISPUTE");
+        dispute.put("issueSeq",1);
+        success(submit(HR,"/offer/followup",dispute));
+        assertEquals(1,count("select count(*) from t_offer_followup where operation='DISPUTE'"));
+        bean(org.openats.modules.offer.service.OfferLifecycleService.class).expire();
+        assertEquals(1,count("select count(*) from t_offer_dispatch where state='EXPIRED'"));
+    }
+
+    @Test
+    void expiryBeforeScanner() throws Exception {
+        var issue=issued("expired");
+        var api=bean(org.openats.modules.application.api.OnlineOffer.class);
+        assertNotNull(api.current(application).deadline());
+        db.update("update t_offer_dispatch set issued_at=now()-interval '8 days', deadline=now()");
+        assertNull(api.current(application));
+        rejected(respond(reply(issue,"ACCEPT")));
+        var scanner=bean(org.openats.modules.offer.service.OfferLifecycleService.class);
+        scanner.expire();
+        scanner.expire();
+        assertEquals(1,count("select count(*) from t_offer_dispatch where state='EXPIRED'"));
+        var form=action(issue,3,"expiry-release");
+        form.put("operation","RELEASE");
+        form.put("issueSeq",1);
+        success(submit(HR,"/offer/settle",form));
+    }
+
+    @Test
+    void dispatchLifecycle() throws Exception {
+        var issue=issued("lifecycle");
+        var withdraw=action(issue,2,"withdraw");
+        withdraw.put("operation","WITHDRAW");
+        withdraw.put("issueSeq",1);
+        rejected(submit(BACKUP,"/offer/followup",withdraw));
+        success(submit(HR,"/offer/followup",withdraw));
+        rejected(respond(reply(issue,"ACCEPT")));
+        var release=action(issue,3,"settle");
+        release.put("operation","RELEASE");
+        release.put("issueSeq",1);
+        rejected(submit(BACKUP,"/offer/settle",release));
+        db.execute("alter table t_application add constraint fixture_stop check(stage!='OFFER_CLOSED')");
+        try {
+            rejected(submit(HR,"/offer/settle",release));
+            assertEquals(1,count("select count(*) from t_seat_occupation where released_at is null"));
+            assertEquals(0,count("select count(*) from t_offer_followup where operation='RELEASE'"));
+        } finally { db.execute("alter table t_application drop constraint fixture_stop"); }
+        success(submit(HR,"/offer/settle",release));
+        success(submit(HR,"/offer/settle",release));
+        assertEquals("OFFER_CLOSED",db.queryForObject("select stage from t_application where application_id=?",String.class,application));
+    }
+
+    private JsonNode portalAction(String action,String session,Map<String,?> body) throws Exception {
+        var request=post("/portal/"+action).contentType(MediaType.APPLICATION_JSON)
+                .header("X-Portal-Session",session).content(json.writeValueAsBytes(body));
+        return json.readTree(mvc.perform(request).andReturn().getResponse().getContentAsByteArray());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans={true,false})
+    void joiningJourney(boolean single) throws Exception {
+        var draft=command("journey",application,seat);
+        if (single) {
+            var decision=requestReview(draft,enableReview());
+            success(submit(BACKUP,"/offer/decide",decision));
+        } else allowIssue();
+        var issued=success(issue(draft));
+        long id=issued.required("offerId").asLong();
+        String token=java.util.UUID.randomUUID().toString();
+        String hash=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        db.update("""
+                INSERT INTO t_portal_access(company_id,application_id,email,reference_hash,session_hash,session_until)
+                VALUES (?,?,'fixture@example.invalid',repeat('b',64),?,now()+interval '10 minutes')
+                """,company,application,hash);
+        var profile=success(portalAction("profile",token,Map.of()));
+        var offer=profile.required("offer");
+        assertEquals("2035-03-12",offer.required("agreedDate").asText());
+        var answer=new HashMap<String,Object>(Map.of("offerId",id,"contentVersion",1,
+                "occupationId",offer.required("occupationId").asLong(),"decision","ACCEPT","version",2));
+        rejected(portalAction("respond",token,answer));
+        answer.put("issueSeq",offer.required("issueSeq").asInt());
+        var accepted=success(portalAction("respond",token,answer));
+        assertTrue(accepted.hasNonNull("joining"));
+        var confirm=Map.of("offerId",id,"version",3,"operation","CONFIRM","reason","confirmed date");
+        rejected(portalAction("joining","invalid",confirm));
+        assertTrue(success(portalAction("joining",token,confirm)).required("joining").required("planConfirmed").asBoolean());
+        var delay=Map.of("offerId",id,"version",4,"operation","DELAY","reason","relocation","date","2035-06-30");
+        success(portalAction("joining",token,delay));
+        assertEquals("relocation",success(detail(HR,id)).required("delayReason").asText());
+        assertFalse(detail(BACKUP,id).toString().contains("relocation"));
+        db.update("DELETE FROM t_role_menu WHERE role_id=43007 AND menu_id=368");
+        assertFalse(success(detail(HR,id)).hasNonNull("delayReason"));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43007,368)");
+        var decline=Map.of("offerId",id,"version",5,"operation","DECLINE","reason","internal reason");
+        rejected(portalAction("joining",token,decline));
+        success(submit(HR,"/offer/joining",decline));
+        assertFalse(success(detail(HR,id)).hasNonNull("delayReason"));
+        var candidate=success(portalAction("profile",token,Map.of()));
+        assertFalse(candidate.toString().contains("internal reason"));
+        assertEquals("2035-03-12",candidate.required("joining").required("plannedDate").asText());
+        for (String operation:List.of("MANUAL","RECEIVED"))
+            success(submit(HR,"/offer/handoff",Map.of("companyId",company,"offerId",id,"version",6,
+                    "operation",operation,"evidence","verified")));
+        var arrive=arrival(issued,success(detail(HR,id)));
+        arrive.put("expectedVersion",6);
+        rejected(submit(BACKUP,"/offer/confirmArrival",arrive));
+        success(submit(HR,"/offer/confirmArrival",arrive));
+        success(submit(HR,"/offer/confirmArrival",arrive));
+        rejected(portalAction("joining",token,Map.of("offerId",id,"version",7,"operation","ABANDON","reason","late")));
+        assertEquals(1,count("select count(*) from t_application where stage='ARRIVED'"));
+        assertEquals(1,count("select count(*) from t_opening_seat where status='FILLED'"));
+    }
+
+    @Test
+    void handoff() throws Exception {
+        var issue=issued("file");
+        success(respond(reply(issue,"ACCEPT")));
+        var cmd=new HashMap<String,Object>(Map.of("companyId",company,"offerId",issue.required("offerId").asLong(),
+                "version",3,"operation","MANUAL","evidence","verified"));
+        String route="/offer/handoff";
+        rejected(submit(BACKUP,route,cmd));
+        success(submit(HR,route,cmd));
+        cmd.put("operation","RECEIVED");
+        success(submit(HR,route,cmd));
+        cmd.put("operation","EXPORT");
+        var csv=success(submit(HR,route,cmd)).asText().strip()+java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        csv+="\n"+csv.lines().toList().get(1)+"\nunknown";
+        cmd.put("csv",csv);
+        cmd.put("operation","PREVIEW");
+        var preview=success(submit(HR,route,cmd));
+        assertEquals(1,preview.required("accepted").size());
+        assertEquals(2,preview.required("rejected").size());
+        assertEquals(0,count("select count(*) from t_onboarding where verified_at is not null"));
+        cmd.put("operation","IMPORT");
+        cmd.put("token",preview.required("token").asText());
+        cmd.put("line",2);
+        rejected(submit(BACKUP,route,cmd));
+        cmd.put("csv",csv+"x");
+        rejected(submit(HR,route,cmd));
+        cmd.put("csv",csv);
+        db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",",ACTIONS.stream().filter(a -> !a.equals("OFFER_ARRIVAL")).sorted().toList()),owner.required("assignmentId").asLong());
+        rejected(submit(HR,route,cmd));
+        assertEquals(0,count("select count(*) from t_onboarding where verified_at is not null"));
+        db.update("UPDATE t_recruiting_assignment SET actions=? WHERE assignment_id=?",
+                String.join(",",ACTIONS.stream().sorted().toList()),owner.required("assignmentId").asLong());
+        success(submit(HR,route,cmd));
+        success(submit(HR,route,cmd));
+        assertEquals(1,count("select count(*) from t_onboarding_handoff where channel='IMPORT'"));
+        checkRestore();
+    }
+
+    private void checkRestore() throws Exception {
+        var copy=restoreSnapshot();
+        for (String table:List.of("t_offer","t_offer_review","t_offer_review_event","t_offer_content",
+                "t_offer_issue","t_offer_response","t_offer_dispatch","t_offer_followup","t_onboarding",
+                "t_onboarding_event","t_onboarding_handoff","t_seat_occupation","t_recruiting_assignment","t_role_menu")) {
+            String sql="SELECT md5(coalesce(string_agg(v,',' ORDER BY v),'')) FROM (SELECT to_jsonb(t)::text v FROM "+table+" t) s";
+            assertEquals(db.queryForObject(sql,String.class),copy.queryForObject(sql,String.class),table);
+        }
+    }
+
+    @Test
+    void joiningPlan() throws Exception {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43007,334)");
+        var issue=issued("joining");
+        success(respond(reply(issue,"ACCEPT")));
+        long id=issue.required("offerId").asLong();
+        var date=java.time.LocalDate.now().plusDays(60);
+        long portal=db.queryForObject("""
+                INSERT INTO t_portal_access(company_id,application_id,email,reference_hash)
+                VALUES (?,?,'fixture@example.invalid',repeat('b',64)) RETURNING access_id
+                """,Long.class,company,application);
+        var service=bean(org.openats.modules.application.api.Joining.class);
+        var plan=service.plan(application);
+        var cmd=new HashMap<String,Object>(Map.of("offerId",id,"version",plan.version(),"operation","PLAN","reason","verified","date",date.toString()));
+        if (plan.plannedDate()==null) success(submit(HR,"/offer/joining",cmd));
+        plan=service.plan(application);
+        var day=plan.plannedDate().plusDays(200);
+        var delay=new org.openats.modules.application.api.Joining.Command(id,plan.version(),"DELAY","travel",day,null,null);
+        assertFalse(service.apply(company,application+1,portal,delay));
+        assertTrue(service.apply(company,application,portal,delay));
+        assertEquals(plan.plannedDate(),service.plan(application).plannedDate());
+        cmd.put("operation","APPROVE");
+        cmd.put("version",plan.version()+1);
+        rejected(submit(BACKUP,"/offer/joining",cmd));
+        success(submit(HR,"/offer/joining",cmd));
+        assertEquals(day,service.plan(application).plannedDate());
+        var bytes=new java.io.ByteArrayOutputStream();
+        try (var pdf=new org.apache.pdfbox.pdmodel.PDDocument()) {
+            pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            pdf.save(bytes);
+        }
+        String content=java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        for (int v=0;v<2;v++) {
+            var upload=new org.openats.modules.application.api.Joining.Command(id,plan.version()+2+v,"UPLOAD","doc",null,null,content);
+            assertTrue(service.apply(company,application,portal,upload));
+        }
+        cmd.put("version",plan.version()+4);
+        cmd.put("operation","DOWNLOAD");
+        cmd.put("revision",1);
+        rejected(submit(BACKUP,"/offer/joining",cmd));
+        assertEquals(content,success(submit(HR,"/offer/joining",cmd)).asText());
+        cmd.put("operation","VERIFY");
+        rejected(submit(HR,"/offer/joining",cmd));
+        cmd.put("revision",2);
+        success(submit(HR,"/offer/joining",cmd));
+        checkRestore();
+        var abandon=new org.openats.modules.application.api.Joining.Command(id,plan.version()+5,"ABANDON","travel",null,null,null);
+        assertTrue(service.apply(company,application,portal,abandon));
+        assertNull(service.plan(application));
+        var release=action(issue,plan.version().intValue()+6,"abandon");
+        release.put("operation","RELEASE");
+        release.put("issueSeq",1);
+        success(submit(HR,"/offer/settle",release));
+    }
+
+    @Test
+    void withdrawalRace() throws Exception {
+        var issue=issued("withdraw-race");
+        var form=action(issue,2,"withdraw");
+        form.put("operation","WITHDRAW");
+        form.put("issueSeq",1);
+        rejected(orderedRace(() -> respond(reply(issue,"ACCEPT")), () -> submit(HR,"/offer/followup",form)));
+        assertEquals(1,count("SELECT count(*) FROM t_offer_response WHERE decision='ACCEPT'"));
+    }
+
+    @Test
+    void correctedDispatch() throws Exception { correctAndReply(false); }
+
+    @Test
+    void correctedApproval() throws Exception { correctAndReply(true); }
+
+    private void correctAndReply(boolean approval) throws Exception {
+        var issue=issued("correction");
+        var form=action(issue,2,"correct");
+        form.put("operation","CORRECT");
+        form.put("issueSeq",1);
+        form.put("replacement",Map.of("amount","12000","currency","CNY","period","MONTH"));
+        rejected(submit(HR,"/offer/followup",form));
+        form.put("unsignedVerified",true);
+        success(submit(HR,"/offer/followup",form));
+        var api=bean(org.openats.modules.application.api.OnlineOffer.class);
+        assertNull(api.current(application));
+        form.remove("replacement");
+        form.put("contentVersion",2);
+        form.put("expectedVersion",3);
+        form.put("requestId","resend");
+        form.put("operation","RESEND");
+        form.put("ruleVersion","v1");
+        rejected(submit(HR,"/offer/followup",form));
+        form.put("operation","NOTIFY");
+        form.put("requestId","verified");
+        success(submit(HR,"/offer/followup",form));
+        form.put("expectedVersion",4);
+        form.put("operation","RESEND");
+        form.put("requestId","resend");
+        if (!approval) {
+            success(submit(HR,"/opening/freezeSeat",freeze(inventory(opening),0,"before-reissue")));
+            rejected(submit(HR,"/offer/followup",form));
+            success(submit(HR,"/opening/unfreezeSeat",freeze(inventory(opening),0,"resume-reissue")));
+        }
+        if (approval) {
+            long reviewer=enableReview();
+            rejected(submit(HR,"/offer/followup",form));
+            var cmd=new HashMap<String,Object>(Map.of("offerId",issue.required("offerId").asLong(),
+                    "expectedVersion",4,"contentVersion",2,"ruleVersion","v1","requestId","approve-correction"));
+            var decision=requestReview(cmd,reviewer);
+            checkRestore();
+            decision.put("contentVersion",2);
+            success(submit(BACKUP,"/offer/decide",decision));
+        }
+        success(submit(HR,"/offer/followup",form));
+        assertEquals(2,api.current(application).issueSeq());
+        if (approval) checkRestore();
+        var answer=reply(issue,"ACCEPT");
+        answer.put("expectedVersion",5);
+        answer.put("contentVersion",2);
+        answer.put("respondedAt",java.time.Instant.now().toString());
+        rejected(respond(answer));
+        answer.remove("issueSeq");
+        rejected(respond(answer));
+        answer.put("issueSeq",2);
+        success(respond(answer));
+        if (!approval) verifyReissueMetrics(issue);
+    }
+
+    private void verifyReissueMetrics(JsonNode issue) throws Exception {
+        long id=issue.required("offerId").asLong();
+        var report=bean(org.openats.modules.application.mapper.ReportMapper.class);
+        var period=new org.openats.modules.application.dto.ReportDTO(company,null,List.of(opening),
+                java.time.LocalDate.of(2025,1,1),java.time.LocalDate.now().plusDays(1));
+        var facts=report.fills(period,report.cutoff());
+        assertEquals(1,facts.size());
+        assertNotNull(facts.get(0).accepted());
+        assertNull(facts.get(0).arrived());
+        assertEquals(1,count("select count(*) from t_offer_issue"));
+        assertEquals(2,count("select count(*) from t_offer_dispatch"));
+        assertEquals(1,filtered(HR,"PENDING_ARRIVAL").required("total").asInt());
+        long access=db.queryForObject("""
+                INSERT INTO t_portal_access(company_id,application_id,email,reference_hash)
+                VALUES (?,?,'fixture@example.invalid',repeat('c',64)) RETURNING access_id
+                """,Long.class,company,application);
+        var joining=bean(org.openats.modules.application.api.Joining.class);
+        assertTrue(joining.apply(company,application,access,
+                new org.openats.modules.application.api.Joining.Command(id,6L,"ABANDON","travel",null,null,null)));
+        assertEquals(0,filtered(HR,"PENDING_ARRIVAL").required("total").asInt());
+        assertEquals(1,filtered(HR,"PENDING_RELEASE").required("total").asInt());
+        var release=action(issue,7,"after-reissue");
+        release.put("issueSeq",2);
+        release.put("contentVersion",2);
+        release.put("operation","RELEASE");
+        success(submit(HR,"/offer/settle",release));
+        var after=report.fills(period,report.cutoff());
+        assertEquals(1,after.size());
+        assertNotNull(after.get(0).released());
+        assertNull(after.get(0).arrived());
+        assertEquals(0L,report.work(period,report.cutoff()).stream().mapToLong(r -> r.pending()).sum());
+    }
+
     private JsonNode issued(String key) throws Exception {
         allowIssue();
         return success(issue(command(key, application, seat)));
@@ -814,6 +1168,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
     private Map<String, Object> reply(JsonNode issued, String decision) {
         var result = action(issued, 2, "reply-" + decision);
         result.put("decision", decision);
+        result.put("issueSeq",1);
         result.put("respondedAt", issued.required("issuedAt").asText());
         return result;
     }
@@ -881,10 +1236,10 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         var api = bean(org.openats.modules.application.api.OnlineOffer.class);
         var offer = api.current(application);
         var reply = new org.openats.modules.application.api.OnlineOffer.Reply(offer.offerId(),offer.version(),
-                offer.contentVersion(),offer.occupationId(),decision);
+                offer.contentVersion(),offer.occupationId(),decision,offer.issueSeq());
         if ("RACE".equals(decision)) {
             var online = new org.openats.modules.application.api.OnlineOffer.Reply(offer.offerId(),offer.version(),
-                    offer.contentVersion(),offer.occupationId(),"ACCEPT");
+                    offer.contentVersion(),offer.occupationId(),"ACCEPT",offer.issueSeq());
             var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
             try {
                 var results = pool.<Boolean>invokeAll(List.of(
@@ -908,13 +1263,13 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
             assertEquals("PENDING",portal.withdraw(token,version).getData().withdrawal());
             rejected(respond(reply(issued,"ACCEPT")));
             assertFalse(api.respond(company,application,access,new org.openats.modules.application.api.OnlineOffer.Reply(
-                    offer.offerId(),offer.version(),offer.contentVersion(),offer.occupationId(),"ACCEPT")));
+                    offer.offerId(),offer.version(),offer.contentVersion(),offer.occupationId(),"ACCEPT",offer.issueSeq())));
             assertEquals(0,count("SELECT count(*) FROM t_offer_response"));
             return;
         }
         assertFalse(api.respond(company,application+1,access,reply));
         assertFalse(api.respond(company,application,access,new org.openats.modules.application.api.OnlineOffer.Reply(
-                offer.offerId(),offer.version(),offer.contentVersion()+1,offer.occupationId(),decision)));
+                offer.offerId(),offer.version(),offer.contentVersion()+1,offer.occupationId(),decision,offer.issueSeq())));
         assertTrue(api.respond(company,application,access,reply));
         assertTrue(api.respond(company,application,access,reply));
         assertNull(api.current(application));
@@ -1312,7 +1667,14 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         long id = issued.required("offerId").asLong();
         assertEquals(1, db.update("UPDATE t_offer_issue SET issued_at=TIMESTAMPTZ '2025-03-10 00:00:00+00'"));
         assertEquals(1, db.update("UPDATE t_seat_occupation SET occupied_at=TIMESTAMPTZ '2025-03-10 00:00:00+00'"));
+        // Rebuild the historical issue projection. Pre-v0.5 issues have no implicit deadline.
+        db.update("DELETE FROM t_offer_dispatch");
+        var migration=java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations/046_offer_dispatch.sql"));
+        db.execute(migration);
+        db.execute(migration);
+        assertEquals(1,count("SELECT count(*) FROM t_offer_dispatch WHERE deadline IS NULL"));
         var request = reply(issued, "ACCEPT");
+        request.remove("issueSeq");
         request.put("respondedAt", "2025-03-10T16:30:00Z");
         success(respond(request));
         var view = success(detail(HR, id));
@@ -1433,4 +1795,417 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
                 .content(json.writeValueAsBytes(form)), "HttpMessageNotReadableException", marker));
         counts(0);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"INTERVIEW", "WAIT_RESPONSE", "REJECTED", "PENDING_ARRIVAL", "ARRIVED"})
+    void legacyOfferReplay(String stage) throws Exception {
+        allowIssue();
+        var request = command("legacy", application, seat);
+        boolean draftOnly = stage.equals("INTERVIEW");
+        boolean arrived = stage.equals("ARRIVED");
+        boolean accepted = arrived || stage.equals("PENDING_ARRIVAL");
+        var sent = draftOnly ? null : success(issue(request));
+        var answer = accepted || stage.equals("REJECTED") ? reply(sent, accepted ? "ACCEPT" : "REJECT") : null;
+        var receipt = answer == null ? null : success(respond(answer));
+        if (arrived) {
+            var view = success(detail(HR, sent.required("offerId").asLong()));
+            success(submit(HR, "/offer/confirmArrival", arrival(sent, view)));
+        }
+        assertEquals(stage, db.queryForObject("SELECT stage FROM t_application WHERE application_id=?", String.class, application));
+        assertEquals(arrived ? "FILLED" : draftOnly ? "OPEN" : "OCCUPIED",
+                db.queryForObject("SELECT status FROM t_opening_seat WHERE seat_id=?", String.class, seat));
+        assertEquals(draftOnly ? 0 : 1, count("SELECT count(*) FROM t_seat_occupation WHERE released_at IS NULL"));
+        assertEquals(accepted ? 1 : 0, count("SELECT count(*) FROM t_onboarding"));
+        assertEquals(arrived ? 1 : 0, count("SELECT count(*) FROM t_onboarding WHERE verified_at IS NOT NULL"));
+        var before = legacySnapshot();
+        verifyLegacyUpgrade(draftOnly);
+        for (int i = 0; i < 2; i++) {
+            if (draftOnly) {
+                assertEquals(request, command("legacy", application, seat));
+            } else {
+                assertEquals(sent, success(issue(request)));
+                if (answer != null) assertEquals(receipt, success(respond(answer)));
+            }
+            assertEquals(before, legacySnapshot());
+        }
+    }
+
+    private void verifyLegacyUpgrade(boolean draftOnly) throws Exception {
+        var copy=restoreSnapshot();
+        assertTrue(copy.queryForObject("select current_database()",String.class).startsWith("copy_"));
+        // Project only this disposable copy back to the pre-043 offer schema.
+        copy.execute("""
+                DROP TABLE t_onboarding_handoff,t_onboarding_event;
+                ALTER TABLE t_onboarding DROP COLUMN requested_date,DROP COLUMN plan_confirmed,
+                    DROP COLUMN material_revision,DROP COLUMN material_verified;
+                ALTER TABLE t_offer_response DROP COLUMN issue_seq;
+                DROP TABLE t_offer_followup,t_offer_dispatch;
+                ALTER TABLE t_offer_issue DROP COLUMN approval_mode,DROP COLUMN approval_round;
+                DROP TABLE t_offer_review_event,t_offer_review,t_offer_config_revision;
+                ALTER TABLE t_offer_content DROP COLUMN terms_snapshot,DROP COLUMN author_id,
+                    DROP COLUMN revision_request,DROP COLUMN draft_version;
+                DELETE FROM t_menu WHERE menu_id=359;
+                """);
+        String facts="""
+                SELECT jsonb_build_array(o,c.amount,c.currency,c.period,c.agreed_date,c.content_version,
+                        i.issued_at,i.occupation_id,s,r.response_id,r.decision,r.responded_at,
+                        b.onboarding_id,b.planned_date,b.actual_date,b.verified_at,b.verified_by)::text
+                FROM t_offer o JOIN t_offer_content c USING(offer_id)
+                LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
+                LEFT JOIN t_seat_occupation s ON s.occupation_id=i.occupation_id
+                LEFT JOIN t_offer_response r ON r.offer_id=o.offer_id
+                LEFT JOIN t_onboarding b ON b.offer_id=o.offer_id
+                """;
+        String prior=copy.queryForObject(facts,String.class);
+        var folder=java.nio.file.Path.of("../database/migrations");
+        try(var paths=java.nio.file.Files.list(folder)) {
+            var migrations=paths.filter(path -> path.getFileName().toString().matches("04[3-8]_.*[.]sql")).sorted().toList();
+            assertEquals(6,migrations.size());
+            for(int pass=0;pass<2;pass++) {
+                for(var migration:migrations) copy.execute(java.nio.file.Files.readString(migration));
+                assertEquals(prior,copy.queryForObject(facts,String.class));
+                assertEquals(draftOnly?0:1,copy.queryForObject("""
+                        SELECT count(*) FROM t_offer_dispatch WHERE issue_seq=1 AND deadline IS NULL
+                            AND approval_mode IS NULL AND approval_round IS NULL
+                        """,Integer.class));
+            }
+        }
+    }
+
+    private String legacySnapshot() {
+        return db.queryForObject("""
+                SELECT jsonb_build_array(o,c,i,s,r,b)::text FROM t_offer o
+                JOIN t_offer_content c USING (offer_id)
+                LEFT JOIN t_offer_issue i ON i.offer_id=c.offer_id AND i.content_version=c.content_version
+                LEFT JOIN t_seat_occupation s ON s.occupation_id=i.occupation_id
+                LEFT JOIN t_offer_response r ON r.offer_id=i.offer_id
+                LEFT JOIN t_onboarding b ON b.offer_id=r.offer_id
+                WHERE o.application_id=?
+                """, String.class, application);
+    }
+
+    private Map<String,Object> config(String code, String body) {
+        var config = new HashMap<String,Object>(Map.of("companyId",company,"kind",body==null?"ITEM":"TEMPLATE",
+                "code",code,"label",code,"revision",0,"enabled",true,"required",body==null,"visible",false));
+        if (body==null) config.put("period","YEAR");
+        else config.put("body",body);
+        return config;
+    }
+
+    private void enableCatalog() {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43001,373),(43001,374),(43007,374)");
+        bean(RecruitingApprovalProperties.class).getApprovals().get(0)
+                .setConfigActions(List.of("TEMPLATE_QUERY","TEMPLATE_SAVE"));
+    }
+
+    private JsonNode history(long id) throws Exception {
+        return success(perform(HR,get("/offer/history/{id}",id)));
+    }
+
+    @Test
+    void versionedTemplate() throws Exception {
+        enableCatalog();
+        success(perform(MANAGER,get("/offer/config/{company}",company)));
+        rejected(perform(HR,get("/offer/config/{company}",company)));
+        success(perform(HR,get("/offer/catalog/{company}",company)));
+        rejected(perform(HR,get("/offer/catalog/{company}",company+999)));
+        var template = config("WELCOME","Welcome {title} at {location}");
+        rejected(submit(HR,"/offer/config",template));
+        rejected(submit(MANAGER,"/offer/config",config("BAD","{salary}")));
+        success(submit(MANAGER,"/offer/config",template));
+        rejected(submit(MANAGER,"/offer/config",template));
+        var form = draft("first");
+        form.put("templateCode","WELCOME");
+        form.put("templateRevision",1);
+        var first = success(save(form));
+        long id = first.required("offerId").asLong();
+        var original = history(id).get(0);
+        assertTrue(original.path("snapshot").path("body").asText().startsWith("Welcome "));
+        template.put("revision",1);
+        template.put("body","New {department}");
+        success(submit(MANAGER,"/offer/config",template));
+        assertEquals(first,success(save(form)));
+        form.put("requestId","second");
+        rejected(save(form));
+        form.putAll(Map.of("draftVersion",1,"contentVersion",1,"reviseOfferId",id,"templateRevision",2,"amount","123.45"));
+        var second = success(save(form));
+        assertEquals(2,second.required("contentVersion").asInt());
+        assertEquals(second,success(save(form)));
+        form.put("requestId","stale");
+        rejected(save(form));
+        template.put("revision",2);
+        template.put("enabled",false);
+        success(submit(MANAGER,"/offer/config",template));
+        var inactive = draft("inactive");
+        inactive.put("templateCode","WELCOME");
+        inactive.put("templateRevision",2);
+        rejected(save(inactive));
+        assertEquals(original,history(id).get(1));
+        assertEquals("123.45",history(id).get(0).required("amount").asText());
+        allowIssue();
+        var issue = new HashMap<String,Object>(Map.of("offerId",id,"ruleVersion","v1","requestId","issued",
+                "expectedVersion",2,"contentVersion",1));
+        rejected(issue(issue));
+        issue.put("contentVersion",2);
+        assertEquals(2,success(issue(issue)).required("contentVersion").asInt());
+        db.update("UPDATE t_recruiting_assignment SET fields='' WHERE assignment_id=?", owner.required("assignmentId").asLong());
+        var redacted = history(id);
+        hidden(redacted);
+        assertFalse(redacted.toString().contains("123.45"));
+        assertTrue(redacted.findValues("snapshot").isEmpty());
+        rejected(perform(BACKUP,get("/offer/history/{id}",id)));
+    }
+
+    @Test
+    void structuredTerms() throws Exception {
+        enableCatalog();
+        var config = config("BONUS",null);
+        success(submit(MANAGER,"/offer/config",config));
+        var form = draft("bonus");
+        rejected(save(form));
+        var item = new HashMap<String,Object>(Map.of("code","BONUS","revision",1,"amount","420.10","currency","EUR","period","YEAR"));
+        form.put("items",List.of(item));
+        for (var bad : Map.of("currency","USD","period","MONTH","amount","-1","revision",2).entrySet()) {
+            var original = item.put(bad.getKey(),bad.getValue());
+            rejected(save(form));
+            item.put(bad.getKey(),original);
+        }
+        counts(0);
+        var id = success(save(form)).required("offerId").asLong();
+        assertEquals("420.10",history(id).get(0).path("snapshot").path("items").get(0).required("amount").asText());
+        item.put("amount","999");
+        rejected(save(form));
+        counts(1);
+        allowIssue();
+        success(issue(Map.of("offerId",id,"expectedVersion",1,"contentVersion",1,"requestId","send","ruleVersion","v1")));
+        var offer = bean(org.openats.modules.application.api.OnlineOffer.class).current(application);
+        assertTrue(offer.items().isEmpty());
+    }
+
+    @Test
+    void concurrentRevisionAndCandidateProjection() throws Exception {
+        enableCatalog();
+        var bonus = config("BONUS",null);
+        bonus.put("visible",true);
+        success(submit(MANAGER,"/offer/config",bonus));
+        success(submit(MANAGER,"/offer/config",config("WELCOME","Welcome {title}")));
+        var form = draft("first");
+        form.put("items",List.of(Map.of("code","BONUS","revision",1,"amount","28.15","currency","EUR","period","YEAR")));
+        long id = success(save(form)).required("offerId").asLong();
+        form.putAll(Map.of("requestId","second","reviseOfferId",id,"draftVersion",1,"contentVersion",1,
+                "templateCode","WELCOME","templateRevision",1));
+        var other = new HashMap<>(form);
+        other.put("requestId","different");
+        var replies = concurrently(() -> save(form), () -> save(other));
+        assertEquals(1,replies.stream().filter(r -> r.required("code").asInt()==0).count());
+        assertEquals(2,history(id).size());
+        allowIssue();
+        success(issue(Map.of("offerId",id,"expectedVersion",2,"contentVersion",2,"requestId","send","ruleVersion","v1")));
+        var offer = bean(org.openats.modules.application.api.OnlineOffer.class).current(application);
+        assertEquals("Welcome "+offer.title(),offer.body());
+        assertEquals("28.15",offer.items().get(0).amount());
+        assertEquals(2L,offer.contentVersion());
+        other.putAll(Map.of("requestId","after","draftVersion",3,"contentVersion",2));
+        rejected(save(other));
+    }
+
+    @Test
+    void migrationPreservesQuote() throws Exception {
+        var sent = issued("legacy-migration");
+        long id = sent.required("offerId").asLong();
+        String sql = java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations/043_offer_terms.sql"));
+        db.execute("DROP TABLE t_offer_config_revision");
+        db.execute("ALTER TABLE t_offer_content DROP COLUMN terms_snapshot, DROP COLUMN author_id, DROP COLUMN revision_request, DROP COLUMN draft_version");
+        db.execute(sql);
+        var snapshot = legacySnapshot();
+        db.execute(sql);
+        assertEquals(snapshot,legacySnapshot());
+        assertEquals(AMOUNT,history(id).get(0).required("amount").asText());
+        assertFalse(history(id).get(0).hasNonNull("snapshot"));
+        success(respond(reply(sent,"ACCEPT")));
+        responseFacts(true);
+    }
+
+    private JsonNode reviewer(long employee) throws Exception {
+        var form = grant(company,"r11-"+employee);
+        form.put("employeeId",employee);
+        form.remove("departmentId");
+        form.put("roleCode","R11");
+        form.put("actions",List.of("OFFER_APPROVE"));
+        form.put("fields",List.of("SALARY"));
+        return success(send(MANAGER,"grant",form));
+    }
+
+    private JsonNode reviews(long actor) throws Exception {
+        return perform(actor,get("/offer/myReviews/{company}",company));
+    }
+
+    @Test
+    void submitAndTransferReview() throws Exception {
+        var sql = java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations/044_offer_review.sql"));
+        db.execute(sql);
+        db.execute(sql);
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43007,359)");
+        var approval = bean(RecruitingApprovalProperties.class).getApprovals().get(0);
+        var actions = new java.util.ArrayList<>(approval.getActions());
+        actions.add("OFFER_APPROVE");
+        approval.setActions(actions);
+        approval.setApproverEmployeeIds(List.of(HR,BACKUP,OTHER));
+        var self = reviewer(HR);
+        var send = command("review",application,seat);
+        long id = (Long)send.get("offerId");
+        var rule = rule(WEST,"v1");
+        rule.setIssueEnabled(true);
+        bean(OfferProperties.class).setRules(List.of(rule));
+        rejected(issue(send));
+        assertEquals("UNMAPPED",success(perform(HR,get("/offer/reviewOptions/{id}",id))).path("mode").asText());
+        rule.setApprovalMode("SINGLE");
+        rejected(issue(send));
+        rejected(perform(BACKUP,get("/offer/reviewOptions/{id}",id)));
+        var options = success(perform(HR,get("/offer/reviewOptions/{id}",id)));
+        assertEquals(0,options.required("reviewers").size());
+        var form = new HashMap<>(send);
+        form.putAll(Map.of("roundNo",0,"taskVersion",0,"reason","verify","reviewerAssignment",self.required("assignmentId").asLong()));
+        rejected(submit(HR,"/offer/submitReview",form));
+        var badGrant = grant(company,"review-no-salary");
+        badGrant.putAll(Map.of("employeeId",BACKUP,"roleCode","R11","actions",List.of("OFFER_APPROVE"),"fields",List.of()));
+        rejected(send(MANAGER,"grant",badGrant));
+        var first = reviewer(BACKUP);
+        var second = reviewer(OTHER);
+        form.put("reviewerAssignment",first.required("assignmentId").asLong());
+        rejected(submit(OTHER,"/offer/submitReview",form));
+        long assignment = first.required("assignmentId").asLong();
+        db.update("UPDATE t_recruiting_assignment SET department_id=? WHERE assignment_id=?",EAST,assignment);
+        rejected(submit(HR,"/offer/submitReview",form));
+        db.update("UPDATE t_recruiting_assignment SET department_id=NULL WHERE assignment_id=?",assignment);
+        db.update("UPDATE t_offer_content SET author_id=? WHERE offer_id=?",BACKUP,id);
+        rejected(submit(HR,"/offer/submitReview",form));
+        db.update("UPDATE t_offer_content SET author_id=? WHERE offer_id=?",HR,id);
+        db.update("DELETE FROM t_role_menu WHERE role_id=43007 AND menu_id=359");
+        rejected(submit(HR,"/offer/submitReview",form));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43007,359)");
+        assertEquals(0,count("SELECT count(*) FROM t_offer_review"));
+        var parallel = concurrently(() -> submit(HR,"/offer/submitReview",form), () -> submit(HR,"/offer/submitReview",form));
+        var receipt = success(parallel.get(0));
+        assertEquals(receipt,success(parallel.get(1)));
+        assertEquals(receipt,success(submit(HR,"/offer/submitReview",form)));
+        assertEquals(1,success(reviews(BACKUP)).size());
+        hidden(success(reviews(BACKUP)));
+        var path = "/offer/review/{id}/{round}/{version}";
+        assertEquals(AMOUNT,success(perform(BACKUP,get(path,id,1,1))).required("amount").asText());
+        rejected(perform(OTHER,get(path,id,1,1)));
+        assertEquals(0,success(reviews(OTHER)).size());
+        assertEquals(0,success(reviews(HR)).size());
+        form.putAll(Map.of("roundNo",1,"taskVersion",1,"requestId","move","reviewerAssignment",second.required("assignmentId").asLong()));
+        assertEquals(2,success(submit(HR,"/offer/submitReview",form)).required("taskVersion").asInt());
+        assertEquals(0,success(reviews(BACKUP)).size());
+        rejected(perform(BACKUP,get(path,id,1,1)));
+        rejected(perform(BACKUP,get(path,id,1,2)));
+        rejected(perform(OTHER,get(path,id,1,1)));
+        assertEquals(AMOUNT,success(perform(OTHER,get(path,id,1,2))).required("amount").asText());
+        form.put("requestId","stale");
+        rejected(submit(HR,"/offer/submitReview",form));
+        assertEquals(2,count("SELECT count(*) FROM t_offer_review_event"));
+        success(send(MANAGER,"revoke",revoke(second,"remove-reviewer")));
+        rejected(reviews(OTHER));
+        rejected(perform(OTHER,get(path,id,1,2)));
+        rule.setApprovalMode("EXEMPT");
+        rejected(issue(send));
+        var update = draft("replace");
+        update.putAll(Map.of("reviseOfferId",id,"draftVersion",1,"contentVersion",1));
+        success(save(update));
+        assertEquals(1,count("SELECT count(*) FROM t_offer_review WHERE status='SUPERSEDED'"));
+        assertEquals(0,count("SELECT count(*) FROM t_seat_occupation"));
+    }
+
+    private long enableReview() throws Exception {
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43007,359)");
+        var approval = bean(RecruitingApprovalProperties.class).getApprovals().get(0);
+        var actions = new java.util.ArrayList<>(approval.getActions());
+        actions.add("OFFER_APPROVE");
+        approval.setActions(actions);
+        approval.setApproverEmployeeIds(List.of(BACKUP));
+        allowIssue();
+        bean(OfferProperties.class).getRules().get(0).setApprovalMode("SINGLE");
+        return reviewer(BACKUP).required("assignmentId").asLong();
+    }
+
+    private Map<String,Object> requestReview(Map<String,Object> issue,long reviewer) throws Exception {
+        var form = new HashMap<>(issue);
+        form.putAll(Map.of("roundNo",0,"taskVersion",0,"reason","verify","reviewerAssignment",reviewer));
+        var task = success(submit(HR,"/offer/submitReview",form));
+        return new HashMap<>(Map.of("decision","APPROVED","offerId",issue.get("offerId"),"contentVersion",1,
+                "taskVersion",1,"roundNo",task.required("roundNo").asInt(),"ruleVersion","v1","requestId","decision"));
+    }
+
+    @Test
+    void approvalDecision() throws Exception {
+        var sql = java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations/045_offer_decision.sql"));
+        db.execute(sql);
+        db.execute(sql);
+        long reviewer = enableReview();
+        var send = command("approved",application,seat);
+        var decision = requestReview(send,reviewer);
+        var query = Map.of("companyId",company,"scope","MINE","kind","OFFER","pageNum",1,"pageSize",10);
+        var page = success(submit(BACKUP,"/workbench/queryPage",query));
+        assertEquals(1,page.required("total").asInt());
+        hidden(page);
+        rejected(submit(HR,"/offer/decide",decision));
+        var denied = new HashMap<>(decision);
+        denied.put("decision","RETURNED");
+        rejected(submit(BACKUP,"/offer/decide",denied));
+        var receipt = success(submit(BACKUP,"/offer/decide",decision));
+        assertEquals(receipt,success(submit(BACKUP,"/offer/decide",decision)));
+        denied.put("reason","different");
+        rejected(submit(BACKUP,"/offer/decide",denied));
+        assertEquals(0,success(submit(BACKUP,"/workbench/queryPage",query)).required("total").asInt());
+        db.update("UPDATE t_recruiting_assignment SET fields='' WHERE assignment_id=?",reviewer);
+        rejected(issue(send));
+        db.update("UPDATE t_recruiting_assignment SET fields='SALARY' WHERE assignment_id=?",reviewer);
+        var policy = bean(OfferProperties.class).getRules().get(0);
+        policy.setVersion("v2");
+        send.put("ruleVersion","v2");
+        rejected(issue(send));
+        policy.setVersion("v1");
+        send.put("ruleVersion","v1");
+        success(issue(send));
+        assertEquals(1,count("SELECT count(*) FROM t_offer_issue WHERE approval_mode='SINGLE' AND approval_round=1"));
+    }
+
+    @Test
+    void approvalRaceAndRevision() throws Exception {
+        var send = command("round",application,seat);
+        var approve = requestReview(send,enableReview());
+        var reject = new HashMap<>(approve);
+        reject.putAll(Map.of("decision","RETURNED","requestId","reject","reason","revise"));
+        var replies = concurrently(() -> submit(BACKUP,"/offer/decide",approve), () -> submit(BACKUP,"/offer/decide",reject));
+        assertEquals(1,replies.stream().filter(v -> v.required("code").asInt()==0).count());
+        assertEquals(1,count("SELECT count(*) FROM t_offer_review_event WHERE decision IS NOT NULL"));
+        var revision = draft("revision");
+        revision.putAll(Map.of("reviseOfferId",send.get("offerId"),"draftVersion",1,"contentVersion",1,"amount","400"));
+        success(save(revision));
+        send.putAll(Map.of("expectedVersion",2,"contentVersion",2));
+        rejected(issue(send));
+        assertEquals(0,count("SELECT count(*) FROM t_seat_occupation"));
+    }
+
+    @Test
+    void competingApprovals() throws Exception {
+        long reviewer = enableReview();
+        long other = register("second");
+        advance(other,"move-second");
+        var a = command("first",application,seat);
+        var b = command("second",other,seat);
+        for (var send : List.of(a,b)) success(submit(BACKUP,"/offer/decide",requestReview(send,reviewer)));
+        contest(a,b);
+    }
+
+    @Test
+    void legacyTerminalEdges() {
+        assertEquals(List.of("ACCEPT", "ARRIVE", "REJECT"), db.queryForList("""
+                SELECT edge->>'action' FROM jsonb_array_elements(openats_initial_flow()->'edges') edge
+                WHERE edge->>'from' IN ('WAIT_RESPONSE','PENDING_ARRIVAL') ORDER BY 1
+                """, String.class));
+    }
+
 }

@@ -537,6 +537,23 @@ def verify_v02_legacy_fixture(db, owner, archive):
         db.execute(upgrade)
         assert snapshot(db) == installed
     restore_fixture(owner, db, "pre_v04_recovery", backup_v03, prior_v03)
+    before_v05 = snapshot(db)
+    backup_v04 = archive.with_name("pre-v05.dump")
+    recovery_tool(owner, "pg_dump", "-Fc", "-d", "restored_assets", "-f", backup_v04)
+    for number in range(43, 49):
+        path, = (HERE / "migrations").glob(f"{number:03}_*.sql")
+        upgrade = path.read_text(encoding="utf-8")
+        db.execute(upgrade)
+        installed = snapshot(db)
+        db.execute(upgrade)
+        assert snapshot(db) == installed, path.name
+    assert db.execute("""SELECT d.offer_id,d.issue_seq,d.deadline,r.decision
+        FROM t_offer_dispatch d JOIN t_offer_response r USING(offer_id,issue_seq)
+        WHERE d.offer_id=10""").fetchall() == [(10,1,None,"REJECT")]
+    restore_fixture(owner, db, "pre_v05_recovery", backup_v04, before_v05)
+    current_v05 = archive.with_name("post-v05.dump")
+    recovery_tool(owner, "pg_dump", "-Fc", "-d", "restored_assets", "-f", current_v05)
+    restore_fixture(owner, db, "post_v05_recovery", current_v05, installed)
     verify_v02_recovery(db, owner, archive, before)
 
 
@@ -1186,19 +1203,19 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 81
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 895
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 88
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 983
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'
                          AND column_name='actions' AND data_type='text' AND is_nullable='NO'""") == 1
-        assert scalar("SELECT count(*) FROM t_menu") == 132
+        assert scalar("SELECT count(*) FROM t_menu") == 133
         assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 21
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 2
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 55
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 58
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):

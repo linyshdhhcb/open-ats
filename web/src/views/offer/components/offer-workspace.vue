@@ -38,7 +38,7 @@
   }
   function saved(receipt: OfferReceipt) {
     creating.value = false;
-    message.success(ui('录用草稿 #') + receipt.offerId + ' 已保存，内容版本 v' + receipt.contentVersion);
+    message.success(ui('录用草稿 #') + receipt.offerId + ui(' 已保存，内容版本 v') + receipt.contentVersion);
     workStatus.value = undefined;
     filter.value = '';
     search();
@@ -94,7 +94,7 @@
       <a-table-column :title="$ui('约定入职日')" key="agreedDate">
         <template #default="{ record }">{{ record.agreedDate || $ui('未约定') }}</template>
       </a-table-column>
-      <a-table-column :title="$ui('免审规则')" key="rule">
+      <a-table-column :title="$ui('审批规则')" key="rule">
         <template #default="{ record }">
           <a-tag v-if="record.status !== 'DRAFT'" color="success">{{ record.ruleVersion }}</a-tag>
           <a-tag v-else-if="record.termsChanged" color="warning">{{ $ui('条款待核对') }}</a-tag>

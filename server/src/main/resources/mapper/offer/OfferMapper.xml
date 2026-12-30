@@ -6,35 +6,67 @@
         VALUES(#{r.companyId},#{r.openingId},#{r.applicationId},#{r.applicationVersion},#{r.seatId},
                #{r.assignmentId},#{r.createdBy},#{request},#{r.visitId})
     </insert>
+    <select id="catalog" resultType="org.openats.modules.offer.dto.OfferConfigDTO">
+        SELECT DISTINCT ON (kind,code) company_id,kind,code,revision,label,enabled,period,required,visible,body
+        FROM t_offer_config_revision WHERE company_id=#{company} ORDER BY kind,code,revision DESC
+    </select>
+    <insert id="publish">
+        INSERT INTO t_offer_config_revision(company_id,kind,code,revision,label,enabled,period,required,visible,body,assignment_id,created_by)
+        VALUES(#{c.companyId},#{c.kind},#{c.code},#{c.revision}+1,#{c.label},#{c.enabled},#{c.period},
+            #{c.required},#{c.visible},#{c.body},#{assignment},#{actor})
+        ON CONFLICT DO NOTHING
+    </insert>
+    <update id="revise">
+        UPDATE t_offer SET version=version+1 WHERE offer_id=#{r.offerId} AND status='DRAFT' AND version=#{r.version}
+    </update>
+    <select id="history" resultType="org.openats.modules.offer.entity.OfferEntity">
+        SELECT c.offer_id,c.content_version,c.amount,c.currency,c.period,c.agreed_date,c.terms_snapshot,COALESCE(c.author_id,o.created_by) AS author_id,
+               c.revision_request,c.draft_version,o.application_version,o.visit_id
+        FROM t_offer_content c JOIN t_offer o USING(offer_id)
+        WHERE c.offer_id=#{id} ORDER BY c.content_version DESC
+    </select>
     <insert id="content">
         INSERT INTO t_offer_content(offer_id,title,department_id,department_name,location,seat_location,seat_no,
-                                    amount,currency,period,agreed_date)
+                                    amount,currency,period,agreed_date,content_version,terms_snapshot,author_id,revision_request,draft_version)
         VALUES(#{r.offerId},#{r.title},#{r.departmentId},#{r.departmentName},#{r.location},#{r.seatLocation},
-               #{r.seatNo},#{r.amount},#{r.currency},#{r.period},#{r.agreedDate})
+               #{r.seatNo},#{r.amount},#{r.currency},#{r.period},#{r.agreedDate},#{r.contentVersion},
+               CAST(#{r.termsSnapshot} AS jsonb),#{r.createdBy},#{r.revisionRequest},#{r.draftVersion})
     </insert>
     <sql id="work">
-        CASE WHEN r.decision='REJECT' THEN CASE WHEN r.released_at IS NULL THEN 'PENDING_RELEASE' ELSE 'RELEASED' END
+        CASE WHEN d.state='RELEASED' THEN 'RELEASED'
+             WHEN d.state IN ('EXPIRED','WITHDRAWN','ABANDONED') THEN 'PENDING_RELEASE'
+             WHEN r.decision='REJECT' THEN CASE WHEN r.released_at IS NULL THEN 'PENDING_RELEASE' ELSE 'RELEASED' END
              WHEN r.decision='ACCEPT' THEN CASE WHEN n.actual_date IS NULL THEN 'PENDING_ARRIVAL' ELSE 'ARRIVED' END END
     </sql>
     <sql id="sources">
-        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=(SELECT max(x.content_version) FROM t_offer_content x WHERE x.offer_id=o.offer_id)
         LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
+        LEFT JOIN t_offer_dispatch d ON d.offer_id=o.offer_id AND d.state!='REPLACED'
+
         LEFT JOIN t_offer_response r ON r.offer_id=o.offer_id
         LEFT JOIN t_onboarding n ON n.offer_id=o.offer_id
     </sql>
     <sql id="draft">
         SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.visit_id,o.seat_id,
                o.assignment_id,o.created_by,o.version,o.status,c.content_version,c.title,c.department_id,
-               c.department_name,c.location,c.seat_location,c.seat_no,c.amount,c.currency,c.period,c.agreed_date,
-               i.occupation_id,i.issued_at,i.rule_version,r.response_id,r.responded_at,
-               r.handler_assignment_id,r.handler_employee_id,n.onboarding_id,n.planned_date,n.actual_date,n.verified_at,
+               c.department_name,c.location,c.seat_location,c.seat_no,c.amount,c.currency,c.period,c.agreed_date,c.terms_snapshot,COALESCE(c.author_id,o.created_by) AS author_id,
+               EXISTS(SELECT FROM t_offer_review a WHERE a.offer_id=o.offer_id AND a.status='PENDING') AS in_review,
+               i.occupation_id,i.content_version AS original_content,d.issue_seq,d.deadline,d.state AS dispatch_state,
+               d.issued_at,d.rule_version,r.response_id,r.responded_at,
+               r.handler_assignment_id,r.handler_employee_id,n.onboarding_id,n.planned_date,n.actual_date,n.verified_at,n.requested_date,n.plan_confirmed,n.material_revision,n.material_verified,
+               CASE WHEN n.requested_date IS NOT NULL THEN
+                   (SELECT e.reason FROM t_onboarding_event e WHERE e.onboarding_id=n.onboarding_id
+                    AND e.operation='DELAY' ORDER BY e.event_id DESC LIMIT 1) END AS delay_reason,
+               (SELECT h.channel FROM t_onboarding_handoff h WHERE h.onboarding_id=n.onboarding_id ORDER BY h.handoff_id DESC LIMIT 1) AS handoff,
                <include refid="work"/> AS work_status,
                EXISTS(SELECT 1 FROM t_offer_issue x WHERE x.company_id=o.company_id
                       AND x.application_id=o.application_id) AS application_issued
         <include refid="sources"/>
     </sql>
     <select id="prior" resultType="org.openats.modules.offer.entity.OfferEntity">
-        <include refid="draft"/>
+        SELECT o.offer_id,o.application_id,o.application_version,o.assignment_id,o.seat_id,o.visit_id,
+               c.amount,c.currency,c.period,c.agreed_date,c.terms_snapshot
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
         WHERE o.company_id=#{company} AND o.created_by=#{actor} AND o.request_id=#{request}
     </select>
     <select id="find" resultType="org.openats.modules.offer.entity.OfferEntity">
@@ -81,9 +113,10 @@
     </select>
     <select id="lock" resultType="org.openats.modules.offer.entity.OfferEntity" flushCache="true" useCache="false">
         SELECT o.offer_id,o.company_id,o.opening_id,o.application_id,o.application_version,o.visit_id,o.seat_id,
-               o.assignment_id,o.version,o.status,c.content_version,c.title,c.department_id,
-               c.department_name,c.location,c.seat_location,c.seat_no
-        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
+               o.assignment_id,COALESCE(c.author_id,o.created_by) AS author_id,o.version,o.status,c.content_version,c.title,c.department_id,
+               c.department_name,c.location,c.seat_location,c.seat_no,
+               (SELECT state FROM t_offer_dispatch WHERE offer_id=o.offer_id AND state!='REPLACED') AS dispatch_state
+        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=(SELECT max(x.content_version) FROM t_offer_content x WHERE x.offer_id=o.offer_id)
         WHERE o.offer_id=#{id} FOR UPDATE
     </select>
     <select id="replay" resultType="org.openats.modules.offer.entity.OfferEntity">
@@ -96,9 +129,9 @@
     </update>
     <insert id="recordIssue">
         INSERT INTO t_offer_issue(offer_id,occupation_id,company_id,application_id,content_version,expected_version,
-            assignment_id,issued_by,issued_at,rule_version,rule_department_id,request_id)
+            assignment_id,issued_by,issued_at,rule_version,rule_department_id,request_id,approval_mode,approval_round)
         VALUES(#{r.offerId},#{r.occupationId},#{r.companyId},#{r.applicationId},#{r.contentVersion},#{r.version},
-            #{r.assignmentId},#{r.createdBy},#{r.issuedAt},#{r.ruleVersion},#{r.departmentId},#{request})
+            #{r.assignmentId},#{r.createdBy},#{r.issuedAt},#{r.ruleVersion},#{r.departmentId},#{request},#{r.approvalMode},#{r.approvalRound})
     </insert>
     <select id="pendingReleases" resultType="org.openats.modules.offer.mapper.OfferMapper$ReleaseDuty">
         SELECT DISTINCT r.handler_employee_id AS employee_id,r.handler_assignment_id AS assignment_id,c.department_id
@@ -106,9 +139,11 @@
         WHERE o.company_id=#{companyId} AND o.opening_id=#{openingId} AND o.status='REJECTED' AND r.released_at IS NULL
     </select>
     <select id="pendingDuties" resultType="string">
-        SELECT DISTINCT o.status FROM t_offer o
+        SELECT DISTINCT CASE WHEN d.state IN ('EXPIRED','WITHDRAWN','ABANDONED') THEN 'RELEASE'
+            WHEN d.state IN ('EDITING','NOTIFIED') THEN 'DRAFT' ELSE o.status END FROM t_offer o
+        LEFT JOIN t_offer_dispatch d ON d.offer_id=o.offer_id AND d.state!='REPLACED'
         WHERE o.company_id=#{companyId} AND o.opening_id=#{openingId}
-          AND o.status IN ('DRAFT','ISSUED','ACCEPTED')
+          AND o.status IN ('DRAFT','ISSUED','ACCEPTED') AND NOT EXISTS (SELECT FROM t_offer_dispatch d WHERE d.offer_id=o.offer_id AND d.state='RELEASED')
           AND NOT EXISTS (SELECT FROM t_offer_issue i WHERE i.company_id=o.company_id
               AND i.application_id=o.application_id AND i.offer_id!=o.offer_id)
     </select>
@@ -116,6 +151,7 @@
         SELECT o.seat_id,o.application_id,o.offer_id,i.occupation_id,
             CASE WHEN i.occupation_id IS NULL OR o.application_id!=i.application_id OR i.company_id!=o.company_id
                     OR r.company_id!=o.company_id THEN 'ANOMALY'
+                 WHEN EXISTS(SELECT FROM t_offer_dispatch d WHERE d.offer_id=o.offer_id AND d.state IN ('EXPIRED','WITHDRAWN','ABANDONED')) THEN 'PENDING_RELEASE'
                  WHEN o.status='ISSUED' AND r.response_id IS NULL THEN 'WAIT_RESPONSE'
                  WHEN o.status='REJECTED' AND r.decision='REJECT' AND n.onboarding_id IS NULL THEN 'PENDING_RELEASE'
                  WHEN o.status='ACCEPTED' AND r.decision='ACCEPT' AND n.onboarding_id IS NOT NULL
@@ -126,7 +162,7 @@
         LEFT JOIN t_onboarding n USING(offer_id)
         WHERE o.company_id=#{company} AND o.seat_id IN
         <foreach collection="seats" item="id" open="(" separator="," close=")">#{id}</foreach>
-          AND (o.status!='DRAFT' OR i.offer_id IS NOT NULL)
+          AND (o.status!='DRAFT' OR i.offer_id IS NOT NULL) AND NOT EXISTS (SELECT FROM t_offer_dispatch d WHERE d.offer_id=o.offer_id AND d.state='RELEASED')
           AND NOT (o.status='REJECTED' AND r.decision='REJECT' AND r.released_at IS NOT NULL AND n.onboarding_id IS NULL)
     </select>
     <select id="inspect" resultType="org.openats.modules.offer.mapper.OfferMapper$PauseItem">
@@ -143,11 +179,154 @@
         SELECT CASE WHEN o.status='DRAFT' THEN 'DRAFT' ELSE 'OFFER' END AS type,o.offer_id AS id,
             o.version,coalesce(<include refid="work"/>,o.status) AS state,
             CASE WHEN o.status='REJECTED' THEN r.handler_assignment_id ELSE CAST(#{owner} AS bigint) END AS assignment,
-            CASE o.status WHEN 'ISSUED' THEN 'OFFER_RESPOND' WHEN 'REJECTED' THEN 'OFFER_RELEASE'
-                 WHEN 'ACCEPTED' THEN 'OFFER_ARRIVAL' ELSE 'OFFER_READ' END AS action,
-            (o.status='DRAFT' OR r.released_at IS NOT NULL OR n.actual_date IS NOT NULL) AS finished,
+            CASE WHEN d.state IN ('EXPIRED','WITHDRAWN','ABANDONED') THEN 'OFFER_RELEASE'
+                 WHEN d.state IN ('EDITING','NOTIFIED') THEN 'OFFER_ISSUE'
+                 ELSE CASE o.status WHEN 'ISSUED' THEN 'OFFER_RESPOND' WHEN 'REJECTED' THEN 'OFFER_RELEASE'
+                 WHEN 'ACCEPTED' THEN 'OFFER_ARRIVAL' ELSE 'OFFER_READ' END END AS action,
+            (o.status='DRAFT' OR d.state='RELEASED' OR r.released_at IS NOT NULL OR n.actual_date IS NOT NULL) AS finished,
             CAST(NULL AS bigint) AS case_id,concat(o.seat_id,'/',o.application_version,'/',o.visit_id) AS detail
         <include refid="sources"/>
         WHERE o.company_id=#{company} AND o.opening_id=#{opening}
+    </select>
+    <insert id="dispatch">
+        INSERT INTO t_offer_dispatch(offer_id,issue_seq,content_version,issued_at,deadline,rule_version,
+            approval_mode,approval_round,issued_by,request_id)
+        SELECT c.offer_id,#{seq},c.content_version,#{r.issuedAt},
+            timezone('Asia/Shanghai',(timezone('Asia/Shanghai',CAST(#{r.issuedAt} AS timestamptz))::date
+             + coalesce((c.terms_snapshot->>'validDays')::int,7))::timestamp),
+            #{r.ruleVersion},#{r.approvalMode},#{r.approvalRound},#{r.createdBy},#{request}
+        FROM t_offer_content c WHERE c.offer_id=#{r.offerId} AND c.content_version=#{r.contentVersion}
+    </insert>
+    <select id="now" resultType="java.time.Instant" flushCache="true" useCache="false">
+        SELECT clock_timestamp()
+    </select>
+    <update id="expire">
+        WITH due AS (SELECT o.offer_id,d.issue_seq FROM t_offer o JOIN t_offer_dispatch d USING(offer_id)
+            WHERE o.status='ISSUED' AND d.state='LIVE' AND d.deadline &lt;= clock_timestamp()
+            ORDER BY d.deadline LIMIT 100 FOR UPDATE SKIP LOCKED),
+        changed AS (UPDATE t_offer_dispatch d SET state='EXPIRED' FROM due
+            WHERE d.offer_id=due.offer_id AND d.issue_seq=due.issue_seq AND d.state='LIVE'
+            RETURNING d.offer_id)
+        UPDATE t_offer SET version=version+1 WHERE offer_id IN (SELECT offer_id FROM changed)
+    </update>
+    <update id="dispatchState">
+        UPDATE t_offer_dispatch SET state=#{state} WHERE offer_id=#{r.offerId} AND issue_seq=#{r.issueSeq}
+            AND state=#{r.dispatchState}
+    </update>
+    <update id="bump">
+        UPDATE t_offer SET version=version+1 WHERE offer_id=#{r.offerId} AND version=#{r.version}
+    </update>
+    <select id="followup" resultType="org.openats.modules.offer.mapper.OfferMapper$Followup">
+        SELECT request_digest,result_version FROM t_offer_followup
+        WHERE offer_id=#{id} AND actor_id=#{actor} AND request_id=#{request}
+    </select>
+    <insert id="event">
+        INSERT INTO t_offer_followup(offer_id,issue_seq,actor_id,request_id,operation,evidence,request_digest,result_version)
+        VALUES(#{r.offerId},#{r.issueSeq},#{actor},#{request},#{op},#{evidence},#{digest},#{r.version}+1)
+    </insert>
+    <select id="latest" resultType="org.openats.modules.offer.mapper.OfferMapper$Verdict">
+        SELECT r.round_no,r.task_version,r.content_version,r.submitter_id,r.reviewer_id,r.reviewer_assignment,
+               r.rule_version,r.status,e.reason,e.request_id
+        FROM t_offer_review r JOIN t_offer_review_event e USING(offer_id,round_no,task_version)
+        WHERE r.offer_id=#{id} ORDER BY round_no DESC LIMIT 1
+    </select>
+    <insert id="decide">
+        WITH decided AS (
+            UPDATE t_offer_review SET status=#{d.decision},task_version=task_version+1
+            WHERE offer_id=#{d.offerId} AND round_no=#{d.roundNo} AND task_version=#{d.taskVersion}
+              AND status='PENDING' AND reviewer_id=#{actor} AND content_version=#{d.contentVersion}
+              AND rule_version=#{d.ruleVersion}
+            RETURNING offer_id,round_no,task_version,reviewer_assignment
+        )
+        INSERT INTO t_offer_review_event(offer_id,round_no,task_version,actor_id,reviewer_assignment,request_id,decision,reason)
+        SELECT offer_id,round_no,task_version,#{actor},reviewer_assignment,#{d.requestId},#{d.decision},COALESCE(#{d.reason},'')
+        FROM decided
+    </insert>
+    <select id="nextRound" resultType="int">
+        SELECT coalesce(max(round_no),0)+1 FROM t_offer_review WHERE offer_id=#{id}
+    </select>
+    <select id="usedReviewKey" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_offer_review_event WHERE offer_id=#{id} AND actor_id=#{actor} AND request_id=#{request})
+    </select>
+    <select id="pending" resultType="org.openats.modules.offer.mapper.OfferMapper$Review">
+        SELECT offer_id,round_no,content_version,rule_version,submitter_id,reviewer_id,reviewer_assignment,task_version
+        FROM t_offer_review WHERE offer_id=#{id} AND status='PENDING'
+    </select>
+    <select id="assigned" resultType="org.openats.modules.offer.mapper.OfferMapper$AssignedReview">
+        SELECT o.offer_id,o.company_id,o.seat_id,o.visit_id,o.application_version,o.assignment_id,o.status,d.state AS dispatch_state,
+               c.content_version,c.title,c.location,c.seat_location,c.seat_no,c.department_id,c.department_name,
+               coalesce(c.author_id,o.created_by) AS author_id,a.rule_version,a.round_no,a.task_version,
+               a.reviewer_assignment,a.submitter_id
+        FROM t_offer_review a JOIN t_offer o ON o.offer_id=a.offer_id AND o.company_id=a.company_id
+        JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=a.content_version
+        LEFT JOIN t_offer_dispatch d ON d.offer_id=o.offer_id AND d.state!='REPLACED'
+        WHERE a.company_id=#{company} AND a.reviewer_id=#{actor} AND a.status='PENDING' AND (o.status='DRAFT' OR d.state IN ('EDITING','NOTIFIED'))
+          AND NOT EXISTS (SELECT FROM t_offer_content x WHERE x.offer_id=o.offer_id AND x.content_version>c.content_version)
+          AND NOT EXISTS (SELECT FROM t_offer_issue i WHERE i.company_id=o.company_id AND i.application_id=o.application_id AND i.offer_id!=o.offer_id)
+        ORDER BY a.created_at,a.offer_id
+    </select>
+    <select id="replayReview" resultType="org.openats.modules.offer.mapper.OfferMapper$Review">
+        SELECT r.offer_id,r.round_no,r.content_version,r.rule_version,r.submitter_id,r.reviewer_id,r.reviewer_assignment,r.task_version
+        FROM t_offer_review_event e JOIN t_offer_review r USING(offer_id,round_no,task_version)
+        WHERE e.offer_id=#{input.offerId} AND e.actor_id=#{actor} AND e.request_id=#{input.requestId}
+          AND e.reason=#{input.reason} AND r.status='PENDING'
+    </select>
+    <update id="supersede">
+        UPDATE t_offer_review SET status='SUPERSEDED' WHERE offer_id=#{id} AND status='PENDING'
+    </update>
+    <insert id="sendReview">
+        INSERT INTO t_offer_review(offer_id,round_no,company_id,content_version,rule_version,submitter_id,
+            submit_assignment,reviewer_id,reviewer_assignment,task_version,status)
+        VALUES(#{task.offerId},#{task.roundNo},#{company},#{task.contentVersion},#{task.ruleVersion},#{task.submitterId},
+            #{assignment},#{task.reviewerId},#{task.reviewerAssignment},1,'PENDING')
+    </insert>
+    <update id="moveReview">
+        UPDATE t_offer_review SET reviewer_id=#{task.reviewerId},reviewer_assignment=#{task.reviewerAssignment},
+            task_version=#{task.taskVersion}
+        WHERE offer_id=#{task.offerId} AND round_no=#{task.roundNo} AND status='PENDING'
+            AND task_version=#{task.taskVersion}-1
+    </update>
+    <insert id="reviewEvent">
+        INSERT INTO t_offer_review_event(offer_id,round_no,task_version,actor_id,previous_assignment,reviewer_assignment,request_id,reason)
+        VALUES(#{task.offerId},#{task.roundNo},#{task.taskVersion},#{actor},#{previous},#{task.reviewerAssignment},
+            #{input.requestId},#{input.reason})
+    </insert>
+    <select id="plan" resultType="org.openats.modules.offer.mapper.OfferMapper$PlanRow">
+        SELECT o.offer_id,o.version,n.planned_date,n.requested_date,n.plan_confirmed,n.material_revision,n.material_verified
+        FROM t_offer o JOIN t_onboarding n USING(offer_id) JOIN t_offer_dispatch d USING(offer_id)
+        WHERE o.application_id=#{application} AND o.status='ACCEPTED' AND d.state='LIVE' AND n.actual_date IS NULL
+    </select>
+    <select id="document" resultType="string">
+        SELECT replace(encode(document,'base64'),chr(10),'') FROM t_onboarding_event WHERE onboarding_id=#{id} AND material_revision=#{revision} AND document IS NOT NULL
+    </select>
+    <update id="updatePlan">
+        UPDATE t_onboarding SET
+        <choose>
+            <when test="c.operation=='CONFIRM'">plan_confirmed=true</when>
+            <when test="c.operation=='DELAY'">requested_date=#{c.date}</when>
+            <when test="c.operation=='APPROVE'">planned_date=requested_date,requested_date=NULL,plan_confirmed=true</when>
+            <when test="c.operation=='DECLINE'">requested_date=NULL</when>
+            <when test="c.operation=='PLAN'">planned_date=#{c.date},plan_confirmed=false</when>
+            <when test="c.operation=='VERIFY'">material_verified=true</when>
+            <when test="c.operation=='UPLOAD'">material_revision=material_revision+1,material_verified=false</when>
+            <otherwise>requested_date=NULL</otherwise>
+        </choose>
+        WHERE onboarding_id=#{r.onboardingId} AND actual_date IS NULL
+    </update>
+    <insert id="joiningEvent">
+        INSERT INTO t_onboarding_event(onboarding_id,version,actor_id,access_id,operation,reason,previous_date,
+            proposed_date,material_revision,document)
+        SELECT onboarding_id,#{r.version},#{actor},#{access},#{c.operation},#{c.reason},planned_date,
+               coalesce(#{c.date},requested_date),CASE WHEN #{c.operation}='UPLOAD' THEN material_revision+1 ELSE #{c.revision} END,
+               #{document,jdbcType=BINARY} FROM t_onboarding WHERE onboarding_id=#{r.onboardingId}
+    </insert>
+    <insert id="handoff">
+        INSERT INTO t_onboarding_handoff(onboarding_id,source_version,actor_id,batch_id,channel,evidence,file_digest)
+        VALUES(#{r.onboardingId},#{r.version},#{actor},#{batch},#{channel},#{reason},#{digest})
+        ON CONFLICT DO NOTHING
+    </insert>
+    <select id="imported" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_onboarding_handoff WHERE onboarding_id=#{id} AND batch_id=#{batch}
+            AND actor_id=#{actor} AND channel='IMPORT')
     </select>
 </mapper>

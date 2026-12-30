@@ -5,6 +5,7 @@ export const stageLabels: Record<ApplicationStage, string> = {
   INTERVIEW: '面试',
   WAIT_RESPONSE: '待回应',
   PENDING_ARRIVAL: '待入职',
+  OFFER_CLOSED: '录用已关闭',
   REJECTED: '已拒绝',
   ARRIVED: '已到岗',
 };

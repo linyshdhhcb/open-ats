@@ -64,6 +64,8 @@ abstract class ManagementPostgresFixture {
 
     private final GenericWebApplicationContext context = new GenericWebApplicationContext();
     private IsolatedPostgres postgres;
+
+    protected final JdbcTemplate restoreSnapshot() throws Exception { return postgres.restoreSnapshot(); }
     private IsolatedRedis redis;
     protected JdbcTemplate db;
     protected MockMvc mvc;

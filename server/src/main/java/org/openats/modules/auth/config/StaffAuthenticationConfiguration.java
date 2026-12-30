@@ -50,6 +50,7 @@ public class StaffAuthenticationConfiguration {
                 path.matcher(HttpMethod.POST, "/portal/supplement"),
                 path.matcher(HttpMethod.POST, "/portal/withdraw/{version}"),
                 path.matcher(HttpMethod.POST, "/portal/respond"),
+                path.matcher(HttpMethod.POST, "/portal/joining"),
                 path.matcher(HttpMethod.POST, "/portal/book"),
                 path.matcher(HttpMethod.POST, "/portal/upload"),
                 path.matcher(HttpMethod.POST, "/portal/profile"),

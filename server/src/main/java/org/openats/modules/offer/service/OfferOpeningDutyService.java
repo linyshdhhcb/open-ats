@@ -61,6 +61,7 @@ public class OfferOpeningDutyService implements OpeningDuty, org.openats.modules
         if (pending.isEmpty()) return List.of();
         for (var status : pending) {
             String action = switch (status) {
+                case "RELEASE" -> "OFFER_RELEASE";
                 case "DRAFT" -> "OFFER_ISSUE";
                 case "ISSUED" -> "OFFER_RESPOND";
                 case "ACCEPTED" -> "OFFER_ARRIVAL";
