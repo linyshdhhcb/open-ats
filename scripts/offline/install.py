@@ -14,6 +14,9 @@ import sys
 import time
 import urllib.request
 
+# Generated from release.json for standalone verification without importing unverified files.
+VERSION = "0.6.1"
+SCHEMA = 56
 HERE = Path(__file__).resolve().parent
 LABEL = "org.openats.offline"
 ENDPOINT = "http://127.0.0.1:{}"
@@ -33,7 +36,7 @@ def verify(folder, expected):
     manifest = folder / "manifest.json"
     require(not manifest.is_symlink() and digest(manifest) == expected, "Manifest digest mismatch")
     document = json.loads(manifest.read_text(encoding="utf-8"))
-    require(document["format"] == 1 and document["version"] == "0.6", "Unsupported distribution")
+    require(document["format"] == 1 and document["version"] == VERSION and document["schema"] == SCHEMA, "Unsupported distribution")
     paths = set()
     for file in folder.rglob("*"):
         require(not file.is_symlink(), "Symlinks are not supported")

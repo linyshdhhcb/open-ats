@@ -21,7 +21,7 @@ class InstallerTest(unittest.TestCase):
         content = self.root / "server.jar"
         content.write_bytes(b"sample")
         manifest = self.root / "manifest.json"
-        manifest.write_text(json.dumps({"format": 1, "version": "0.6", "images": {},
+        manifest.write_text(json.dumps({"format": 1, "version": install.VERSION, "schema": install.SCHEMA, "images": {},
             "files": {content.name: {"size": 6, "sha256": install.digest(content)}}}), encoding="utf-8")
         trusted = install.digest(manifest)
         self.assertEqual(install.verify(self.root, trusted), {})

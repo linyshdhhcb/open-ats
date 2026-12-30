@@ -6,7 +6,7 @@
  * @Email jingshuihuayue@qq.com
  */
 import { resolve } from 'path';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import vue from '@vitejs/plugin-vue';
 
 import customVariables from './src/styles/theme-variables';
@@ -48,7 +48,18 @@ export default ({ mode }) => {
       port: 8081,
       strictPort: true,
     },
-    plugins: [vue()],
+    plugins: [
+      vue(),
+      {
+        name: 'openats-release',
+        generateBundle() {
+          const release = JSON.parse(readFileSync(pathResolve('../release.json'), 'utf8'));
+          const { version } = JSON.parse(readFileSync(pathResolve('package.json'), 'utf8'));
+          if (version !== release.version) this.error('Run scripts/release.py --write before building');
+          this.emitFile({ type: 'asset', fileName: 'openats-release.json', source: JSON.stringify(release) });
+        },
+      },
+    ],
     optimizeDeps: {
       include: ['ant-design-vue/es/locale/zh_CN', 'dayjs/locale/zh-cn', 'ant-design-vue/es/locale/en_US'],
       exclude: ['vue-demi'],

@@ -6,10 +6,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent))
+from release import verify_build
 IMAGES = {"db": "postgres:16-alpine", "cache": "redis:7-alpine",
           "app": "eclipse-temurin:25-jre-noble", "web": "nginx:1.28-alpine"}
 
@@ -26,6 +29,7 @@ def package(output, jar, dist, wheels=None):
         raise ValueError("Build both web entry points first with VITE_APP_API_URL=/api")
     if any(item.is_symlink() for item in dist.rglob("*")):
         raise ValueError("Refusing symlinks in web release")
+    spec = verify_build(jar, dist)
     images = {}
     for role, name in IMAGES.items():
         raw = subprocess.check_output(["docker", "image", "inspect", name])
@@ -37,12 +41,13 @@ def package(output, jar, dist, wheels=None):
     shutil.copytree(dist, output / "web")
     shutil.copyfile(jar, output / "server.jar")
     for file in [HERE / "install.py", HERE / "nginx.conf", ROOT / "database/baseline.sql",
-                 ROOT / "LICENSE", ROOT / "THIRD-PARTY-NOTICES.txt", ROOT / "docs/versions/v0.6/offline.md"]:
+                 ROOT / "LICENSE", ROOT / "THIRD-PARTY-NOTICES.txt", ROOT / "docs/versions/v0.6.1/offline.md",
+                 ROOT / "release.json"]:
         shutil.copyfile(file, output / file.name)
     maintenance = output / "maintenance"
-    (maintenance / "migrations").mkdir(parents=True)
-    for name in ("baseline.sql", "continuity.py", "inventory.py", "inventory.csv", "inventory-048.csv",
-                 "requirements.txt", "requirements-continuity.txt", "upgrade.py"):
+    maintenance.mkdir()
+    for name in ("baseline.sql", "continuity.py", "inventory.py", "inventory.csv",
+                 "requirements.txt", "requirements-continuity.txt", "current.py", "README.md"):
         shutil.copyfile(ROOT / "database" / name, maintenance / name)
     if wheels is not None:
         bundled = list(wheels.glob("*.whl"))
@@ -51,14 +56,12 @@ def package(output, jar, dist, wheels=None):
         (maintenance / "wheels").mkdir()
         for item in bundled:
             shutil.copyfile(item, maintenance / "wheels" / item.name)
-    for name in ("operations.md", "inventory.md", "privacy.md"):
-        guide = (ROOT / "docs/versions/v0.6" / name).read_text(encoding="utf-8")
-        guide = guide.replace("../../../database/", "maintenance/")
-        guide = guide.replace("[验收记录](acceptance.md)", "源码仓库 docs/versions/v0.6/acceptance.md")
+    for name in ("operations.md", "database.md", "inventory.md", "privacy.md"):
+        folder = "v0.6" if name in {"inventory.md", "privacy.md"} else "v0.6.1"
+        guide = (ROOT / "docs/versions" / folder / name).read_text(encoding="utf-8")
+        guide = guide.replace("../../../database/", "maintenance/").replace("../v0.6/", "")
+        guide = guide.replace("[验收记录](acceptance.md)", f"源码仓库 docs/versions/{folder}/acceptance.md")
         (output / name).write_text(guide,encoding="utf-8")
-    for number in range(49, 57):
-        migration, = (ROOT / "database/migrations").glob(f"{number:03d}_*.sql")
-        shutil.copyfile(migration, maintenance / "migrations" / migration.name)
     helper = output / "bootstrap"
     helper.mkdir()
     with zipfile.ZipFile(jar) as source:
@@ -74,7 +77,7 @@ def package(output, jar, dist, wheels=None):
     files = {file.relative_to(output).as_posix(): {"size": file.stat().st_size, "sha256": sha256(file)}
              for file in sorted(output.rglob("*")) if file.is_file()}
     manifest = output / "manifest.json"
-    manifest.write_text(json.dumps({"format": 1, "version": "0.6", "images": images, "files": files},
+    manifest.write_text(json.dumps({"format": 1, **spec, "images": images, "files": files},
                                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("Verify these two values over an independent channel before installation")
     print("install.py", sha256(output / "install.py"))
