@@ -114,8 +114,12 @@ public class DataSourceConfig {
             arrayList.add(statFilter);
             druidDataSource.setProxyFilters(arrayList);
             druidDataSource.init();
+            try (var connection = druidDataSource.getConnection()) {
+                DatabaseContract.verify(connection);
+            }
         } catch (SQLException e) {
-            throw new IllegalStateException("无法连接 OpenATS 数据库", e);
+            druidDataSource.close();
+            throw new IllegalStateException("OpenATS 数据库连接或 056 结构及权限检查失败，请运行 database/current.py check", e);
         }
 
         return druidDataSource;

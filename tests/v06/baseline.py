@@ -1,11 +1,5 @@
-"""Replay the frozen v0.5 fixtures on two fresh clusters. Run from the repository root.
-
-python -I -B -X utf8 tests/v06/baseline.py
-python -I -B -X utf8 tests/v06/baseline.py --upgrade-to 051
-"""
-import argparse
+"""Validate current 056 A-D scenarios in an isolated PostgreSQL cluster and private file store."""
 import hashlib
-import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
@@ -15,8 +9,6 @@ from unittest.mock import patch
 import psycopg
 
 ROOT = Path(__file__).resolve().parents[2]
-V04 = "fc348dace223f99e41678c7b6dd4fc4bb24a2b24"
-V05 = "a8d2a4980588555fe812685459dd2a3d06ff042b"
 sys.path.insert(0, str(ROOT / "database"))
 import verify_postgres
 
@@ -48,25 +40,15 @@ def pdf(text=None):
 FILES = {"original": pdf(b"sample"), "scan": pdf(), "first": pdf(b"first"), "second": pdf(b"second")}
 
 
-def historical(version, filename):
-    return subprocess.check_output(["git", "show", f"{version}:database/{filename}"], cwd=ROOT).decode("utf8")
-
-
-def migrations(start, end):
-    for version in range(start, end + 1):
-        path, = (ROOT / "database/migrations").glob(f"{version:03}_*.sql")
-        yield historical(V05, "migrations/" + path.name) if version <= 48 else path.read_text("utf8")
-
-
 def sample_sql():
-    seed = (Path(__file__).parent / "fixtures/048.sql").read_text("utf8")
+    seed = (Path(__file__).parent / "fixtures/recruitment.sql").read_text("utf8")
     for key, content in FILES.items():
         seed = seed.replace(f"@{key}@", content.hex())
     return "SET openats.fixture='v06';\n" + seed.replace("@length@", str(len(LOCAL)))
 
 
 @contextmanager
-def sample(upgrade=False, through=48, *, owner_connection=False):
+def sample(*, owner_connection=False):
     # Reuse the project's ephemeral cluster and PG environment isolation, replacing
     # only the input SQL in a private directory. No external DSN is accepted.
     with tempfile.TemporaryDirectory(prefix="v06-") as tmp:
@@ -76,11 +58,7 @@ def sample(upgrade=False, through=48, *, owner_connection=False):
         local = base / "files/v06/local.txt"
         local.parent.mkdir(parents=True)
         local.write_bytes(LOCAL)
-        setup = [historical(V04 if upgrade else V05, "baseline.sql")]
-        if upgrade:
-            setup.extend(migrations(43, 48))
-        setup.append(sample_sql())
-        setup.extend(list(migrations(49, through)) * 2)
+        setup = [(ROOT / "database/baseline.sql").read_text("utf8"), sample_sql()]
         (directory / "baseline.sql").write_text("\n".join(setup), encoding="utf8")
         with patch.object(verify_postgres, "HERE", directory), verify_postgres.temporary_database(owner_connection=owner_connection) as db:
             yield db, base / "files"
@@ -186,22 +164,21 @@ def check(db, directory):
 
 def denied(db, directory):
     with psycopg.connect(**db) as c:
-        if c.execute("SELECT to_regclass('t_flow_migration_item')").fetchone()[0]:
-            for sql, error in [
-                ("UPDATE t_stage_visit SET company_id=2 WHERE visit_id=51", psycopg.errors.ForeignKeyViolation),
-                ("UPDATE t_stage_visit SET flow_version=99 WHERE visit_id=51", psycopg.errors.ForeignKeyViolation),
-                ("UPDATE t_stage_visit SET flow_version=3 WHERE visit_id=51", psycopg.errors.CheckViolation),
-                ("UPDATE t_stage_visit SET exited_at=entered_at WHERE visit_id=51", psycopg.errors.CheckViolation),
-                ("""INSERT INTO t_stage_visit(company_id,application_id,stage,entered_by,flow_version)
-                    SELECT company_id,application_id,stage,entered_by,flow_version FROM t_stage_visit
-                    WHERE visit_id=51""", psycopg.errors.UniqueViolation),
-            ]:
-                try:
-                    with c.transaction():
-                        c.execute(sql)
-                except error:
-                    continue
-                raise AssertionError("invalid visit accepted")
+        for sql, error in [
+            ("UPDATE t_stage_visit SET company_id=2 WHERE visit_id=51", psycopg.errors.ForeignKeyViolation),
+            ("UPDATE t_stage_visit SET flow_version=99 WHERE visit_id=51", psycopg.errors.ForeignKeyViolation),
+            ("UPDATE t_stage_visit SET flow_version=3 WHERE visit_id=51", psycopg.errors.CheckViolation),
+            ("UPDATE t_stage_visit SET exited_at=entered_at WHERE visit_id=51", psycopg.errors.CheckViolation),
+            ("""INSERT INTO t_stage_visit(company_id,application_id,stage,entered_by,flow_version)
+                SELECT company_id,application_id,stage,entered_by,flow_version FROM t_stage_visit
+                WHERE visit_id=51""", psycopg.errors.UniqueViolation),
+        ]:
+            try:
+                with c.transaction():
+                    c.execute(sql)
+            except error:
+                continue
+            raise AssertionError("invalid visit accepted")
         try:
             with c.transaction():
                 c.execute("UPDATE t_offer_review SET reviewer_id=3, reviewer_assignment=3 WHERE offer_id=1")
@@ -235,18 +212,12 @@ def denied(db, directory):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--upgrade-to", type=int, default=48)
-    end = parser.parse_args().upgrade_to
-    if end < 48:
-        parser.error("expected version 048 or later")
-    with sample(through=end) as (db, files):
-        baseline = check(db,files)
+    with sample() as (db, files):
+        before=check(db,files)
+        require(len(before),95,"current 056 coverage")
         denied(db,files)
-        require(check(db,files), baseline, "unchanged after denied actions")
-    with sample(True, end) as (db, files):
-        require(check(db,files), baseline, "042 to 048 table coverage")
-    print(f"v0.6 A-D database/file checks passed on 048 and 042->048 through {end:03}; {len(baseline)} tables.")
+        require(check(db,files),before,"unchanged after denied actions")
+    print(f"056 A-D data, authorization constraints and file checks passed on {len(before)} tables.")
 
 
 if __name__ == "__main__":

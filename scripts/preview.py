@@ -21,7 +21,7 @@ import psycopg
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "database"))
-from preview_demo_data import populate_demo
+from preview_demo_data import GOVERNANCE_GRANTS, populate_demo
 from verify_postgres import temporary_database
 from create_local_admin import create_admin, PasswordHasher
 
@@ -52,7 +52,10 @@ def launch(args, work, env, name):
                     proc.wait()
 
 
-def run(secret, check, demo_data=False, mail_port=None, candidate_password=None, on_ready=None, single_approval=False):
+def run(secret, check, demo_data=False, mail_port=None, candidate_password=None, on_ready=None,
+        single_approval=False, *, governance_demo=False):
+    if governance_demo and not demo_data:
+        raise ValueError("--governance-demo requires --demo-data")
     if not __debug__:
         raise SystemExit("Run without Python optimization so checks are enabled.")
     if not JAR.is_file() or not (DIST / "index.html").is_file():
@@ -60,7 +63,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None,
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith(("OPENATS_", "SPRING_", "SERVER_", "PG", "REDIS_", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"))}
     with temporary_database() as db, tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as tmp:
-        names = seed(db, secret, env, check, single_approval)
+        names = seed(db, secret, env, check, single_approval,governance_demo=governance_demo)
         if mail_port is not None:
             if not 1024 <= mail_port <= 65535:
                 raise ValueError("Expected a local SMTP test port between 1024 and 65535")
@@ -70,7 +73,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None,
                                               "mail.smtp.ssl.socketFactory.class": ""}}}
             env["SPRING_APPLICATION_JSON"] = json.dumps(config)
         if demo_data:
-            populate_demo(db, BUSINESS, single_approval)
+            populate_demo(db, BUSINESS, single_approval,governance_demo=governance_demo)
         work = Path(tmp)
         redis_port = free_port()
         password = secrets.token_hex(24)
@@ -107,7 +110,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None,
 LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官", "录用审批人"]
 
 
-# Disposable demo identities only. Business assignments still require R02 approval in the UI.
+# Synthetic identities. Default roles and building blocks stay unchanged when the extra fixture is disabled.
 DEMO_MENUS = {
     2: ("manager", [50, 310, 311, 312, 313, 320, 340, 373, 374, 376, 377, 378, 379]),
     3: ("recruiter", [50, 319, 304, 305, 306, 307, 308, 314, 315, 316, 317, 310, 320, 321, 322, 330, 331, 332, 333, 334, 340, 341, 342,
@@ -120,6 +123,8 @@ DEMO_MENUS = {
 }
 CONFIG = {"TEMPLATE_QUERY": 373, "TEMPLATE_SAVE": 374, "FLOW_READ": 376,
           "FLOW_EDIT": 377, "FLOW_PUBLISH": 378, "FLOW_RETIRE": 379}
+GOVERNANCE_CONFIG = {"BRAND_CONFIG":400, "FORM_READ":401, "FORM_EDIT":402, "FORM_PUBLISH":403}
+GOVERNANCE_MENUS = {2:list(GOVERNANCE_CONFIG.values()),3:[404,405,406,410,411],4:[410,411,412,413]}
 BUSINESS = """
     OPENING_READ OPENING_CREATE OPENING_REASSIGN OPENING_CONFIDENTIAL_READ OPENING_CONFIDENTIALITY
     OPENING_BIND_FLOW OPENING_REVISE_JD OPENING_STOP_INTAKE OPENING_RESUME_INTAKE
@@ -133,13 +138,16 @@ BUSINESS = """
 """.split()
 
 
-def check_demo(c, env, menus_by_employee):
+def check_demo(c, env, menus_by_employee, *, governance_demo=False):
     policy, = json.loads(env["SPRING_APPLICATION_JSON"])["openats"]["recruiting"]["approvals"]
     assert policy["adminEmployeeId"] == 2 and policy["memberEmployeeIds"] == list(menus_by_employee)
     assert policy["managerEmployeeIds"] == [4] and policy["interviewerEmployeeIds"] == [6]
     assert policy["departmentIds"] == [1] and policy["fields"] == ["CONTACT", "SALARY"]
-    assert set(policy["configActions"]) == set(CONFIG) and len(policy["configActions"]) == 6
-    assert len(set(policy["actions"])) == len(policy["actions"]) == 43 + int(7 in menus_by_employee)
+    expected_config=set(CONFIG) | (set(GOVERNANCE_CONFIG) if governance_demo else set())
+    assert set(policy["configActions"]) == expected_config and len(policy["configActions"]) == len(expected_config)
+    assert len(set(policy["actions"])) == len(policy["actions"]) == 43 + int(7 in menus_by_employee) + 5*governance_demo
+    assert policy.get("privacyEmployeeIds",[]) == ([4] if governance_demo else [])
+    assert not set(policy["actions"]).intersection({"TRANSFER_EXPORT","PRIVACY_POLICY","PRIVACY_EXECUTE","PRIVACY_DOWNLOAD"})
     assert not set(CONFIG).intersection(policy["actions"])
     assert {"OPENING_REASSIGN_DISPOSITION", "APPLICATION_METRIC_ADJUST", "APPLICATION_CORRECT",
             "INTERVIEW_RESULT", "OFFER_ARRIVAL"}.issubset(policy["actions"])
@@ -150,9 +158,12 @@ def check_demo(c, env, menus_by_employee):
             JOIN t_menu m USING(menu_id)
             WHERE re.employee_id BETWEEN 2 AND 7 AND NOT m.disabled_flag AND NOT m.deleted_flag"""):
         actual.setdefault(employee, set()).add(menu)
-        if menu in (318, 319) or 369 <= menu <= 397:
+        if menu in (318, 319) or 369 <= menu <= 397 or menu >= 400:
             assert api and api == web
     assert actual == {n: set(menus) for n, (_, menus) in menus_by_employee.items()}
+    for employee,menus in actual.items():
+        extra=GOVERNANCE_MENUS.get(employee,[]) if governance_demo else []
+        assert {m for m in menus if m>=400}==set(extra)
     assert set(range(369, 398)).issubset(set.union(*actual.values()))
     assert set(CONFIG.values()).issubset(actual[2]) and actual[2].isdisjoint({321, 331, 341, 361})
     for employee in (3, 4, 5, 6):
@@ -167,8 +178,12 @@ def check_demo(c, env, menus_by_employee):
     assert c.execute("SELECT count(*) FROM t_recruiting_assignment").fetchone() == (0,)
 
 
-def seed(db, secret, env, check=False, single_approval=False):
+def seed(db, secret, env, check=False, single_approval=False, *, governance_demo=False):
     menus_by_employee = dict(DEMO_MENUS)
+    if governance_demo:
+        for employee, menus in GOVERNANCE_MENUS.items():
+            code,standard=menus_by_employee[employee]
+            menus_by_employee[employee]=(code,standard+menus)
     if single_approval:
         menus_by_employee[7] = ("offer_approver", [50, 360, 359])
     names = {1: "admin"}
@@ -196,10 +211,14 @@ def seed(db, secret, env, check=False, single_approval=False):
         if single_approval:
             approval.update(approverEmployeeIds=[7], actions=BUSINESS + ["OFFER_APPROVE"])
             rule.update(approvalMode="SINGLE", version="fixture-single-v1")
+        if governance_demo:
+            additional=sorted(set().union(*GOVERNANCE_GRANTS.values()))
+            approval.update(privacyEmployeeIds=[4],actions=approval["actions"]+additional,
+                            configActions=list(CONFIG)+list(GOVERNANCE_CONFIG))
         env["SPRING_APPLICATION_JSON"] = json.dumps({"openats": {
             "offer": {"rules": [rule]}, "recruiting": {"approvals": [approval]}}})
         if check:
-            check_demo(c, env, menus_by_employee)
+            check_demo(c, env, menus_by_employee,governance_demo=governance_demo)
     return names
 
 
@@ -335,7 +354,7 @@ def serve(port, names, check, demo_data, db=None, candidate_password=None, on_re
                     assert len(result["data"]) == int(demo_data)
                     if demo_data:
                         assert json.loads(result["data"][0]["content"])["title"] == "数据分析师"
-                print(f"PASS ephemeral database, {len(names)} identities, v0.5 menus, packaged web, captcha and careers")
+                print(f"PASS ephemeral database, {len(names)} identities, current menus, packaged web, captcha and careers")
                 return
             if on_ready is not None:
                 return on_ready(url, port, names, db)
@@ -355,16 +374,22 @@ if __name__ == "__main__":
     parser.add_argument("--candidate-test-login", action="store_true", help="enable a disposable candidate password")
     parser.add_argument("--single-approval", action="store_true", help="enable an independent R11 demo approver")
     parser.add_argument("--demo-data", action="store_true", help="add fictional openings, candidates and one interview")
+    parser.add_argument("--governance-demo",action="store_true",
+                        help="with --demo-data, include approved form, migration and privacy-review fixtures")
     args = parser.parse_args()
+    if args.governance_demo and not args.demo_data:
+        parser.error("--governance-demo requires --demo-data")
     candidate_password = secrets.token_urlsafe(24) if args.candidate_test_login else None
     if args.check:
-        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port, candidate_password, single_approval=args.single_approval)
+        run("Aa1!" + secrets.token_hex(16), True, args.demo_data, args.mail_port, candidate_password, single_approval=args.single_approval,
+            governance_demo=args.governance_demo)
     elif sys.stdin.isatty():
         secret = getpass.getpass("本次本机演示专用临时密码（至少12位，含大小写、数字和特殊字符） ")
         if secret != getpass.getpass("再次输入 "):
             sys.exit("两次输入不一致")
         if candidate_password:
             print("候选人测试账号 candidate@example.invalid，临时密码", candidate_password)
-        run(secret, False, args.demo_data, args.mail_port, candidate_password, single_approval=args.single_approval)
+        run(secret, False, args.demo_data, args.mail_port, candidate_password, single_approval=args.single_approval,
+            governance_demo=args.governance_demo)
     else:
         sys.exit("Use an interactive terminal or --check")

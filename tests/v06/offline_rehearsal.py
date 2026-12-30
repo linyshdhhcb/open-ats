@@ -76,7 +76,7 @@ def exercise(release, checksum):
                 if result.returncode:
                     raise AssertionError((name,args[0],result.stderr.decode(errors="replace")[-180:]))
                 return result.stdout
-            result=run("upgrade","check",*common,"--app-role","openats_app","--files",site.root/"uploads",
+            result=run("current","check",*common,"--app-role","openats_app","--files",site.root/"uploads",
                        "--web",release/"web","--admission",gate)
             assert b"056" in result or b"56" in result
             key=private/"key"

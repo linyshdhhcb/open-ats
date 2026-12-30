@@ -1,5 +1,6 @@
 """Supply only disposable stores. Each assertion reads through another connection."""
 import hashlib
+import json
 import os
 import secrets
 import sys
@@ -85,7 +86,8 @@ class RecoveryTest(unittest.TestCase):
     def test_closed_restore_and_business_delta(self):
         sys.path.insert(0,str(Path(__file__).parent))
         from baseline import sample, check_files
-        with sample(through=56,owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
+        import current
+        with sample(owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
             root=files.parent
             config=root/"program-version"
             config.write_bytes(b"release=056")
@@ -118,6 +120,7 @@ class RecoveryTest(unittest.TestCase):
                 proof_hash=repeat('2',64),proof_until=now()+interval '10 minutes',
                 pending_email='next@example.invalid',new_proof_hash=repeat('3',64) WHERE access_id=1""")
             old_ref=db.execute("SELECT reference_hash FROM t_portal_access WHERE access_id=1").fetchone()[0]
+            db.execute("UPDATE t_menu SET component='/authorization/menu/menu-list.vue', menu_name='Private Menu' WHERE menu_id=26")
             m=ops.capture(db,files,config,base,key)
             db.execute("UPDATE t_employee SET disabled_flag=true WHERE employee_id=3")
             db.execute("DELETE FROM t_application_reader WHERE application_id=1")
@@ -189,6 +192,22 @@ class RecoveryTest(unittest.TestCase):
                 self.assertEqual(target.execute("SELECT count(*) FROM t_portal_access WHERE session_hash IS NOT NULL").fetchone()[0],0)
                 with self.assertRaises(ValueError):
                     ops.restore(target,root/"other",base,latest,key,witness,proof,m["source"],"fixture_app")
+                self.assertEqual(target.execute("SELECT component FROM t_menu WHERE menu_id=26").fetchone(),
+                                 ("/authorization/menu/menu-list.vue",))
+                plan=current.menu_preview(target)
+                with self.assertRaises(ValueError):
+                    current.menu_apply(target,plan["digest"],stage=directory,cutoff=proof,witness=secrets.token_bytes(32))
+                with self.assertRaises(ValueError):
+                    current.menu_apply(target,plan["digest"],stage=directory,cutoff=proof,witness=None)
+                current.menu_apply(target,plan["digest"],stage=directory,cutoff=proof,witness=witness)
+                with self.assertRaisesRegex(ValueError,"Target changed"):
+                    ops.verify_admission(target,directory,state,proof,witness)
+                updated=json.loads((directory/"reconciliation.json").read_text("utf8"))
+                ops.verify_admission(target,directory,updated,proof,witness)
+                self.assertEqual(target.execute("SELECT component,menu_name FROM t_menu WHERE menu_id=26").fetchone(),
+                                 ("/permission/menu/menu-list.vue","Private Menu"))
+                self.assertEqual(updated["position"],state["position"])
+                self.assertEqual(apply(latest),updated)
 
     def test_enterprise_round_trip(self):
         sys.path.insert(0,str(Path(__file__).parent))
@@ -202,7 +221,7 @@ class RecoveryTest(unittest.TestCase):
         synthetic=synthetic.replace("WHEN n=18 THEN 2 ELSE 1","WHEN n=18 THEN 1 ELSE 1")
         synthetic=synthetic.replace("(2,3,'隔离岗'","(1,3,'隔离岗'")
         with patch.object(baseline,"sample_sql",return_value=synthetic), \
-                baseline.sample(through=56,owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
+                baseline.sample(owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
             root=files.parent
             key,witness=secrets.token_bytes(32),secrets.token_bytes(32)
             db.execute("UPDATE t_employee SET login_pwd='NEVER_EXPORTED' WHERE employee_id=3")

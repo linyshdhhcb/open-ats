@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-/** Loaded only by tests/v06/baseline_access.py with the pinned 048 fixture. */
+/** Loaded only by tests/v06/baseline_access.py with the current 056 fixture. */
 class BaselineAccessTest extends ManagementPostgresFixture {
     private final ObjectMapper json = new ObjectMapper();
     private final Map<Long,String> sessions = new HashMap<>();
@@ -42,7 +42,7 @@ class BaselineAccessTest extends ManagementPostgresFixture {
         assertFalse(result.toString().contains("example.invalid"));
     }
 
-    private void policy(boolean current) {
+    private void policy() {
         var a = new RecruitingApprovalProperties.Approval();
         a.setApprovalRef("v06-a");
         a.setCompanyName("甲");
@@ -58,7 +58,7 @@ class BaselineAccessTest extends ManagementPostgresFixture {
                 "APPLICATION_PAUSE","APPLICATION_RESUME","APPLICATION_CASE_CREATE","RESUME_READ","RESUME_REUSE",
                 "INTERVIEW_SCHEDULE","INTERVIEW_ATTENDANCE","INTERVIEW_RESULT","OFFER_READ","OFFER_CREATE","SALARY_WRITE",
                 "OFFER_ISSUE","OFFER_RESPOND","OFFER_ARRIVAL","OFFER_RELEASE","ONBOARD_EXPORT","OFFER_APPROVE"));
-        if (current) actions.addAll(List.of("APPLICATION_MIGRATE","APPLICATION_MIGRATE_REVERT"));
+        actions.addAll(List.of("APPLICATION_MIGRATE","APPLICATION_MIGRATE_REVERT"));
         a.setActions(actions);
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(a));
         var rule = new OfferProperties.Rule();
@@ -130,7 +130,7 @@ class BaselineAccessTest extends ManagementPostgresFixture {
         return result;
     }
 
-    private void roleViews(boolean current) throws Exception {
+    private void roleViews() throws Exception {
         var rows=new TreeMap<Long,Map<String,Object>>();
         for (long actor : List.of(1L,2L,3L,4L,5L,6L,7L,8L,9L,10L,11L,12L,13L,14L,15L,16L,18L)) {
             var permissions=db.queryForList("""
@@ -154,13 +154,11 @@ class BaselineAccessTest extends ManagementPostgresFixture {
             rows.put(actor,Map.of("actor",actor,"permissions",permissions,"companies",companies,"jobs",jobs));
         }
         Files.writeString(Path.of("roles.json"),json.writeValueAsString(rows));
-        if (current) {
-            // An isolated button must not expose counts on another department's job.
-            db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (2,404),(4,404),(15,404),(16,404)");
-            for (long actor : List.of(1L,2L,4L,15L,16L))
-                rejected(send(actor,"/application/migration/preview",Map.of("openingId",1)));
-            rejected(send(3,"/application/migration/preview",Map.of("openingId",2)));
-        }
+        // An isolated button must not expose counts on another department's job.
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (2,404),(4,404),(15,404),(16,404)");
+        for (long actor : List.of(1L,2L,4L,15L,16L))
+            rejected(send(actor,"/application/migration/preview",Map.of("openingId",1)));
+        rejected(send(3,"/application/migration/preview",Map.of("openingId",2)));
     }
 
     private void migrate() throws Exception {
@@ -203,8 +201,7 @@ class BaselineAccessTest extends ManagementPostgresFixture {
     void frozenRights() throws Exception {
         var resource=BaselineAccessTest.class.getResource("/ip2region.xdb");
         org.openats.common.util.IpAddressUtils.init(Path.of(resource.toURI()).toString());
-        boolean current = db.queryForObject("SELECT to_regclass('t_flow_migration_item') IS NOT NULL",Boolean.class);
-        policy(current);
+        policy();
         originals();
         interviews();
         report();
@@ -228,8 +225,8 @@ class BaselineAccessTest extends ManagementPostgresFixture {
             if (n==6) assertEquals("ABANDONED",offer.required("dispatchState").asText());
             rejected(call(15,get("/offer/detail/"+n)));
         }
-        if (current) migrate();
-        roleViews(current);
+        migrate();
+        roleViews();
         var detail=ok(call(3,get("/application/detail/1")));
         assertTrue(detail.hasNonNull("email"));
         var reader=ok(call(5,get("/application/detail/1")));
@@ -245,7 +242,7 @@ class BaselineAccessTest extends ManagementPostgresFixture {
         assertEquals(3,db.queryForObject("SELECT owner_employee_id FROM t_opening WHERE opening_id=1",Integer.class));
         db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(5,353)");
         ok(send(4,"/opening/reassign",handoff));
-        if (current) rejected(send(3,"/application/migration/preview",Map.of("openingId",1)));
+        rejected(send(3,"/application/migration/preview",Map.of("openingId",1)));
         rejected(call(3,get("/application/detail/1")));
         rejected(call(3,get("/application/download/1")));
         assertTrue(ok(call(5,get("/application/detail/1"))).hasNonNull("email"));

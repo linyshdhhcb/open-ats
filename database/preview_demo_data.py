@@ -1,9 +1,64 @@
 """Fictional records for the disposable OpenATS preview."""
 
+import hashlib
+import json
+
 import psycopg
 
 
-def populate_demo(db, business_actions, single_approval=False):
+# Explicit upper bounds for the optional governance demo. Neither the policy nor
+# the staff assignments include export, permanent erasure or retention administration.
+GOVERNANCE_GRANTS = {
+    3: ("APPLICATION_MIGRATE","APPLICATION_MIGRATE_REVERT","PRIVACY_REGISTER"),
+    4: ("PRIVACY_REGISTER","PRIVACY_ASSIGN","PRIVACY_REVIEW"),
+}
+
+
+def _label(simplified,traditional,english):
+    return {"zh_CN":simplified,"zh_TW":traditional,"en_US":english}
+
+
+def _receipt(*parts):
+    # Match the length-prefixed canonical definition and publish command in FormService.
+    digest=hashlib.sha256()
+    for part in parts:
+        text="" if part is None else str(part)
+        size=-1 if part is None else len(text.encode("utf-16-le"))//2
+        digest.update(f"{size}:{text}".encode())
+    return digest.hexdigest()
+
+
+def _publish_forms(c,assignment):
+    application={
+        "notice":_label("本演示仅接受虚构资料，用于本次应聘。","本示範僅接受虛構資料，用於本次應徵。",
+                        "Use fictional data only for this demonstration application."),
+        "fields":[
+            {"key":"FOCUS","type":"SINGLE","label":_label("意向方向","意向方向","Preferred focus"),"required":True,
+             "options":[{"key":"DATA","label":_label("数据分析","資料分析","Data analysis")},
+                        {"key":"PRODUCT","label":_label("产品分析","產品分析","Product analytics")}]},
+            {"key":"TOOLS","type":"SHORT","label":_label("常用分析工具","常用分析工具","Analytics tools"),
+             "required":False,"maxLength":120,"when":{"key":"FOCUS","is":"DATA"}},
+        ]}
+    interview={"fields":[
+        {"key":"ANALYSIS","type":"LONG","maxLength":1000,"required":True,
+         "label":_label("请记录候选人的分析思路","請記錄候選人的分析思路","Describe the candidate’s analytical approach")}
+    ]}
+    forms={}
+    for kind,code,form in (("APPLICATION","SOCIAL",application),("INTERVIEW","DEFAULT",interview)):
+        payload=json.dumps(form,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+        ident=c.execute("""
+            INSERT INTO t_form_revision(company_id,kind,code,revision,definition,created_by,
+                created_assignment_id,save_request,save_digest)
+            VALUES(1,%s,%s,1,%s::jsonb,2,%s,%s,%s) RETURNING form_revision_id
+            """,(kind,code,payload,assignment,"demo-save-"+kind,_receipt(kind,code,0,None,payload))).fetchone()[0]
+        c.execute("""UPDATE t_form_revision SET status='PUBLISHED',version=2,published_by=2,
+            published_assignment_id=%s,published_at=clock_timestamp(),publish_request=%s,publish_digest=%s
+            WHERE form_revision_id=%s""",(assignment,"demo-publish-"+kind,_receipt(ident,1),ident))
+        forms[kind]=ident
+    return forms
+
+
+def populate_demo(db, business_actions, single_approval=False, *, governance_demo=False):
     """Populate only the new cluster created by the local preview launcher."""
     ids = {}
     manager = "OPENING_READ OPENING_REASSIGN OFFER_REASSIGN OPENING_REASSIGN_DISPOSITION".split()
@@ -15,11 +70,17 @@ def populate_demo(db, business_actions, single_approval=False):
         "INTERVIEW_RESULT",
     }
     assert len(hr) == 39
+    if governance_demo:
+        hr.update(GOVERNANCE_GRANTS[3])
+        manager.extend(GOVERNANCE_GRANTS[4])
     with psycopg.connect(**db) as c, c.transaction():
 
         def one(query, *args):
             return c.execute(query, args).fetchone()[0]
 
+        if (one("SELECT current_database()")!="openats" or one("SELECT current_user")!="fixture_app"
+                or one("SELECT count(*) FROM t_recruiting_company") or one("SELECT count(*) FROM t_form_revision")):
+            raise RuntimeError("Expected an empty disposable preview database")
         company_id = one(
             "INSERT INTO t_recruiting_company(approval_ref,company_name,created_by) VALUES('sample','Example',1) RETURNING company_id"
         )
@@ -45,6 +106,7 @@ def populate_demo(db, business_actions, single_approval=False):
                 "CONTACT,SALARY" if n == 3 else "SALARY" if n == 7 else "",
                 1 if n == 2 else 2,
             )
+        forms=_publish_forms(c,ids[2]) if governance_demo else {}
         flow = one(
             "SELECT flow_revision_id FROM t_flow_revision WHERE company_id=1 AND flow_version=1"
         )
@@ -124,11 +186,12 @@ def populate_demo(db, business_actions, single_approval=False):
                     app,
                 )
                 meet = one(
-                    """INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,local_date,location,scheduled_by,scheduler_assignment_id,visit_id,attendance,actual_at,recorded_by,recorded_at)
-                      VALUES(1,1,1,%s,now()-interval '2 hours',now()-interval '1 hour','Asia/Shanghai',((now()-interval '2 hours') AT TIME ZONE 'Asia/Shanghai')::date,'上海 · 会议室 A',3,%s,%s,'PRESENT',now()-interval '2 hours',3,now()) RETURNING interview_id""",
+                    """INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,local_date,location,scheduled_by,scheduler_assignment_id,visit_id,attendance,actual_at,recorded_by,recorded_at,form_revision_id)
+                      VALUES(1,1,1,%s,now()-interval '2 hours',now()-interval '1 hour','Asia/Shanghai',((now()-interval '2 hours') AT TIME ZONE 'Asia/Shanghai')::date,'上海 · 会议室 A',3,%s,%s,'PRESENT',now()-interval '2 hours',3,now(),%s) RETURNING interview_id""",
                     app,
                     ids[3],
                     v,
+                    forms.get("INTERVIEW"),
                 )
                 c.execute(
                     """INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id,version)
@@ -141,13 +204,13 @@ def populate_demo(db, business_actions, single_approval=False):
                      owner_assignment_id FROM t_opening WHERE opening_id=1""")
         c.execute("UPDATE t_opening SET jd_revision_no=1 WHERE opening_id=1")
         c.execute("""INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,
-                     created_by,starts_at,ends_at,content)
+                     created_by,starts_at,ends_at,content,form_revision_id)
                      SELECT company_id,opening_id,period_id,1,3,now()-interval '1 hour',now()+interval '10 days',
                      '{"title":"数据分析师","englishTitle":"Data Analyst","description":"分析业务数据，熟悉 SQL",
                        "englishDescription":"Analyze business data using SQL","location":"上海","category":"SOCIAL",
                        "requiredFields":["EDUCATION"],"resumeOptional":true,"currency":"CNY","payPeriod":"MONTH"}'::jsonb
-                     FROM t_opening_period WHERE opening_id=1""")
-        expected = {"t_opening_publication": 1, "t_opening": 3, "t_application": 4, "t_interview": 1, "t_offer": 0}
+                     ,%s FROM t_opening_period WHERE opening_id=1""",(forms.get("APPLICATION"),))
+        expected = {"t_form_revision": len(forms), "t_opening_publication": 1, "t_opening": 3, "t_application": 4, "t_interview": 1, "t_offer": 0}
         for table, count in expected.items():
             if one("SELECT count(*) FROM " + table) != count:
                 raise RuntimeError(f"Unexpected sample count in {table}")

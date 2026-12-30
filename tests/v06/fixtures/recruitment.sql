@@ -1,10 +1,11 @@
--- Used only by tests/v06/baseline.py, after creating an isolated 048 cluster.
+-- Used only by tests/v06/baseline.py, after creating an isolated 056 cluster.
 BEGIN;
 DO $$ BEGIN
     IF current_user <> 'fixture_owner' OR current_database() NOT IN ('openats','openats_fixture')
        OR current_setting('openats.fixture', true) IS DISTINCT FROM 'v06'
+       OR to_regclass('public.t_recovery_change') IS NULL OR to_regclass('public.t_transfer_batch') IS NULL
        OR EXISTS(SELECT FROM t_employee) OR EXISTS(SELECT FROM t_recruiting_company)
-    THEN RAISE EXCEPTION 'Expected an empty temporary 048 database'; END IF;
+    THEN RAISE EXCEPTION 'Expected an empty temporary 056 database'; END IF;
 END $$;
 SET LOCAL TIME ZONE 'Asia/Shanghai';
 
