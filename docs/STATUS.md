@@ -2,7 +2,9 @@
 
 **公开预览版为 `v0.3.0-preview.1`**，对应 main 的 `b33f0a6`，面向自行部署的单家企业。范围见 [v0.3 交付核对](versions/v0.3/delivery.md)。
 
-**v0.6.1 专项工程治理位于开发分支，结构保持 056。** 先读[任务与退出边界](versions/v0.6.1/tasks.md)、[审查结论](versions/v0.6.1/review.md)和[验证记录](versions/v0.6.1/acceptance.md)。当前代码使用单一空库基线，既有 056 部署先做[同版配置检查](versions/v0.6.1/database.md)。开发分支未发布，未修改日常 5308。离线维护使用[当前安装手册](versions/v0.6.1/offline.md)和[备份与恢复](versions/v0.6.1/operations.md)。
+**v0.6.2 项目级 Agent 工作流** 在 feat/v062-agent-workflows 分支实现，覆盖分流、设计、开发、审查、验证与交付。见[使用说明](versions/v0.6.2/usage.md)和[验证记录](versions/v0.6.2/acceptance.md)。本次不变更应用版本和数据库结构。
+
+**v0.6.1 专项工程治理已合入 main，结构保持 056。** 先读[任务与退出边界](versions/v0.6.1/tasks.md)、[审查结论](versions/v0.6.1/review.md)和[验证记录](versions/v0.6.1/acceptance.md)。当前代码使用单一空库基线，既有 056 部署先做[同版配置检查](versions/v0.6.1/database.md)。开发分支未发布，未修改日常 5308。离线维护使用[当前安装手册](versions/v0.6.1/offline.md)和[备份与恢复](versions/v0.6.1/operations.md)。
 
 ## 既有版本记录
 

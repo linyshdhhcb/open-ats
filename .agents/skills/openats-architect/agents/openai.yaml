@@ -1,0 +1,6 @@
+interface:
+  display_name: "OpenATS · 架构设计"
+  short_description: "评估 OpenATS 跨模块需求、接口或数据模型变化，输出设计决策和可执行验收条件。"
+  default_prompt: "使用 $openats-architect，根据当前任务完成架构设计并说明证据与未验证范围。"
+policy:
+  allow_implicit_invocation: false

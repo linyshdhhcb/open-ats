@@ -159,6 +159,9 @@ if ($Mode -in 'Full','Integration') {
 }
 $results | ConvertTo-Json | Tee-Object -FilePath "$work/summary.json"
 Write-Host 'Regression only. No vulnerability or credential scan. Not release approval.'
-if ($results.Values -contains 'FAIL') { exit 1 }
-if ($results.Values -contains 'INCOMPLETE' -or $results.Values -contains 'NOT_RUN') { exit 2 }
-exit 0
+$resultCode = 0
+if ($results.Values -contains 'FAIL') { $resultCode = 1 }
+elseif ($results.Values -contains 'INCOMPLETE' -or $results.Values -contains 'NOT_RUN') { $resultCode = 2 }
+& $Python -I -B -X utf8 "$root/scripts/agent_workflow.py" --mode $Mode --summary "$work/summary.json" --exit-code $resultCode
+if ($resultCode -eq 1) { exit 1 }
+exit $LASTEXITCODE

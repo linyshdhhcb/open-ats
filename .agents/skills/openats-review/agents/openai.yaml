@@ -1,0 +1,6 @@
+interface:
+  display_name: "OpenATS · 证据审查"
+  short_description: "只读审查 OpenATS 设计、提交或未提交差异，验证缺陷和测试证据。"
+  default_prompt: "使用 $openats-review，根据当前任务完成证据审查并说明证据与未验证范围。"
+policy:
+  allow_implicit_invocation: false
