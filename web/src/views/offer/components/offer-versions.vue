@@ -23,7 +23,7 @@
       [ui('约定入职日')]: v.agreedDate,
       [ui('有效天数')]: v.snapshot?.validDays,
       [ui('录用模板')]: v.snapshot?.templateCode && v.snapshot.templateCode + ' v' + v.snapshot.templateRevision,
-      [ui('薪资项')]: v.snapshot?.items.map(i => i.label + ' (' + i.code + ' v' + i.revision + ') ' + i.amount + ' · ' + ui(i.visible ? '候选人可见' : '仅内部')).join(' / '),
+      [ui('薪资项')]: v.snapshot?.items.map(i => i.label + ' (' + i.code + ' v' + i.revision + ') ' + i.amount + ' · ' + ui(i.visible ? '候选人可见' : '仅内部')).join(' / ') || '—',
     };
   }
   const editing = ref(false);

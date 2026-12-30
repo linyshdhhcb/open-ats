@@ -96,6 +96,9 @@ test('rejects DST gaps and resolves repeated wall times by explicit offset', () 
 });
 
 test('the two New York 01:30 appointments display different offsets', () => {
+  for (const locale of ['zh_CN', 'zh_TW']) {
+    assert.match(displaySlotTime('2038-11-07T06:30:00Z', 'Asia/Shanghai', locale), /GMT[+]8(?:\s|$)/);
+  }
   assert.match(displaySlotTime('2038-11-07T05:30:00Z', 'America/New_York', 'en-US'), /GMT-4/);
   assert.match(displaySlotTime('2038-11-07T06:30:00Z', 'America/New_York', 'en-US'), /GMT-5/);
   assert.match(displaySlotTime('2038-11-07T06:30:00Z', 'Asia/Shanghai', 'en-US'), /GMT\+8/);

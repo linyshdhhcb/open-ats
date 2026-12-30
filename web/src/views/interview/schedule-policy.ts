@@ -17,7 +17,13 @@ function zoneFormat(zoneId: string) {
 }
 
 export function displaySlotTime(instant: string, zoneId: string, locale: string) {
-  return new Date(instant).toLocaleString(locale.replace('_', '-'), { timeZone: zoneId, timeZoneName: 'shortOffset' });
+  const formatter = new Intl.DateTimeFormat(locale.replace('_', '-'), {
+    timeZone: zoneId, timeZoneName: 'shortOffset', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', second: '2-digit',
+  });
+  return formatter.formatToParts(new Date(instant))
+    .map(part => part.type === 'timeZoneName' ? ` ${part.value} ` : part.value)
+    .join('').replace(/ +/g, ' ').trim();
 }
 
 export function localTime(instant: string, zoneId: string) {
