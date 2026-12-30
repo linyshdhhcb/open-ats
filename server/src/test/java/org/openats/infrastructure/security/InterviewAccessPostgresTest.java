@@ -5,6 +5,11 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,7 +87,7 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         db.batchUpdate("DELETE FROM t_interview_invite_batch","DELETE FROM t_interview_invite_item",
                 "DELETE FROM t_portal_access");
         db.batchUpdate("DELETE FROM t_interview_receipt", "DELETE FROM t_interview_evaluation",
-                "DELETE FROM t_interview_participation", "DELETE FROM t_interview", "DELETE FROM t_advance_receipt",
+                "DELETE FROM t_interview_participation", "DELETE FROM t_interview", "DELETE FROM t_form_revision", "DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
                 "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
@@ -449,6 +454,134 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         verifyNoInteractions(bean(JavaMailSender.class));
     }
 
+    private long contactDecision(boolean granted) throws Exception {
+        var history=success(portal("profile",Map.of())).required("contactHistory");
+        long previous=history.required(0).required("eventId").asLong();
+        var decision=success(portal("consent",Map.of("purpose","INTERVIEW_CONTACT","noticeVersion","INTERVIEW-1",
+                "granted",granted,"expectedEvent",previous))).required("contactHistory").required(0);
+        assertEquals(granted ? "GRANT" : "REVOKE",decision.required("action").asText());
+        long current=decision.required("eventId").asLong();
+        assertTrue(current>previous);
+        return current;
+    }
+
+    private InvitationQueueService restartDispatcher() {
+        // No previous worker state is carried into this instance. Reuse the isolated durable store and test transport.
+        var executors=new org.springframework.beans.factory.support.DefaultListableBeanFactory()
+                .getBeanProvider(org.springframework.core.task.AsyncTaskExecutor.class);
+        return new InvitationQueueService(bean(InvitationMapper.class),
+                bean(org.openats.modules.interview.service.InvitationEligibility.class),
+                bean(org.openats.modules.notification.api.InterviewMail.class),
+                bean(org.springframework.transaction.PlatformTransactionManager.class),executors,false);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans={true,false})
+    void invitationRevokeWhileSendingKeepsReceipt(boolean acknowledged) throws Exception {
+        enableInvitations();
+        long confirmed=futureRound(application,1,1).required("interviewId").asLong();
+        var booking=bean(org.openats.modules.application.api.Booking.class);
+        long selected=booking.options(application).get(0).optionId();
+        assertTrue(booking.choose(application,selected,null,1L));
+        long sent=futureRound(application,2,2).required("interviewId").asLong();
+        long waiting=futureRound(application,3,3).required("interviewId").asLong();
+        var batch=success(submit(HR,INVITATION+"submit",confirmation("queued-and-sending",sent,waiting)));
+        long first=batch.required("items").required(0).required("itemId").asLong();
+        long queued=batch.required("items").required(1).required("itemId").asLong();
+        var mapper=bean(InvitationMapper.class);
+        var queue=bean(InvitationQueueService.class);
+        var transport=bean(JavaMailSender.class);
+        var received=new java.util.concurrent.ConcurrentLinkedQueue<String>();
+        var atReceiver=new CountDownLatch(1);
+        var release=new CountDownLatch(1);
+        doAnswer(call -> {
+            SimpleMailMessage message=call.getArgument(0);
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            assertArrayEquals(new String[]{"round@example.invalid"},message.getTo());
+            assertTrue(message.getText().endsWith(" "+first+"-1"));
+            received.add(first+"-1");
+            atReceiver.countDown();
+            assertTrue(release.await(30,TimeUnit.SECONDS));
+            if (!acknowledged) throw new org.springframework.mail.MailSendException("Synthetic missing acknowledgement");
+            return null;
+        }).when(transport).send(any(SimpleMailMessage.class));
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            var dispatch=pool.submit(queue::dispatch);
+            assertTrue(atReceiver.await(30,TimeUnit.SECONDS));
+            // Separate JDBC connection observes SENDING committed before transport. Withdraw while it is blocked.
+            assertEquals("SENDING",db.queryForObject("SELECT status FROM t_interview_invite_item WHERE item_id=?",String.class,first));
+            assertEquals("QUEUED",mapper.item(company,queued).status());
+            long stopped=contactDecision(false);
+            assertEquals("SENDING",mapper.item(company,first).status());
+            assertEquals("INVALID",mapper.item(company,queued).status());
+            assertEquals("REVOKE",db.queryForObject("SELECT action FROM t_portal_event WHERE event_id=?",String.class,stopped));
+            release.countDown();
+            dispatch.get(30,TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(15,TimeUnit.SECONDS));
+        }
+        assertEquals(acknowledged ? "ACCEPTED" : "UNKNOWN",mapper.item(company,first).status());
+        if (acknowledged) assertTrue(queue.receipt(first,1,Receipt.DELIVERED));
+        assertFalse(queue.receipt(first,2,Receipt.DELIVERED));
+        contactDecision(true);
+        var restarted=restartDispatcher();
+        restarted.dispatch();
+        restarted.dispatch();
+        for (long old : new long[]{first,queued}) {
+            denied(submit(HR,INVITATION+"retry",Map.of("companyId",company,
+                    "batchId",batch.required("batchId").asLong(),"itemId",old,"attempt",1)));
+            assertEquals(1,mapper.item(company,old).attempt());
+        }
+        assertEquals(acknowledged ? "DELIVERED" : "UNKNOWN",mapper.item(company,first).status());
+        assertEquals("INVALID",mapper.item(company,queued).status());
+        assertEquals(List.of(first+"-1"),List.copyOf(received));
+        assertTrue(db.queryForObject("""
+            SELECT EXISTS(SELECT FROM t_interview i JOIN t_interview_option o USING(interview_id)
+                WHERE i.interview_id=? AND i.cancelled_at IS NULL AND o.option_id=? AND o.selected_at IS NOT NULL)
+            """,Boolean.class,confirmed,selected));
+        verify(transport,times(1)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void invitationRegrantCannotRetryEarlierFailureOrEnableThirdParty() throws Exception {
+        enableInvitations();
+        long round=futureRound(application,1,1).required("interviewId").asLong();
+        var batch=success(submit(HR,INVITATION+"submit",confirmation("before-revoke",round)));
+        long first=batch.required("items").required(0).required("itemId").asLong();
+        var sender=bean(JavaMailSender.class);
+        doThrow(new org.springframework.mail.MailAuthenticationException("No acceptance"))
+                .doNothing().when(sender).send(any(SimpleMailMessage.class));
+        bean(InvitationQueueService.class).dispatch();
+        var mapper=bean(InvitationMapper.class);
+        assertEquals("FAILED",mapper.item(company,first).status());
+        contactDecision(false);
+        long renewed=contactDecision(true);
+        var restarted=restartDispatcher();
+        restarted.dispatch();
+        var retry=Map.of("companyId",company,"batchId",batch.required("batchId").asLong(),"itemId",first,"attempt",1);
+        denied(submit(HR,INVITATION+"retry",retry));
+        rejected(portal("consent",Map.of("purpose","THIRD_PARTY","noticeVersion","INTERVIEW-1",
+                "granted",true,"expectedEvent",0)));
+        assertEquals(0,count("SELECT count(*) FROM t_portal_event WHERE purpose='THIRD_PARTY'"));
+        assertEquals("FAILED",mapper.item(company,first).status());
+        assertEquals(1,mapper.item(company,first).attempt());
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item"));
+        verify(sender,times(1)).send(any(SimpleMailMessage.class));
+        long fresh=futureRound(application,2,2).required("interviewId").asLong();
+        var second=success(submit(HR,INVITATION+"submit",confirmation("renewed",fresh)));
+        long newItem=second.required("items").required(0).required("itemId").asLong();
+        assertNotEquals(first,newItem);
+        assertEquals(renewed,mapper.item(company,newItem).consentId());
+        restarted.dispatch();
+        restartDispatcher().dispatch();
+        assertEquals("ACCEPTED",mapper.item(company,newItem).status());
+        assertEquals("FAILED",mapper.item(company,first).status());
+        verify(sender,times(2)).send(any(SimpleMailMessage.class));
+    }
+
     @Test
     void invitationUnknownNeverAutoRetries() throws Exception {
         enableInvitations();
@@ -759,6 +892,13 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
             db.execute(sql);
             db.execute(sql);
         }
+        for (int version=43;version<=56;version++) {
+            try (var paths=java.nio.file.Files.newDirectoryStream(java.nio.file.Path.of("../database/migrations"),
+                    "%03d_*.sql".formatted(version))) {
+                var path=paths.iterator().next();
+                db.execute(java.nio.file.Files.readString(path));
+            }
+        }
         assertEquals(0,count("SELECT count(*) FROM t_interview_evaluation WHERE score IS NOT NULL OR private_note IS NOT NULL"));
         assertEquals(freshConstraints, db.queryForList(constraints));
         assertEquals(history, db.queryForList("select participation_id,company_id,conclusion,submitted_by,submitted_at from t_interview_evaluation order by participation_id"));
@@ -1043,6 +1183,54 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         } finally {
             db.update("DELETE FROM t_portal_access WHERE application_id=?",application);
         }
+    }
+
+    private long publishInterviewForm(int revision) throws Exception {
+        String route = "/application/forms/";
+        var question = Map.of("key","ASSESS","type","SHORT","maxLength",100,"required",true,
+                "label",Map.of("zh_CN","评估","zh_TW","評估","en_US","Assessment "+revision));
+        var draft = success(submit(MANAGER,route+"save",Map.of("companyId",company,"kind","INTERVIEW","code","DEFAULT",
+                "expectedRevision",revision-1,"requestId","save-"+revision,"definition",Map.of("fields",List.of(question)))));
+        long id = draft.required("formRevisionId").asLong();
+        success(submit(MANAGER,route+"publish",Map.of("companyId",company,"formRevisionId",id,
+                "expectedVersion",1,"requestId","publish-"+revision)));
+        return id;
+    }
+
+    @Test
+    void frozenReviewForm() throws Exception {
+        var approved = bean(RecruitingApprovalProperties.class).getApprovals().get(0);
+        approved.setConfigActions(List.of("FORM_READ","FORM_EDIT","FORM_PUBLISH"));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43001,401),(43001,402),(43001,403)");
+        var id = publishInterviewForm(1);
+        var form = panel();
+        form.put("additionalScorers",List.of(BACKUP));
+        var interview = success(schedule(form));
+        success(result(HR,attendance(interview)));
+        var first = review(row(OTHER),"first",4);
+        rejected(result(OTHER,first));
+        first.put("formRevisionId",id);
+        first.put("formAnswers",Map.of("ASSESS","private assessment"));
+        var saved = success(result(OTHER,first));
+        assertEquals(saved,success(result(OTHER,first)));
+        first.put("formAnswers",Map.of("ASSESS","changed"));
+        rejected(result(OTHER,first));
+        var nextId = publishInterviewForm(2);
+        var second = review(row(BACKUP),"second",4);
+        second.put("formRevisionId",nextId);
+        second.put("formAnswers",Map.of("ASSESS","other assessment"));
+        rejected(result(BACKUP,second));
+        second.put("formRevisionId",id);
+        success(result(BACKUP,second));
+        assertTrue(row(OTHER).required("formAnswers").toString().contains("private assessment"));
+        assertFalse(row(BACKUP).toString().contains("private assessment"));
+        assertFalse(success(summary(HR,interview)).toString().contains("private assessment"));
+        assertFalse(success(summary(BACKUP,interview)).toString().contains("private assessment"));
+        var next = panel();
+        next.put("requestId","second-round");
+        next.put("roundNo",2);
+        success(schedule(next));
+        assertEquals(List.of(id,nextId),db.queryForList("SELECT form_revision_id FROM t_interview ORDER BY round_no",Long.class));
     }
 
     @Test

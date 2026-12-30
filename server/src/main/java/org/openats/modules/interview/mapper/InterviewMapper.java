@@ -69,7 +69,7 @@ public interface InterviewMapper {
     int participate(InterviewEntity row);
     int attend(@Param("input") InterviewResultDTO input, @Param("actor") Long actor);
     int markEvaluated(@Param("input") InterviewResultDTO input, @Param("actor") Long actor);
-    int evaluate(@Param("input") InterviewResultDTO input, @Param("actor") Long actor);
+    int evaluate(@Param("input") InterviewResultDTO input, @Param("actor") Long actor, @Param("answers") String answers);
     InterviewReceiptEntity receipt(InterviewReceiptEntity key);
     int remember(InterviewReceiptEntity key);
 }

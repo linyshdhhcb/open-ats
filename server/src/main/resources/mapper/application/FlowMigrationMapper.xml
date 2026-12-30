@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.FlowMigrationMapper">
+    <sql id="ids">
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+    <select id="lockApplications" resultType="long" useCache="false" flushCache="true">
+        SELECT application_id FROM t_application
+        WHERE company_id=#{scope.companyId} AND opening_id=#{opening} AND privacy_state='ACTIVE'
+          AND application_id IN <include refid="ids"/>
+        ORDER BY application_id FOR UPDATE
+    </select>
+    <select id="lockVisits" resultType="long" useCache="false" flushCache="true">
+        SELECT visit_id FROM t_stage_visit WHERE company_id=#{scope.companyId}
+            AND application_id IN <include refid="ids"/> AND exited_at IS NULL
+        ORDER BY application_id FOR UPDATE
+    </select>
+
+    <!-- Include state that can change without incrementing the application version.
+         Only IDs, versions and timestamps go into the digest. Normalize remapped deadline keys. -->
+    <sql id="state">
+        encode(sha256(convert_to(jsonb_build_array(
+            o.version,o.owner_assignment_id,a.resume_id,
+            (SELECT max(s.resume_id) FROM t_application_supplement s WHERE s.application_id=a.application_id),
+            (SELECT max(e.event_id) FROM t_portal_event e WHERE e.application_id=a.application_id),
+            (SELECT jsonb_agg(jsonb_build_array(r.assignment_id,r.owner_assignment_id,r.created_at)
+                ORDER BY r.assignment_id,r.owner_assignment_id) FROM t_application_reader r
+                WHERE r.application_id=a.application_id),
+            (SELECT jsonb_agg(jsonb_build_array(c.case_id,c.version) ORDER BY c.case_id)
+                FROM t_application_case c WHERE a.application_id IN (c.source_application_id,c.target_application_id)),
+            (SELECT jsonb_agg(jsonb_build_array(split_part(d.item_key,'-',1),d.version,d.due_at,
+                d.calendar_version,d.remaining_ms,d.paused_at) ORDER BY d.item_key)
+                FROM t_work_deadline d WHERE d.visit_id=v.visit_id)
+        )::text,'UTF8')),'hex')
+    </sql>
+    <select id="facts" resultType="org.openats.modules.application.mapper.FlowMigrationMapper$Fact" useCache="false">
+        SELECT a.application_id,a.version,a.flow_version,a.stage,v.visit_id,
+            m.item_id,m.target_visit_id AS migrated_visit,m.version_after AS migrated_version,
+            m.source_flow AS previous_flow,original.stage AS previous_stage,m.state_digest AS migrated_digest,
+            <include refid="state"/> AS state_digest,
+            CASE
+              WHEN a.terminal_at IS NOT NULL OR v.visit_id IS NULL THEN 'TERMINAL'
+              WHEN a.stage IN ('WAIT_RESPONSE','PENDING_ARRIVAL','REJECTED','ARRIVED') THEN 'COMMITMENT'
+              WHEN o.intake_status='CLOSED' OR EXISTS (SELECT FROM t_opening_period p
+                WHERE p.opening_id=a.opening_id AND p.closed_at >= a.created_at) THEN 'CLOSED'
+              WHEN EXISTS (SELECT FROM t_stage_pause p WHERE p.application_id=a.application_id AND p.ended_at IS NULL)
+                THEN 'PAUSED'
+              WHEN EXISTS (SELECT FROM t_portal_withdrawal pw WHERE pw.application_id=a.application_id AND pw.pending)
+                OR EXISTS (SELECT FROM t_application_case c WHERE a.application_id IN (c.source_application_id,c.target_application_id)
+                    AND c.status IN ('PENDING','VERIFIED')) THEN 'CASE'
+              WHEN EXISTS (SELECT FROM t_screen_round s WHERE s.visit_id=v.visit_id
+                AND (s.decision IS NULL OR s.decision='RETURN')) THEN 'SCREEN'
+              WHEN EXISTS (SELECT FROM t_interview_invite_item i WHERE i.application_id=a.application_id
+                AND i.status IN ('QUEUED','CLAIMED','SENDING','UNKNOWN','FAILED')) THEN 'INVITE'
+              WHEN EXISTS (SELECT FROM t_interview i WHERE i.visit_id=v.visit_id) THEN 'INTERVIEW'
+              WHEN EXISTS (SELECT FROM t_offer t WHERE t.application_id=a.application_id AND
+                (t.visit_id=v.visit_id OR EXISTS (SELECT FROM t_offer_review r WHERE r.offer_id=t.offer_id AND r.status='PENDING')
+                  OR EXISTS (SELECT FROM t_seat_occupation z WHERE z.offer_id=t.offer_id AND z.released_at IS NULL)
+                  OR EXISTS (SELECT FROM t_offer_dispatch d WHERE d.offer_id=t.offer_id AND d.state NOT IN ('REPLACED','RELEASED'))))
+                THEN 'OFFER'
+              WHEN EXISTS (SELECT FROM t_work_deadline d WHERE d.visit_id=v.visit_id AND
+                d.item_key NOT IN (concat('SCREENING-',v.visit_id),concat('SCHEDULE-',v.visit_id))) THEN 'CLOCK'
+            END AS blocker,o.version AS opening_version,coalesce(prior.work_started_at,v.entered_at) AS work_started_at,
+            (SELECT count(*)::integer FROM t_work_deadline d WHERE d.visit_id=v.visit_id) AS deadline_count
+        FROM t_application a JOIN t_opening o USING(company_id,opening_id)
+        LEFT JOIN t_stage_visit v ON v.company_id=a.company_id AND v.application_id=a.application_id
+            AND v.exited_at IS NULL AND v.stage=a.stage AND v.flow_version=a.flow_version
+        LEFT JOIN t_flow_migration_item prior ON prior.company_id=a.company_id AND prior.target_visit_id=v.visit_id
+        LEFT JOIN LATERAL (
+            SELECT p.* FROM t_flow_migration_item p
+            WHERE p.company_id=a.company_id AND p.application_id=a.application_id AND p.operation='MIGRATE'
+              AND NOT EXISTS (SELECT FROM t_flow_migration_item h WHERE h.compensates=p.item_id)
+            ORDER BY p.item_id DESC LIMIT 1
+        ) m ON true
+        LEFT JOIN t_stage_visit original ON original.visit_id=m.source_visit_id
+        WHERE a.company_id=#{scope.companyId} AND a.opening_id=#{opening} AND a.privacy_state='ACTIVE'
+          AND o.owner_assignment_id=#{scope.assignmentId} AND o.owner_employee_id=#{scope.actorId}
+        <choose>
+            <when test="ids != null and !ids.isEmpty()">
+                AND a.application_id IN <include refid="ids"/>
+            </when>
+            <otherwise>
+                AND a.application_id > #{after}
+                <if test="revert">AND m.item_id IS NOT NULL</if>
+            </otherwise>
+        </choose>
+        ORDER BY a.application_id LIMIT 51
+    </select>
+    <select id="prior" resultType="org.openats.modules.application.mapper.FlowMigrationMapper$Prior">
+        SELECT assignment_id,opening_id,request_digest,batch_id::text AS batch_id FROM t_flow_migration_item
+        WHERE company_id=#{company} AND actor_id=#{actor} AND operation=#{operation} AND request_id=#{requestId} LIMIT 1
+    </select>
+    <select id="receipts" resultType="org.openats.modules.application.vo.FlowMigrationVO$Receipt">
+        SELECT item_id,batch_id::text AS batch_id,application_id,source_flow,target_flow,source_visit_id,target_visit_id,
+            version_before,version_after,compensates FROM t_flow_migration_item
+        WHERE company_id=#{company} AND batch_id=CAST(#{batch} AS uuid) ORDER BY application_id
+    </select>
+    <select id="timestamp" resultType="java.time.Instant" useCache="false">SELECT clock_timestamp()</select>
+    <update id="leave">
+        UPDATE t_stage_visit SET exited_at=#{at},exit_recorded_at=#{at},exit_assignment_id=#{k.assignment},
+            exit_action=#{k.operation},next_stage=#{r.targetStage},exit_reason=#{k.reason}
+        WHERE company_id=#{k.company} AND application_id=#{r.applicationId} AND visit_id=#{r.visitId}
+            AND flow_version=#{r.sourceFlow} AND stage=#{r.sourceStage} AND exited_at IS NULL
+    </update>
+    <update id="change">
+        UPDATE t_application SET flow_version=#{r.targetFlow},stage=#{r.targetStage},version=version+1
+        WHERE company_id=#{k.company} AND opening_id=#{k.opening} AND application_id=#{r.applicationId}
+            AND flow_version=#{r.sourceFlow} AND stage=#{r.sourceStage} AND version=#{r.version}
+            AND terminal_at IS NULL AND privacy_state='ACTIVE'
+    </update>
+    <select id="enter" resultType="long" affectData="true" flushCache="true" useCache="false">
+        INSERT INTO t_stage_visit(company_id,application_id,flow_version,stage,previous_stage,entered_at,recorded_at,entered_by)
+        VALUES(#{k.company},#{r.applicationId},#{r.targetFlow},#{r.targetStage},#{r.sourceStage},#{at},#{at},#{k.actor})
+        RETURNING visit_id
+    </select>
+    <update id="deadlines">
+        UPDATE t_work_deadline SET visit_id=#{visit},item_key=concat(split_part(item_key,'-',1),'-',#{visit})
+        WHERE company_id=#{k.company} AND application_id=#{r.applicationId} AND visit_id=#{r.visitId}
+          AND item_key IN (concat('SCREENING-',#{r.visitId}),concat('SCHEDULE-',#{r.visitId}))
+    </update>
+    <insert id="remember">
+        INSERT INTO t_flow_migration_item(company_id,opening_id,application_id,actor_id,assignment_id,operation,
+            request_id,batch_id,preview_digest,request_digest,state_digest,source_flow,target_flow,
+            source_visit_id,target_visit_id,version_before,version_after,reason,changed_at,work_started_at,compensates)
+        VALUES(#{k.company},#{k.opening},#{r.applicationId},#{k.actor},#{k.assignment},#{k.operation},
+            #{k.requestId},CAST(#{batch} AS uuid),#{k.previewDigest},#{k.requestDigest},#{fact.stateDigest},
+            #{r.sourceFlow},#{r.targetFlow},#{r.visitId},#{visit},#{r.version},#{r.version}+1,
+            CASE WHEN #{k.operation}='REVERT' THEN 'COMPENSATION' ELSE 'EQUIVALENT_STAGE' END,
+            #{at},#{fact.workStartedAt},#{r.compensates})
+    </insert>
+</mapper>

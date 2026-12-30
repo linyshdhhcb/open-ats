@@ -10,10 +10,10 @@
   <div class="login-container">
     <aside class="login-visual">
       <img class="architecture" src="/brand/atrium.webp" alt="" />
-      <div class="visual-caption"><span>OpenATS</span><h2>{{ $ui('招聘工作空间') }}</h2></div>
+      <div class="visual-caption"><span>{{ siteName }}</span><h2>{{ $ui('招聘工作空间') }}</h2></div>
     </aside>
     <main class="login-panel"><div class="box-item login">
-      <div class="login-brand"><img src="/brand/openats.svg" width="42" height="42" alt="" />OpenATS<LanguageSelect class="login-language" /></div>
+      <div class="login-brand"><img :src="logo" width="42" height="42" style="object-fit:contain" alt="" @error="failedLogo = true" />{{ siteName }}<LanguageSelect class="login-language" /></div>
       <h1 class="login-title">{{ $ui('员工登录') }}</h1>
       <a-form ref="formRef" class="login-form" :model="loginForm" :rules="rules" @validate="onFieldValidate"
         :style="{ '--login-field-gap': token.marginLG + 'px', '--login-error-color': token.colorError }">
@@ -59,7 +59,10 @@
     Button as AButton, Form as AForm, Input as AInput, InputGroup as AInputGroup,
     InputPassword as AInputPassword, message, theme,
   } from 'ant-design-vue';
-  import { onMounted, onUnmounted, reactive, ref } from 'vue';
+  import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+  import { useI18n } from 'vue-i18n';
+  import { post } from '/@/api/application/portal-api';
+  import { displayText, publicUrl, type Site } from '/@/views/opening/site-brand';
   import { useRoute, useRouter } from 'vue-router';
   import { useLoginChallenges } from './login-challenges';
   import LoginFormField from './login-form-field.vue';
@@ -71,6 +74,13 @@
   import { buildRoutes } from '/@/router/index';
   import { errorReporter } from '/@/utils/error-reporting-utils';
   import { encryptData } from '/@/utils/encryption-utils';
+
+  const { locale } = useI18n();
+  const site = ref<Site>({});
+  const failedLogo = ref(false);
+  const siteName = computed(() => displayText(site.value, 'name', locale.value) || 'OpenATS');
+  const logo = computed(() => (!failedLogo.value && publicUrl(site.value.logo)) || '/brand/openats.svg');
+  onMounted(() => { void post<Site>('account/site', {}).then(value => { site.value = value; }).catch(() => { site.value = {}; }); });
 
   const pageLoading = useLoading();
   const { captcha, captchaFailed, emailCodeShowFlag, refreshCaptcha, stop } = useLoginChallenges(useRoute().meta);

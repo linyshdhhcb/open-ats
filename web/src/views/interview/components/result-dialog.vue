@@ -1,5 +1,8 @@
 <script setup lang="ts">
-  import { shallowRef } from 'vue';
+  import { ref, shallowRef } from 'vue';
+  import FormFields from '/@/components/application/form-fields.vue';
+  import type { FormAnswers } from '/@/types/application/form-types';
+  import { currentAnswers } from '/@/utils/form-answer-utils';
   import { interviewApi } from '/@/api/interview/interview-api';
   import type { Interview } from '/@/types/interview/interview-types';
   import { requestId } from '/@/utils/recruiting-id-utils';
@@ -13,10 +16,19 @@
   const input = shallowRef('');
   const score = shallowRef<number>();
   const privateNote = shallowRef('');
+  const answers = ref<FormAnswers>({});
+  const fields = ref<InstanceType<typeof FormFields>>();
   const { locked, sending, retry, problem, save } = useInterviewSubmit(() => {
     const body = resultBody(props.access, props.row, evaluation ? 'EVALUATION' : choice.value, input.value, requestId(),
       evaluation ? { score: score.value, privateNote: privateNote.value } : undefined);
-    return typeof body === 'string' ? body : () => interviewApi.result(body);
+    if (typeof body === 'string') return body;
+    const form = props.row.questionnaire;
+    if (body.operation === 'EVALUATION' && form) {
+      if (!fields.value?.validate()) return '请补齐面评必填项';
+      body.formRevisionId = form.formRevisionId;
+      body.formAnswers = currentAnswers(form.definition, answers.value);
+    }
+    return () => interviewApi.result(body);
   }, () => evaluation ? canEvaluate(props.access, props.row) : canAttend(props.access, props.row), emit);
 </script>
 
@@ -42,6 +54,10 @@
           <a-textarea v-model:value="input" :aria-label="$ui('共享评语')" :rows="4" :maxlength="1000" show-count
             :placeholder="$ui('填写面试结论，不要包含联系方式等敏感信息')" />
         </a-form-item>
+        <template v-if="row.questionnaire">
+          <a-divider orientation="left">{{ $ui('私密面评') }} · v{{ row.questionnaire.revision }}</a-divider>
+          <FormFields ref="fields" v-model="answers" :definition="row.questionnaire.definition" :disabled="locked" />
+        </template>
         <a-form-item :label="$ui('私密备注（仅本人可见）')">
           <a-textarea v-model:value="privateNote" :aria-label="$ui('私密备注（仅本人可见）')" :rows="2" :maxlength="1000" show-count />
         </a-form-item>

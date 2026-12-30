@@ -18,6 +18,8 @@ public class InterviewResultDTO extends InterviewInput {
     @JsonSetter(nulls = Nulls.FAIL) private java.time.Instant actualAt;
     @JsonSetter(nulls = Nulls.FAIL) @Size(min = 1, max = 1000) private String conclusion;
     @Min(1) @Max(5) private Integer score;
+    @JsonSetter(nulls = Nulls.FAIL) @Positive private Long formRevisionId;
+    @JsonSetter(nulls = Nulls.FAIL) private JsonNode formAnswers;
     @JsonSetter(nulls = Nulls.FAIL) @Size(min = 1, max = 1000) private String privateNote;
 
     @JsonSetter(value = "score", nulls = Nulls.FAIL)

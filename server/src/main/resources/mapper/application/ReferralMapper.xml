@@ -19,7 +19,7 @@
         JOIN t_opening_period period ON period.period_id=p.period_id
         LEFT JOIN t_application a ON a.application_id=r.application_id
         LEFT JOIN v_flow_node n ON n.company_id=a.company_id AND n.flow_version=a.flow_version AND n.stage=a.stage
-        WHERE r.employee_id=#{actor} AND NOT o.confidential ORDER BY r.referral_id DESC
+        WHERE r.employee_id=#{actor} AND NOT o.confidential AND (a.application_id IS NULL OR a.privacy_state='ACTIVE') ORDER BY r.referral_id DESC
     </select>
     <sql id="projection">
         SELECT r.referral_id,r.company_id,r.opening_id,o.department_id,r.publication_id,o.title,
@@ -33,6 +33,7 @@
         JOIN t_opening_publication p ON p.publication_id=r.publication_id JOIN t_opening_period period ON period.period_id=p.period_id
         LEFT JOIN LATERAL (SELECT * FROM t_referral_decision WHERE application_id=r.application_id ORDER BY version DESC LIMIT 1) d ON true
         WHERE NOT o.confidential
+            AND NOT EXISTS (SELECT FROM t_application a WHERE a.application_id=r.application_id AND a.privacy_state!='ACTIVE')
     </sql>
     <select id="rows" resultType="org.openats.modules.application.mapper.ReferralMapper$Row" flushCache="true">
         <include refid="projection"/> <if test="id!=null">AND r.referral_id=#{id}</if> ORDER BY r.referral_id DESC
@@ -48,12 +49,12 @@
     </update>
     <select id="sameOpening" resultType="boolean">
         SELECT EXISTS(SELECT FROM t_application a JOIN v_flow_node n USING(company_id,flow_version,stage)
-            WHERE a.application_id=#{application} AND a.opening_id=#{opening} AND NOT n.terminal)
+            WHERE a.application_id=#{application} AND a.opening_id=#{opening} AND a.privacy_state='ACTIVE' AND NOT n.terminal)
     </select>
     <select id="conflicts" resultType="boolean">
         SELECT EXISTS(SELECT FROM t_application a JOIN t_resume r USING(resume_id) JOIN v_flow_node n
           ON n.company_id=a.company_id AND n.stage=a.stage AND n.flow_version=a.flow_version
-          WHERE a.opening_id=#{opening} AND NOT n.terminal AND lower(r.email)=lower(#{email}))
+          WHERE a.opening_id=#{opening} AND a.privacy_state='ACTIVE' AND NOT n.terminal AND lower(r.email)=lower(#{email}))
     </select>
     <select id="first" resultType="org.openats.modules.application.mapper.ReferralMapper$Row">
         <include refid="projection"/> AND r.application_id=#{application} AND r.status='CONFIRMED'

@@ -23,7 +23,7 @@ public record WorkItem(String itemKey, Long companyId, String kind, String statu
 
     public WorkItem forDisplay(boolean team, boolean manage) {
         if (!team && taskId == null) return this;
-        boolean remind = team && manage && canAct;
+        boolean remind = team && manage && canAct && !"PRIVACY".equals(kind);
         // Anonymous assessments deliberately expose only the original task reference.
         return new WorkItem(itemKey,companyId,kind,status,ownerId,ownerName,
                 team ? openingId : null, team ? openingTitle : null, null,null,null,null,null,

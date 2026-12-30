@@ -13,6 +13,8 @@ public interface TalentMapper {
                   String category, String tags, boolean favorite, boolean downloadable, boolean confidential, Instant untilAt) {}
     record Share(Long employee, String name, Instant untilAt, boolean downloadable) {}
     record Invite(Long id, Long opening, String title, String status, Instant untilAt, Instant verifiedAt, String evidence, Long result) {}
+    @org.apache.ibatis.annotations.Select("SELECT application_id FROM t_application WHERE application_id=#{application} AND privacy_state='ACTIVE' FOR UPDATE")
+    Long lockSubject(Long application);
     Long lockPortal(Long application);
     Source source(Long application);
     int add(Source src, Long owner, String category, String tags);

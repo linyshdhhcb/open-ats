@@ -19,7 +19,7 @@
         <include refid="org.openats.modules.application.mapper.ApplicationCaseMapper.effectiveChain"/>
     </sql>
     <sql id="cohort">
-        <include refid="scope"/> AND <include refid="date"/> BETWEEN #{q.start} AND #{q.end}
+        <include refid="scope"/> <if test="detail">AND a.privacy_state='ACTIVE'</if> AND <include refid="date"/> BETWEEN #{q.start} AND #{q.end}
     </sql>
     <sql id="start">timezone('Asia/Shanghai',CAST(#{q.start} AS timestamp))</sql>
     <sql id="end">least(#{asOf},timezone('Asia/Shanghai',CAST(#{q.end} AS timestamp)+interval '1 day'))</sql>
@@ -35,15 +35,21 @@
         <include refid="cohort"/> ORDER BY a.application_id
     </select>
     <select id="visits" resultType="org.openats.modules.application.mapper.ReportMapper$Visit">
-        WITH windows AS (
+        WITH segments AS (
             SELECT a.application_id,coalesce(node->>'metricKey',v.stage) AS metric,
+                sum(CASE WHEN m.item_id IS NULL THEN 1 ELSE 0 END)
+                    OVER(PARTITION BY a.application_id ORDER BY v.entered_at,v.visit_id) AS business_visit,
                 greatest(v.entered_at,<include refid="start"/>) AS lo,
                 least(v.exited_at,a.terminal_at,<include refid="end"/>) AS hi,
                 v.exited_at IS NULL AND a.terminal_at IS NULL AS ongoing
             FROM t_application a JOIN t_stage_visit v USING(application_id)
+            LEFT JOIN t_flow_migration_item m ON m.company_id=v.company_id AND m.target_visit_id=v.visit_id
             JOIN t_flow_revision f ON f.company_id=a.company_id AND f.flow_version=v.flow_version
             LEFT JOIN LATERAL (SELECT jsonb_array_elements(f.definition->'nodes') AS node) nodes ON node->>'key'=v.stage
             <include refid="cohort"/>
+        ), windows AS (
+            SELECT application_id,metric,min(lo) AS lo,max(hi) AS hi,bool_or(ongoing) AS ongoing
+            FROM segments GROUP BY application_id,metric,business_visit
         )
         SELECT w.application_id,w.metric,d.seconds,greatest(0,d.seconds-coalesce(p.paused,0)) AS net,w.ongoing
         FROM windows w
@@ -65,6 +71,7 @@
         JOIN t_opening_seat s ON s.seat_id=x.seat_id
         LEFT JOIN t_onboarding b ON b.offer_id=i.offer_id AND b.verified_at IS NOT NULL
         <include refid="scope"/>
+        <if test="detail">AND a.privacy_state='ACTIVE'</if>
         AND (CAST(timezone('Asia/Shanghai',r.responded_at) AS date) BETWEEN #{q.start} AND #{q.end}
             OR b.actual_date BETWEEN #{q.start} AND #{q.end})
         ORDER BY s.seat_id,r.responded_at
@@ -75,7 +82,7 @@
             SELECT a.opening_id,coalesce(a.created_by,a.received_by) AS actor,a.accepted_at AS at_time FROM base a
             UNION ALL SELECT a.opening_id,g.employee_id,v.exited_at FROM base a JOIN t_stage_visit v USING(application_id)
                 JOIN t_recruiting_assignment g ON g.assignment_id=v.exit_assignment_id
-                WHERE v.exit_action NOT IN ('ISSUE','ACCEPT','REJECT','ARRIVE')
+                WHERE v.exit_action NOT IN ('ISSUE','ACCEPT','REJECT','ARRIVE','MIGRATE','REVERT')
             UNION ALL SELECT a.opening_id,d.issued_by,d.issued_at FROM base a JOIN t_offer_issue i USING(application_id) JOIN t_offer_dispatch d USING(offer_id)
             UNION ALL SELECT a.opening_id,r.recorded_by,r.recorded_at FROM base a JOIN t_offer_issue i USING(application_id)
                 JOIN t_offer_response r ON r.offer_id=i.offer_id

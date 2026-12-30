@@ -20,6 +20,9 @@ public class RecruitingApprovalProperties {
         private List<Long> departmentIds = List.of();
         private List<Long> memberEmployeeIds = List.of();
         private List<Long> managerEmployeeIds = List.of();
+        private List<Long> transferEmployeeIds = List.of();
+        private String transferRecipient;
+        private List<Long> privacyEmployeeIds = List.of();
         private List<Long> approverEmployeeIds = List.of();
         private List<Long> interviewerEmployeeIds = List.of();
         /** R02 configuration scope only; never delegated as a business assignment. */

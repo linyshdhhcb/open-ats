@@ -4,12 +4,18 @@ import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const src = fileURLToPath(new URL('../src/', import.meta.url)).replaceAll('\\', '/');
-const out = fileURLToPath(new URL('../../.runtime/panel/', import.meta.url));
+const out = fileURLToPath(new URL(process.argv.includes('--talent') ? '../../.runtime/talent-panel/' : process.argv.includes('--data') ? '../../.runtime/data-panel/' : process.argv.includes('--privacy') ? '../../.runtime/privacy-panel/' : '../../.runtime/panel/', import.meta.url));
 const modules = {
   'virtual:grant-test': `
     import { createApp, h, reactive, ref } from 'vue';
     import Ant from 'ant-design-vue';
     import { installUiLanguage } from '/@/i18n/ui';
+    import { createI18n } from 'vue-i18n';
+    import BrandDialog from '/@/views/system/config/components/brand-dialog.vue';
+    import TransferPanel from '/@/views/recruiting/components/transfer-panel.vue';
+    import FormFields from '/@/components/application/form-fields.vue';
+    import TalentPool from '/@/views/candidate/components/talent-pool.vue';
+    import PrivacyDrawer from '/@/views/workspace/components/privacy-drawer.vue';
     import Dispatch from '/@/views/offer/components/dispatch-actions.vue';
     import Joining from '/@/views/offer/components/joining-panel.vue';
     import Handoff from '/@/views/offer/components/handoff-panel.vue';
@@ -28,10 +34,13 @@ const modules = {
     import AdvanceDialog from '/@/views/application/components/advance-dialog.vue';
     import { ownerBoard } from '/@/views/application/board-policy';
     import FlowBinding from '/@/views/opening/components/flow-binding.vue';
+    import FlowMigration from '/@/views/opening/components/flow-migration.vue';
     import JdEditor from '/@/views/opening/components/jd-editor.vue';
     import { copyBody, revisionBody } from '/@/views/opening/jd-policy';
     import { openingApi } from '/@/api/opening/opening-api';
-    if (window.sample.operation === 'openingList') window.sample = reactive(window.sample);
+    if (['openingList','privacy','brand','transfer','fields'].includes(window.sample.operation)) window.sample = reactive(window.sample);
+    if (window.sample.operation === 'privacy') window.sample.user = reactive({ employeeId: window.sample.actor, token: 'fixture',
+      isCurrentSession: token => token === undefined || window.sample.user.token === token });
     const sample = window.sample;
     const body = ref(copyBody());
     const submitJD = () => openingApi.reviseJD(revisionBody(sample.target, body.value, undefined, 'panel-revision'));
@@ -39,8 +48,16 @@ const modules = {
       ? h('main', { style:'padding:16px;max-width:680px' }, [
           h(Joining,{plan:sample.row.joining,reasonText:sample.row.delayReason}), h(Handoff,{row:sample.row,company:1})
         ])
+      : sample.operation === 'brand' ? h(BrandDialog, {companyId:1})
+      : sample.operation === 'transfer' ? h(TransferPanel, {grant:sample.grant})
+      : sample.operation === 'fields' ? h(FormFields, {definition:sample.definition, modelValue:sample.answers,
+          language:sample.language, 'onUpdate:modelValue': answers => { sample.answers = answers; }})
+      : sample.operation === 'talent' ? h(TalentPool, {company:sample.company.companyId, target:sample.target})
+      : sample.operation === 'privacy' ? (sample.closed ? null : h(PrivacyDrawer, {companies:[sample.company],
+          onClose: () => { sample.closed = true; }, onSaved: () => { sample.saved = true; }}))
       : sample.operation === 'dispatch' ? h(Dispatch,{row:sample.row,company:1})
       : sample.operation === 'openingList' ? h(OpeningList)
+      : sample.operation === 'flowMigration' ? h(FlowMigration, { opening: sample.target, capture: () => () => true })
       : sample.operation === 'resumeDetail' ? h(ResumeDetail, {applicationId: sample.detail.applicationId,
           openingId:sample.detail.openingId,contact:!!sample.contact})
       : ['returnStage','eliminate','reactivate','withdraw','pause','resume'].includes(sample.operation)
@@ -68,12 +85,13 @@ const modules = {
       : h(Dialog, {mode:'grant', company:sample.company,
       receipt:null, canSubmit:()=>true})}).use(Ant).component('PlusOutlined', PlusOutlined).component('ReloadOutlined', ReloadOutlined);
     const locale = ref(sample.language || 'zh_CN');
+    app.use(createI18n({ legacy:false, locale:locale.value, messages:{} }));
     installUiLanguage(app, locale);
     window.switchPanelLanguage = language => locale.value = language;
     app.mount('#app');
   `,
   '/@/directives/permission-directive': 'export const hasWebPermission = key => window.sample.permissions?.includes(key);',
-  '/@/store/auth/user-store': 'export const useUserStore = () => ({ employeeId: window.sample.actor, token: true, isCurrentSession: () => true });',
+  '/@/store/auth/user-store': 'export const useUserStore = () => window.sample.user || ({ employeeId: window.sample.actor, token: true, isCurrentSession: () => true });',
   '/@/api/http-client': `
     export async function getRequest(path, q) {
       if (window.sample.operation === 'resumeDetail' && path === '/application/detail/' + window.sample.detail.applicationId)
@@ -87,7 +105,29 @@ const modules = {
         throw Error('Unexpected selection');
       return window.sample.roles[q.purpose];
     }
+    export async function postDownload(path, data) { return window.dataHttp(path,data); }
     export async function postRequest(path, data) {
+      if (['brand','transfer'].includes(window.sample.operation)) {
+        const reply = await window.dataHttp(path,data);
+        if (reply.code !== 0) throw {data:reply};
+        return reply;
+      }
+      if (['privacy','talent'].includes(window.sample.operation)) {
+        const reply = await window.privacyHttp(path,data);
+        if (reply.code !== 0) throw {data: reply};
+        return reply;
+      }
+      if (window.sample.operation === 'flowMigration') {
+        const sample = window.sample;
+        if (sample.target.openingId !== data.openingId) throw Error('Unexpected opening');
+        if (path === '/application/migration/' + (sample.undo ? 'revertPreview' : 'preview')) {
+          const rows = sample.rows.filter(row => !data.ids || data.ids.includes(row.applicationId));
+          return {data:{rows, allowed:!!data.ids && rows.every(row => !row.blocker), digest:'b'.repeat(64)}};
+        }
+        if (path !== '/application/migration/' + (sample.undo ? 'revert' : 'execute')) throw Error('Unexpected migration');
+        window.submitted = data;
+        return {data:[{batchId:'fixture'}]};
+      }
       if (window.sample.operation === 'openingList' && path === '/opening/queryPage') {
         const list = window.sample.jobs.filter(row => row.companyId === data.companyId);
         if (window.sample.delay === data.companyId) await new Promise(resolve => { window.release = resolve; });

@@ -4,7 +4,8 @@
     <sql id="fromCase">
         FROM t_application_case c JOIN t_application a
           ON a.company_id=c.company_id AND a.application_id=c.source_application_id
-        WHERE c.company_id=#{company}
+        WHERE c.company_id=#{company} AND a.privacy_state='ACTIVE'
+          AND NOT EXISTS (SELECT FROM t_application x WHERE x.application_id=c.target_application_id AND x.privacy_state!='ACTIVE')
     </sql>
     <sql id="projection">
         SELECT c.case_id,c.case_type,c.created_by,c.decided_by,c.correction_reason,c.effective_at,a.applied_date,a.stage,
@@ -50,11 +51,11 @@
     </select>
     <select id="existing" resultType="org.openats.modules.application.vo.CaseExistingVO">
         SELECT application_id,version,applied_date,stage FROM t_application
-        WHERE company_id=#{companyId} AND opening_id=#{targetOpeningId} AND candidate_id=#{candidateId}
+        WHERE privacy_state='ACTIVE' AND company_id=#{companyId} AND opening_id=#{targetOpeningId} AND candidate_id=#{candidateId}
         ORDER BY application_id DESC
     </select>
     <select id="lockApplications" resultType="long" flushCache="true" useCache="false">
-        SELECT application_id FROM t_application WHERE company_id=#{company} AND application_id IN
+        SELECT application_id FROM t_application WHERE privacy_state='ACTIVE' AND company_id=#{company} AND application_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY application_id FOR UPDATE
     </select>

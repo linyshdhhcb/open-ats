@@ -222,8 +222,16 @@ export async function getImageBlob(url: '/support/file/avatar' | '/support/file/
  * 文件下载
  */
 export async function getDownload(url: string, params?: unknown) {
+  return downloadBlob(() => httpClient.get<Blob>(url, { params, responseType: 'blob' }));
+}
+
+export async function postDownload(url: string, data: unknown) {
+  return downloadBlob(() => httpClient.post<Blob>(url, data, { responseType: 'blob' }));
+}
+
+async function downloadBlob(request: () => Promise<AxiosResponse<Blob>>) {
   try {
-    const response = await httpClient.get<Blob>(url, { params, responseType: 'blob' });
+    const response = await request();
     handleDownloadData(response);
   } catch (error) {
     if (axios.isCancel(error)) return;

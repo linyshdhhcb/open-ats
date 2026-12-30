@@ -2,6 +2,15 @@ import type { Assignment, GrantRole, GrantScope, RecruitingAction, RecruitingCom
 
 export const actionLabels: Record<string, string> = {
   MANAGE_ASSIGNMENTS: '管理分工',
+  PRIVACY_REGISTER: '登记隐私请求',
+  PRIVACY_ASSIGN: '分派隐私请求',
+  PRIVACY_REVIEW: '审核隐私请求',
+  PRIVACY_EXECUTE: '执行隐私请求',
+  PRIVACY_DOWNLOAD: '交付个人副本',
+  PRIVACY_POLICY: '维护留存规则',
+  APPLICATION_MIGRATE: '迁移在途应聘',
+  APPLICATION_MIGRATE_REVERT: '回退在途迁移',
+  TRANSFER_EXPORT: '企业数据迁出',
   OPENING_CONFIDENTIAL_READ: '查看保密职位',
   OPENING_CONFIDENTIALITY: '调整保密范围',
   OPENING_BIND_FLOW: '绑定招聘流程',
@@ -51,18 +60,21 @@ export const actionLabels: Record<string, string> = {
 export const fieldLabels: Record<string, string> = { CONTACT: '联系方式', SALARY: '薪资' };
 
 const configLabels: Record<string, string> = {
+  BRAND_CONFIG: '发布官网品牌',
+  FORM_READ: '查看表单', FORM_EDIT: '编辑表单', FORM_PUBLISH: '发布表单',
   FLOW_READ: '查看流程', FLOW_EDIT: '编辑流程', FLOW_PUBLISH: '发布流程', FLOW_RETIRE: '停用流程',
   TEMPLATE_QUERY: '查看职位模板', TEMPLATE_SAVE: '维护职位模板',
 };
 
 const shared: RecruitingAction[] = [
+  'PRIVACY_REGISTER', 'TRANSFER_EXPORT',
   'OPENING_CREATE', 'OPENING_READ', 'APPLICATION_READ', 'OPENING_CONFIDENTIAL_READ', 'OPENING_CONFIDENTIALITY',
   'OPENING_BIND_FLOW', 'OPENING_REVISE_JD', 'OPENING_STOP_INTAKE', 'OPENING_RESUME_INTAKE',
   'OPENING_FREEZE_SEAT', 'OPENING_UNFREEZE_SEAT', 'OPENING_CLOSE', 'OPENING_REOPEN', 'OPENING_RESOLVE_DISPOSITION',
 ];
 const permitted: Record<GrantRole, RecruitingAction[]> = {
-  R03: [...shared, 'OPENING_REASSIGN', 'OFFER_REASSIGN', 'OPENING_REASSIGN_DISPOSITION'],
-  R04: [...shared, 'APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE',
+  R03: [...shared, 'PRIVACY_ASSIGN', 'PRIVACY_REVIEW', 'PRIVACY_EXECUTE', 'PRIVACY_DOWNLOAD', 'PRIVACY_POLICY', 'OPENING_REASSIGN', 'OFFER_REASSIGN', 'OPENING_REASSIGN_DISPOSITION'],
+  R04: [...shared, 'APPLICATION_MIGRATE', 'APPLICATION_MIGRATE_REVERT', 'APPLICATION_REGISTER', 'APPLICATION_ADVANCE', 'RESUME_READ', 'RESUME_REUSE',
     'INTERVIEW_SCHEDULE', 'INTERVIEW_ATTENDANCE', 'OFFER_READ', 'OFFER_ISSUE', 'OFFER_CREATE', 'SALARY_WRITE',
     'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL', 'ONBOARD_EXPORT', 'APPLICATION_RETURN_STAGE', 'APPLICATION_ELIMINATE',
     'APPLICATION_REACTIVATE', 'APPLICATION_WITHDRAW', 'APPLICATION_PAUSE', 'APPLICATION_RESUME', 'APPLICATION_CASE_READ',
@@ -72,6 +84,8 @@ const permitted: Record<GrantRole, RecruitingAction[]> = {
 };
 
 const groups: { title: string; codes: RecruitingAction[] }[] = [
+  { title: '数据管理', codes: ['PRIVACY_REGISTER', 'PRIVACY_ASSIGN', 'PRIVACY_REVIEW', 'PRIVACY_EXECUTE',
+    'PRIVACY_DOWNLOAD', 'PRIVACY_POLICY', 'TRANSFER_EXPORT', 'APPLICATION_MIGRATE', 'APPLICATION_MIGRATE_REVERT'] },
   { title: '职位与保密', codes: ['OPENING_READ', 'OPENING_CREATE', 'OPENING_REASSIGN', 'OPENING_REVISE_JD',
     'OPENING_BIND_FLOW', 'OPENING_CONFIDENTIAL_READ', 'OPENING_CONFIDENTIALITY'] },
   { title: '收件与名额', codes: ['OPENING_STOP_INTAKE', 'OPENING_RESUME_INTAKE', 'OPENING_FREEZE_SEAT', 'OPENING_UNFREEZE_SEAT'] },
@@ -103,7 +117,7 @@ export function validateGrant(role: GrantRole, scope: GrantScope | undefined, ac
   const available = grantOptions(role, scope);
   if (!available.actions.length) return '当前角色无可授权操作，请核对核准名单';
   if (!actions.length) return '请至少选择一项操作权限';
-  if (actions.length > 39 || actions.length !== new Set(actions).size || fields.length !== new Set(fields).size ||
+  if (actions.length > 52 || actions.length !== new Set(actions).size || fields.length !== new Set(fields).size ||
     actions.some(action => !available.actions.includes(action)) || fields.some(field => !available.fields.includes(field)) ||
     (role === 'R11' && (!fields.includes('SALARY') || !actions.includes('OFFER_APPROVE'))) ||
     (role === 'R09' && !actions.includes('INTERVIEW_RESULT'))) {

@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.PrivacyDataMapper">
+    <select id="publish" resultType="long" affectData="true" flushCache="true" useCache="false">
+        INSERT INTO t_retention_rule(company_id,purpose,outcome,anchor,revision,days,recovery_days,enabled,
+            basis_ref,actor_id,assignment_id,command_id,command_digest)
+        VALUES(#{input.companyId},#{input.purpose},#{input.outcome},#{input.anchor},#{input.version}+1,
+            #{input.days},#{input.recoveryDays},#{input.enabled},#{input.basis},#{actor},#{assignment},
+            #{input.commandId},#{digest}) RETURNING rule_id
+    </select>
+    <sql id="expires">
+        (CASE r.anchor WHEN 'ACCEPTED' THEN f.accepted_at WHEN 'TERMINAL' THEN f.terminal_at
+            WHEN 'SUBMITTED' THEN f.submitted_at ELSE f.created_at END)+r.days*interval '24 hours'
+    </sql>
+    <select id="due" resultType="org.openats.modules.application.mapper.PrivacyDataMapper$Due">
+        WITH subjects AS (
+            SELECT a.*,j.department_id,j.confidential,NULL::timestamptz submitted_at,
+                CASE WHEN a.stage='ARRIVED' THEN 'ARRIVED' WHEN a.terminal_at IS NULL THEN 'ACTIVE' ELSE 'ENDED' END outcome
+            FROM t_application a JOIN t_opening j USING(company_id,opening_id)
+            WHERE a.company_id=#{company} AND a.privacy_state='ACTIVE'
+        )
+        SELECT f.application_id,f.department_id,f.confidential,r.rule_id,r.purpose,<include refid="expires"/> AS expires
+        FROM subjects f JOIN t_retention_rule r USING(company_id,outcome)
+        WHERE r.enabled AND <include refid="expires"/> &lt;= #{now}
+          AND (r.purpose='APPLICATION' OR (SELECT e.action FROM t_portal_event e WHERE e.company_id=f.company_id
+             AND e.application_id=f.application_id AND e.purpose=r.purpose ORDER BY event_id DESC LIMIT 1)='GRANT')
+          AND NOT EXISTS(SELECT FROM t_privacy_request x WHERE x.application_id=f.application_id AND x.purpose=r.purpose
+              AND x.request_type IN ('ERASE','RESTRICT') AND x.status NOT IN ('DONE','DENIED'))
+        ORDER BY expires,f.application_id,r.rule_id
+    </select>
+    <select id="otherRetention" resultType="boolean">
+        WITH facts AS (
+            SELECT a.*,NULL::timestamptz submitted_at,
+                CASE WHEN a.stage='ARRIVED' THEN 'ARRIVED' WHEN a.terminal_at IS NULL THEN 'ACTIVE' ELSE 'ENDED' END outcome
+            FROM t_application a WHERE a.application_id=#{applicationId} AND a.company_id=#{companyId}
+        )
+        SELECT EXISTS(SELECT FROM facts f JOIN t_portal_event e USING(company_id,application_id)
+            LEFT JOIN t_retention_rule r ON r.company_id=f.company_id AND r.purpose=e.purpose AND r.outcome=f.outcome AND r.enabled
+            WHERE e.action='GRANT' AND e.purpose!='APPLICATION'
+              AND (r.rule_id IS NULL OR <include refid="expires"/> IS NULL OR <include refid="expires"/> > clock_timestamp())
+              AND NOT EXISTS (SELECT FROM t_privacy_event pe JOIN t_privacy_request pr USING(company_id,request_id)
+                    WHERE pr.application_id=f.application_id AND pr.purpose=e.purpose AND pe.object_type='PURPOSE'
+                      AND pe.result='ERASED'))
+    </select>
+    <select id="period" resultType="org.openats.modules.application.mapper.PrivacyDataMapper$Period">
+        WITH facts AS (
+            SELECT CASE WHEN stage='ARRIVED' THEN 'ARRIVED' WHEN terminal_at IS NULL THEN 'ACTIVE' ELSE 'ENDED' END outcome,
+                accepted_at,terminal_at,created_at,NULL::timestamptz submitted_at
+            FROM t_application WHERE company_id=#{companyId} AND application_id=#{applicationId}
+            UNION ALL
+            SELECT CASE WHEN bool_or(a.stage='ARRIVED') THEN 'ARRIVED'
+                        WHEN bool_or(a.terminal_at IS NULL) THEN 'ACTIVE' ELSE 'ENDED' END,
+                   max(a.accepted_at),max(a.terminal_at),c.created_at,NULL::timestamptz
+            FROM t_candidate c JOIN t_application a USING(company_id,candidate_id)
+            WHERE c.company_id=#{companyId} AND c.candidate_id=#{candidateId} GROUP BY c.candidate_id
+            UNION ALL
+            SELECT 'DRAFT',NULL,NULL,(SELECT min(created_at) FROM t_portal_event e
+                WHERE e.access_id=p.access_id AND e.action='ISSUED'),i.submitted_at FROM t_portal_access p
+            LEFT JOIN t_portal_intake i USING(company_id,access_id)
+            WHERE p.company_id=#{companyId} AND p.access_id=#{accessId} AND p.application_id IS NULL
+        )
+        SELECT r.rule_id,<include refid="expires"/> AS expires,r.recovery_days,r.enabled
+        FROM facts f JOIN t_retention_rule r USING(outcome)
+        WHERE r.company_id=#{companyId} AND r.purpose=#{purpose}
+          AND (r.rule_id=#{ruleId} OR (CAST(#{ruleId} AS bigint) IS NULL AND r.enabled))
+    </select>
+    <!-- Only this application's materials. Never serialize rows or offer snapshots wholesale. -->
+    <sql id="versions">
+        SELECT resume_id FROM t_application WHERE company_id=#{companyId} AND application_id=#{applicationId}
+        UNION SELECT resume_id FROM t_application_supplement WHERE company_id=#{companyId} AND application_id=#{applicationId}
+    </sql>
+    <sql id="answers">
+        jsonb_build_object('revision',i.form_revision_id,'notice',i.notice_version,'answers',i.answers-'assetId',
+            'additional',i.form_answers,'submitted',i.submitted_at)
+    </sql>
+    <select id="personalCopy" resultType="string" flushCache="true" useCache="false">
+        <choose>
+        <when test="candidateId!=null">
+            SELECT jsonb_build_object('name',name,'phone',phone,'email',email)::text FROM t_candidate
+            WHERE company_id=#{companyId} AND candidate_id=#{candidateId} AND privacy_state='ACTIVE'
+              AND NOT EXISTS(SELECT FROM t_application a WHERE a.company_id=#{companyId}
+                  AND a.candidate_id=#{candidateId} AND a.privacy_state='RESTRICTED')
+        </when>
+        <when test="accessId!=null">
+            SELECT jsonb_build_object('email',p.email,'intake',<include refid="answers"/>,
+              'originalBase64',encode(f.pdf,'base64'))::text
+            FROM t_portal_access p LEFT JOIN t_portal_intake i USING(company_id,access_id)
+            LEFT JOIN t_resume_asset f ON f.asset_id=i.asset_id AND f.portal_access_id=p.access_id
+            WHERE p.company_id=#{companyId} AND p.access_id=#{accessId} AND p.application_id IS NULL
+              AND p.privacy_state='ACTIVE' AND p.expires_at>clock_timestamp()
+        </when>
+        <otherwise>
+            SELECT jsonb_build_object('application',a.application_id,'version',a.version,'status',a.stage,
+                'appliedDate',a.applied_date,'email',p.email,'intake',<include refid="answers"/>,
+                'materials',(SELECT jsonb_agg(jsonb_build_object('version',r.resume_version,'name',r.name,
+                    'phone',r.phone,'email',r.email,'text',r.resume_text,'format',r.body_format,
+                    'originalBase64',encode(f.pdf,'base64')) ORDER BY r.resume_version)
+                    FROM t_resume r LEFT JOIN t_resume_asset f USING(company_id,asset_id)
+                    WHERE r.resume_id IN (<include refid="versions"/>) AND r.privacy_state='ACTIVE'),
+                'purposes',(SELECT jsonb_agg(jsonb_build_object('purpose',purpose,'action',action,
+                    'notice',notice_version,'time',created_at) ORDER BY event_id)
+                    FROM t_portal_event WHERE company_id=a.company_id AND application_id=a.application_id AND purpose IS NOT NULL),
+                'decisions',(SELECT jsonb_agg(jsonb_build_object('type',request_type,'result',status)
+                    ORDER BY request_id) FROM t_privacy_request WHERE application_id=a.application_id AND status IN ('DONE','DENIED')),
+                'issued',(SELECT jsonb_agg(jsonb_build_object('issuedAt',d.issued_at,'version',d.content_version,
+                    'title',c.title,'amount',c.amount::text,'currency',c.currency,'period',c.period,'date',c.agreed_date,
+                    'body',c.terms_snapshot->>'body','items',(SELECT jsonb_agg(jsonb_build_object('label',line->>'label',
+                        'amount',line->>'amount')) FROM jsonb_array_elements(c.terms_snapshot->'items') line WHERE line->'visible'='true'))
+                    ORDER BY d.issue_seq) FROM t_offer_issue o JOIN t_offer_dispatch d USING(offer_id)
+                    JOIN t_offer_content c ON c.offer_id=d.offer_id AND c.content_version=d.content_version
+                    WHERE o.application_id=a.application_id),
+                'joining',(SELECT jsonb_agg(jsonb_build_object('version',e.material_revision,'documentBase64',encode(e.document,'base64'))
+                    ORDER BY e.material_revision) FROM t_offer o JOIN t_onboarding n USING(offer_id)
+                    JOIN t_onboarding_event e USING(onboarding_id) WHERE o.application_id=a.application_id
+                    AND e.document IS NOT NULL AND e.access_id=p.access_id))::text
+            FROM t_application a LEFT JOIN t_portal_access p USING(company_id,application_id)
+            LEFT JOIN t_portal_intake i ON i.company_id=a.company_id AND i.access_id=a.portal_access_id
+            WHERE a.company_id=#{companyId} AND a.application_id=#{applicationId} AND a.privacy_state='ACTIVE'
+        </otherwise>
+        </choose>
+    </select>
+    <select id="blocked" resultType="boolean">
+        SELECT EXISTS(
+            SELECT FROM t_application WHERE application_id=#{applicationId}
+              AND (terminal_at IS NULL OR stage='ARRIVED')
+            UNION ALL SELECT FROM t_offer o LEFT JOIN t_offer_review r USING(offer_id)
+                LEFT JOIN t_seat_occupation x USING(offer_id)
+                WHERE o.application_id=#{applicationId} AND (r.status='PENDING' OR o.status IN ('ISSUED','ACCEPTED')
+                    OR x.occupation_id IS NOT NULL AND x.released_at IS NULL)
+            UNION ALL SELECT FROM t_application_case WHERE (source_application_id=#{applicationId}
+                OR target_application_id=#{applicationId}) AND status IN ('PENDING','VERIFIED')
+            UNION ALL SELECT FROM t_interview WHERE application_id=#{applicationId} AND cancelled_at IS NULL
+                AND attendance='PENDING'
+            UNION ALL SELECT FROM t_privacy_request WHERE company_id=#{companyId} AND request_id!=#{requestId}
+                AND (application_id=#{applicationId} OR access_id=#{accessId})
+                AND status NOT IN ('DONE','DENIED') AND request_type NOT IN ('ACCESS','COPY')
+            UNION ALL SELECT FROM t_portal_intake WHERE access_id=#{accessId} AND status IN ('REVIEW','UNASSIGNED'))
+    </select>
+    <select id="deliveredExternally" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_offer o JOIN t_onboarding n USING(offer_id)
+            JOIN t_onboarding_handoff h USING(onboarding_id) WHERE o.application_id=#{applicationId}
+            UNION ALL SELECT FROM t_privacy_request WHERE (application_id=#{applicationId} OR access_id=#{accessId} OR candidate_id=#{candidateId})
+                AND request_type IN ('COPY','ACCESS') AND status='DONE')
+    </select>
+    <select id="restorable" resultType="boolean">
+        SELECT coalesce((SELECT restore_until>clock_timestamp() AND NOT EXISTS (
+            SELECT FROM t_privacy_event e WHERE e.request_id=r.request_id AND e.result='ERASED')
+            FROM t_privacy_request r WHERE company_id=#{companyId} AND request_id!=#{requestId}
+              AND (application_id=#{applicationId} OR access_id=#{accessId} OR candidate_id=#{candidateId})
+              AND purpose=#{purpose} AND request_type IN ('RESTRICT','ERASE')
+              AND restore_until IS NOT NULL ORDER BY request_id DESC LIMIT 1),false)
+    </select>
+    <update id="erasePurpose">
+        WITH archived AS (
+            UPDATE t_talent_member SET tags='',category='ERASED'
+            WHERE #{purpose}='TALENT' AND application_id=#{applicationId} RETURNING member_id
+        ), attempts AS (
+            UPDATE t_talent_invite SET evidence='ERASED' WHERE member_id IN (SELECT member_id FROM archived)
+                AND evidence IS NOT NULL
+        )
+        UPDATE t_portal_event SET basis_ref='ERASED' WHERE company_id=#{companyId} AND application_id=#{applicationId}
+            AND purpose=#{purpose} AND source='OFFLINE'
+    </update>
+    <update id="restrict">
+        WITH changed AS (
+            UPDATE t_application SET privacy_state=#{state},version=version+1 WHERE company_id=#{row.companyId}
+                AND application_id=#{row.applicationId} AND privacy_state!='ERASED' RETURNING application_id,resume_id
+        ), closed AS (
+            DELETE FROM t_application_reader WHERE application_id IN (SELECT application_id FROM changed)
+        ), material AS (
+            UPDATE t_resume SET privacy_state=#{state} WHERE privacy_state!='ERASED' AND resume_id IN
+                (SELECT resume_id FROM changed UNION ALL SELECT resume_id FROM t_application_supplement
+                    WHERE application_id IN (SELECT application_id FROM changed))
+        )
+        UPDATE t_portal_access SET privacy_state=#{state},reference_hash=#{reference},account_id=NULL,verified_at=NULL,
+            session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL,pending_email=NULL,new_proof_hash=NULL
+        WHERE company_id=#{row.companyId} AND (application_id=#{row.applicationId} OR access_id=#{row.accessId})
+            AND privacy_state!='ERASED'
+    </update>
+    <update id="invalidateCopies">
+        UPDATE t_privacy_request SET copy_digest=NULL,recipient_ref=NULL,available_until=NULL,
+            status='RECHECK',recheck_at=clock_timestamp(),version=version+1
+        WHERE company_id=#{companyId} AND (application_id=#{applicationId} OR access_id=#{accessId} OR candidate_id=#{candidateId})
+          AND status='READY' AND request_type IN ('COPY','ACCESS')
+    </update>
+    <select id="resumes" resultType="long">
+        SELECT resume_id FROM t_resume WHERE resume_id IN (<include refid="versions"/>)
+            AND privacy_state='RESTRICTED' ORDER BY resume_id FOR UPDATE
+    </select>
+    <select id="documents" resultType="long">
+        SELECT event_id FROM t_onboarding_event WHERE document IS NOT NULL AND onboarding_id IN (
+            SELECT n.onboarding_id FROM t_offer o JOIN t_onboarding n USING(offer_id)
+            WHERE o.application_id=#{applicationId})
+        ORDER BY event_id FOR UPDATE
+    </select>
+    <update id="detachIntake">
+        UPDATE t_portal_intake SET asset_id=NULL,answers='{}',form_answers='{}',prior_form_answers='{}',form_requests='{}'
+        WHERE company_id=#{companyId} AND access_id IN (SELECT access_id FROM t_portal_access
+            WHERE company_id=#{companyId} AND (application_id=#{applicationId} OR access_id=#{accessId}))
+    </update>
+    <update id="eraseDetails">
+        WITH subject AS (SELECT candidate_id FROM t_application WHERE application_id=#{applicationId}),
+        master AS (
+            UPDATE t_candidate c SET name=NULL,phone=NULL,email=NULL,privacy_state='ERASED'
+            WHERE c.company_id=#{companyId} AND c.candidate_id IN (SELECT candidate_id FROM subject)
+              AND NOT EXISTS(SELECT FROM t_application a WHERE a.candidate_id=c.candidate_id
+                AND a.application_id!=#{applicationId} AND a.privacy_state!='ERASED')
+        ), applications AS (
+            UPDATE t_application SET privacy_state='ERASED',evidence_ref='ERASED',version=version+1
+            WHERE company_id=#{companyId} AND application_id=#{applicationId} AND privacy_state='RESTRICTED'
+        ), visits AS (
+            UPDATE t_stage_visit SET reason=NULL,exit_reason=NULL WHERE application_id=#{applicationId}
+        ), pauses AS (
+            UPDATE t_stage_pause SET reason_note=NULL,resume_condition='ERASED',dispositions='[]',
+               end_evidence_ref=CASE WHEN end_evidence_ref IS NOT NULL THEN 'ERASED' END WHERE application_id=#{applicationId}
+        ), referrals AS (
+            UPDATE t_referral SET name=NULL,email=NULL,evidence=NULL,erased=true WHERE application_id=#{applicationId}
+        ), decisions AS (
+            UPDATE t_referral_decision SET reason='ERASED' WHERE application_id=#{applicationId}
+        ), evaluations AS (
+            UPDATE t_interview_evaluation SET conclusion='ERASED',private_note=NULL,form_answers='{}'
+            WHERE participation_id IN (SELECT p.participation_id FROM t_interview i
+                JOIN t_interview_participation p USING(interview_id) WHERE i.application_id=#{applicationId})
+        ), waivers AS (
+            UPDATE t_interview_waiver SET reason='ERASED' WHERE interview_id IN
+                (SELECT interview_id FROM t_interview WHERE application_id=#{applicationId})
+        ), stage_evidence AS (
+            UPDATE t_advance_receipt SET evidence_ref='ERASED'
+                WHERE application_id=#{applicationId} AND evidence_ref IS NOT NULL
+        ), transfer_reasons AS (
+            UPDATE t_application_case SET correction_reason=CASE WHEN correction_reason IS NOT NULL THEN 'ERASED' END,
+                intent_evidence_ref=CASE WHEN intent_evidence_ref IS NOT NULL THEN 'ERASED' END
+                WHERE source_application_id=#{applicationId}
+        ), case_notes AS (
+            UPDATE t_application_case_event SET evidence_ref='ERASED',disposition_result='[]'
+                WHERE case_id IN (SELECT case_id FROM t_application_case WHERE source_application_id=#{applicationId})
+        ), dispositions AS (
+            UPDATE t_opening_disposition SET resolution_ref='ERASED' WHERE object_type='APPLICATION'
+                AND object_id=#{applicationId} AND resolution_ref IS NOT NULL
+        ), review_notes AS (
+            UPDATE t_offer_review_event SET reason='ERASED' WHERE offer_id IN
+                (SELECT offer_id FROM t_offer WHERE application_id=#{applicationId})
+        ), offer_actions AS (
+            UPDATE t_offer_action SET evidence='ERASED' WHERE offer_id IN
+                (SELECT offer_id FROM t_offer WHERE application_id=#{applicationId})
+        ), response AS (
+            UPDATE t_offer_response SET evidence='ERASED' WHERE offer_id IN
+                (SELECT offer_id FROM t_offer WHERE application_id=#{applicationId})
+        ), followup AS (
+            UPDATE t_offer_followup SET evidence='ERASED' WHERE offer_id IN
+                (SELECT offer_id FROM t_offer WHERE application_id=#{applicationId})
+        ), prior_contacts AS (
+            UPDATE t_talent_invite SET evidence='ERASED' WHERE evidence IS NOT NULL AND member_id IN
+                (SELECT member_id FROM t_talent_member WHERE application_id=#{applicationId})
+        ), screening AS (
+            UPDATE t_screen_round SET approved_summary='ERASED',basis=CASE WHEN basis IS NOT NULL THEN 'ERASED' END
+            WHERE application_id=#{applicationId}
+        ), notes AS (
+            UPDATE t_screen_task SET comment_text='ERASED' WHERE comment_text IS NOT NULL AND round_id IN
+                (SELECT round_id FROM t_screen_round WHERE application_id=#{applicationId})
+        ), pool AS (
+            UPDATE t_talent_member SET tags='',category='ERASED' WHERE application_id=#{applicationId}
+        ), files AS (
+            DELETE FROM t_resume_asset f WHERE f.portal_access_id IN (SELECT access_id FROM t_portal_access
+                WHERE company_id=#{companyId} AND (application_id=#{applicationId} OR access_id=#{accessId}))
+                AND NOT EXISTS (SELECT FROM t_resume r WHERE r.asset_id=f.asset_id)
+        ), records AS (
+            UPDATE t_onboarding_event SET reason='ERASED' WHERE onboarding_id IN (
+                SELECT n.onboarding_id FROM t_offer o JOIN t_onboarding n USING(offer_id) WHERE o.application_id=#{applicationId})
+        ), handoff AS (
+            UPDATE t_onboarding_handoff SET evidence='ERASED',file_digest=NULL WHERE onboarding_id IN (
+                SELECT n.onboarding_id FROM t_offer o JOIN t_onboarding n USING(offer_id) WHERE o.application_id=#{applicationId})
+        )
+        UPDATE t_portal_access SET privacy_state='ERASED',email=NULL WHERE company_id=#{companyId}
+            AND (application_id=#{applicationId} OR access_id=#{accessId}) AND privacy_state='RESTRICTED'
+    </update>
+</mapper>

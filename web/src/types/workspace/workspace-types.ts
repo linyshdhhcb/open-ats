@@ -1,6 +1,6 @@
 import type { PageQuery } from '/@/types/api-types';
 
-export type WorkKind = 'SCREENING' | 'SUPPLEMENT' | 'INTERVIEW' | 'REVIEW' | 'OFFER' | 'ARRIVAL';
+export type WorkKind = 'SCREENING' | 'SUPPLEMENT' | 'INTERVIEW' | 'REVIEW' | 'OFFER' | 'ARRIVAL' | 'PRIVACY';
 export type WorkStatus = 'PENDING' | 'OVERDUE' | 'DONE';
 export type WorkScope = 'MINE' | 'TEAM';
 

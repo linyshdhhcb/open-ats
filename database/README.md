@@ -300,3 +300,22 @@ Get-Content -Raw -Encoding utf8 ./offer-rules.json | python -I -B -X utf8 script
 - 更正沿用菜单 364，另需 363 和同一经办分工的薪资读写权。核实失效释放沿用 367。计划办理和交接使用 368。资料原件与核验另查 334。交接文件导出需 R04 分工显式授予 ONBOARD_EXPORT，并在该主体核准清单启用。旧角色无自动增权。
 - 预览文件固定为 UTF-8 CSV，表头为 `offerId,version,plannedDate,actualDate`。使用 ISO 日期，一批不超过 100 行、20 KB。文件无需姓名、薪资或附件。预览凭据在当前进程保留 10 分钟，重启后重新预览，HR 逐行确认。未确认的行不会到岗。
 - 从仓库根目录执行 `python database/verify_postgres.py` 验证临时库迁移与恢复。该命令自行创建回环集群，不读取日常实例连接。服务端隔离测试需要 PostgreSQL 的 initdb、pg_ctl、pg_dump 和 pg_restore 位于 PATH。
+
+## v0.6 单企业部署与数据管理（049–056）
+
+[安装说明](../docs/versions/v0.6/offline.md) · [备份、升级与迁出手册](../docs/versions/v0.6/operations.md) · [验收记录](../docs/versions/v0.6/acceptance.md)
+
+新库使用 baseline.sql。048 库停写并保留独立旧版成套备份后使用 [upgrade.py](upgrade.py)，逐项检查企业设置、旧约束、动作冲突、文件和权限。先 seal 再 apply，保管独立见证材料。未通过核对时不开放。旧程序不能连接升级后的库。
+
+| 顺序 | 变更 | 授权 |
+|---|---|---|
+| [049](migrations/049_brand.sql) | 品牌唯一键及专用发布 | 400 |
+| [050](migrations/050_form_revision.sql) | 版本化表单、发布和场次绑定 | 401–403 |
+| [051](migrations/051_flow_migration.sql) | 历史访问外键及补偿 | 404–406 |
+| [052](migrations/052_privacy_request.sql) | 隐私工单、办理事件和受限状态 | 410–416 |
+| [053](migrations/053_purpose_events.sql) | 门户及人工用途事件 | 随工单和本人的核验范围 |
+| [054](migrations/054_privacy_retention.sql) | 留存策略与逐件结果 | 按用途和结果配置 |
+| [055](migrations/055_recovery.sql) | 恢复事实与事务位置 | 运维见证独立留存 |
+| [056](migrations/056_transfer.sql) | 限时企业迁出、签收及隔离回导 | 430 |
+
+新增敏感菜单不赋给默认角色。维护命令仅连本机明确指定的库，和日常开发环境分离。表清单见 [inventory.csv](inventory.csv)，旧版对照见 [inventory-048.csv](inventory-048.csv)。只有经过清单复核的对象才能进入加密制品。

@@ -42,7 +42,14 @@ export interface Answers {
   resumeText?: string;
   assetId?: string;
 }
+import type { FormAnswers, Questionnaire } from '/@/types/application/form-types';
+
 export interface IntakeState {
+  questionnaire?: Questionnaire;
+  formAnswers?: FormAnswers;
+  formChanged?: boolean;
+  previousForm?: Questionnaire;
+  previousAnswers?: FormAnswers;
   revision: number;
   publicationId: number;
   form?: Pick<PublicationContent, 'title' | 'category' | 'requiredFields' | 'resumeOptional'> & { publicationId: number };
@@ -64,7 +71,8 @@ export const portalApi = {
   intake: (session: string) => post<IntakeState | undefined>('intake', {}, session),
   upload: (session: string, data: { name: string; pdf: string }) => post<{ assetId: string }>('upload', data, session),
   write: (session: string, submit: boolean, data: { revision: number; publicationId: number; confirmVersion: boolean;
-    intentConfirmed: boolean; answers: Answers }) => post<IntakeState>(submit ? 'submit' : 'save', data, session),
+    intentConfirmed: boolean; answers: Answers; requestId: string;
+    formRevisionId?: number; noticeVersion?: number; formAnswers?: FormAnswers }) => post<IntakeState>(submit ? 'submit' : 'save', data, session),
   draft: (publicationId: number, email: string) => post<string>('draft', { publicationId, email }),
   review: (reference: string) => post<void>('review', { reference }),
   request: (reference: string) => post<void>('request', { reference }),

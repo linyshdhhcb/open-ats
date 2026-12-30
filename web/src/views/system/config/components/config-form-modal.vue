@@ -1,21 +1,21 @@
 <!--
   * 系统设置表单
-  * 
+  *
   * @Author linyi
   * @Date 2026年12月27日
   * @Email jingshuihuayue@qq.com
 -->
 <template>
-  <a-modal :width="form.configKey === 'careers_site' ? 820 : 520" :open="visible" :title="form.configId ? $ui('编辑') : $ui('添加')" :ok-text="$ui('确认')" :cancel-text="$ui('取消')" @ok="onSubmit" @cancel="onClose">
+  <a-modal :width="520" :open="visible" :title="form.configId ? $ui('编辑') : $ui('添加')" :ok-text="$ui('确认')" :cancel-text="$ui('取消')" @ok="onSubmit" @cancel="onClose">
     <a-form ref="formRef" :model="form" :rules="rules" :label-col="{ span: 5 }">
       <a-form-item :label="$ui('参数Key')" name="configKey">
-        <a-input :disabled="form.configKey === 'careers_site' && !!form.configId" v-model:value="form.configKey" :placeholder="$ui('请输入参数Key')" />
+        <a-input v-model:value="form.configKey" :placeholder="$ui('请输入参数Key')" />
       </a-form-item>
       <a-form-item :label="$ui('参数名称')" name="configName">
         <a-input v-model:value="form.configName" :placeholder="$ui('请输入参数名称')" />
       </a-form-item>
       <a-form-item :label="$ui('参数值')" name="configValue">
-        <CareersEditor v-if="form.configKey === 'careers_site'" v-model="form.configValue" />
+        <a-alert v-if="form.configKey?.trim().toLowerCase() === 'careers_site'" type="info" :message="$ui('请在招聘分工中发布官网品牌')" />
         <a-input v-else v-model:value="form.configValue" :placeholder="$ui('请输入参数值')" />
       </a-form-item>
       <a-form-item :label="$ui('备注')" name="remark">
@@ -26,7 +26,6 @@
 </template>
 <script setup lang="ts">
   import { ui } from '/@/i18n/ui';
-  import CareersEditor from './careers-editor.vue';
   import type { FormInstance } from 'ant-design-vue';
   import type { ConfigItem } from '/@/types/system/config-types';
   import { message } from 'ant-design-vue';

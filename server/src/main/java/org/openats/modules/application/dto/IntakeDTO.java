@@ -20,7 +20,10 @@ public final class IntakeDTO {
         }
     }
     public record Save(@NotNull @Positive Long publicationId, @NotNull @PositiveOrZero Long revision,
-                       boolean confirmVersion, boolean intentConfirmed, @NotNull @Valid Answers answers) {}
+                       boolean confirmVersion, boolean intentConfirmed, @NotNull @Valid Answers answers,
+                       @Positive Long formRevisionId, @Positive Integer noticeVersion,
+                       com.fasterxml.jackson.databind.JsonNode formAnswers,
+                       @Pattern(regexp="[a-zA-Z0-9_-]{1,64}") String requestId) {}
     public record Supplement(@NotNull java.util.UUID requestId, @Size(max=10000) String resumeText,
                              @Pattern(regexp="[0-9a-f-]{36}") String assetId) {}
     public record File(@NotBlank @Size(max=180) String name, @NotBlank @Size(max=13981016) String pdf) {}

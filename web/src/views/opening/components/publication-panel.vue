@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { uiDateTime } from '/@/i18n/ui';
   import { computed, onMounted, reactive, ref } from 'vue';
   import { message, Popconfirm } from 'ant-design-vue';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -85,7 +86,7 @@
     <a-space wrap>
       <template v-if="current">
         <a :href="'/careers.html?id=' + current.publicationId" target="_blank" rel="noopener">{{ $ui('发布 #') }}{{ current.publicationId }} · JD v{{ current.revisionNo }}</a>
-        <span>{{ new Date(current.startsAt).toLocaleString() }} {{ $ui('至') }} {{ new Date(current.endsAt).toLocaleString() }}</span>
+        <span>{{ uiDateTime(current.startsAt) }} {{ $ui('至') }} {{ uiDateTime(current.endsAt) }}</span>
         <Popconfirm :title="$ui('下架后原链接将失效')" @confirm="save(true)"><a-button :loading="busy">{{ $ui('下架') }}</a-button></Popconfirm>
       </template>
       <a-button v-if="jd && !opening.confidential && opening.intakeStatus === 'ACCEPTING'" @click="editing = !editing">

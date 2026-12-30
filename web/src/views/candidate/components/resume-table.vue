@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { Popconfirm } from 'ant-design-vue';
   import { computed, shallowRef, watch } from 'vue';
   import { displayStage, receiptText } from '/@/utils/application-stage-utils';
@@ -60,7 +60,7 @@
     <section v-if="pending.data.value?.length && pending.ready.value">
       <h4>{{ $ui('官网待核实 · 请先线下核实本人意向，确认是否属于同一次申请') }}</h4>
       <p v-for="row in pending.data.value" :key="row.accessId">
-        {{ row.status === 'REVIEW' ? $ui('疑似重复') : $ui('待分配') }} · {{ row.name }} · {{ row.email }} · {{ new Date(row.submittedAt).toLocaleString() }}
+        {{ row.status === 'REVIEW' ? $ui('疑似重复') : $ui('待分配') }} · {{ row.name }} · {{ row.email }} · {{ uiDateTime(row.submittedAt) }}
         <Popconfirm :title="$ui('确认本人独立申请并新建应聘？')" @confirm="resolve(row.accessId, true)">
           <a-button type="link">{{ $ui('独立受理') }}</a-button>
         </Popconfirm>

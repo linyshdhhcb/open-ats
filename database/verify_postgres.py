@@ -20,7 +20,7 @@ LOOPBACK = "127.0.0.1"
 
 
 @contextmanager
-def temporary_database(*, check_upgrade=False):
+def temporary_database(*, check_upgrade=False, owner_connection=False):
     runtime = HERE.parent / ".runtime"
     runtime.mkdir(exist_ok=True)
     # Do not inherit database selection, login, or service settings.
@@ -80,7 +80,10 @@ def temporary_database(*, check_upgrade=False):
                 with psycopg.connect(**params, dbname="postgres") as owner_db:
                     owner_db.execute("CREATE DATABASE upgrade_test")
                 verify_recruiting_upgrade(params)
-            yield dict(params, dbname="openats", user="fixture_app", password=secret)
+            if owner_connection:
+                yield dict(params, dbname="openats")
+            else:
+                yield dict(params, dbname="openats", user="fixture_app", password=secret)
         finally:
             subprocess.run([*control, "-m", "fast", "stop"], env=env, check=True, stdout=subprocess.DEVNULL)
 
@@ -554,6 +557,17 @@ def verify_v02_legacy_fixture(db, owner, archive):
     current_v05 = archive.with_name("post-v05.dump")
     recovery_tool(owner, "pg_dump", "-Fc", "-d", "restored_assets", "-f", current_v05)
     restore_fixture(owner, db, "post_v05_recovery", current_v05, installed)
+    # Existing databases must take every post-048 migration. A second run is data preserving.
+    from inventory import check_inventory, inventory
+    for number in range(49, 57):
+        path, = (HERE / "migrations").glob(f"{number:03}_*.sql")
+        migration = path.read_text(encoding="utf8")
+        db.execute(migration)
+        after = snapshot(db)
+        db.execute(migration)
+        assert snapshot(db) == after, path.name
+    check_inventory(db, inventory())
+    assert not db.execute("SELECT 1 FROM t_role_menu WHERE menu_id BETWEEN 400 AND 430").fetchone()
     verify_v02_recovery(db, owner, archive, before)
 
 
@@ -1203,19 +1217,19 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 88
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 983
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 95
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 1125
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'
                          AND column_name='actions' AND data_type='text' AND is_nullable='NO'""") == 1
-        assert scalar("SELECT count(*) FROM t_menu") == 133
+        assert scalar("SELECT count(*) FROM t_menu") == 148
         assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 21
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 2
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 58
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 63
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { computed, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
   import { referralApi as api, type Work } from '/@/api/application/referral-api';
@@ -59,7 +59,7 @@
           <p>{{ $ui('请先取得本人同意。推荐线索经招聘人员核实后才会转为正式应聘。') }}</p>
           <a-list :data-source="data.mine" :pagination="{ pageSize: 10 }">
             <template #renderItem="{ item }">
-              <a-list-item>#{{ item.id }} · {{ item.name }} · {{ item.title }} · {{ new Date(item.createdAt).toLocaleString() }} <a-tag>{{ $ui(labels[item.status]) }}</a-tag></a-list-item>
+              <a-list-item>#{{ item.id }} · {{ item.name }} · {{ item.title }} · {{ uiDateTime(item.createdAt) }} <a-tag>{{ $ui(labels[item.status]) }}</a-tag></a-list-item>
             </template>
           </a-list>
         </a-space>

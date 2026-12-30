@@ -30,6 +30,7 @@ public class WorkbenchService {
     private final OpeningAccess recruiting;
     private final WorkbenchMapper mapper;
     private final org.openats.modules.offer.api.ReviewQueue reviews;
+    private final org.openats.modules.application.api.PrivacyQueue privacy;
 
     public record Counts(long pending, long overdue, long done) {}
     public record Owner(Long id, String name) {}
@@ -131,6 +132,13 @@ public class WorkbenchService {
         Instant now = Instant.now();
         for (Scope scope : scopes) {
             if (team && scope.managers().isEmpty()) continue;
+            for (var task : privacy.current(scope.company(),actor,team)) {
+                String key = (task.retention() ? "RETENTION-" : "PRIVACY-")+task.request()+"-"+task.version();
+                String status = task.done() ? "DONE" : now.isBefore(task.due()) ? "PENDING" : "OVERDUE";
+                result.put(key,new WorkItem(key,scope.company(),"PRIVACY",status,task.owner(),null,null,
+                        "#"+task.request(),null,null,null,null,null,null,task.due(),null,null,null,null,null,
+                        !team && !task.done(),null,false,false,false,null));
+            }
             if (!team && actor.equals(staff.currentStaffId()) && staff.has("offer:review")
                     && scope.grants().stream().anyMatch(g -> g.actions().contains("OFFER_APPROVE"))) {
                 for (var t : reviews.currentReviews(scope.company())) {

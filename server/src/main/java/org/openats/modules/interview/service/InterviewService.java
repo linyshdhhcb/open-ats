@@ -10,6 +10,8 @@ import org.openats.common.model.CurrentStaff;
 import org.openats.common.response.ApiResponse;
 import org.openats.common.response.PageResult;
 import org.openats.modules.application.api.InterviewAccess;
+import org.openats.modules.application.api.Questionnaires;
+import org.openats.modules.application.api.Questionnaires.Snapshot;
 import org.openats.modules.interview.dto.*;
 import org.openats.modules.interview.entity.InterviewEntity;
 import org.openats.modules.interview.entity.InterviewReceiptEntity;
@@ -69,6 +71,7 @@ public class InterviewService implements org.openats.modules.application.api.Boo
             .withResolverStyle(ResolverStyle.STRICT);
     static final List<String> SCHEDULER = List.of("OPENING_READ", "APPLICATION_READ", "INTERVIEW_SCHEDULE");
     private final CurrentStaff identity;
+    private final Questionnaires forms;
     private final InterviewMapper mapper;
     private final InterviewAccess applications;
     private final ApplicationAccess openings;
@@ -94,7 +97,10 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         page.setTotal(total);
         page.setEmptyFlag(rows.isEmpty());
         var visits = applications.visits(input.getCompanyId(), rows.stream().map(InterviewEntity::getVisitId).toList());
-        page.setList(rows.stream().map(r -> view(r, actor, grants, visibility.openings(), visits.get(r.getVisitId()))).toList());
+        var definitions = forms.snapshots(input.getCompanyId(),"INTERVIEW",rows.stream()
+                .map(InterviewEntity::getFormRevisionId).filter(Objects::nonNull).distinct().toList());
+        page.setList(rows.stream().map(r -> view(r, actor, grants, visibility.openings(), visits.get(r.getVisitId()),
+                r.getFormRevisionId()==null ? null : definitions.get(r.getFormRevisionId()))).toList());
         return ApiResponse.ok(page);
     }
 
@@ -118,8 +124,8 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         return ApiResponse.ok(new ReviewSummaryVO(entries.size(), submitted.size(), owner ? entries : submitted));
     }
 
-    private static InterviewVO view(InterviewEntity row, Long actor, List<Grant> grants, List<Long> owned,
-            org.openats.modules.application.api.VisitAccess.Visit visit) {
+    private InterviewVO view(InterviewEntity row, Long actor, List<Grant> grants, List<Long> owned,
+            org.openats.modules.application.api.VisitAccess.Visit visit, Snapshot questionnaire) {
         boolean current = visit != null && visit.current() && visit.schedule();
         boolean recordable = visit != null && visit.canRecordInterview();
         boolean mine = actor.equals(row.getInterviewerEmployeeId()) && actorIsScorer(row)
@@ -139,7 +145,8 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                 visit == null ? null : visit.flowVersion(), current, visit != null && visit.issuedVisit(), row.getRoundNo(), row.getParticipantRole(),
                 row.getArrangementVersion(), current && owned.contains(row.getOpeningId())
                         && List.of("PENDING", "INVITED").contains(row.getAttendance()), canReadSummary,
-                row.isWaived() && (mine || owner));
+                row.isWaived() && (mine || owner),mine ? questionnaire : null,
+                mine && evaluated && questionnaire!=null ? forms.read(row.getFormAnswers()) : null);
     }
 
     @Transactional
@@ -316,7 +323,9 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         var grants = recruiting.grants(company, actor);
         boolean attendance = "ATTENDANCE".equals(input.getOperation());
         Long assignment;
+        String answers = "{}";
         if (attendance) {
+            if (input.getFormRevisionId()!=null || input.getFormAnswers()!=null) return invalid("请核对出席状态和实际面试时间");
             var owned = openings.scheduledOpenings(company, actor, List.of(row.getOwnerAssignmentId()));
             assignment = recorder(grants, owned, row);
             if (assignment == null) return denied();
@@ -335,6 +344,13 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                     || input.getConclusion().isBlank()) return invalid("请仅提交本人评价");
             if (input.getPrivateNote() != null && (input.getScore() == null || input.getPrivateNote().isBlank()))
                 return invalid("私密备注须与评分一起提交");
+            var id = row.getFormRevisionId();
+            var form = id==null ? null : forms.snapshots(company,"INTERVIEW",List.of(id)).get(id);
+            try {
+                answers = forms.answers("INTERVIEW",form,input.getFormRevisionId(),input.getFormAnswers(),true);
+            } catch (IllegalArgumentException invalid) {
+                return invalid(invalid.getMessage());
+            }
         }
         var key = command(company, actor, assignment, input.getOperation(), input.getRequestId(),
                 input.getParticipationId(), input.getExpectedVersion(), input.getAttendance(),
@@ -344,13 +360,16 @@ public class InterviewService implements org.openats.modules.application.api.Boo
             key = command(company, actor, assignment, input.getOperation(), input.getRequestId(),
                     key.getContentDigest(), input.getScore(), input.getPrivateNote());
         }
+        if (input.getFormRevisionId()!=null)
+            key = command(company,actor,assignment,input.getOperation(),input.getRequestId(),
+                    key.getContentDigest(),input.getFormRevisionId(),answers);
         var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
         var visit = applications.visits(company, List.of(row.getVisitId())).get(row.getVisitId());
         if (visit == null || !visit.canRecordInterview()) return invalid("原面试访问已结束");
         int changed = attendance ? mapper.attend(input, actor) : mapper.markEvaluated(input, actor);
         if (changed < 1) return invalid("参面状态或版本已变化，请刷新日程");
-        if (!attendance) requireOne(mapper.evaluate(input, actor));
+        if (!attendance) requireOne(mapper.evaluate(input, actor, answers));
         return remember(key, row, input.getExpectedVersion() + 1);
     }
 

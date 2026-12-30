@@ -12,20 +12,24 @@ import org.openats.modules.recruiting.config.RecruitingApprovalProperties.Approv
 final class RecruitingRolePolicy {
     private RecruitingRolePolicy() {}
 
-    static final Map<String, String> CONFIG_PERMISSIONS = Map.of(
-            "FLOW_READ", "application:flowRead", "FLOW_EDIT", "application:flowEdit",
-            "FLOW_PUBLISH", "application:flowPublish", "FLOW_RETIRE", "application:flowRetire",
-            "TEMPLATE_QUERY", "opening:templateQuery", "TEMPLATE_SAVE", "opening:templateSave");
+    static final Map<String, String> CONFIG_PERMISSIONS = Map.ofEntries(
+            Map.entry("BRAND_CONFIG", "application:brand"),
+            Map.entry("FORM_READ", "application:formRead"), Map.entry("FORM_EDIT", "application:formEdit"),
+            Map.entry("FORM_PUBLISH", "application:formPublish"),
+            Map.entry("FLOW_READ", "application:flowRead"), Map.entry("FLOW_EDIT", "application:flowEdit"),
+            Map.entry("FLOW_PUBLISH", "application:flowPublish"), Map.entry("FLOW_RETIRE", "application:flowRetire"),
+            Map.entry("TEMPLATE_QUERY", "opening:templateQuery"), Map.entry("TEMPLATE_SAVE", "opening:templateSave"));
 
     private static final Set<String> SHARED = Set.of(
-            "OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
+            "PRIVACY_REGISTER", "TRANSFER_EXPORT", "OPENING_CREATE", "OPENING_READ", "APPLICATION_READ",
             "OPENING_CONFIDENTIAL_READ", "OPENING_CONFIDENTIALITY", "OPENING_BIND_FLOW",
             "OPENING_REVISE_JD", "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE",
             "OPENING_FREEZE_SEAT", "OPENING_UNFREEZE_SEAT", "OPENING_CLOSE",
             "OPENING_REOPEN", "OPENING_RESOLVE_DISPOSITION");
     private static final Map<String, Set<String>> ACTIONS = Map.of(
-            "R03", sharedWith("OPENING_REASSIGN", "OFFER_REASSIGN", "OPENING_REASSIGN_DISPOSITION"),
-            "R04", sharedWith("APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
+            "R03", sharedWith("PRIVACY_REVIEW", "PRIVACY_ASSIGN", "PRIVACY_EXECUTE", "PRIVACY_DOWNLOAD",
+                    "PRIVACY_POLICY", "OPENING_REASSIGN", "OFFER_REASSIGN", "OPENING_REASSIGN_DISPOSITION"),
+            "R04", sharedWith("APPLICATION_MIGRATE", "APPLICATION_MIGRATE_REVERT", "APPLICATION_REGISTER", "RESUME_READ", "RESUME_REUSE", "APPLICATION_ADVANCE",
                     "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "OFFER_READ", "OFFER_CREATE",
                     "SALARY_WRITE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE", "OFFER_ARRIVAL", "ONBOARD_EXPORT",
                     "APPLICATION_RETURN_STAGE", "APPLICATION_ELIMINATE", "APPLICATION_REACTIVATE",
@@ -53,6 +57,8 @@ final class RecruitingRolePolicy {
     }
 
     static boolean allowed(String role, Long target, List<String> actions, List<String> fields, Approval approved) {
+        if (actions.contains("TRANSFER_EXPORT") && (!approved.getTransferEmployeeIds().contains(target)
+                || approved.getTransferRecipient() == null || approved.getTransferRecipient().isBlank())) return false;
         if (actions.isEmpty() || new HashSet<>(actions).size() != actions.size()
                 || new HashSet<>(fields).size() != fields.size()
                 || !ACTIONS.getOrDefault(role, Set.of()).containsAll(actions)
@@ -61,7 +67,9 @@ final class RecruitingRolePolicy {
             return false;
         }
         return switch (role) {
-            case "R03" -> approved.getManagerEmployeeIds().contains(target);
+            case "R03" -> approved.getManagerEmployeeIds().contains(target)
+                    && (actions.stream().noneMatch(a -> a.startsWith("PRIVACY_") && !"PRIVACY_REGISTER".equals(a))
+                    || approved.getPrivacyEmployeeIds().contains(target));
             case "R04" -> true;
             case "R11" -> approved.getApproverEmployeeIds().contains(target) && fields.equals(List.of("SALARY"));
             case "R09" -> approved.getInterviewerEmployeeIds().contains(target)

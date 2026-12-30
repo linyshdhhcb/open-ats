@@ -7,7 +7,8 @@
   import { useUserStore } from '/@/store/auth/user-store';
   import { positiveId } from '/@/utils/recruiting-id-utils';
   import { boardGrants, ownerBoard, sharedBoard } from './board-policy';
-  import { flowLibraryAccess } from '../recruiting/assignment-policy';
+  import FormEditor from './components/form-editor.vue';
+  import { canManage, flowLibraryAccess } from '../recruiting/assignment-policy';
   import FlowLibrary from './components/flow-library.vue';
   import ScreenInbox from './components/screen-inbox.vue';
   import ScreenPanel from './components/screen-panel.vue';
@@ -22,6 +23,9 @@
   onDeactivated(() => { active.value = false; });
   const board = computed(() => hasWebPermission('application:board'));
   const flows = computed(() => hasWebPermission('application:flowRead'));
+  const forms = computed(() => hasWebPermission('application:formRead'));
+  const formEditor = shallowRef(false);
+  const formCompanyId = shallowRef<number>();
   const library = shallowRef(false);
   const configId = shallowRef<number>();
   const query = computed(() => hasWebPermission('application:query'));
@@ -39,14 +43,18 @@
   const invalid = shallowRef(false);
   const filters = shallowRef({ pageNum: 1, keyword: '' });
   const { data, loading, ready, refresh } = useAuthorizedQuery(
-    () => active.value && !linked.value && (board.value || flows.value) ? user.employeeId : null,
+    () => active.value && !linked.value && (board.value || flows.value || forms.value) ? user.employeeId : null,
     async () => (await assignmentApi.context()).data
   );
+  const formCompanies = computed(() => (data.value?.companies ?? []).filter(c =>
+    forms.value && canManage(c, user.employeeId) && c.configActions?.includes('FORM_READ')));
+  const formCompany = computed(() => formCompanies.value.find(c => c.companyId === formCompanyId.value) ?? formCompanies.value[0]);
+  const formOptions = computed(() => formCompanies.value.map(c => ({ label: c.companyName, value: c.companyId })));
   const configCompanies = computed(() => (data.value?.companies ?? []).filter(c => flowLibraryAccess(c, user.employeeId, flows.value)));
   const configOptions = computed(() => configCompanies.value.map(c => ({ label: c.companyName, value: c.companyId })));
   const configCompany = computed(() => configCompanies.value.find(c => c.companyId === configId.value) ?? configCompanies.value[0]);
   watch(data, (context, _, cleanup) => {
-    library.value = false;
+    library.value = formEditor.value = false;
     if (!context) return;
     const deadlines = context.companies.flatMap(c => c.assignments)
       .filter(grant => grant.employeeId === user.employeeId && grant.status === 'ACTIVE' && grant.validUntil)
@@ -78,7 +86,7 @@
     return sharedBoard(sharedId.value, companies.value.flatMap(c => boardGrants(c, user.employeeId)), query.value);
   });
   watch([() => user.token, () => active.value], () => {
-    configId.value = companyId.value = sharedId.value = selectedId.value = undefined;
+    formCompanyId.value = configId.value = companyId.value = sharedId.value = selectedId.value = undefined;
     mode.value = 'owned';
     invalid.value = false;
     filters.value = { pageNum: 1, keyword: '' };
@@ -124,14 +132,20 @@
             @change="(id: number) => configId = id" />
           <a-button @click="library = true">{{ $ui('招聘流程') }}</a-button>
         </template>
-        <a-button v-if="board || flows" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
+        <template v-if="formCompany">
+          <a-select v-if="formCompanies.length > 1" class="company" :options="formOptions" :value="formCompany.companyId"
+            :aria-label="$ui('表单配置公司')" @change="(id: number) => formCompanyId = id" />
+          <a-button @click="formEditor = true">{{ $ui('招聘表单') }}</a-button>
+        </template>
+        <a-button v-if="board || flows || forms" :loading="loading" @click="refresh"><template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}</a-button>
       </a-space>
     </header>
-    <a-result v-if="!board && !flows" status="403" :title="$ui('无权查看招聘看板')" />
+    <a-result v-if="!board && !flows && !forms" status="403" :title="$ui('无权查看招聘看板')" />
     <a-spin v-else-if="loading" />
     <a-result v-else-if="!ready" status="warning" :title="$ui('招聘范围加载失败')">
       <template #extra><a-button @click="refresh">{{ $ui('重新加载') }}</a-button></template>
     </a-result>
+    <a-empty v-else-if="!company && formCompany" :description="$ui('可在招聘表单中维护申请表与面评表')" />
     <a-empty v-else-if="!company && configCompany" :description="$ui('可在招聘流程中维护当前公司的流程版本')" />
     <a-empty v-else-if="!company" :description="$ui('暂无可查看的职位。已派给你的任务可在「我的简历评估」中办理。')" />
     <template v-else>
@@ -155,6 +169,8 @@
       </div>
       <StageBoard v-if="access" :key="(shared ? 'shared-' : 'owner-') + access.openingId" :access="access" @denied="refresh" />
     </template>
+    <FormEditor v-if="formEditor && formCompany" :key="formCompany.companyId" :company="formCompany"
+      @close="formEditor = false" @denied="refresh" />
     <FlowLibrary v-if="library && configCompany" :key="configCompany.companyId" :company="configCompany"
       @close="library = false" @denied="refresh" />
   </a-card>

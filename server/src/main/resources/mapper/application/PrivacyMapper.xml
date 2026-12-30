@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.PrivacyMapper">
+    <select id="targets" resultType="org.openats.modules.application.mapper.PrivacyMapper$Target">
+        <choose>
+            <when test="target=='APPLICATION'">
+                SELECT a.application_id,j.department_id,j.confidential,a.privacy_state,j.opening_id
+                FROM t_application a JOIN t_opening j USING(company_id,opening_id)
+                WHERE a.company_id=#{company} AND j.department_id=#{department}
+                <if test="id!=null">AND a.application_id=#{id}</if>
+            </when>
+            <when test="target=='DRAFT'">
+                SELECT a.access_id,j.department_id,j.confidential,a.privacy_state,j.opening_id
+                FROM t_portal_access a JOIN t_opening_publication p USING(publication_id,company_id)
+                JOIN t_opening j USING(company_id,opening_id)
+                WHERE a.company_id=#{company} AND j.department_id=#{department} AND a.application_id IS NULL
+                <if test="id!=null">AND a.access_id=#{id}</if>
+            </when>
+            <otherwise>
+                SELECT c.candidate_id,min(j.department_id),bool_or(j.confidential),
+                    c.privacy_state,min(j.opening_id)
+                FROM t_candidate c JOIN t_application a USING(company_id,candidate_id)
+                JOIN t_opening j USING(company_id,opening_id)
+                WHERE c.company_id=#{company}
+                <if test="id!=null">AND c.candidate_id=#{id}</if>
+                GROUP BY c.candidate_id HAVING bool_and(j.department_id=#{department})
+            </otherwise>
+        </choose>
+        ORDER BY 1 DESC
+    </select>
+    <select id="handlers" resultType="org.openats.modules.application.mapper.PrivacyMapper$Handler">
+        SELECT assignment_id,employee_id FROM t_recruiting_assignment
+        WHERE company_id=#{company} AND role_code='R03' AND revoked_at IS NULL ORDER BY assignment_id
+    </select>
+    <select id="find" resultType="org.openats.modules.application.entity.PrivacyEntity" flushCache="true">
+        SELECT * FROM t_privacy_request WHERE company_id=#{company} AND request_id=#{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="requests" resultType="org.openats.modules.application.entity.PrivacyEntity">
+        SELECT * FROM t_privacy_request WHERE company_id=#{company}
+        <if test="id!=null">AND request_id=#{id}</if>
+        ORDER BY request_id DESC
+    </select>
+    <insert id="create" useGeneratedKeys="true" keyProperty="requestId" keyColumn="request_id">
+        INSERT INTO t_privacy_request(company_id,department_id,request_type,purpose,application_id,access_id,candidate_id,
+            registered_by,registered_assignment_id,channel,verification_ref,verified_at,status,due_at)
+        VALUES(#{companyId},#{departmentId},#{requestType},#{purpose},#{applicationId},#{accessId},#{candidateId},
+            #{registeredBy},#{registeredAssignmentId},#{channel},#{verificationRef},#{verifiedAt},#{status},#{dueAt})
+    </insert>
+    <update id="update">
+        UPDATE t_privacy_request SET status=#{status},version=version+1,
+            application_id=#{applicationId},access_id=#{accessId},candidate_id=#{candidateId},
+            handler_id=#{handlerId},handler_assignment_id=#{handlerAssignmentId},verified_at=#{verifiedAt},
+            channel=#{channel},verification_ref=#{verificationRef},recheck_at=#{recheckAt},recipient_ref=#{recipientRef},
+            available_until=#{availableUntil},copy_digest=#{copyDigest},rule_id=#{ruleId},retain_until=#{retainUntil},
+            restore_until=#{restoreUntil}
+        WHERE company_id=#{companyId} AND request_id=#{requestId} AND version=#{version}
+    </update>
+    <select id="history" resultType="org.openats.modules.application.mapper.PrivacyMapper$Event">
+        SELECT actor_id,operation,result,recorded_at FROM t_privacy_event
+        WHERE company_id=#{company} AND request_id=#{id} ORDER BY sequence_no
+    </select>
+    <select id="prior" resultType="org.openats.modules.application.mapper.PrivacyMapper$Receipt">
+        SELECT request_id,request_version,request_status,command_digest FROM t_privacy_event
+        WHERE company_id=#{company} AND actor_id=#{actor} AND operation=#{operation}
+          AND command_id=#{key} AND object_type='REQUEST'
+    </select>
+    <insert id="event">
+        INSERT INTO t_privacy_event(company_id,request_id,sequence_no,actor_id,assignment_id,operation,result,object_type,
+            object_id,basis_ref,command_id,command_digest,request_version,request_status)
+        SELECT #{row.companyId},#{row.requestId},coalesce(max(sequence_no),0)+1,#{actor},#{assignment},#{operation},
+            #{result},#{objectType},#{objectId},#{basis},#{key},#{digest},#{row.version},#{row.status}
+        FROM t_privacy_event WHERE company_id=#{row.companyId} AND request_id=#{row.requestId}
+    </insert>
+    <!-- Preserve the original file and version. The corrected version gets its own asset, never a shared row. -->
+    <insert id="correct">
+        WITH subject AS (
+            SELECT a.opening_id,r.*
+            FROM t_application a JOIN t_resume r ON r.resume_id=coalesce((SELECT max(resume_id)
+                FROM t_application_supplement WHERE application_id=a.application_id),a.resume_id)
+            WHERE a.company_id=#{row.companyId} AND a.application_id=#{row.applicationId}
+                AND a.privacy_state='ACTIVE' AND r.privacy_state='ACTIVE'
+        ), copied AS (
+            INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text)
+            SELECT #{asset},f.company_id,s.opening_id,#{assignment},#{actor},f.original_name,f.pdf,f.extracted_text
+            FROM subject s JOIN t_resume_asset f ON f.asset_id=s.asset_id RETURNING asset_id
+        ), revised AS (
+            INSERT INTO t_resume(company_id,candidate_id,resume_version,name,phone,email,resume_text,body_format,asset_id,created_by)
+            SELECT s.company_id,s.candidate_id,(SELECT max(resume_version)+1 FROM t_resume WHERE candidate_id=s.candidate_id),
+                coalesce(#{input.name},s.name),coalesce(#{input.phone},s.phone),coalesce(#{input.email},s.email),
+                s.resume_text,s.body_format,(SELECT asset_id FROM copied),#{actor}
+            FROM subject s WHERE s.resume_text IS NOT NULL OR s.asset_id IS NOT NULL
+            RETURNING company_id,candidate_id,resume_id
+        )
+        INSERT INTO t_application_supplement(company_id,application_id,candidate_id,resume_id,request_id,content_digest)
+        SELECT company_id,#{row.applicationId},candidate_id,resume_id,CAST(#{asset} AS uuid),
+               encode(sha256(convert_to(#{input.commandId},'UTF8')),'hex') FROM revised
+    </insert>
+</mapper>

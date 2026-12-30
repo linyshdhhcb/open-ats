@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { computed, ref } from 'vue';
   import { message } from 'ant-design-vue';
   import { referralApi as api, type Work } from '/@/api/application/referral-api';
@@ -41,11 +41,11 @@
   <a-drawer open :title="$ui('内推办理')" width="min(560px,100vw)" @close="emit('close')">
     <a-space direction="vertical" :size="14" style="width:100%">
       <strong>{{ r.name }} · {{ r.title }}</strong>
-      <div>{{ $ui('推荐人') }} {{ r.employeeName }} · {{ new Date(r.createdAt).toLocaleString() }}</div>
+      <div>{{ $ui('推荐人') }} {{ r.employeeName }} · {{ uiDateTime(r.createdAt) }}</div>
       <div>{{ r.email }}</div>
       <div v-if="r.application">{{ $ui('应聘 #') }}{{ r.application }} {{ $ui('· 规则 v') }}{{ r.rule }} · {{ r.arrived ? $ui('已核实到岗') : $ui('未核实到岗') }}</div>
-      <div v-if="r.confirmed">{{ new Date(r.confirmed).toLocaleString() }} · {{ r.evidence }}</div>
-      <div v-if="r.untilAt">{{ r.protectedNow ? $ui('保护至') : $ui('保护已结束') }} {{ new Date(r.untilAt).toLocaleString() }}</div>
+      <div v-if="r.confirmed">{{ uiDateTime(r.confirmed) }} · {{ r.evidence }}</div>
+      <div v-if="r.untilAt">{{ r.protectedNow ? $ui('保护至') : $ui('保护已结束') }} {{ uiDateTime(r.untilAt) }}</div>
       <div v-if="r.winner">{{ $ui('归属版本') }} {{ r.version }} {{ $ui('· 推荐 #') }}{{ r.winner }} · {{ r.reason }}</div>
       <a-alert v-if="r.disputed" type="warning" :message="$ui('归属争议中，暂停奖励办理。请对照相同应聘号的推荐记录。')" />
       <template v-if="work.verify && r.status === 'PENDING'">
@@ -70,7 +70,7 @@
       </template>
       <template v-if="work.finance && !r.disputed && r.winner === r.id">
         <a-divider>{{ $ui('奖励台账') }}</a-divider>
-        <p v-for="item in work.entries" :key="item.action">{{ actions[item.action] }} · {{ item.currency }} {{ item.amount }} · {{ item.receipt }} · {{ new Date(item.createdAt).toLocaleString() }}</p>
+        <p v-for="item in work.entries" :key="item.action">{{ actions[item.action] }} · {{ item.currency }} {{ item.amount }} · {{ item.receipt }} · {{ uiDateTime(item.createdAt) }}</p>
         <template v-if="next">
           <p>{{ next === 'DENIED' ? $ui('仅在应聘已结束且未到岗时可记录不达标原因。') : $ui('仅登记财务结果，不触发支付。') }}</p>
           <a-space v-if="next === 'ELIGIBLE'">

@@ -13,7 +13,7 @@
   import CandidateAccount from './components/candidate-account.vue';
   import CandidatePortal from '../application/candidate-portal.vue';
   import { categories, type Publication, type PublicationContent } from '/@/types/opening/publication-types';
-  import { publicUrl, brandColor, type Site } from './site-brand';
+  import { publicUrl, brandColor, displayText, type DisplayField, type Site } from './site-brand';
   import './careers.css';
 
   const query = () => new URLSearchParams(location.search);
@@ -34,7 +34,9 @@
     const configured = publicUrl(site.value.logo?.trim());
     return configured && configured !== failedLogo.value ? configured : defaultLogo;
   });
-  const name = computed(() => (en.value && site.value.nameEn) || site.value.name || 'OpenATS');
+  const text = (field: DisplayField) => displayText(site.value, field, locale.value);
+  const name = computed(() => text('name') || 'OpenATS');
+  const heroFailed = ref(false);
   const jobs = ref<(Publication & { job: PublicationContent })[]>([]);
   const current = computed(() => jobs.value.find((row) => String(row.publicationId) === id.value));
   const tabs = { home: ['首页', 'Home'], jobs: ['全部职位', 'All jobs'], campus: ['校园招聘', 'Graduates'], about: ['关于我们', 'About us'] };
@@ -197,19 +199,19 @@
       <div>
         <h1>{{ $ui(tabs.about[lang]) }}</h1>
         <h2>{{ name }}</h2>
-        <p>{{ (en && site.aboutEn) || site.about || site.aboutEn || (en && site.introEn) || site.intro }}</p>
+        <p>{{ text('about') || text('intro') }}</p>
         <CareerAction class="more" :href="path('jobs')" @click="follow($event, path('jobs'))"
           >{{ en ? 'Explore positions' : $ui('查看在招职位') }} <ArrowRightOutlined
         /></CareerAction>
       </div>
-      <img v-if="publicUrl(site.hero)" :src="publicUrl(site.hero)" alt="" referrerpolicy="no-referrer" />
+      <img v-if="!heroFailed && publicUrl(site.hero)" @error="heroFailed = true" :src="publicUrl(site.hero)" alt="" referrerpolicy="no-referrer" />
     </main>
     <main v-else-if="page === 'home'" class="landing">
       <section class="hero">
-        <img v-if="publicUrl(site.hero)" :src="publicUrl(site.hero)" alt="" fetchpriority="high" referrerpolicy="no-referrer" />
+        <img v-if="!heroFailed && publicUrl(site.hero)" @error="heroFailed = true" :src="publicUrl(site.hero)" alt="" fetchpriority="high" referrerpolicy="no-referrer" />
         <div class="frame">
-          <h1>{{ (en && site.headlineEn) || site.headline || name }}</h1>
-          <p>{{ (en && site.introEn) || site.intro }}</p>
+          <h1>{{ text('headline') || name }}</h1>
+          <p>{{ text('intro') }}</p>
           <CareerSearch v-model="keyword" :en="en" @search="search" />
         </div>
       </section>
@@ -279,7 +281,7 @@
         <a v-if="publicUrl(site.privacy)" :href="publicUrl(site.privacy)" rel="noreferrer">{{ en ? 'Privacy' : $ui('隐私政策') }}</a>
         <a v-if="site.contact" :href="'mailto:' + encodeURIComponent(site.contact)">{{ site.contact }}</a>
         <button @click="navigate(undefined, true)">{{ en ? 'Candidate center' : $ui('候选人中心') }}</button>
-        <small>{{ (en && site.footerEn) || site.footer || '© ' + new Date().getFullYear() + ' ' + name }}　{{ site.registration }}</small>
+        <small>{{ text('footer') || '© ' + new Date().getFullYear() + ' ' + name }}　{{ site.registration }}</small>
       </div>
     </footer>
   </div>

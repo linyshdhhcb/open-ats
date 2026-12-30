@@ -13,6 +13,13 @@ export function ui(source: string | undefined) {
   return catalog && Object.hasOwn(catalog, source) ? catalog[source] : source;
 }
 
+/** Match the selected UI language without changing the original instant or viewer's time zone. */
+export function uiDateTime(value: string | number | Date) {
+  const locale = (activeLocale?.value || 'zh_CN').replace('_', '-');
+  const instant = new Date(value);
+  return Number.isNaN(instant.valueOf()) ? '—' : instant.toLocaleString(locale);
+}
+
 export function installUiLanguage(app: App, locale: Readonly<Ref<string>>) {
   app.config.globalProperties.$ui = ui;
   activeLocale = locale;

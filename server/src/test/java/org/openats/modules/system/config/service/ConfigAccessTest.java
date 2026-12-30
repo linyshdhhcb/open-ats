@@ -69,7 +69,10 @@ class ConfigAccessTest {
         assertEquals("excludedKey", staffSql.getParameterMappings().get(0).getProperty());
         assertFalse(staffSql.getSql().contains(POLICY));
         parameters.put("excludedKey", null);
-        assertFalse(statement.getBoundSql(parameters).getSql().contains("!="));
+        String adminSql = statement.getBoundSql(parameters).getSql();
+        assertFalse(adminSql.contains("LOWER(config_key) != LOWER(?)"));
+        assertTrue(adminSql.contains("LOWER(BTRIM(config_key)) != 'careers_site'"));
+        assertTrue(staffSql.getSql().contains("LOWER(BTRIM(config_key)) != 'careers_site'"));
     }
 
     @Test

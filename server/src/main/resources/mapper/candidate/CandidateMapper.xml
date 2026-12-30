@@ -6,7 +6,7 @@
         VALUES(#{assetId},#{company},#{opening},#{assignment},#{actor},#{name},#{pdf},#{extracted},#{portalAccessId})
     </insert>
     <select id="matchingResumes" resultType="long">
-        SELECT resume_id FROM t_resume WHERE company_id=#{company} AND lower(email)=lower(#{email})
+        SELECT resume_id FROM t_resume WHERE privacy_state='ACTIVE' AND company_id=#{company} AND lower(email)=lower(#{email})
     </select>
     <select id="portalFile" resultType="string" affectData="true" flushCache="true" useCache="false">
         <choose>
@@ -31,7 +31,7 @@
         SELECT <choose><when test="download">replace(encode(a.pdf,'base64'),chr(10),'')</when>
             <otherwise>a.extracted_text</otherwise></choose>
         FROM t_resume r JOIN t_resume_asset a USING(company_id,asset_id)
-        WHERE r.company_id=#{company} AND r.resume_id=#{resume}
+        WHERE r.privacy_state='ACTIVE' AND r.company_id=#{company} AND r.resume_id=#{resume}
     </select>
     <delete id="expire">
         DELETE FROM t_resume_asset WHERE asset_id IN (
@@ -44,7 +44,7 @@
         VALUES(#{company},#{input.name},#{input.phone},#{input.email},#{actor},#{input.portalAccessId})
     </insert>
     <select id="lockName" resultType="string">
-        SELECT name FROM t_candidate WHERE company_id=#{company} AND candidate_id=#{candidate} FOR UPDATE
+        SELECT name FROM t_candidate WHERE privacy_state='ACTIVE' AND company_id=#{company} AND candidate_id=#{candidate} FOR UPDATE
     </select>
     <insert id="insertResume" useGeneratedKeys="true" keyProperty="row.resumeId" keyColumn="resume_id">
         INSERT INTO t_resume(company_id,candidate_id,resume_version,name,phone,email,resume_text,body_format,asset_id,created_by,portal_access_id)
@@ -55,13 +55,13 @@
     <select id="snapshots" resultType="org.openats.modules.candidate.entity.ResumeEntity">
         SELECT resume_id,resume_version,name
         <if test="contact">,phone,email,resume_text,body_format,asset_id IS NOT NULL AS attached</if>
-        FROM t_resume WHERE company_id=#{company} AND resume_id IN
+        FROM t_resume WHERE privacy_state='ACTIVE' AND company_id=#{company} AND resume_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <insert id="copyOriginal">
         INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text)
         SELECT #{asset},r.company_id,#{opening},#{assignment},#{actor},a.original_name,a.pdf,a.extracted_text
         FROM t_resume r JOIN t_resume_asset a USING(company_id,asset_id)
-        WHERE r.company_id=#{company} AND r.resume_id=#{resume}
+        WHERE r.privacy_state='ACTIVE' AND r.company_id=#{company} AND r.resume_id=#{resume}
     </insert>
 </mapper>

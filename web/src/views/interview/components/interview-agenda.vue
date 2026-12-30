@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import FormFields from '/@/components/application/form-fields.vue';
   import { useI18n } from 'vue-i18n';
   import { ui } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
@@ -148,6 +149,10 @@
       <a-table-column :title="$ui('评价')" key="evaluation">
         <template #default="{ record }">
           <span>{{ $ui(reviewStatusLabel(access.employeeId, record)) }}</span>
+          <details v-if="record.interviewerEmployeeId === access.employeeId && record.questionnaire && record.formAnswers">
+            <summary>{{ $ui('私密面评') }} · v{{ record.questionnaire.revision }}</summary>
+            <FormFields readonly :definition="record.questionnaire.definition" :model-value="record.formAnswers" />
+          </details>
           <a-button v-if="record.canReadSummary" type="link" size="small" @click="summaryId = record.interviewId">{{ $ui('面评汇总') }}</a-button>
         </template>
       </a-table-column>

@@ -30,6 +30,7 @@ public class ApplicationActionService {
     private final ApplicationAccess openings;
     private final VisitFacts facts;
     private final PauseService pauses;
+    private final org.openats.modules.application.mapper.PortalMapper portal;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiResponse<ActionPreviewVO> actionPreview(ActionPreviewDTO input) {
@@ -212,6 +213,7 @@ public class ApplicationActionService {
             key.setResultVisitId(mapper.reactivationVisit(key));
             if (key.getResultVisitId() == null) throw new IllegalStateException("激活访问写入失败");
         }
+        if (action == Operation.WITHDRAW) portal.stopContact(input.getApplicationId());
         if (mapper.rememberAdvance(key) != 1) throw new IllegalStateException("应聘回执写入失败");
         return ApplicationService.receipt(key);
     }

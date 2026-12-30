@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { uiDateTime } from '/@/i18n/ui';
   import { computed, shallowRef, watch } from 'vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -66,7 +67,7 @@
         <template #default="{ record }">{{ record.status === 'ACTIVE' ? $ui('启用') : $ui('停用') }}</template>
       </a-table-column>
       <a-table-column :title="$ui('修订时间')" key="createdAt" :width="165">
-        <template #default="{ record }">{{ new Date(record.createdAt).toLocaleString() }}</template>
+        <template #default="{ record }">{{ uiDateTime(record.createdAt) }}</template>
       </a-table-column>
       <a-table-column :title="$ui('操作')" key="actions" :width="180">
         <template #default="{ record }">

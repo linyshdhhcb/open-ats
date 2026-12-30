@@ -114,7 +114,8 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
         boolean writing = operation == Operation.PAUSE || operation == Operation.RESUME
                 || operation == Operation.WITHDRAW || operation == Operation.ELIMINATE || operation == Operation.REACTIVATE
                 || operation == Operation.RETURN || operation == Operation.REGISTER || operation == Operation.ADVANCE || operation == Operation.SCHEDULE
-                || operation == Operation.DRAFT || operation == Operation.ISSUE;
+                || operation == Operation.DRAFT || operation == Operation.ISSUE
+                || operation == Operation.MIGRATE || operation == Operation.REVERT_FLOW;
         if (writing) {
             if (!access.lockForWrite(company, department, actor, actor)) return null;
             row = mapper.find(openingId, true);
@@ -133,6 +134,8 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
                 case MATERIAL -> read;
                 case BOARD -> board;
                 case ADVANCE -> advance;
+                case MIGRATE -> advance && grant.actions().contains("APPLICATION_MIGRATE");
+                case REVERT_FLOW -> advance && grant.actions().contains("APPLICATION_MIGRATE_REVERT");
                 case RETURN -> board && grant.actions().contains("APPLICATION_RETURN_STAGE");
                 case PAUSE -> board && grant.actions().contains("APPLICATION_PAUSE");
                 case RESUME -> board && grant.actions().contains("APPLICATION_RESUME");
@@ -226,7 +229,13 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
             row.setFlowName(flow.name());
             row.setFlowVersion(flow.number());
         }
-        row.setAllowedActions(CHANGES.stream().filter(action -> authorized(row, grants, action) != null).toList());
+        var actions = new java.util.ArrayList<>(CHANGES.stream().filter(action -> authorized(row, grants, action) != null).toList());
+        for (String action : List.of("APPLICATION_MIGRATE", "APPLICATION_MIGRATE_REVERT")) {
+            var owner = authorized(row, grants, action);
+            if (owner != null && owner.id().equals(row.getOwnerAssignmentId()) && !owner.manager()
+                    && owner.actions().containsAll(List.of("APPLICATION_ADVANCE", "APPLICATION_READ"))) actions.add(action);
+        }
+        row.setAllowedActions(actions);
     }
 
     private void markReassignment(Long company, List<OpeningVO> rows) {

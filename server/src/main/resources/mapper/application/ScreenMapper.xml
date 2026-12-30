@@ -6,7 +6,7 @@
                j.owner_employee_id AS owner_id,j.confidential
         FROM t_application a JOIN t_opening j USING(company_id,opening_id)
         JOIN t_stage_visit v USING(company_id,application_id)
-        WHERE a.application_id=#{application} AND v.exited_at IS NULL AND EXISTS (
+        WHERE a.privacy_state='ACTIVE' AND a.application_id=#{application} AND v.exited_at IS NULL AND EXISTS (
             SELECT FROM t_flow_revision f CROSS JOIN LATERAL jsonb_array_elements(f.definition->'nodes') node
             WHERE f.company_id=a.company_id AND f.flow_version=a.flow_version
               AND node->>'key'=a.stage AND node->>'metricKey'='SCREENING')

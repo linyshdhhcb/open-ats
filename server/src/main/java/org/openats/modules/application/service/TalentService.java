@@ -57,9 +57,15 @@ public class TalentService {
         return active && (owner(m) || eligible(m,actor()));
     }
 
+    private boolean lockPurpose(Long application) {
+        // An offline decision may have no portal account. Keep the same lock order in both channels.
+        pool.lockPortal(application);
+        return pool.lockSubject(application)!=null;
+    }
+
     private Member get(Long id, boolean mine) {
         Long application = pool.application(id);
-        if (application == null || pool.lockPortal(application)==null || pool.lock(id)==null) return null;
+        if (application == null || !lockPurpose(application) || pool.lock(id)==null) return null;
         return pool.members(actor(),null,id).stream().filter(m -> !mine || owner(m)).filter(this::visible).findFirst().orElse(null);
     }
 
@@ -104,7 +110,7 @@ public class TalentService {
         var scope = openings.applicationScope(applications.opening(input.id()),Operation.MATERIAL);
         if (scope==null || scope.restricted() || !scope.contact() || !scope.reuse()
                 || !scope.actions().contains("APPLICATION_REGISTER") || !staff.has("application:query")) return denied();
-        if (pool.lockPortal(input.id())==null) return ApiResponse.userErrorParam("请先取得本次应聘的人才储备授权");
+        if (!lockPurpose(input.id())) return ApiResponse.userErrorParam("请先取得本次应聘的人才储备授权");
         var src = pool.source(input.id());
         if (src==null || !src.company().equals(scope.companyId())) return denied();
         return pool.add(src,actor(),input.category().strip(),tags(input))==1

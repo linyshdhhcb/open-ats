@@ -29,7 +29,20 @@ public class OpenAtsApplication {
 
     public static final String COMPONENT_SCAN = "org.openats";
 
+    static void checkAdmission(String file) {
+        if (file == null) return; // Existing installations without a maintenance gate.
+        var path = java.nio.file.Path.of(file);
+        try {
+            if (file.isBlank() || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || java.nio.file.Files.size(path) > 32 || !"OPEN".equals(java.nio.file.Files.readString(path).strip()))
+                throw new IllegalStateException("Maintenance isolation in effect");
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Cannot verify maintenance admission", failure);
+        }
+    }
+
     public static void main(String[] args) {
+        checkAdmission(System.getenv("OPENATS_ADMISSION_FILE"));
         SpringApplication application = new SpringApplication(OpenAtsApplication.class);
         // 添加 日志监听器，使 log4j2-spring.xml 可以间接读取到配置文件的属性
         application.addListeners(new LogVariableListener(), new Ip2RegionListener());

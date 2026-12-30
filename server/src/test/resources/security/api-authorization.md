@@ -218,6 +218,10 @@
 | POST | /application/flow/save | application:flowEdit | 377 | FlowController.save | 核准配置人新增或按并发版本保存草稿 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
 | POST | /application/flow/publish | application:flowPublish | 378 | FlowController.publish | 发布前核对配置权限、节点和分支 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
 | POST | /application/flow/retire | application:flowRetire | 379 | FlowController.retire | 校验公司权限并拒绝停用接收中的绑定版本 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
+| POST | /application/migration/preview | application:migrate | 404 | FlowMigrationController.preview | 本岗当前 R04 同一分工有读取、推进和迁移权，预览等价映射与阻断项 | 数据库 | FlowAccessPostgresTest#migrationRejectsChangedGate, FlowAccessPostgresTest#migrateAndCompensate |
+| POST | /application/migration/execute | application:migrateExecute | 405 | FlowMigrationController.execute | 复核预览权、执行权、职位绑定和逐项访问，整批锁内确认 | 数据库 | FlowAccessPostgresTest#migrateAndCompensate, FlowAccessPostgresTest#migrationRechecksWholeBatchAndPreventsLaterUndo |
+| POST | /application/migration/revertPreview | application:migrateRevert | 406 | FlowMigrationController.revertPreview | 本岗当前 R04 有独立回退、读取、推进权，核对原项与后续办理 | 数据库 | FlowAccessPostgresTest#migrateAndCompensate |
+| POST | /application/migration/revert | application:migrateRevert | 406 | FlowMigrationController.revert | 仅无后续写入的当前迁移结果可另开访问补偿，旧授权失效即拒绝 | 数据库 | FlowAccessPostgresTest#migrateAndCompensate, FlowAccessPostgresTest#migrationRechecksWholeBatchAndPreventsLaterUndo |
 | POST | /opening/bindFlow | opening:bindFlow | 380 | OpeningController.bindFlow | 同公司版本和职位权限双重校验，旧应聘不迁移 | 数据库 | FlowAccessPostgresTest#flowLifecycleAndBinding |
 
 ## 线下面试
@@ -325,3 +329,21 @@
 | POST | /interview/invitation/detail | interview:invite | 319 | InvitationController.detail | 仅本人批次，明细按当前可见范围返回 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |
 | POST | /interview/invitation/queryPage | interview:invite | 319 | InvitationController.queryPage | 仅本人批次，无权对象不暴露详情 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |
 | POST | /interview/invitation/retry | interview:invite | 319 | InvitationController.retry | 仅明确失败且仍可发项，按尝试号防并发重试 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |
+| POST | /application/forms/history | application:formRead | 401 | FormController.history | R02 查看本公司同类表单历史，不读取申请内容 | 数据库 | ApplicationAccessPostgresTest#versionedForms |
+| POST | /application/forms/save | application:formEdit | 402 | FormController.save | R02 按上次修订号保存新草稿 | 数据库 | ApplicationAccessPostgresTest#versionedForms |
+| POST | /application/forms/publish | application:formPublish | 403 | FormController.publish | R02 核对草稿及版本后发布，只更新同类别当前发布 | 数据库 | ApplicationAccessPostgresTest#versionedForms |
+| POST | /application/brand/read | application:brand | 400 | BrandController.read | 站点所属公司核准的 R02 读取展示字段和内容摘要 | 数据库 | BrandAccessPostgresTest#brandPublication |
+| POST | /application/brand/publish | application:brand | 400 | BrandController.publish | 锁内重验站点所属公司 R02 及摘要，拒绝通用参数覆盖 | 数据库 | BrandAccessPostgresTest#brandPublication |
+| POST | /privacy/query | privacy:query | 410 | PrivacyController.query | 按本人和完整授权过滤工单与脱敏轨迹 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/targets | privacy:register | 411 | PrivacyController.targets | 只返回本部门核验可用的目标编号 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/register | privacy:register | 411 | PrivacyController.register | 按单个核实范围登记，未核验只记录请求 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/verify | privacy:register | 411 | PrivacyController.verify | 本案登记人按范围补证及核验 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/assign | privacy:assign | 412 | PrivacyController.assign | 专项主管分配给仍有核准范围的经办人 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/review | privacy:review | 413 | PrivacyController.review | 仅本案专项受派人审核并记录处理依据 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/execute | privacy:execute | 414 | PrivacyController.execute | 受派人执行已批准的单个对象命令 | 数据库 | PrivacyAccessPostgresTest#authorityAndHandoff |
+| POST | /privacy/download | privacy:download | 415 | PrivacyController.download | 专人核对接收人、授权、期限和材料版本再交付 | 数据库 | PrivacyAccessPostgresTest#copyDelivery |
+| POST | /privacy/policy | privacy:policy | 416 | PrivacyController.policy | 全公司专项分工按用途与结果维护留存规则 | 数据库 | PrivacyAccessPostgresTest#retentionAndRestore |
+| POST | /recruiting/transfer/list | recruiting:transfer | 430 | TransferController.list | 核准的限时全公司分工仅查看自己的迁出批次 | 数据库 | TransferAccessPostgresTest#limitedTransfer |
+| POST | /recruiting/transfer/request | recruiting:transfer | 430 | TransferController.request | 核准接收人与全量附件范围，不得拼接分工 | 数据库 | TransferAccessPostgresTest#limitedTransfer |
+| POST | /recruiting/transfer/download | recruiting:transfer | 430 | TransferController.download | 领取前重查经办、接收人、期限与限制水位 | 数据库 | TransferAccessPostgresTest#limitedTransfer |
+| POST | /recruiting/transfer/acknowledge | recruiting:transfer | 430 | TransferController.acknowledge | 原经办人按核准接收方和密文摘要确认签收，未核实不能办结 | 数据库 | TransferAccessPostgresTest#limitedTransfer |

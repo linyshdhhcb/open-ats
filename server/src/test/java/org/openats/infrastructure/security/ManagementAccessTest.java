@@ -85,12 +85,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmployeeService.class, PositionService.class, MenuService.class, RoleDataScopeService.class,
         RoleEmployeeService.class, RoleMenuService.class, RoleService.class, DataScopeService.class,
         SecurityPolicy.class, ConfigService.class, DictionaryService.class, HeartbeatService.class,
-        TableColumnService.class, RecruitingService.class, OpeningService.class, SeatService.class, ClosureService.class, JdService.class,
+        TableColumnService.class, RecruitingService.class, org.openats.modules.recruiting.service.TransferService.class, OpeningService.class, SeatService.class, ClosureService.class, JdService.class,
         org.openats.modules.opening.service.PublicationService.class, ApplicationService.class, org.openats.modules.application.service.PortalService.class,
         org.openats.modules.application.service.AccountService.class, org.openats.modules.application.service.IntakeService.class, org.openats.modules.application.service.ScreenService.class,
         org.openats.modules.application.service.TalentService.class, org.openats.modules.application.service.ReferralService.class,
         org.openats.modules.application.service.ReportService.class,
-        ApplicationActionService.class, ApplicationCaseService.class, FlowService.class,
+        ApplicationActionService.class, ApplicationCaseService.class, FlowService.class, org.openats.modules.application.service.BrandService.class,
+        org.openats.modules.application.service.FormService.class,
+        org.openats.modules.application.service.PrivacyService.class,
+        org.openats.modules.application.service.FlowMigrationService.class,
         org.openats.modules.workbench.service.WorkbenchService.class,
         org.openats.modules.workbench.service.ReminderService.class,
         org.openats.modules.interview.service.InvitationService.class,
@@ -131,8 +134,8 @@ class ManagementAccessTest {
     @Test
     void matrixCoversAllAndOnlyApplicationMappings() {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(248, matrix.size());
-        assertEquals(108, actions.size());
+        assertEquals(270, matrix.size());
+        assertEquals(123, actions.size());
     }
 
     @Test

@@ -42,7 +42,7 @@
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
         LEFT JOIN t_interview_evaluation e ON e.company_id=p.company_id AND e.participation_id=p.participation_id
         <include refid="waiverJoin"/>
-        WHERE i.company_id=#{q.companyId}
+        WHERE i.company_id=#{q.companyId} AND EXISTS (SELECT FROM t_application a WHERE a.application_id=i.application_id AND a.privacy_state='ACTIVE')
         <if test="q.interviewId != null">AND i.interview_id=#{q.interviewId}</if>
         <if test="q.from != null">AND i.starts_at >= #{q.from}</if>
         <if test="q.to != null">AND i.starts_at &lt; #{q.to}</if>
@@ -53,8 +53,9 @@
         SELECT count(*) <include refid="scope"/>
     </select>
     <select id="page" resultType="org.openats.modules.interview.entity.InterviewEntity">
-        SELECT i.arrangement_version,i.round_no,p.participant_role,i.interview_id,i.application_id,i.visit_id,i.opening_id,i.department_id,i.location,i.zone_id,i.local_date,
-               (SELECT c.name FROM t_application a JOIN t_candidate c USING(company_id,candidate_id)
+        SELECT i.form_revision_id,i.arrangement_version,i.round_no,p.participant_role,i.interview_id,i.application_id,i.visit_id,i.opening_id,i.department_id,i.location,i.zone_id,i.local_date,
+               (SELECT c.name FROM t_application a JOIN t_resume c ON c.resume_id=coalesce(
+                    (SELECT max(s.resume_id) FROM t_application_supplement s WHERE s.application_id=a.application_id),a.resume_id)
                  WHERE a.company_id=i.company_id AND a.opening_id=i.opening_id AND a.application_id=i.application_id) AS candidate_name,
                (SELECT o.title FROM t_opening o WHERE o.company_id=i.company_id AND o.opening_id=i.opening_id) AS opening_title,
                (SELECT emp.actual_name FROM t_employee emp WHERE emp.employee_id=p.interviewer_employee_id) AS interviewer_name,
@@ -63,7 +64,8 @@
                p.interviewer_employee_id,p.interviewer_assignment_id,<include refid="attendance"/>,i.actual_at,p.version,
                <include refid="summaryAccess"/> AS summary_scope,
                e.submitted_at AS evaluated_at,w.participation_id IS NOT NULL AS waived,
-               CASE WHEN e.submitted_by=#{v.actor} AND (<include refid="assigned"/>) THEN e.conclusion END AS conclusion
+               CASE WHEN e.submitted_by=#{v.actor} AND (<include refid="assigned"/>) THEN e.conclusion END AS conclusion,
+               CASE WHEN e.submitted_by=#{v.actor} AND (<include refid="assigned"/>) THEN e.form_answers::text END AS form_answers
         <include refid="scope"/>
         ORDER BY i.starts_at,i.interview_id,p.participation_id LIMIT #{q.pageSize} OFFSET #{offset}
     </select>
@@ -71,7 +73,7 @@
         SELECT company_id FROM t_interview WHERE interview_id=#{interview}
     </select>
     <select id="summaryScope" resultType="string">
-        SELECT <include refid="summaryAccess"/> FROM t_interview i WHERE i.interview_id=#{interview}
+        SELECT <include refid="summaryAccess"/> FROM t_interview i WHERE i.interview_id=#{interview} AND EXISTS (SELECT FROM t_application a WHERE a.application_id=i.application_id AND a.privacy_state='ACTIVE')
     </select>
     <select id="reviewEntries" resultType="org.openats.modules.interview.vo.ReviewSummaryVO$Entry">
         SELECT p.participation_id,p.interviewer_employee_id,emp.actual_name AS interviewer_name,
@@ -95,12 +97,12 @@
         ) THEN 'INVITED' ELSE i.attendance END AS attendance
     </sql>
     <sql id="participant">
-        SELECT i.arrangement_version,i.round_no,p.participant_role,i.company_id,i.department_id,i.opening_id,i.interview_id,i.application_id,i.visit_id,i.starts_at,i.ends_at,
+        SELECT i.form_revision_id,i.arrangement_version,i.round_no,p.participant_role,i.company_id,i.department_id,i.opening_id,i.interview_id,i.application_id,i.visit_id,i.starts_at,i.ends_at,
                i.scheduled_by,i.scheduler_assignment_id,
                (SELECT o.owner_assignment_id FROM t_opening o WHERE o.company_id=i.company_id AND o.opening_id=i.opening_id) AS owner_assignment_id,p.interviewer_employee_id,p.interviewer_assignment_id,
                p.participation_id,p.version,<include refid="attendance"/>
         FROM t_interview_participation p JOIN t_interview i USING(company_id,interview_id)
-        WHERE p.participation_id=#{id}
+        WHERE p.participation_id=#{id} AND EXISTS (SELECT FROM t_application a WHERE a.application_id=i.application_id AND a.privacy_state='ACTIVE')
     </sql>
     <select id="subject" resultType="org.openats.modules.interview.entity.InterviewEntity">
         <include refid="participant"/>
@@ -110,9 +112,11 @@
     </select>
     <insert id="schedule" useGeneratedKeys="true" keyColumn="interview_id" keyProperty="interviewId">
         INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,
-            local_date,location,scheduled_by,scheduler_assignment_id,visit_id,round_no)
+            local_date,location,scheduled_by,scheduler_assignment_id,visit_id,round_no,form_revision_id)
         SELECT #{companyId},#{openingId},#{departmentId},#{applicationId},#{startsAt},#{endsAt},#{zoneId},
-            #{localDate},#{location},#{scheduledBy},#{schedulerAssignmentId},#{visitId},#{roundNo}
+            #{localDate},#{location},#{scheduledBy},#{schedulerAssignmentId},#{visitId},#{roundNo},
+            (SELECT form_revision_id FROM t_form_revision WHERE company_id=#{companyId} AND kind='INTERVIEW'
+                AND code='DEFAULT' AND status='PUBLISHED')
         WHERE #{roundNo}=1+(SELECT coalesce(max(round_no),0) FROM t_interview WHERE company_id=#{companyId} AND visit_id=#{visitId})
         ON CONFLICT (company_id,application_id,visit_id,round_no) DO NOTHING
     </insert>
@@ -140,8 +144,8 @@
           AND NOT EXISTS (SELECT 1 FROM t_interview_waiver WHERE participation_id=#{input.participationId})
     </update>
     <insert id="evaluate">
-        INSERT INTO t_interview_evaluation(company_id,participation_id,submitted_by,conclusion,score,private_note)
-        SELECT p.company_id,p.participation_id,#{actor},#{input.conclusion},#{input.score},#{input.privateNote} FROM t_interview_participation p
+        INSERT INTO t_interview_evaluation(company_id,participation_id,submitted_by,conclusion,score,private_note,form_answers)
+        SELECT p.company_id,p.participation_id,#{actor},#{input.conclusion},#{input.score},#{input.privateNote},CAST(#{answers} AS jsonb) FROM t_interview_participation p
         JOIN t_interview i USING(company_id,interview_id)
         WHERE p.participation_id=#{input.participationId} AND p.interviewer_employee_id=#{actor}
           AND p.participant_role='SCORER' AND i.attendance='PRESENT'
@@ -253,6 +257,7 @@
         SELECT i.application_id,j.department_id,j.owner_assignment_id,j.confidential,i.arrangement_version,i.round_no
         FROM t_interview i JOIN t_opening j USING(company_id,opening_id)
         WHERE i.company_id=#{company} AND i.interview_id=#{interview} AND j.owner_employee_id=#{actor}
+          AND EXISTS (SELECT FROM t_application a WHERE a.application_id=i.application_id AND a.privacy_state='ACTIVE')
     </select>
     <select id="awaitingBooking" resultType="boolean">
         SELECT EXISTS (SELECT 1 <include refid="bookable"/>
@@ -268,10 +273,10 @@
     <select id="verifiedContact" resultType="org.openats.modules.interview.mapper.InterviewMapper$Contact"
             useCache="false" flushCache="true">
         SELECT a.access_id,e.event_id,a.email
-        FROM t_portal_access a JOIN t_portal_event e ON e.access_id=a.access_id
-        WHERE a.company_id=#{company} AND a.application_id=#{application} AND a.verified_at IS NOT NULL
+        FROM t_portal_access a JOIN t_portal_event e USING(company_id,application_id)
+        WHERE a.company_id=#{company} AND a.application_id=#{application} AND a.verified_at IS NOT NULL AND a.privacy_state='ACTIVE'
           AND e.event_id=(SELECT max(event_id) FROM t_portal_event
-                          WHERE access_id=a.access_id AND purpose='INTERVIEW_CONTACT')
+                          WHERE company_id=a.company_id AND application_id=a.application_id AND purpose='INTERVIEW_CONTACT')
           AND e.action='GRANT' AND e.notice_version='INTERVIEW-1'
     </select>
     <select id="cancelledRounds" resultType="int">

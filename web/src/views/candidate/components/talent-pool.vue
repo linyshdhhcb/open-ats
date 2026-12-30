@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { computed, ref, watch } from 'vue';
   import { message, Popconfirm } from 'ant-design-vue';
   import type { Dayjs } from 'dayjs';
@@ -72,7 +72,7 @@
       <template #renderItem="{ item }">
         <a-list-item>
           <a-button type="link" @click="id = item.id">{{ item.name }}</a-button>
-          {{ item.mine ? item.category : $ui('共享至 ') + new Date(item.untilAt).toLocaleString() }}
+          {{ item.mine ? item.category : $ui('共享至 ') + uiDateTime(item.untilAt) }}
           <a-tag v-for="tag in item.tags" :key="tag">{{ tag }}</a-tag>
           <a-button :disabled="busy" @click="run(() => api.favorite(item.id,!item.favorite))">{{ item.favorite ? $ui('取消收藏') : $ui('收藏') }}</a-button>
         </a-list-item>
@@ -94,7 +94,7 @@
           <a-checkbox v-if="detail.download" v-model:checked="download">{{ $ui('允许下载原件') }}</a-checkbox>
           <a-button :disabled="!person || !expiry" @click="run(() => api.share(id!,Number(person),expiry!.toISOString(),download))">{{ $ui('保存共享') }}</a-button>
           <div v-for="s in detail.shares" :key="s.employee">
-            {{ s.name }} · {{ new Date(s.untilAt).toLocaleString() }} · {{ s.downloadable ? $ui('可下载') : $ui('只读') }}
+            {{ s.name }} · {{ uiDateTime(s.untilAt) }} · {{ s.downloadable ? $ui('可下载') : $ui('只读') }}
             <Popconfirm :title="$ui('撤销后该 1 人将失去共享权限')" @confirm="run(() => api.unshare(id!,s.employee))"><a-button type="link">{{ $ui('撤销共享') }}</a-button></Popconfirm>
           </div>
           <a-divider>{{ $ui('岗位邀约') }}</a-divider>
@@ -110,8 +110,8 @@
             <a-button :disabled="!target || !deadline" @click="run(() => api.invite(id!,target!.openingId,deadline!.toISOString()))">{{ $ui('建立线下联系计划') }}</a-button>
           </template>
           <div v-for="i in detail.history" :key="i.id">
-            {{ i.title }} · {{ states[i.status] }} {{ $ui('· 截至') }} {{ new Date(i.untilAt).toLocaleString() }}
-            <p v-if="i.verifiedAt">{{ new Date(i.verifiedAt).toLocaleString() }} {{ $ui('核实 ·') }} {{ i.evidence }} {{ i.result ? $ui('应聘 #') + i.result : '' }}</p>
+            {{ i.title }} · {{ states[i.status] }} {{ $ui('· 截至') }} {{ uiDateTime(i.untilAt) }}
+            <p v-if="i.verifiedAt">{{ uiDateTime(i.verifiedAt) }} {{ $ui('核实 ·') }} {{ i.evidence }} {{ i.result ? $ui('应聘 #') + i.result : '' }}</p>
           </div>
         </template>
       </a-space>

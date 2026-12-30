@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { Popconfirm } from 'ant-design-vue';
   import { computed, reactive, ref } from 'vue';
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { offerApi } from '/@/api/offer/offer-api';
   import type { Offer, OfferTerms } from '/@/types/offer/offer-types';
   import { hasWebPermission } from '/@/directives/permission-directive';
@@ -57,7 +57,7 @@
 
 <template>
   <p>{{ $ui(labels[state]) }} · #{{ row.issueSeq }}</p>
-  <p v-if="row.deadline && state === 'LIVE'">{{ $ui('答复截止时间') }} {{ new Date(row.deadline).toLocaleString() }}</p>
+  <p v-if="row.deadline && state === 'LIVE'">{{ $ui('答复截止时间') }} {{ uiDateTime(row.deadline) }}</p>
   <ReviewSubmit v-if="correcting && manage" :row="row" @reload="emit('reload')" />
   <a-form v-if="choices.length" layout="vertical" :disabled="busy" @submit.prevent>
     <a-form-item :label="$ui('发放后处置')">

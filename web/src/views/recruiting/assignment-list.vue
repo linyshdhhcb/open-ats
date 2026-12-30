@@ -8,6 +8,7 @@
       <a-space wrap>
         <a-select v-if="company" v-model:value="companyId" :aria-label="$ui('选择公司')" class="company"
           :options="companies.map(c => ({ value: c.companyId, label: c.companyName }))" />
+        <TransferPanel v-if="transfer && hasWebPermission('recruiting:transfer')" :key="transfer.assignmentId" :grant="transfer" />
         <a-button :loading="context.loading.value" @click="context.refresh">
           <template #icon><ReloadOutlined /></template>{{ $ui('刷新') }}
         </a-button>
@@ -48,6 +49,8 @@
             :value="filter.departmentId" :options="departmentOptions" @change="changeDepartment" />
         </div>
         <div v-if="configuration.length" class="configuration">
+          <BrandDialog v-if="active && company?.configActions?.includes('BRAND_CONFIG') && hasWebPermission('application:brand')"
+            :key="company.companyId + '-' + user.employeeId" :company-id="company.companyId" />
           <span class="muted">{{ $ui('我的配置权限') }}</span>
           <a-tag v-for="label in configuration" :key="label">{{ $ui(label) }}</a-tag>
         </div>
@@ -88,7 +91,7 @@
             <a-table-column :title="$ui('状态 / 有效期')" key="status" :width="178">
               <template #default="{ record }">
                 <a-badge :status="effectiveStatus(record, clock) === 'ACTIVE' ? 'success' : 'default'" :text="$ui(stateLabel(effectiveStatus(record, clock)))" />
-                <div class="muted detail">{{ record.validUntil ? new Date(record.validUntil).toLocaleString() : $ui('未设截止时间') }}</div>
+                <div class="muted detail">{{ record.validUntil ? uiDateTime(record.validUntil) : $ui('未设截止时间') }}</div>
               </template>
             </a-table-column>
             <a-table-column v-if="allowRevoke" key="operate" :title="$ui('操作')" :width="80">
@@ -111,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { computed, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue';
   import { message } from 'ant-design-vue';
   import type { Assignment, AssignmentReceipt } from '/@/types/recruiting/assignment-types';
@@ -121,6 +124,8 @@
   import { useUserStore } from '/@/store/auth/user-store';
   import { actionLabels, canManage, canRevoke, configPermissions, effectiveStatus, fieldLabels } from './assignment-policy';
   import AssignmentDialog from './components/assignment-dialog.vue';
+  import TransferPanel from './components/transfer-panel.vue';
+  import BrandDialog from '../system/config/components/brand-dialog.vue';
 
   type Mode = 'initialize' | 'grant' | 'revoke' | 'receipt';
   const user = useUserStore();
@@ -136,6 +141,10 @@
   const company = computed(() => companies.value.find((item) => item.companyId === companyId.value));
   const departmentOptions = computed(() => company.value?.departmentIds.map(value => ({ value, label: company.value?.departmentNames?.[value] || ui('部门 ') + value })) ?? []);
   const clock = ref(Date.now());
+  const transfer = computed(() => company.value?.assignments.find(row =>
+    row.departmentId == null && row.employeeId === user.employeeId && row.validUntil &&
+    row.actions.includes('TRANSFER_EXPORT') && effectiveStatus(row, clock.value) === 'ACTIVE'
+  ));
   const manager = computed(() => canManage(company.value, user.employeeId, clock.value));
   const configuration = computed(() => manager.value ? configPermissions(company.value, user.employeeId) : []);
   const allowRead = computed(() => manager.value && hasWebPermission('recruiting:assignment:query'));

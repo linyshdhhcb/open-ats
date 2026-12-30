@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.application.mapper.ApplicationMapper">
     <select id="opening" resultType="long">
-        SELECT opening_id FROM t_application WHERE application_id=#{id}
+        SELECT opening_id FROM t_application WHERE application_id=#{id} AND privacy_state='ACTIVE'
     </select>
     <sql id="pendingWithdrawal">
         CASE WHEN a.stage IN ('WAIT_RESPONSE','PENDING_ARRIVAL') AND EXISTS (
@@ -27,17 +27,17 @@
     </select>
     <select id="visits" resultType="org.openats.modules.application.api.VisitAccess$Visit">
         SELECT v.visit_id,v.flow_version,
-               CASE WHEN v.exited_at IS NULL AND v.stage=a.stage THEN a.version END AS current_version,
+               CASE WHEN v.exited_at IS NULL AND v.stage=a.stage AND v.flow_version=a.flow_version THEN a.version END AS current_version,
                n.can_schedule AS schedule,n.can_draft AS draft,
                CASE WHEN v.exited_at IS NOT NULL AND v.exit_action='ISSUE' AND v.next_stage='WAIT_RESPONSE'
                     THEN TRUE ELSE FALSE END AS issued_visit, <include refid="pendingWithdrawal"/> AS withdrawal_pending
-        FROM t_stage_visit v JOIN t_application a USING(company_id,application_id,flow_version)
+        FROM t_stage_visit v JOIN t_application a USING(company_id,application_id)
         JOIN v_flow_node n ON n.company_id=v.company_id AND n.flow_version=v.flow_version AND n.stage=v.stage
-        WHERE v.company_id=#{company} AND v.visit_id IN
+        WHERE a.privacy_state='ACTIVE' AND v.company_id=#{company} AND v.visit_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <sql id="scope">
-        WHERE a.company_id=#{scope.companyId} AND a.opening_id=#{opening}
+        WHERE a.privacy_state='ACTIVE' AND a.company_id=#{scope.companyId} AND a.opening_id=#{opening}
         <if test="scope.restricted">
             AND EXISTS (SELECT 1 FROM t_application_reader r
                         WHERE r.company_id=a.company_id AND r.application_id=a.application_id
@@ -159,16 +159,19 @@
         ORDER BY entered_at,visit_id
     </select>
     <select id="advanceReceipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
-        SELECT r.application_id,r.assignment_id,r.content_digest,r.version,r.stage,r.digest_version,r.command,r.pause_id,a.flow_version,
-               coalesce(r.result_visit_id, (SELECT v.visit_id FROM t_stage_visit v
-                    WHERE v.company_id=r.company_id AND v.application_id=r.application_id AND v.stage=r.stage
-                    AND v.previous_stage='SCREENING' AND v.flow_version=1
-                    ORDER BY v.entered_at,v.visit_id LIMIT 1)) AS result_visit_id
-        FROM t_advance_receipt r LEFT JOIN t_application a USING(company_id,application_id)
+        SELECT r.application_id,r.assignment_id,r.content_digest,r.version,r.stage,r.digest_version,r.command,r.pause_id,
+               result.flow_version,CASE WHEN r.result_visit_id IS NOT NULL OR r.digest_version=1 THEN result.visit_id END AS result_visit_id
+        FROM t_advance_receipt r LEFT JOIN LATERAL (
+            SELECT v.visit_id,v.flow_version FROM t_stage_visit v
+            WHERE v.company_id=r.company_id AND v.application_id=r.application_id
+              AND (v.visit_id=coalesce(r.result_visit_id,r.source_visit_id)
+                OR (r.digest_version=1 AND v.stage=r.stage AND v.previous_stage='SCREENING' AND v.flow_version=1))
+            ORDER BY v.entered_at,v.visit_id LIMIT 1
+        ) result ON true
         WHERE r.company_id=#{companyId} AND r.actor_id=#{actorId} AND r.request_id=#{requestId}
     </select>
     <select id="lockApplication" resultType="long">
-        SELECT application_id FROM t_application WHERE company_id=#{company} AND application_id=#{id} FOR UPDATE
+        SELECT application_id FROM t_application WHERE company_id=#{company} AND application_id=#{id} AND privacy_state='ACTIVE' FOR UPDATE
     </select>
     <select id="otherActive" resultType="boolean">
         SELECT EXISTS(SELECT FROM t_application a JOIN t_stage_visit v USING(company_id,application_id)
@@ -249,11 +252,12 @@
         FROM t_application WHERE company_id=#{companyId} AND application_id=#{applicationId}
     </insert>
     <select id="receipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
-        SELECT r.assignment_id,r.content_digest,r.application_id,r.version,r.stage,a.flow_version,
-               (SELECT v.visit_id FROM t_stage_visit v WHERE v.company_id=r.company_id
-                    AND v.application_id=r.application_id AND v.stage=r.stage AND v.previous_stage IS NULL
-                    ORDER BY v.entered_at,v.visit_id LIMIT 1) AS result_visit_id
+        SELECT r.assignment_id,r.content_digest,r.application_id,r.version,r.stage,first_visit.flow_version,
+               first_visit.visit_id AS result_visit_id
         FROM t_application_receipt r JOIN t_application a USING(company_id,application_id)
+        LEFT JOIN LATERAL (SELECT v.visit_id,v.flow_version FROM t_stage_visit v WHERE v.company_id=r.company_id
+            AND v.application_id=r.application_id AND v.stage=r.stage AND v.previous_stage IS NULL
+            ORDER BY v.entered_at,v.visit_id LIMIT 1) first_visit ON true
         WHERE r.company_id=#{companyId} AND r.actor_id=#{actorId} AND r.request_id=#{requestId}
     </select>
     <insert id="register" useGeneratedKeys="true" keyProperty="key.applicationId" keyColumn="application_id">

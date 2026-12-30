@@ -18,9 +18,9 @@ public interface ReportMapper {
     List<Option> departments(List<Long> ids);
     List<Option> companies(List<Long> ids);
     Instant cutoff();
-    List<Fact> facts(ReportDTO q, Instant asOf);
-    List<Visit> visits(ReportDTO q, Instant asOf);
-    List<Fill> fills(ReportDTO q, Instant asOf);
+    List<Fact> facts(ReportDTO q, Instant asOf, boolean detail);
+    List<Visit> visits(ReportDTO q, Instant asOf, boolean detail);
+    List<Fill> fills(ReportDTO q, Instant asOf, boolean detail);
     List<Work> work(ReportDTO q, Instant asOf);
     List<Snapshot> history(ReportDTO q, Long actor, String scope);
     int publish(ReportDTO q, Long actor, String scope, Instant cutoff, String result);

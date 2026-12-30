@@ -85,13 +85,13 @@ public class ReportService {
     }
 
     private Summary calculate(ReportDTO q,Instant cutoff) {
-        var facts=mapper.facts(q,cutoff);
+        var facts=mapper.facts(q,cutoff,false);
         var stages=new LinkedHashMap<String,Bucket>();
         for (String metric:List.of("SCREENING","INTERVIEW","WAIT_RESPONSE","PENDING_ARRIVAL"))
             stages.put(metric,new Bucket());
-        for (var v:mapper.visits(q,cutoff)) stages.computeIfAbsent(v.metric(),k -> new Bucket()).add(v);
+        for (var v:mapper.visits(q,cutoff,false)) stages.computeIfAbsent(v.metric(),k -> new Bucket()).add(v);
         long interviews=stages.getOrDefault("INTERVIEW",new Bucket()).ids.size();
-        var seats=mapper.fills(q,cutoff);
+        var seats=mapper.fills(q,cutoff,false);
         var filled=seats.stream().filter(f -> within(q,f.accepted())).toList();
         var referred=facts.stream().filter(f -> "REFERRED".equals(f.referral())).toList();
         var accepted=facts.stream().filter(f -> f.accepted()!=null).toList();
@@ -129,11 +129,11 @@ public class ReportService {
             return ApiResponse.error(UserErrorCodeEnum.NO_PERMISSION);
         var cutoff=mapper.cutoff();
         var visits=new HashMap<Long,List<Visit>>();
-        for (var v:mapper.visits(q,cutoff)) visits.computeIfAbsent(v.application(),k -> new ArrayList<>()).add(v);
-        var lines=mapper.facts(q,cutoff).stream().map(f -> new Line(f.id(),f.opening(),f.applied(),f.stage(),
+        for (var v:mapper.visits(q,cutoff,true)) visits.computeIfAbsent(v.application(),k -> new ArrayList<>()).add(v);
+        var lines=mapper.facts(q,cutoff,true).stream().map(f -> new Line(f.id(),f.opening(),f.applied(),f.stage(),
                 f.referral(),f.source(),f.accepted(),f.terminal(),days(f.applied(),f.accepted()!=null?f.accepted():f.terminal()),
                 visits.getOrDefault(f.id(),List.of()))).toList();
-        var fills=mapper.fills(q,cutoff).stream().map(f -> new Cycle(f.application(),f.opening(),f.seat(),f.opened(),
+        var fills=mapper.fills(q,cutoff,true).stream().map(f -> new Cycle(f.application(),f.opening(),f.seat(),f.opened(),
                 f.accepted(),days(f.opened(),f.accepted()),f.arrived(),f.verified(),f.released())).toList();
         return ApiResponse.ok(new Detail(lines,fills));
     }

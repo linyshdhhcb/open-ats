@@ -2,14 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.application.mapper.TalentMapper">
     <select id="lockPortal" resultType="long">
-        SELECT access_id FROM t_portal_access WHERE application_id=#{application}
-          AND (expires_at IS NULL OR expires_at>clock_timestamp()) FOR UPDATE
+        SELECT access_id FROM t_portal_access WHERE application_id=#{application} FOR UPDATE
     </select>
     <select id="source" resultType="org.openats.modules.application.mapper.TalentMapper$Source">
         SELECT a.application_id,a.company_id,a.candidate_id,
             <include refid="org.openats.modules.application.mapper.ApplicationMapper.material"/> AS resume_id,e.event_id
-        FROM t_application a JOIN t_portal_access p USING(application_id)
-        JOIN LATERAL (SELECT * FROM t_portal_event WHERE access_id=p.access_id AND purpose='TALENT'
+        FROM t_application a
+        JOIN LATERAL (SELECT * FROM t_portal_event WHERE company_id=a.company_id AND application_id=a.application_id AND purpose='TALENT'
                       ORDER BY event_id DESC LIMIT 1) e ON e.action='GRANT' AND e.notice_version='TALENT-1'
         WHERE a.application_id=#{application}
     </select>
@@ -20,15 +19,16 @@
     </insert>
     <select id="members" resultType="org.openats.modules.application.mapper.TalentMapper$Member" flushCache="true">
         SELECT m.member_id,m.company_id,j.department_id,j.owner_assignment_id,m.owner_id,j.opening_id,m.application_id,
-               m.candidate_id,m.resume_id,a.source_code,a.source_name,a.applied_date,p.email,m.category,m.tags,
+               m.candidate_id,m.resume_id,a.source_code,a.source_name,a.applied_date,coalesce(p.email,r.email),m.category,m.tags,
                COALESCE(x.favorite,false) AS favorite,COALESCE(x.downloadable,false) AS downloadable,j.confidential,x.until_at
         FROM t_talent_member m JOIN t_application a USING(company_id,application_id,candidate_id)
         JOIN t_opening j ON j.opening_id=a.opening_id AND j.owner_employee_id=m.owner_id
-        JOIN t_portal_access p ON p.application_id=m.application_id
+        JOIN t_resume r ON r.resume_id=m.resume_id AND r.privacy_state='ACTIVE'
+        LEFT JOIN t_portal_access p ON p.application_id=m.application_id AND p.privacy_state='ACTIVE'
         LEFT JOIN t_talent_access x ON x.member_id=m.member_id AND x.employee_id=#{actor}
-        WHERE m.revoked_at IS NULL AND (p.expires_at IS NULL OR p.expires_at>clock_timestamp())
+        WHERE m.revoked_at IS NULL AND a.privacy_state='ACTIVE' AND (p.expires_at IS NULL OR p.expires_at>clock_timestamp())
           AND (m.owner_id=#{actor} OR x.until_at>clock_timestamp())
-          AND m.consent_id=(SELECT event_id FROM t_portal_event WHERE access_id=p.access_id AND purpose='TALENT'
+          AND m.consent_id=(SELECT event_id FROM t_portal_event WHERE company_id=a.company_id AND application_id=a.application_id AND purpose='TALENT'
                             ORDER BY event_id DESC LIMIT 1)
         <if test="company != null">AND m.company_id=#{company}</if>
         <if test="id != null">AND m.member_id=#{id}</if>
@@ -62,6 +62,7 @@
     <update id="revoke">
         WITH closed AS (UPDATE t_talent_member SET revoked_at=clock_timestamp()
             WHERE application_id=#{application} AND revoked_at IS NULL RETURNING member_id)
+         , unshared AS (DELETE FROM t_talent_access WHERE member_id IN (SELECT member_id FROM closed))
         UPDATE t_talent_invite SET status='CANCELLED' WHERE member_id IN (SELECT member_id FROM closed)
             AND status IN ('PENDING','ACCEPTED')
     </update>

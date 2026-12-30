@@ -39,7 +39,8 @@
              WHEN r.decision='ACCEPT' THEN CASE WHEN n.actual_date IS NULL THEN 'PENDING_ARRIVAL' ELSE 'ARRIVED' END END
     </sql>
     <sql id="sources">
-        FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=(SELECT max(x.content_version) FROM t_offer_content x WHERE x.offer_id=o.offer_id)
+        FROM t_offer o JOIN t_application subject ON subject.application_id=o.application_id AND subject.privacy_state='ACTIVE'
+        JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=(SELECT max(x.content_version) FROM t_offer_content x WHERE x.offer_id=o.offer_id)
         LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
         LEFT JOIN t_offer_dispatch d ON d.offer_id=o.offer_id AND d.state!='REPLACED'
 
@@ -68,6 +69,7 @@
                c.amount,c.currency,c.period,c.agreed_date,c.terms_snapshot
         FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=1
         WHERE o.company_id=#{company} AND o.created_by=#{actor} AND o.request_id=#{request}
+          AND EXISTS (SELECT FROM t_application allowed WHERE allowed.application_id=o.application_id AND allowed.privacy_state='ACTIVE')
     </select>
     <select id="find" resultType="org.openats.modules.offer.entity.OfferEntity">
         <include refid="draft"/> WHERE o.offer_id=#{id}
@@ -117,7 +119,8 @@
                c.department_name,c.location,c.seat_location,c.seat_no,
                (SELECT state FROM t_offer_dispatch WHERE offer_id=o.offer_id AND state!='REPLACED') AS dispatch_state
         FROM t_offer o JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=(SELECT max(x.content_version) FROM t_offer_content x WHERE x.offer_id=o.offer_id)
-        WHERE o.offer_id=#{id} FOR UPDATE
+        WHERE o.offer_id=#{id} AND EXISTS (SELECT FROM t_application a
+            WHERE a.application_id=o.application_id AND a.privacy_state='ACTIVE') FOR UPDATE
     </select>
     <select id="replay" resultType="org.openats.modules.offer.entity.OfferEntity">
         SELECT offer_id,expected_version AS version,assignment_id,occupation_id,content_version,issued_at,rule_version
@@ -260,7 +263,8 @@
         FROM t_offer_review a JOIN t_offer o ON o.offer_id=a.offer_id AND o.company_id=a.company_id
         JOIN t_offer_content c ON c.offer_id=o.offer_id AND c.content_version=a.content_version
         LEFT JOIN t_offer_dispatch d ON d.offer_id=o.offer_id AND d.state!='REPLACED'
-        WHERE a.company_id=#{company} AND a.reviewer_id=#{actor} AND a.status='PENDING' AND (o.status='DRAFT' OR d.state IN ('EDITING','NOTIFIED'))
+        WHERE EXISTS (SELECT FROM t_application allowed WHERE allowed.application_id=o.application_id AND allowed.privacy_state='ACTIVE')
+          AND a.company_id=#{company} AND a.reviewer_id=#{actor} AND a.status='PENDING' AND (o.status='DRAFT' OR d.state IN ('EDITING','NOTIFIED'))
           AND NOT EXISTS (SELECT FROM t_offer_content x WHERE x.offer_id=o.offer_id AND x.content_version>c.content_version)
           AND NOT EXISTS (SELECT FROM t_offer_issue i WHERE i.company_id=o.company_id AND i.application_id=o.application_id AND i.offer_id!=o.offer_id)
         ORDER BY a.created_at,a.offer_id

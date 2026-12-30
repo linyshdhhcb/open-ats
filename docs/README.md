@@ -16,6 +16,6 @@
 
 ## 下一版怎么放
 
-[v0.5 开发计划](versions/v0.5/tasks.md)列出录用与入职的业务范围及已确认规则。[v0.4 内部验证](versions/v0.4/delivery.md)记录开发分支的试用和回退方式，[v0.3 交付核对](versions/v0.3/delivery.md)记录公开预览版范围和缺口。新版本按 `docs/versions/vX.Y/` 建目录。沿用 `technical-design.md`、`tasks.md`、`acceptance.md`，有实际内容再建文件。验收结果优先写进对应的验收用例；独立报告较多时才建 `evidence/` 并从用例链接。小修复随 Issue、PR 或提交记录即可。
+v0.6 独立部署的[五项业务规则](versions/v0.6/tasks.md#已确认业务规则)已确认，开发分支的安装、恢复和交付限制见[运维手册](versions/v0.6/operations.md)及[技术设计](versions/v0.6/technical-design.md)、[单人任务清单](versions/v0.6/tasks.md)和[验收用例](versions/v0.6/acceptance.md)。[v0.5 开发计划](versions/v0.5/tasks.md)列出录用与入职的业务范围及已确认规则。[v0.4 内部验证](versions/v0.4/delivery.md)记录开发分支的试用和回退方式，[v0.3 交付核对](versions/v0.3/delivery.md)记录公开预览版范围和缺口。新版本按 `docs/versions/vX.Y/` 建目录。沿用 `technical-design.md`、`tasks.md`、`acceptance.md`，有实际内容再建文件。验收结果优先写进对应的验收用例；独立报告较多时才建 `evidence/` 并从用例链接。小修复随 Issue、PR 或提交记录即可。
 
 一个主题优先补已有文档。只影响本版的决策留在版本目录；成为长期规则时更新产品定义或架构文档，从版本文档链接过去。版本验收完成后更新项目现状；旧版资料按当时的结论保留。

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ui } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { useI18n } from 'vue-i18n';
   import { ref, onMounted, onScopeDispose } from 'vue';
   import { readPortalPdf, uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
@@ -251,7 +251,7 @@
             : profile.offerNotice === 'WITHDRAWN' ? '录用已撤回' : '录用已过期') }}</p>
           <section v-if="profile.offer">
             <h2>{{ $ui('录用通知 ·') }} {{ profile.offer.title }}</h2>
-            <p v-if="profile.offer.deadline">{{ $ui('答复截止时间') }} {{ new Date(profile.offer.deadline).toLocaleString() }}</p>
+            <p v-if="profile.offer.deadline">{{ $ui('答复截止时间') }} {{ uiDateTime(profile.offer.deadline) }}</p>
             <p>{{ profile.offer.location }} {{ $ui('· 约定到岗日') }} {{ profile.offer.agreedDate || $ui('未约定') }}</p>
             <ResumeMarkdown v-if="profile.offer.body" :text="profile.offer.body" />
             <p v-for="(item, index) in profile.offer.items" :key="index">{{ item.label }} · {{ formatSalary(item.amount, profile.offer.currency, profile.offer.period, $ui) }}</p>

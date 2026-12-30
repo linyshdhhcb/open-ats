@@ -31,6 +31,7 @@ public class PortalService {
     private static final String NOTICE = "TALENT-1";
     private static final String CONTACT = "INTERVIEW_CONTACT";
     private static final String CONTACT_NOTICE = "INTERVIEW-1";
+    static final java.util.Map<String,String> PURPOSE_NOTICES = java.util.Map.of("TALENT",NOTICE,CONTACT,CONTACT_NOTICE);
     private final PortalMapper portal;
     private final org.openats.modules.application.mapper.TalentMapper talent;
     private final org.openats.modules.application.api.Joining joining;
@@ -86,6 +87,7 @@ public class PortalService {
                 throw new IllegalStateException("撤回状态更新失败");
         }
         portal.withdraw(id,user.getAccessId(),row.visitId(),pending);
+        portal.stopContact(id);
         return profile(user);
     }
     private final org.openats.modules.application.api.Booking booking;
@@ -269,6 +271,7 @@ public class PortalService {
         var history = portal.history(row.getAccessId(),CONTACT);
         if (!history.isEmpty() && "GRANT".equals(history.get(0).action()))
             portal.event(row.getAccessId(),"REVOKE",CONTACT,CONTACT_NOTICE);
+        if (row.getApplicationId()!=null) portal.stopContact(row.getApplicationId());
         record(row, "CHANGE_EMAIL");
         return ApiResponse.ok();
     }
@@ -278,9 +281,10 @@ public class PortalService {
         var row = portal.bySession(digest(session));
         boolean contact = CONTACT.equals(input.purpose());
         if (row == null || row.getApplicationId() == null
-                || !(contact ? CONTACT_NOTICE.equals(input.noticeVersion())
-                    : "TALENT".equals(input.purpose()) && NOTICE.equals(input.noticeVersion()))) return invalid();
-        if (contact && input.granted() && portal.withdrawal(row.getApplicationId())!=null) return invalid();
+                || !input.noticeVersion().equals(PURPOSE_NOTICES.get(input.purpose()))) return invalid();
+        if (applications.lockApplication(row.getCompanyId(),row.getApplicationId())==null) return invalid();
+        if (input.granted() && (!"ACTIVE".equals(portal.purposeState(row.getApplicationId(),input.purpose()))
+                || contact && portal.withdrawal(row.getApplicationId())!=null)) return invalid();
         var history = portal.history(row.getAccessId(),input.purpose());
         long latest = history.isEmpty() ? 0 : history.get(0).eventId();
         if (input.expectedEvent() != latest) return ApiResponse.userErrorParam("授权记录已更新，请刷新");
@@ -288,6 +292,7 @@ public class PortalService {
         if (granted != input.granted()) {
             portal.event(row.getAccessId(), input.granted() ? "GRANT" : "REVOKE", input.purpose(), input.noticeVersion());
             if (!contact && !input.granted()) talent.revoke(row.getApplicationId());
+            if (contact && !input.granted()) portal.stopContact(row.getApplicationId());
         }
         return profile(row);
     }

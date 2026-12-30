@@ -16,6 +16,8 @@ public class InterviewEntity {
     private Integer roundNo;
     private String participantRole;
     private Long interviewId;
+    private Long formRevisionId;
+    private String formAnswers;
     private Long participationId;
     private Long openingId;
     private Long departmentId;

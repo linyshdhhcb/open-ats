@@ -1126,7 +1126,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         var report=bean(org.openats.modules.application.mapper.ReportMapper.class);
         var period=new org.openats.modules.application.dto.ReportDTO(company,null,List.of(opening),
                 java.time.LocalDate.of(2025,1,1),java.time.LocalDate.now().plusDays(1));
-        var facts=report.fills(period,report.cutoff());
+        var facts=report.fills(period,report.cutoff(),false);
         assertEquals(1,facts.size());
         assertNotNull(facts.get(0).accepted());
         assertNull(facts.get(0).arrived());
@@ -1147,7 +1147,7 @@ class OfferAccessPostgresTest extends RecruitingPostgresFixture {
         release.put("contentVersion",2);
         release.put("operation","RELEASE");
         success(submit(HR,"/offer/settle",release));
-        var after=report.fills(period,report.cutoff());
+        var after=report.fills(period,report.cutoff(),false);
         assertEquals(1,after.size());
         assertNotNull(after.get(0).released());
         assertNull(after.get(0).arrived());

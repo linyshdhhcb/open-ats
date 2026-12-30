@@ -41,7 +41,18 @@ sql = read(ROOT / "database/baseline.sql")
 current_jd_fk = ("ALTER TABLE t_opening ADD CONSTRAINT fk_opening_current_jd FOREIGN KEY(company_id,opening_id,jd_revision_no)\n"
                  "    REFERENCES t_opening_jd_revision(company_id,opening_id,revision_no);")
 check(sql.count(current_jd_fk) == 1, "Missing or duplicate current JD foreign key")
-ddl = sql.replace(current_jd_fk, "")
+original, marker, versioned = sql.partition("-- v0.6 verified upgrade sections\n")
+check(marker, "Missing v0.6 schema additions")
+# Only the reviewed 050–056 scripts may change the historical constraints. Verify exact
+# correspondence and keep the destructive-operation guard over the pre-upgrade baseline.
+sections = []
+for number in range(50, 57):
+    migration, = (ROOT / "database/migrations").glob(f"{number:03}_*.sql")
+    sections.append(f"-- {migration.name}\n{read(migration).strip()}\n")
+check(versioned == "".join(sections), "Upgrade and fresh installation differ")
+check(not re.search(r"(?im)^\s*(?:DROP\s+(?:TABLE|SCHEMA|DATABASE)|TRUNCATE)\b", versioned),
+      "Destructive operation in v0.6 migrations")
+ddl = original.replace(current_jd_fk, "")
 # t_message predates recruiting. Allow only this additive FK column after its parent exists.
 work_column = "ALTER TABLE t_message\n    ADD COLUMN work_company_id bigint REFERENCES t_recruiting_company,"
 check(ddl.count(work_column) == 1, "Missing or duplicate work message owner column")
@@ -57,7 +68,7 @@ check(not re.search(r"(?i)INSERT INTO \x60?t_(employee|role_employee|role_menu)\
 check(not re.search(r"(?i)\x60|AUTO_INCREMENT|ENGINE\s*=|utf8mb4", sql), "MySQL syntax in PostgreSQL baseline")
 check("org.postgresql.Driver" in read(server / "src/main/resources/application.yaml"), "Expected PostgreSQL JDBC driver")
 menus = {}
-for line in re.findall(r"INSERT INTO t_menu VALUES \((.*)\);", sql):
+for line in re.findall(r"INSERT INTO t_menu VALUES \((.*?)\)(?: ON CONFLICT \(menu_id\) DO NOTHING)?;", sql):
     r = next(csv.reader([line], quotechar="'", skipinitialspace=True))
     check(len(r) == 22 and r[0] not in menus, "Bad or duplicate menu")
     menus[r[0]] = r
@@ -128,7 +139,7 @@ for row in matrix.splitlines():
         continue
     check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
           f"Missing or conflicting button for {method} {path}")
-check(len(routes) == 248, f"Expected 248 API routes, found {len(routes)}")
+check(len(routes) == 270, f"Expected 270 API routes, found {len(routes)}")
 check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
 seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
 check(seed_buttons.keys() == expected_buttons.keys(),

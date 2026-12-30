@@ -1,6 +1,5 @@
 package org.openats.modules.application.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.openats.common.response.ApiResponse;
@@ -19,25 +18,10 @@ public class AccountService {
     private final PortalMapper access;
     private final PortalService portal;
     private final PortalMail mail;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private final BrandService brand;
 
     public Map<String,String> site() {
-        var data = new HashMap<String,String>();
-        String site = accounts.site();
-        if (site != null) {
-            try {
-                var node = JSON.readTree(site);
-                for (String key : List.of("name","nameEn","logo","hero","headline","headlineEn","intro","introEn",
-                        "about","aboutEn","footer","footerEn","website","privacy","contact","registration","accent")) {
-                    var value = node.path(key);
-                    if (value.isTextual() && !value.asText().isBlank()) data.put(key,value.asText().trim());
-                }
-            } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
-                // Invalid configuration must not prevent job discovery.
-            }
-        }
-        data.putIfAbsent("name",Objects.toString(accounts.company(),""));
-        return data;
+        return brand.publicSite();
     }
 
     @Transactional

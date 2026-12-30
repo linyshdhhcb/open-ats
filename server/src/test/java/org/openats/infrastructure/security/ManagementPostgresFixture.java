@@ -66,6 +66,7 @@ abstract class ManagementPostgresFixture {
     private IsolatedPostgres postgres;
 
     protected final JdbcTemplate restoreSnapshot() throws Exception { return postgres.restoreSnapshot(); }
+    protected final void restartFixtureDatabase() throws Exception { postgres.restartForRecoveryCheck(); }
     private IsolatedRedis redis;
     protected JdbcTemplate db;
     protected MockMvc mvc;

@@ -3,12 +3,12 @@ import type { MessageItem } from '/@/types/notification/message-types';
 
 export const workLabels: Record<WorkKind, string> = {
   SCREENING: '简历筛选', SUPPLEMENT: '补件跟进', INTERVIEW: '面试安排',
-  REVIEW: '面试评价', OFFER: '录用办理', ARRIVAL: '到岗确认',
+  REVIEW: '面试评价', OFFER: '录用办理', ARRIVAL: '到岗确认', PRIVACY: '隐私请求',
 };
 
 const workPaths: Record<WorkKind, string> = {
   SCREENING: '/application', SUPPLEMENT: '/application', INTERVIEW: '/interview',
-  REVIEW: '/interview', OFFER: '/offer', ARRIVAL: '/offer',
+  REVIEW: '/interview', OFFER: '/offer', ARRIVAL: '/offer', PRIVACY: '/home',
 };
 
 // The URL carries only the lookup key. Each destination rechecks access before resolving the business IDs.

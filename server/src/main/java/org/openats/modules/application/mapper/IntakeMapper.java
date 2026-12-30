@@ -11,7 +11,9 @@ public interface IntakeMapper {
     String supplementDigest(Long application, String requestId);
     void rememberSupplement(Long company, Long application, Long candidate, Long resume, String requestId, String digest);
     IntakeEntity find(Long access);
-    void save(IntakeEntity row);
+    record Publication(Long publicationId, Long formRevisionId) {}
+    Publication publication(Long company, Long publication, boolean lock);
+    int save(IntakeEntity row);
     int renew(IntakeEntity row);
     int convert(Long access, Long application);
     List<IntakeEntity> pending(Long company, Long opening);

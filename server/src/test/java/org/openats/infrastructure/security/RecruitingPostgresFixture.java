@@ -124,9 +124,13 @@ abstract class RecruitingPostgresFixture extends ManagementPostgresFixture {
     }
 
     protected final JsonNode perform(long actor, MockHttpServletRequestBuilder request) throws Exception {
-        var result = mvc.perform(request.header("Authorization", "Bearer " + sessions.get(actor)))
-                .andExpect(status().isOk()).andReturn();
-        return json.readTree(result.getResponse().getContentAsByteArray());
+        return json.readTree(performRaw(actor,request).getContentAsByteArray());
+    }
+
+    protected final org.springframework.mock.web.MockHttpServletResponse performRaw(
+            long actor, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header("Authorization", "Bearer " + sessions.get(actor)))
+                .andExpect(status().isOk()).andReturn().getResponse();
     }
 
     protected final JsonNode send(long actor, String operation, Map<String, ?> body) throws Exception {

@@ -1,3 +1,5 @@
+import type { FormAnswers, Questionnaire } from '/@/types/application/form-types';
+
 export interface InterviewReceipt {
   interviewId: number;
   participationId: number;
@@ -5,6 +7,8 @@ export interface InterviewReceipt {
 }
 
 export interface Interview extends InterviewReceipt {
+  questionnaire?: Questionnaire;
+  formAnswers?: FormAnswers;
   arrangementVersion: number;
   canManage: boolean;
   roundNo: number;
@@ -81,5 +85,5 @@ export type InterviewResult = {
 } & (
   | { operation: 'ATTENDANCE'; attendance: 'PRESENT'; actualAt: string }
   | { operation: 'ATTENDANCE'; attendance: 'ABSENT' }
-  | { operation: 'EVALUATION'; conclusion: string; score: number; privateNote?: string }
+  | { operation: 'EVALUATION'; conclusion: string; score: number; privateNote?: string; formRevisionId?: number; formAnswers?: FormAnswers }
 );

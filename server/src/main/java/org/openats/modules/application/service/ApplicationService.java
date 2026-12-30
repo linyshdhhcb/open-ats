@@ -202,7 +202,8 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         }
         var receipt = resolvedCandidate == null ? mapper.receipt(key) : null;
         if (receipt != null) {
-            if (!scope.assignmentId().equals(receipt.getAssignmentId())) return denied();
+            if (!scope.assignmentId().equals(receipt.getAssignmentId())
+                    || !input.getOpeningId().equals(mapper.opening(receipt.getApplicationId()))) return denied();
             if (!key.getContentDigest().equals(receipt.getContentDigest())) return invalid("请求编号已用于其他内容");
             return receipt(receipt);
         }
@@ -268,6 +269,7 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
     }
 
     static ApiResponse<RegistrationVO> receipt(RegistrationEntity row) {
+        if (row.getFlowVersion() == null) return invalid("原访问记录不完整，请核实");
         return ApiResponse.ok(new RegistrationVO(row.getApplicationId(), row.getVersion(), row.getStage(),
                 row.getFlowVersion(), row.getResultVisitId(),
                 "WITHDRAW".equals(row.getCommand()) && row.getResultVisitId() != null, row.getPauseId()));
@@ -338,9 +340,11 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         result.setTerminalRecordedAt(row.getTerminalRecordedAt());
         if (scope.contact()) result.setTerminalReasonCode(row.getTerminalReasonCode());
         if (scope.contact() && result.getHistory().stream().anyMatch(v -> v.getReasonCode() != null)) {
-            var flow = new BoardDefinition(flows.byVersion(scope.companyId(), row.getFlowVersion()));
+            var revisions = new java.util.HashMap<Integer,BoardDefinition>();
             result.getHistory().stream().filter(v -> v.getReasonCode() != null)
-                    .forEach(v -> v.setReasonLabel("WITHDRAW".equals(v.getExitAction()) ? "本人撤回" : flow.reasonLabel(v.getReasonCode())));
+                    .forEach(v -> v.setReasonLabel("WITHDRAW".equals(v.getExitAction()) ? "本人撤回" :
+                        revisions.computeIfAbsent(v.getFlowVersion(),version ->
+                            new BoardDefinition(flows.byVersion(scope.companyId(),version))).reasonLabel(v.getReasonCode())));
         }
         return ApiResponse.ok(result);
     }

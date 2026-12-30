@@ -70,7 +70,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
                 "DELETE FROM t_portal_access WHERE application_id IS NOT NULL", "DELETE FROM t_advance_receipt", "DELETE FROM t_application_reader",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
                 "DELETE FROM t_resume", "DELETE FROM t_resume_asset", "DELETE FROM t_candidate", "DELETE FROM t_opening_receipt",
-                "DELETE FROM t_portal_access","DELETE FROM t_opening_publication","UPDATE t_opening SET jd_revision_no=NULL",
+                "DELETE FROM t_portal_access","DELETE FROM t_opening_publication","DELETE FROM t_form_revision","UPDATE t_opening SET jd_revision_no=NULL",
                 "DELETE FROM t_opening_jd_revision",
                 "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43004", "DELETE FROM t_role_menu WHERE role_id=43004",
@@ -107,9 +107,139 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     private String verifiedDraft(long publication, List<String> proofs) throws Exception {
-        String ref = success(portal("draft", null, Map.of("publicationId", publication, "email", "web@example.invalid"))).asText();
+        return verifiedDraft(publication,proofs,"web@example.invalid");
+    }
+
+    private String verifiedDraft(long publication, List<String> proofs,String email) throws Exception {
+        String ref = success(portal("draft", null, Map.of("publicationId", publication, "email", email))).asText();
         success(portal("request", null, Map.of("reference", ref)));
         return success(portal("verify", null, Map.of("reference", ref, "proof", proofs.get(proofs.size()-1)))).asText();
+    }
+
+    @Test
+    void versionedForms() throws Exception {
+        exerciseDraftChange(false);
+    }
+
+    @Test
+    void versionedSaveAndSubmissionCompete() throws Exception {
+        exerciseDraftChange(true);
+    }
+
+    private void exerciseDraftChange(boolean concurrent) throws Exception {
+        long pub = publishFixture();
+        var proofs = collectProofs();
+        var session = verifiedDraft(pub, proofs,"form-revision@example.invalid");
+        var base = new HashMap<String,Object>(Map.of("publicationId",pub,"revision",0,
+                "intentConfirmed",true,"answers",Map.of("name","First","EDUCATION","School")));
+        success(portal("save",session,base)); // D1 was created before a definition existed.
+        var approved = bean(RecruitingApprovalProperties.class).getApprovals().get(0);
+        approved.setConfigActions(List.of("FORM_READ","FORM_EDIT","FORM_PUBLISH"));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES (43001,401),(43001,402),(43001,403)");
+        var query = Map.of("companyId",company,"kind","APPLICATION","code","SOCIAL");
+        String route = "/application/forms/";
+        denied(submit(ADMIN,route+"history",query));
+        assertEquals(0, success(submit(MANAGER,route+"history",query)).size());
+        var field = Map.of("key","TRACK","type","SINGLE","label",Map.of("zh_CN","方向","zh_TW","方向","en_US","Track"),
+                "required",true,"options",List.of(Map.of("key","A","label",Map.of("zh_CN","甲","zh_TW","甲","en_US","A")),
+                        Map.of("key","B","label",Map.of("zh_CN","乙","zh_TW","乙","en_US","B"))));
+        var child = Map.of("key","DETAIL","type","SHORT","maxLength",30,"required",true,
+                "label",Map.of("zh_CN","描述","zh_TW","描述","en_US","Detail"),"when",Map.of("key","TRACK","is","A"));
+        var save = new HashMap<String,Object>(query);
+        var notice = Map.of("zh_CN","请确认","zh_TW","請確認","en_US","Please confirm");
+        save.put("requestId","d1");
+        save.put("expectedRevision",0);
+        save.put("definition",Map.of("fields",List.of(field,field),"notice",notice));
+        assertNotEquals(0, submit(MANAGER,route+"save",save).path("code").asInt());
+        save.put("definition",Map.of("fields",List.of(field,child),"notice",notice));
+        denied(submit(ADMIN,route+"save",save));
+        var draft = success(submit(MANAGER,route+"save",save));
+        assertEquals(draft,success(submit(MANAGER,route+"save",save)));
+        var publish = new HashMap<String,Object>(Map.of("companyId",company,"formRevisionId",draft.path("formRevisionId").asLong(),
+                "expectedVersion",1,"requestId","p1"));
+        denied(submit(ADMIN,route+"publish",publish));
+        var published = success(submit(MANAGER,route+"publish",publish));
+        assertEquals(published,success(submit(MANAGER,route+"publish",publish)));
+        publish.put("expectedVersion",2);
+        assertNotEquals(0,submit(MANAGER,route+"publish",publish).path("code").asInt());
+        approved.setConfigActions(List.of("FORM_READ","FORM_EDIT"));
+        publish.put("expectedVersion",1);
+        denied(submit(MANAGER,route+"publish",publish));
+        approved.setConfigActions(List.of("FORM_READ","FORM_EDIT","FORM_PUBLISH"));
+        var upgraded = success(portal("intake",session,Map.of()));
+        assertTrue(upgraded.path("formChanged").asBoolean());
+        assertEquals("First",upgraded.path("answers").path("name").asText());
+        long first = published.required("formRevisionId").asLong();
+        base.put("revision",1);
+        base.put("formRevisionId",first);
+        base.put("noticeVersion",1);
+        base.put("requestId","d1-update");
+        base.put("formAnswers",Map.of("TRACK","A","DETAIL","old-private"));
+        assertNotEquals(0,portal("save",session,base).path("code").asInt());
+        base.put("confirmVersion",true);
+        success(portal("save",session,base));
+        assertEquals(2,success(portal("save",session,base)).required("revision").asInt());
+        save.put("expectedRevision",1);
+        save.put("requestId","d2");
+        var revised = new HashMap<String,Object>(field);
+        revised.put("options",List.of(Map.of("key","B","label",Map.of("zh_CN","乙","zh_TW","乙","en_US","B"))));
+        save.put("definition",Map.of("fields",List.of(revised),"notice",notice));
+        var next = success(submit(MANAGER,route+"save",save));
+        publish.put("formRevisionId",next.required("formRevisionId").asLong());
+        publish.put("requestId","p2");
+        success(submit(MANAGER,route+"publish",publish));
+        base.put("revision",2);
+        base.put("requestId","submit-d1");
+        assertNotEquals(0,portal("submit",session,base).path("code").asInt());
+        var diff = success(portal("intake",session,Map.of()));
+        assertTrue(diff.path("formChanged").asBoolean());
+        assertEquals(0,diff.required("formAnswers").size());
+        assertTrue(diff.required("previousAnswers").toString().contains("old-private"));
+        base.put("formRevisionId",next.required("formRevisionId").asLong());
+        base.put("noticeVersion",2);
+        assertNotEquals(0,portal("submit",session,base).path("code").asInt());
+        base.put("formAnswers",Map.of("TRACK","B","DETAIL","hidden"));
+        assertNotEquals(0,portal("submit",session,base).path("code").asInt());
+        assertEquals(0,count("SELECT count(*) FROM t_application"));
+        base.put("formAnswers",Map.of("TRACK","B"));
+        if (concurrent) {
+            var concurrentDraft=new HashMap<>(base);
+            concurrentDraft.put("requestId","save-on-change");
+            var replies=concurrently(() -> portal("save",session,concurrentDraft),
+                    () -> portal("submit",session,base));
+            assertEquals(1,replies.stream().filter(r -> r.required("code").asInt()==0).count());
+            assertEquals(1,count("SELECT count(*) FROM t_portal_intake WHERE revision=3"));
+            if (replies.get(0).required("code").asInt()==0) {
+                assertEquals(0,count("SELECT count(*) FROM t_application"));
+                assertNotEquals(0,portal("submit",session,base).required("code").asInt());
+                base.put("revision",3);
+                base.put("requestId","submit-after-refresh");
+            } else {
+                assertEquals(1,count("SELECT count(*) FROM t_application"));
+                assertNotEquals(0,portal("save",session,concurrentDraft).required("code").asInt());
+            }
+        }
+        var receipt = success(portal("submit",session,base));
+        assertEquals(receipt,success(portal("submit",session,base)));
+        assertEquals("ACCEPTED",receipt.path("status").asText());
+        assertEquals(1,count("SELECT count(*) FROM t_portal_intake WHERE form_answers->>'TRACK'='B' AND NOT jsonb_exists(form_answers,'DETAIL') AND prior_form_answers::text LIKE '%old-private%'"));
+        assertEquals(1,count("SELECT count(*) FROM t_form_revision WHERE status='PUBLISHED'"));
+        assertFalse(success(submit(MANAGER,route+"history",query)).toString().contains("old-private"));
+        save.put("requestId","changed-type");
+        save.put("expectedRevision",2);
+        save.put("definition",Map.of("fields",List.of(Map.of("key","TRACK","type","DATE","required",false,
+                "label",field.get("label"))),"notice",notice));
+        assertNotEquals(0,submit(MANAGER,route+"save",save).path("code").asInt());
+        save.put("requestId","restore-1");
+        save.put("sourceRevisionId",first);
+        save.put("definition",Map.of("fields",List.of(field,child),"notice",notice));
+        var restore = success(submit(MANAGER,route+"save",save));
+        assertEquals(3,restore.required("revision").asInt());
+        publish.put("formRevisionId",restore.required("formRevisionId").asLong());
+        publish.put("requestId","p3");
+        success(submit(MANAGER,route+"publish",publish));
+        assertEquals(1,count("SELECT count(*) FROM t_portal_intake i JOIN t_form_revision f USING(company_id,form_revision_id) WHERE f.revision=2 AND f.status='RETIRED'"));
+        assertEquals(1,count("SELECT count(*) FROM t_form_revision WHERE revision=3 AND source_revision_id="+first));
     }
 
     @Test
@@ -173,8 +303,11 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         form.put("publicationId",newer);
         assertNotEquals(0,portal("submit",b,form).required("code").asInt());
         form.put("confirmVersion",true);
-        answers.put("assetId",success(portal("upload",b,Map.of("name","new.pdf","pdf",syntheticPdf()))).required("assetId").asText());
-        assertEquals("REVIEW",success(portal("submit", b, form)).required("status").asText());
+        assertNotEquals(0, portal("submit", b, form).required("code").asInt());
+        assertNotEquals(0, portal("upload", b, Map.of("name","new.pdf","pdf",syntheticPdf())).required("code").asInt());
+        String fresh = verifiedDraft(newer, proofs);
+        answers.put("assetId",success(portal("upload",fresh,Map.of("name","new.pdf","pdf",syntheticPdf()))).required("assetId").asText());
+        assertEquals("REVIEW",success(portal("submit", fresh, form)).required("status").asText());
         assertEquals(1,db.queryForObject("SELECT count(*) FROM t_application WHERE entry_mode='CAREERS'",Integer.class));
         String queue = "/application/intakeQueue/"+opening;
         denied(submit(OTHER,queue,Map.of()));
@@ -301,7 +434,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertNotEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(4), "newProof", proofs.get(4))).required("code").asInt());
         assertEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(3), "newProof", proofs.get(4))).required("code").asInt());
         assertEquals("REVOKE",db.queryForObject("""
-                SELECT action FROM t_portal_event JOIN t_portal_access USING(access_id) WHERE application_id=?
+                SELECT action FROM t_portal_event e JOIN t_portal_access p USING(company_id,access_id,application_id) WHERE e.application_id=?
                   AND purpose='INTERVIEW_CONTACT' ORDER BY event_id DESC LIMIT 1
                 """,String.class,first));
         assertNotEquals(0, portal("profile", session, Map.of()).required("code").asInt());
@@ -702,7 +835,16 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
             last=add("stats-"+n);
             if(n<4) success(advance(HR,move(last,"progress-"+n)));
         }
-        db.update("UPDATE t_stage_visit SET entered_at='2025-01-02 00:00+08',exited_at='2025-01-06 00:00+08' WHERE application_id=?",last);
+        // Keep the terminal fact and its final visit in one transaction (051).
+        db.update("""
+            WITH ended AS (
+                UPDATE t_application SET stage='ELIMINATED',terminal_at='2025-01-06 00:00+08',
+                    terminal_recorded_at='2025-01-06 00:00+08',terminal_reason_code='TEST'
+                WHERE application_id=? RETURNING application_id
+            )
+            UPDATE t_stage_visit SET entered_at='2025-01-02 00:00+08',exited_at='2025-01-06 00:00+08'
+            WHERE application_id IN (SELECT application_id FROM ended)
+            """,last);
         db.update("""
             INSERT INTO t_stage_pause(company_id,application_id,visit_id,created_by,created_assignment_id,
                 started_at,ended_at,reason_code,resume_condition,review_date,handler_assignment_id,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { uiDateTime } from '/@/i18n/ui';
   import { vFocusError } from '/@/directives/focus-error-directive';
   import { computed, onScopeDispose, ref, shallowRef } from 'vue';
   import { message } from 'ant-design-vue';
@@ -91,8 +92,8 @@
     </a-result>
     <template v-else>
       <p>{{ flowStatuses[data.status] }} {{ $ui('· 版本 v') }}{{ data.flowVersion }} {{ $ui('· 并发版') }} {{ data.version }}</p>
-      <p v-if="data.publishedAt">{{ $ui('发布人 #') }}{{ data.publishedBy }} · {{ new Date(data.publishedAt).toLocaleString() }}</p>
-      <p v-if="data.retiredAt">{{ $ui('停用人 #') }}{{ data.retiredBy }} · {{ new Date(data.retiredAt).toLocaleString() }}</p>
+      <p v-if="data.publishedAt">{{ $ui('发布人 #') }}{{ data.publishedBy }} · {{ uiDateTime(data.publishedAt) }}</p>
+      <p v-if="data.retiredAt">{{ $ui('停用人 #') }}{{ data.retiredBy }} · {{ uiDateTime(data.retiredAt) }}</p>
       <a-alert v-if="operation === 'retire'" type="warning" :message="$ui('停用后不能再绑定此版本。收件中的职位须先换版，在途应聘继续办理。')" />
       <a-alert v-if="operation === 'publish'" type="warning" :message="$ui('发布后此版本只读。')" :description="flowWarning" />
       <a-input v-if="editable" v-model:value="name" :disabled="busy || !!retry" :placeholder="$ui('流程名称')" :aria-label="$ui('流程名称')" :maxlength="100" show-count />

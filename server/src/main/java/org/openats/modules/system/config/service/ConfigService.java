@@ -66,7 +66,8 @@ public class ConfigService {
         if (CollectionUtils.isEmpty(entityList)) {
             return;
         }
-        entityList.forEach(entity -> this.CONFIG_CACHE.put(entity.getConfigKey().toLowerCase(Locale.ROOT), entity));
+        entityList.stream().filter(row -> !"careers_site".equalsIgnoreCase(row.getConfigKey().strip()))
+                .forEach(entity -> this.CONFIG_CACHE.put(entity.getConfigKey().toLowerCase(Locale.ROOT), entity));
         log.info("################# 系统配置缓存初始化完毕:{} ###################", CONFIG_CACHE.size());
     }
 
@@ -83,7 +84,8 @@ public class ConfigService {
     }
 
     private boolean restricted(String key) {
-        return ConfigKeyEnum.LEVEL3_PROTECT_CONFIG.getValue().equalsIgnoreCase(key) && !permission.isAdministrator();
+        return "careers_site".equalsIgnoreCase(key == null ? null : key.strip())
+                || (ConfigKeyEnum.LEVEL3_PROTECT_CONFIG.getValue().equalsIgnoreCase(key) && !permission.isAdministrator());
     }
 
     public ApiResponse<ConfigVO> queryByKey(String key) {

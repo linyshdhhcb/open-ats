@@ -2,6 +2,10 @@ package org.openats.modules.application.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.Objects;
+import org.openats.modules.application.api.Questionnaires.Snapshot;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -35,9 +39,11 @@ public class IntakeService {
     private final ApplicationService applications;
     private final CurrentStaff staff;
     private final ApplicationAccess access;
+    private final FormService forms;
 
     public record State(Long revision, Long publicationId, PublicOpenings.Form form, Answers answers,
-                        String filename, String status, String receipt) {}
+                        String filename, String status, String receipt, Snapshot questionnaire,
+                        JsonNode formAnswers, boolean formChanged, Snapshot previousForm, JsonNode previousAnswers) {}
     public record Pending(Long accessId, String name, String email, String status, String submittedAt) {}
 
     private static <T> ApiResponse<T> error(String message) {
@@ -73,13 +79,20 @@ public class IntakeService {
 
     private ApiResponse<State> draft(PortalAccessEntity user, Intake job, IntakeEntity row) {
         String file = row == null ? null : materials.portalFile(user.getAccessId(), row.getAssetId(), false);
+        var publication = mapper.publication(user.getCompanyId(),user.getPublicationId(),false);
+        if (publication==null) return error("职位当前未开放收件");
+        Snapshot form = forms.application(user.getCompanyId(),publication.formRevisionId());
+        boolean changed = row!=null && !Objects.equals(row.getFormRevisionId(),publication.formRevisionId());
+        Snapshot previous = changed ? forms.application(user.getCompanyId(),row.getFormRevisionId()) : null;
+        var answers = forms.read(row==null ? null : row.getFormAnswers());
+        var current = form==null ? null : FormRules.project(form.definition(),answers,false,false);
         return ApiResponse.ok(new State(row == null ? 0L : row.getRevision(), user.getPublicationId(), job.form(),
-                row == null ? null : read(row), file, "DRAFT", null));
+                row == null ? null : read(row), file, "DRAFT", null,form,current,changed,previous,changed ? answers : null));
     }
 
     private ApiResponse<State> receipt(IntakeEntity row) {
         return ApiResponse.ok(new State(row.getRevision(), row.getPublicationId(), null, null, null,
-                row.getStatus(), "WEB-" + row.getAccessId()));
+                row.getStatus(), "WEB-" + row.getAccessId(),null,null,false,null,null));
     }
 
     public ApiResponse<Void> supplement(String session, Supplement input) {
@@ -127,7 +140,7 @@ public class IntakeService {
         return applications.stagePdf(input, user.getCompanyId(), null, null, user.getAccessId());
     }
 
-    // The verified access row serializes edits and retries. Only a final submission locks the opening.
+    // Serialize retries on the verified access row. Recheck opening and publication before accepting any edit.
     public ApiResponse<State> write(String session, Save input, boolean submit) {
         var user = verified(session);
         if (user == null) return denied();
@@ -140,16 +153,40 @@ public class IntakeService {
         }
         String digest = ApplicationService.digest(input.publicationId(), input.revision(), input.confirmVersion(),
                 input.intentConfirmed(), json);
+        boolean versioned = input.formRevisionId()!=null || input.formAnswers()!=null || input.noticeVersion()!=null;
+        if (versioned && input.requestId()==null) return error("请核对申请资料");
+        if (input.requestId()!=null) {
+            if (input.formAnswers()!=null && (!input.formAnswers().isObject() || input.formAnswers().size()>40
+                    || input.formAnswers().toString().length()>180000)) return error("请核对申请资料");
+            digest = ApplicationService.digest(digest,submit,input.requestId(),input.formRevisionId(),input.noticeVersion(),
+                    input.formAnswers()==null ? null : FormRules.canonical(input.formAnswers()).toString());
+        }
         if (row != null && row.getSubmittedAt() != null)
             return submit && digest.equals(row.getDigest()) ? receipt(row) : error("申请已提交，请刷新查看回执");
+        ObjectNode requests = (ObjectNode) forms.read(row==null ? null : row.getFormRequests());
+        boolean replay = input.requestId()!=null && requests.has(input.requestId());
+        if (replay && !digest.equals(requests.path(input.requestId()).asText())) return error("请求内容已变化");
         if (user.getPublicationId() == null) return denied();
-        if (input.revision() != (row == null ? 0L : row.getRevision())) return error("草稿已更新，请重新载入");
-        var job = publications.intake(user.getCompanyId(), user.getPublicationId(), submit);
+        if (!input.publicationId().equals(user.getPublicationId())
+                || row!=null && !input.publicationId().equals(row.getPublicationId())) return denied();
+        var job = publications.intake(user.getCompanyId(), user.getPublicationId(), true);
         if (job == null) return error("职位当前未开放收件");
         var form = job.form();
-        if (!input.publicationId().equals(form.publicationId())
-                || !input.publicationId().equals(user.getPublicationId()) && !input.confirmVersion())
+        if (!input.publicationId().equals(form.publicationId())) return denied();
+        if (replay && row.getRevision()==input.revision()+1) return draft(user,job,row);
+        if (input.revision() != (row == null ? 0L : row.getRevision())) return error("草稿已更新，请重新载入");
+        var publication = mapper.publication(user.getCompanyId(),input.publicationId(),true);
+        if (publication==null) return error("职位当前未开放收件");
+        Snapshot current = forms.application(user.getCompanyId(),publication.formRevisionId());
+        boolean changed = row!=null && !Objects.equals(row.getFormRevisionId(),publication.formRevisionId());
+        if (changed && !input.confirmVersion() || !Objects.equals(input.noticeVersion(),current==null ? null : current.revision()))
             return error("表单已换版，请重新载入并确认新版");
+        String extras;
+        try {
+            extras = forms.answers("APPLICATION",current,input.formRevisionId(),input.formAnswers(),submit);
+        } catch (IllegalArgumentException invalid) {
+            return error(invalid.getMessage());
+        }
         var data = input.answers();
         for (String key : List.of("EDUCATION","EXPERIENCE","PORTFOLIO")) {
             boolean shown = form.requiredFields().contains(key);
@@ -163,7 +200,27 @@ public class IntakeService {
         if (submit && flow == null) return error("职位当前未开放收件");
         if (data.assetId() != null && materials.portalFile(user.getAccessId(), data.assetId(), submit) == null)
             return error("原件已过期或不可用，请重新上传");
+        var previous = row;
         row = new IntakeEntity();
+        row.setOriginalFormRevisionId(previous==null ? input.formRevisionId() : previous.getOriginalFormRevisionId());
+        row.setFormRevisionId(input.formRevisionId());
+        row.setNoticeVersion(submit ? input.noticeVersion() : null);
+        row.setFormAnswers(extras);
+        ObjectNode archived = (ObjectNode) forms.read(previous==null ? null : previous.getPriorFormAnswers());
+        if (previous!=null && previous.getFormRevisionId()!=null) {
+            var old = forms.read(previous.getFormAnswers());
+            var kept = forms.read(extras);
+            if (!old.isEmpty()) {
+                var archivedValues = JSON.createObjectNode();
+                old.fields().forEachRemaining(entry -> {
+                    if (changed || !kept.has(entry.getKey())) archivedValues.set(entry.getKey(),entry.getValue());
+                });
+                if (!archivedValues.isEmpty()) archived.set(previous.getFormRevisionId()+"-"+previous.getRevision(),archivedValues);
+            }
+        }
+        row.setPriorFormAnswers(archived.toString());
+        if (input.requestId()!=null) requests.put(input.requestId(),digest);
+        row.setFormRequests(requests.toString());
         row.setAccessId(user.getAccessId());
         row.setCompanyId(user.getCompanyId());
         row.setOpeningId(job.openingId());
@@ -178,7 +235,7 @@ public class IntakeService {
             row.setSubmittedAt(Instant.now());
             row.setStatus(duplicate(row) ? "REVIEW" : job.assignmentId() == null ? "UNASSIGNED" : "ACCEPTED");
         }
-        mapper.save(row);
+        if (mapper.save(row)!=1) throw new IllegalStateException("草稿已变化");
         if (mapper.renew(row) != 1) throw new IllegalStateException("草稿已变化");
         user.setPublicationId(form.publicationId());
         if (!submit) return draft(user, job, row);

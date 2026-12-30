@@ -11,6 +11,12 @@ public class IntakeEntity {
     private Long publicationId;
     private Long revision;
     private String answers;
+    private Long originalFormRevisionId;
+    private Long formRevisionId;
+    private Integer noticeVersion;
+    private String formAnswers;
+    private String priorFormAnswers;
+    private String formRequests;
     private String assetId;
     private Instant submittedAt;
     private String digest;

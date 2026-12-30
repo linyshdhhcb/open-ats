@@ -44,3 +44,35 @@ pwsh -File scripts/check-regression.ps1 -Python (Resolve-Path .runtime/venv/Scri
 ## 交付记录
 
 说明变更及保留的兼容行为，列实际命令、结果、允许与拒绝用例、拒绝后副作用、未测范围及原因。记录位置按[贡献约定](../../CONTRIBUTING.md)选择。测试失效先找原因，不降低断言，不把缺环境写成通过。
+
+## v0.6 独立部署回归
+
+仅在虚构隔离环境执行。运行依赖见[运维说明](../versions/v0.6/operations.md)及[安装说明](../versions/v0.6/offline.md)。仓库根目录运行以下命令。历史对照读取本地 Git 的 a8d2a49 和 fc348da，脚本创建并关闭自己的临时 PostgreSQL。
+
+~~~powershell
+python -I -B -X utf8 tests/v06/baseline.py --upgrade-to 056
+python -I -B -X utf8 tests/v06/baseline_access.py --upgrade-to 056 --rollback --browser
+python -I -B -X utf8 -m unittest discover -v -s tests/v06
+python -I -B -X utf8 -m unittest discover -v -s scripts/offline -p test_installer.py
+python -B -X utf8 database/verify_postgres.py
+python -I -B -X utf8 scripts/check_migration.py
+~~~
+
+Web 已使用 VITE_APP_API_URL=/api 构建。浏览器驱动使用 Python Playwright、Chromium 和本机 Chrome。组件传输模拟与真实后端联调分开计数。全量 Maven 回归不包含手工启用的 IT，另行执行。
+
+~~~powershell
+python -B -X utf8 tests/v06/brand_browser.py web/dist
+python -I -B -X utf8 scripts/offline/verify_forms.py web/dist
+Set-Location web
+node tests/build-recruiting-panel.mjs --data
+python -I -B -X utf8 tests/browser-v06-data.py
+node tests/build-recruiting-panel.mjs --privacy
+python -I -B -X utf8 tests/browser-v06-privacy.py
+node tests/build-recruiting-panel.mjs --talent
+node tests/build-recruiting-panel.mjs
+python -I -B -X utf8 tests/browser-v06-migration.py
+Set-Location ../server
+mvn -o "-Dtest=BrandPanelIT,PrivacyPanelIT,PrivacyContinuityIT,OfflineRecruitmentIT" test
+~~~
+
+制品核对时提供经独立渠道确认的清单 SHA-256。[媒体验证](../../tests/v06/verify_media.py)逐层验证归档，不连接 Docker。[安装演练](../../tests/v06/offline_rehearsal.py)会导入包内镜像，使用本地新容器、随机回环端口和独立卷，完成后仅清理本次创建且标签匹配的资源。仅在本地 Linux Docker 引擎执行。前者不代替在无缓存目标机器上的安装。

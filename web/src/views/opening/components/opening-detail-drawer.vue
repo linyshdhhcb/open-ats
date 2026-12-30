@@ -1,10 +1,12 @@
 <script setup lang="ts">
+  import { uiDateTime } from '/@/i18n/ui';
   import { computed, shallowRef } from 'vue';
   import { displayTime } from '/@/utils/application-stage-utils';
   import PublicationPanel from './publication-panel.vue';
   import OpeningLifecycle from './opening-lifecycle.vue';
   import OpeningCapacity from './opening-capacity.vue';
   import FlowBinding from './flow-binding.vue';
+  import FlowMigration from './flow-migration.vue';
   import { flowWarning } from '/@/views/application/flow-policy';
   import JdDialog from './jd-dialog.vue';
   import JdContent from './jd-content.vue';
@@ -48,7 +50,7 @@
   const current = computed(() => data.value?.jdHistory?.find(row => row.revisionNo === data.value?.jdRevisionNo));
   const older = computed(() => data.value?.jdHistory?.find(row => row.revisionNo === comparing.value));
   const history = computed(() => data.value?.jdHistory?.filter(row => row.revisionNo !== data.value?.jdRevisionNo)
-    .map(row => ({ value: row.revisionNo, label: 'v' + row.revisionNo + ' · ' + new Date(row.effectiveAt).toLocaleString() })));
+    .map(row => ({ value: row.revisionNo, label: 'v' + row.revisionNo + ' · ' + uiDateTime(row.effectiveAt) })));
   const writable = computed(() => !!data.value && hasWebPermission('opening:reviseJD') && canRevise(props.company, user.employeeId, data.value));
   function authorized() {
     return writable.value && !!editing.value?.();
@@ -95,6 +97,7 @@
       <a-space wrap>
         <span>{{ data.flowName === '默认招聘流程' ? $ui('默认招聘流程') : data.flowName }} · v{{ data.flowVersion }}</span>
         <a-button v-if="bindable" @click="binding = capture()">{{ $ui('切换流程') }}</a-button>
+        <FlowMigration :opening="data" :capture="capture" @saved="saved" @denied="emit('denied')" />
       </a-space>
       <a-alert v-if="data.flowVersion !== 1" type="warning" :message="flowWarning" />
       <FlowBinding v-if="bindingCurrent()" :opening="data" :current="bindingCurrent" @close="binding = undefined"
@@ -107,7 +110,7 @@
       </a-space>
       <a-row v-if="current" :gutter="16">
         <a-col :xs="24" :sm="older ? 12 : 24">
-          <h4>{{ $ui('当前 v') }}{{ current.revisionNo }} · {{ new Date(current.effectiveAt).toLocaleString() }}</h4>
+          <h4>{{ $ui('当前 v') }}{{ current.revisionNo }} · {{ uiDateTime(current.effectiveAt) }}</h4>
           <span v-if="current.templateId">{{ $ui('来源模板 #') }}{{ current.templateId }} · v{{ current.templateRevisionNo }}</span>
           <JdContent :body="current" />
         </a-col>

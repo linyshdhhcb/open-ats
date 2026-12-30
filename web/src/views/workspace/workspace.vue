@@ -1,6 +1,8 @@
 <script setup lang="ts">
   import { computed, onActivated, onDeactivated, onMounted, onScopeDispose, shallowRef, watch } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { useRoute, useRouter } from 'vue-router';
+  import { assignmentApi } from '/@/api/recruiting/assignment-api';
+  import PrivacyDrawer from './components/privacy-drawer.vue';
   import { message } from 'ant-design-vue';
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { workbenchApi } from '/@/api/workbench/workbench-api';
@@ -16,6 +18,24 @@
   const user = useUserStore();
   const router = useRouter();
   const active = shallowRef(true);
+  const route = useRoute();
+  const privacy = shallowRef<{ company?: number; work?: string }>();
+  const { data: privacyContext } = useAuthorizedQuery(
+    () => active.value && hasWebPermission('privacy:query') ? user.employeeId : null,
+    async () => (await assignmentApi.context()).data
+  );
+  const privacyCompanies = computed(() => (privacyContext.value?.companies || []).filter(company =>
+    company.assignments.some(grant => grant.employeeId === user.employeeId && grant.status === 'ACTIVE' &&
+      grant.actions.some(code => code.startsWith('PRIVACY_')))));
+  watch([() => route.query.work, privacyCompanies], ([work, companies]) => {
+    const company = Number(route.query.company);
+    if (typeof work === 'string' && /^(?:PRIVACY|RETENTION)-[0-9]+-[0-9]+$/.test(work) && companies.some(c => c.companyId === company))
+      privacy.value = { company, work };
+  }, { immediate: true });
+  function closePrivacy() {
+    privacy.value = undefined;
+    if (/^(PRIVACY|RETENTION)-/.test(String(route.query.work))) router.replace({ path: '/home' });
+  }
   const operation = shallowRef<{ item: WorkItem; action: WorkAction }>();
   const search = shallowRef('');
   const range = shallowRef<[string, string]>();
@@ -60,17 +80,21 @@
     filters.value = { ...filters.value, from: undefined, to: undefined, ...workRange(range.value), pageNum: 1 };
   }
   function open(item: WorkItem) {
+    if (item.kind === 'PRIVACY') {
+      privacy.value = { company: item.companyId, work: item.itemKey };
+      return;
+    }
     const location = workLocation(item);
     if (location && user.isCurrentSession()) router.push(location);
   }
   function onFocus() {
     if (active.value && !loading.value && !operation.value) refresh();
   }
-  watch(() => user.token, () => reset('MINE'), { flush: 'sync' });
+  watch(() => user.token, () => { privacy.value = undefined; reset('MINE'); }, { flush: 'sync' });
   onMounted(() => window.addEventListener('focus', onFocus));
   onScopeDispose(() => window.removeEventListener('focus', onFocus));
   onActivated(() => { active.value = true; });
-  onDeactivated(() => { active.value = false; operation.value = undefined; });
+  onDeactivated(() => { active.value = false; privacy.value = undefined; operation.value = undefined; });
 </script>
 
 <template>
@@ -78,6 +102,7 @@
     <header>
       <h2>{{ $ui('招聘工作台') }}</h2>
       <a-space wrap>
+        <a-button v-if="privacyCompanies.length" @click="privacy = {}">{{ $ui('隐私请求') }}</a-button>
         <a-radio-group v-if="data?.canViewTeam || filters.scope === 'TEAM'" :value="filters.scope" button-style="solid"
           :aria-label="$ui('查看范围')" @change="reset($event.target.value)">
           <a-radio-button value="MINE">{{ $ui('我的事项') }}</a-radio-button>
@@ -153,6 +178,8 @@
       </a-card>
       <WorkCalendar :items="data?.calendar ?? []" :range="range" @filter="chooseDates" />
     </div>
+    <PrivacyDrawer v-if="privacy && privacyCompanies.length" :companies="privacyCompanies" :initial-company="privacy.company"
+      :work="privacy.work" @close="closePrivacy" @saved="refresh" />
     <WorkManagementDialog v-if="operation" v-bind="operation" :scope="filters.scope" @close="operation = undefined"
       @saved="finish(true)" @conflict="finish(false)" @denied="finish(false)" />
   </main>

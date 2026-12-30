@@ -1,4 +1,8 @@
 <script setup lang="ts">
+  import FormFields from '/@/components/application/form-fields.vue';
+  import type { Definition, FormAnswers } from '/@/types/application/form-types';
+  type Submission = { EDUCATION?: string; EXPERIENCE?: string; PORTFOLIO?: string;
+    form?: { definition: Definition; revision: number; answers: FormAnswers } };
   import { ui } from '/@/i18n/ui';
   import { onScopeDispose, shallowRef, watch } from 'vue';
   import { Popconfirm } from 'ant-design-vue';
@@ -19,8 +23,8 @@
   const { data, loading, refresh } = useAuthorizedQuery(() => props.applicationId, async id => {
     const item = (await applicationApi.detail(id)).data;
     if (item.applicationId !== id || item.openingId !== props.openingId ||
-      item.history?.some(visit => visit.flowVersion !== item.flowVersion)) throw new Error('应聘范围已变更');
-    return { ...item, answers: item.formSnapshot ? JSON.parse(item.formSnapshot) as Record<string, string> : undefined };
+      item.history?.some(visit => !visit.exitedAt && visit.flowVersion !== item.flowVersion)) throw new Error('应聘范围已变更');
+    return { ...item, answers: item.formSnapshot ? JSON.parse(item.formSnapshot) as Submission : undefined };
   }, () => emit('denied'));
   const reference = shallowRef('');
   const issuing = shallowRef(false);
@@ -124,6 +128,8 @@
           <div>{{ displayTime(visit.enteredAt) }} {{ $ui('至') }} {{ visit.exitedAt ? displayTime(visit.exitedAt) : $ui('查询时') }}</div>
           <div v-if="visit.exitRecordedAt">{{ $ui('退出登记 ·') }} {{ displayTime(visit.exitRecordedAt) }}</div>
           <a-tag v-if="visit.exitAction === 'RETURN'">{{ $ui('已退回') }}</a-tag>
+          <a-tag v-if="visit.exitAction === 'MIGRATE'">{{ $ui('迁移在途应聘') }}</a-tag>
+          <a-tag v-if="visit.exitAction === 'REVERT'">{{ $ui('回退在途迁移') }}</a-tag>
           <a-tag v-if="visit.exitAction === 'ELIMINATE'">{{ $ui('已淘汰') }}</a-tag>
           <a-tag v-if="visit.exitAction === 'CORRECT' || visit.exitAction === 'CORRECTION'">{{ $ui('错投已更正') }}</a-tag>
           <a-tag v-if="visit.exitAction === 'WITHDRAW'">{{ $ui('本人已撤回') }}</a-tag>
@@ -134,6 +140,10 @@
       </ol>
       <a-divider orientation="left">{{ $ui('简历 v') }}{{ data.resumeVersion }}</a-divider>
       <template v-if="contact && data.formSnapshot">
+        <template v-if="data.answers?.form">
+          <p>{{ $ui('申请表版本') }} {{ data.answers.form.revision }}</p>
+          <FormFields readonly :definition="data.answers.form.definition" :model-value="data.answers.form.answers" />
+        </template>
         <p v-for="(label, key) in { EDUCATION: '教育经历', EXPERIENCE: '工作经历', PORTFOLIO: '作品链接' }" :key="key">
           <template v-if="data.answers?.[key]">{{ $ui(label) }} · {{ data.answers?.[key] }}</template>
         </p>

@@ -24,8 +24,8 @@ test('A32 configuration is personal, company-bound, explicit and never offered f
   }
 });
 
-test('A33 full role catalogs are grouped once and the 39 permitted HR actions fit', () => {
-  const sizes = { R03: 17, R04: 39, R09: 2 };
+test('A33 full role catalogs are grouped once and the approved transfer and privacy actions fit', () => {
+  const sizes = { R03: 24, R04: 43, R09: 2 };
   for (const [role, size] of Object.entries(sizes)) {
     const { actions, sections, fields } = grantOptions(role, all);
     assert.equal(actions.length, size);
@@ -39,6 +39,11 @@ test('A33 full role catalogs are grouped once and the 39 permitted HR actions fi
   assert.ok(hr.join(',').length > 320);
   assert.ok(hr.includes('APPLICATION_CORRECT'));
   assert.ok(hr.includes('APPLICATION_METRIC_ADJUST'));
+  assert.ok(hr.includes('APPLICATION_MIGRATE_REVERT'));
+  assert.ok(hr.includes('PRIVACY_REGISTER'));
+  assert.ok(hr.includes('TRANSFER_EXPORT'));
+  assert.ok(!hr.includes('PRIVACY_EXECUTE'));
+  assert.ok(!grantOptions('R03', all).actions.includes('APPLICATION_MIGRATE'));
   assert.ok(validateGrant('R04', all, ['OPENING_REASSIGN_DISPOSITION'], []));
   assert.ok(validateGrant('R03', all, ['APPLICATION_PAUSE'], []));
   assert.ok(validateGrant('R03', all, ['APPLICATION_ADVANCE'], []));

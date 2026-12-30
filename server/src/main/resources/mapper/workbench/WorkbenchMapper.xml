@@ -109,7 +109,8 @@
     <select id="facts" resultType="org.openats.modules.workbench.mapper.WorkbenchMapper$Fact">
         WITH base AS (
             SELECT o.department_id,o.opening_id,o.title,o.confidential,o.owner_employee_id,o.owner_assignment_id,
-                   a.application_id,a.candidate_id,a.flow_version,a.version,v.visit_id,v.stage,v.entered_at,v.exited_at,
+                   a.application_id,a.candidate_id,v.flow_version,a.version,v.visit_id,v.stage,
+                   coalesce(m.work_started_at,v.entered_at) AS entered_at,v.exited_at,
                    v.exit_action,coalesce(node->>'metricKey'='SCREENING',false) AS screening,
                    node->'capabilities' @> '["INTERVIEW"]'::jsonb AS can_schedule,
                    COALESCE((SELECT s.resume_id FROM t_application_supplement s
@@ -117,10 +118,13 @@
                    EXISTS(SELECT FROM t_stage_pause p WHERE p.visit_id=v.visit_id AND p.ended_at IS NULL) AS paused,
                    EXISTS(SELECT FROM t_opening_period op WHERE op.opening_id=o.opening_id AND op.closed_at>=a.created_at) AS closed
             FROM t_opening o JOIN t_application a USING(company_id,opening_id)
-            JOIN t_stage_visit v USING(company_id,application_id,flow_version)
-            JOIN t_flow_revision f USING(company_id,flow_version)
+            JOIN t_stage_visit v USING(company_id,application_id)
+            JOIN t_flow_revision f ON f.company_id=v.company_id AND f.flow_version=v.flow_version
+            LEFT JOIN t_flow_migration_item m ON m.company_id=v.company_id AND m.target_visit_id=v.visit_id
             JOIN LATERAL (SELECT jsonb_array_elements(f.definition->'nodes') AS node) nodes ON node->>'key'=v.stage
-            WHERE o.company_id=#{company} AND f.status IN ('PUBLISHED','RETIRED')
+            WHERE a.privacy_state='ACTIVE' AND o.company_id=#{company} AND f.status IN ('PUBLISHED','RETIRED')
+              AND (v.exited_at IS NOT NULL OR (v.stage=a.stage AND v.flow_version=a.flow_version))
+              AND coalesce(v.exit_action,'') NOT IN ('MIGRATE','REVERT')
               AND NOT EXISTS (SELECT FROM t_application_case ac WHERE ac.source_application_id=a.application_id AND ac.status='CORRECTED')
             <choose>
                 <when test="team">
@@ -168,7 +172,7 @@
         FROM tasks t JOIN base b USING(visit_id)
         JOIN t_recruiting_assignment g ON g.assignment_id=t.assignment_id AND g.company_id=#{company}
         JOIN t_employee e ON e.employee_id=g.employee_id AND NOT e.disabled_flag AND NOT e.deleted_flag
-        JOIN t_candidate c ON c.candidate_id=b.candidate_id AND c.company_id=g.company_id
+        JOIN t_resume c ON c.resume_id=b.resume_id AND c.company_id=g.company_id AND c.privacy_state='ACTIVE'
         LEFT JOIN t_work_deadline d ON d.company_id=g.company_id AND d.visit_id=t.visit_id
             AND d.item_key=concat(t.source,'-',t.object_id)
         WHERE g.revoked_at IS NULL

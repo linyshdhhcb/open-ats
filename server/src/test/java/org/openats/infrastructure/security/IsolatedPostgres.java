@@ -20,7 +20,10 @@ import static org.junit.jupiter.api.Assumptions.abort;
 final class IsolatedPostgres implements AutoCloseable {
     private static final String HOST = "127.0.0.1";
     private static final String EXTENSION = File.separatorChar == '\\' ? ".exe" : "";
+    private static final String CONTROL_SECONDS = "150";
+    private static final long PROCESS_SECONDS = 180;
     private final Path bin;
+    private final Path parent;
     private final Path root;
     private final Path data;
     private String password;
@@ -32,7 +35,10 @@ final class IsolatedPostgres implements AutoCloseable {
                 .filter(path -> Files.isExecutable(path.resolve("initdb" + EXTENSION))
                         && Files.isExecutable(path.resolve("pg_ctl" + EXTENSION)))
                 .findFirst().orElseGet(() -> abort("Isolated PostgreSQL tests require initdb and pg_ctl on PATH"));
-        root = Files.createTempDirectory(temp, "pg-").toRealPath();
+        // JUnit disposes @TempDir even after a failed shutdown. Own a separate,
+        // uniquely allocated sibling so it cannot unlink a live database.
+        parent = temp.toRealPath().getParent();
+        root = Files.createTempDirectory(parent, "openats-pg-").toRealPath();
         data = root.resolve("data");
     }
 
@@ -42,7 +48,8 @@ final class IsolatedPostgres implements AutoCloseable {
         password = UUID.randomUUID().toString();
         Path passwordFile = Files.writeString(root.resolve("init.pw"), password + "\n");
         try {
-            run("initdb", "-D", data.toString(), "-U", "fixture_owner", "--no-locale", "-E", "UTF8",
+            // The new empty cluster is disposable. Normal PostgreSQL durability remains enabled during tests.
+            run("initdb", "--no-sync", "-D", data.toString(), "-U", "fixture_owner", "--no-locale", "-E", "UTF8",
                     "--auth=scram-sha-256", "--pwfile=" + passwordFile);
         } finally {
             Files.deleteIfExists(passwordFile);
@@ -57,7 +64,7 @@ final class IsolatedPostgres implements AutoCloseable {
                 unix_socket_directories = ''
                 port = %d
                 """.formatted(port), StandardOpenOption.APPEND);
-        run("pg_ctl", "-D", data.toString(), "-w", "-t", "30", "-l", root.resolve("server.log").toString(), "start");
+        run("pg_ctl", "-D", data.toString(), "-w", "-t", CONTROL_SECONDS, "-l", root.resolve("server.log").toString(), "start");
 
         String url = "jdbc:postgresql://" + HOST + ":" + port + "/";
         var admin = new JdbcTemplate(new DriverManagerDataSource(url + "postgres", "fixture_owner", password));
@@ -69,6 +76,20 @@ final class IsolatedPostgres implements AutoCloseable {
         var source = new DriverManagerDataSource(url + "openats_fixture", "fixture_owner", password);
         new JdbcTemplate(source).execute(schema);
         return source;
+    }
+
+    /** Only the browser fixture invokes this after its final request, before the test-owned cluster is disposed. */
+    void restartForRecoveryCheck() throws Exception {
+        var owner = new JdbcTemplate(new DriverManagerDataSource(
+                "jdbc:postgresql://" + HOST + ":" + port + "/postgres", "fixture_owner", password));
+        if (!root.getParent().equals(parent) || !root.equals(root.toRealPath()) || Files.isSymbolicLink(data)
+                || !Files.isSameFile(data, Path.of(owner.queryForObject("show data_directory", String.class))))
+            throw new IOException("Unexpected disposable PostgreSQL directory");
+        var before = owner.queryForObject("select pg_postmaster_start_time()", java.sql.Timestamp.class);
+        run("pg_ctl", "-D", data.toString(), "-w", "-t", CONTROL_SECONDS, "-m", "fast", "stop");
+        run("pg_ctl", "-D", data.toString(), "-w", "-t", CONTROL_SECONDS, "-l", root.resolve("server.log").toString(), "start");
+        var after = owner.queryForObject("select pg_postmaster_start_time()", java.sql.Timestamp.class);
+        if (after == null || !after.after(before)) throw new IOException("Disposable PostgreSQL restart not confirmed");
     }
 
     JdbcTemplate restoreSnapshot() throws Exception {
@@ -92,9 +113,10 @@ final class IsolatedPostgres implements AutoCloseable {
         var child = builder.directory(root.toFile()).redirectErrorStream(true)
                 .redirectOutput(root.resolve("control.log").toFile()).start();
         try {
-            if (!child.waitFor(45, TimeUnit.SECONDS) || child.exitValue() != 0) {
-                throw new IOException("Temporary PostgreSQL " + tool + " failed");
-            }
+            if (!child.waitFor(PROCESS_SECONDS, TimeUnit.SECONDS))
+                throw new IOException("Temporary PostgreSQL " + tool + " timed out after " + PROCESS_SECONDS + "s");
+            if (child.exitValue()!=0)
+                throw new IOException("Temporary PostgreSQL " + tool + " exited with status " + child.exitValue());
         } finally {
             if (child.isAlive()) child.destroyForcibly().waitFor();
         }
@@ -102,8 +124,25 @@ final class IsolatedPostgres implements AutoCloseable {
 
     @Override
     public void close() throws Exception {
-        if (Files.exists(data.resolve("postmaster.pid"))) {
-            run("pg_ctl", "-D", data.toString(), "-w", "-t", "30", "-m", "fast", "stop");
+        if (Files.notExists(root)) return;
+        if (!root.getParent().equals(parent) || !root.equals(root.toRealPath())
+                || !root.getFileName().toString().startsWith("openats-pg-") || Files.isSymbolicLink(data))
+            throw new IOException("Unexpected temporary PostgreSQL path");
+        Path pid = data.resolve("postmaster.pid");
+        if (Files.exists(pid)) {
+            // A failed pg_ctl must leave the cluster intact for diagnosis.
+            run("pg_ctl", "-D", data.toString(), "-w", "-t", CONTROL_SECONDS, "-m", "fast", "stop");
+        }
+        if (!Files.notExists(pid)) throw new IOException("Temporary PostgreSQL shutdown unconfirmed: " + root);
+        // Windows may retain a handle to the final pg_ctl redirection for a moment.
+        for (int attempt=0; ; attempt++) {
+            try {
+                org.springframework.util.FileSystemUtils.deleteRecursively(root);
+                return;
+            } catch (java.nio.file.FileSystemException busy) {
+                if (attempt>=25 || File.separatorChar!='\\') throw busy;
+                Thread.sleep(100);
+            }
         }
     }
 }

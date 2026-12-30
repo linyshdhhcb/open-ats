@@ -6,6 +6,7 @@
         SELECT *
         FROM t_config
         <where>
+            LOWER(BTRIM(config_key)) != 'careers_site'
             <if test="excludedKey != null">
                 AND LOWER(config_key) != LOWER(#{excludedKey})
             </if>

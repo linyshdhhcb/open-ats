@@ -17,7 +17,7 @@
     <select id="latest" resultType="org.openats.modules.opening.vo.PublicationVO">
         <include refid="projection"/>
         <include refid="eligible"/>
-        AND p.period_id=(SELECT period_id FROM t_opening_publication WHERE publication_id=#{publication})
+        AND p.publication_id=#{publication}
     </select>
     <select id="acceptingCompany" resultType="long">
         SELECT p.company_id FROM t_opening_publication p
@@ -38,8 +38,10 @@
         WHERE opening_id=#{opening} AND withdrawn_at IS NULL
     </update>
     <insert id="publish" useGeneratedKeys="true" keyProperty="row.publicationId" keyColumn="publication_id">
-        INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content)
-        SELECT o.company_id,o.opening_id,r.period_id,o.jd_revision_no,#{actor},#{row.startsAt},#{row.endsAt},CAST(#{row.content} AS jsonb)
+        INSERT INTO t_opening_publication(company_id,opening_id,period_id,revision_no,created_by,starts_at,ends_at,content,form_revision_id)
+        SELECT o.company_id,o.opening_id,r.period_id,o.jd_revision_no,#{actor},#{row.startsAt},#{row.endsAt},CAST(#{row.content} AS jsonb),
+            (SELECT f.form_revision_id FROM t_form_revision f WHERE f.company_id=o.company_id AND f.kind='APPLICATION'
+                AND f.code=CAST(#{row.content} AS jsonb)->>'category' AND f.status='PUBLISHED')
         FROM t_opening o JOIN t_opening_period r ON r.opening_id=o.opening_id AND r.closed_at IS NULL
         WHERE o.opening_id=#{opening} AND NOT o.confidential AND o.intake_status='ACCEPTING'
     </insert>
