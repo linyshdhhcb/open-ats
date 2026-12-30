@@ -5,7 +5,7 @@ description: 实施 OpenATS 已确认的新功能或版本任务，贯通业务�
 
 # OpenATS 功能开发
 
-以下项目路径相对 Git 根目录。
+以下项目路径相对 Git 根目录。按改动范围读[后端约定](../../../docs/ai-rules/backend.md)和[招聘域规则](../../../docs/ai-rules/recruiting.md)。涉及身份及数据时加读[访问控制](../../../docs/ai-rules/access.md)。
 
 读 [产品定义](../../../docs/product/definition.md)、目标版本任务和验收文档。把每条需求对应到角色、前置状态、操作、结果及禁止产生的副作用。找出最小可独立验收的业务路径，逐条完成。
 

@@ -19,6 +19,23 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid skill link"):
                 flow.validate(root)
 
+    def test_local_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "AGENTS.md"
+            (root / "views").mkdir()
+            (root / "rules.md").write_text("# 1. 开发规则\n~~~\n# Example\n~~~\n", encoding="utf8")
+            source.write_text("[ok](rules.md#1-开发规则) [web](https://example.invalid)\n"
+                              "```\n[example](missing.md)\n```", encoding="utf8")
+            self.assertEqual(flow.local_links(root, source), {root / "rules.md"})
+            source.write_text("[directory](views/)", encoding="utf8")
+            self.assertEqual(flow.local_links(root, source), {root / "views"})
+            for target in ("rules.md#removed", "rules.md#example", "missing.md", "../outside", "Rules.md"):
+                with self.subTest(target=target):
+                    source.write_text("text\n[broken](" + target + ")", encoding="utf8")
+                    with self.assertRaisesRegex(ValueError, "AGENTS.md:2"):
+                        flow.local_links(root, source)
+
     def test_docs(self):
         self.assertEqual(flow.plan("docs", ["docs/STATUS.md"])["modes"], [])
         self.assertTrue(flow.plan("docs", ["server/src/main/App.java"])["manualScopeCheck"])

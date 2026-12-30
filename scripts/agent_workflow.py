@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 INTENTS = ("docs", "design", "review", "feature", "bugfix", "refactor", "verify", "deliver")
@@ -91,7 +92,55 @@ def evidence(mode, report, code):
     return dict(missing=missing, nonPassing=failed, exitCode=status)
 
 
+def prose(file):
+    fence = ""
+    for number, line in enumerate(file.read_text("utf8").splitlines(), 1):
+        marker = re.match(r"^ {0,3}(\x60{3,}|~{3,})", line)
+        if marker:
+            if not fence:
+                fence = marker[1]
+            elif marker[1].startswith(fence) and not line[marker.end():].strip():
+                fence = ""
+        elif not fence:
+            yield number, line
+
+
+def anchors(file):
+    seen = set()
+    for _, line in prose(file):
+        if re.match(r"^#{1,6}\s", line):
+            base = re.sub(r"[^\w -]", "", line.strip("# ").lower()).replace(" ", "-")
+            slug, index = base, 0
+            while slug in seen:
+                index += 1
+                slug = f"{base}-{index}"
+            seen.add(slug)
+    return seen
+
+
+def local_links(root, source):
+    """Check inline links and Markdown heading anchors used by the repository."""
+    targets = set()
+    for number, line in prose(source):
+        line = re.sub(r"\x60[^\x60]*\x60", "", line)
+        for href in re.findall(r"\]\(([^)\s]+)\)", line):
+            if href.startswith(("https://", "http://", "mailto:")):
+                continue
+            path, _, fragment = unquote(href).partition("#")
+            file = (source.parent / path).resolve() if path else source
+            if (not file.is_relative_to(root) or not file.exists()
+                    or (path and Path(path).name != file.name)
+                    or (fragment and file.suffix == ".md" and fragment not in anchors(file))):
+                raise ValueError(f"Invalid skill link {source.relative_to(root)}:{number} -> {href}")
+            targets.add(file)
+    return targets
+
+
 def validate(root):
+    root = root.resolve()
+    rules = root / "docs/ai-rules"
+    index = rules / "README.md"
+
     for key in SKILLS:
         name = "openats-" + key
         folder = root / ".agents/skills" / name
@@ -101,10 +150,17 @@ def validate(root):
             raise ValueError("Invalid skill metadata: " + name)
         if "$" + name not in ui or ("allow_implicit_invocation: " + str(key == "workflow").lower()) not in ui:
             raise ValueError("Invalid invocation policy: " + name)
-        for target in re.findall(r"\]\(([^)]+)\)", body):
-            file = (folder / target).resolve()
-            if not file.is_relative_to(root.resolve()) or not file.is_file():
-                raise ValueError("Invalid skill link: " + target)
+        targets = local_links(root, folder / "SKILL.md")
+        if not any(file.parent == rules and file.suffix == ".md" for file in targets):
+            raise ValueError("Missing engineering reference: " + name)
+    if index not in local_links(root, root / "AGENTS.md"):
+        raise ValueError("Missing engineering index in AGENTS.md")
+    indexed = local_links(root, index)
+    for page in rules.glob("*.md"):
+        if page != index:
+            if page not in indexed:
+                raise ValueError("Unlisted engineering rule: " + page.name)
+            local_links(root, page)
 
 
 def main():

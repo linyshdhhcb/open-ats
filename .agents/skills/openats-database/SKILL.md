@@ -5,7 +5,7 @@ description: 处理 OpenATS 结构设计、同版校准、模拟数据及备份�
 
 # OpenATS 数据库验证
 
-以下项目路径相对 Git 根目录。
+以下项目路径相对 Git 根目录。涉及 SQL 和事务先核对[后端约定](../../../docs/ai-rules/backend.md)，涉及数据范围再读[访问控制](../../../docs/ai-rules/access.md)。
 
 先区分空库、当前结构已有库、隔离恢复目标和日常实例。读 [数据库说明](../../../database/README.md) 和 [维护手册](../../../docs/versions/v0.6.1/database.md)。核对 release.json 的 schema 与适用版本。只读评审限于文件和既有证据。
 

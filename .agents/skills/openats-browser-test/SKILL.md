@@ -5,7 +5,7 @@ description: 验证 OpenATS 员工端、候选人官网、三语布局及真实�
 
 # OpenATS 浏览器验收
 
-以下项目路径相对 Git 根目录。
+以下项目路径相对 Git 根目录。按[前端约定](../../../docs/ai-rules/web.md)核对界面行为，按[访问控制](../../../docs/ai-rules/access.md)设计拒绝场景。
 
 先读 [演示说明](../../../docs/guides/preview-demo.md)。默认用 Integration 的独立资源。正式构建后可运行 python -I -B -X utf8 web/tests/browser-entrypoints.py web/dist --channel chrome，检查两端路由、动态控件和缺菜单、缺分工。
 

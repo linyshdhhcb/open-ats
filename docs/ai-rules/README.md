@@ -1,6 +1,8 @@
 # 编码专题索引
 
-根目录 [AGENTS.md](../../AGENTS.md) 是入口。本目录保存按改动类型复用的技术约定。
+根目录 [AGENTS.md](../../AGENTS.md) 是入口。本目录是工程规范的唯一维护位置。[项目技能](../../.agents/skills/openats-workflow/SKILL.md)按需引用本目录，负责安排执行顺序。新增专题时更新下表和对应技能的相对链接。
+
+从仓库根运行 python -I -B -X utf8 scripts/test_agent_workflow.py 检查入口、技能和各专题页的本地行内链接及 Markdown 标题锚点。Quick 和 Full 会自动执行。代码块内的示例与外部网址不参与校验。
 
 | 正在改什么 | 查哪一页 |
 |---|---|
