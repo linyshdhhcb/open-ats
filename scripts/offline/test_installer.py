@@ -34,6 +34,14 @@ class InstallerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             install.verify(self.root, trusted)
 
+    def test_mixed_media_rejected_even_with_matching_digest(self):
+        manifest = self.root / "manifest.json"
+        document = dict(format=1, version=install.VERSION, schema=install.SCHEMA, images={}, files={})
+        for change in (dict(version="0.0.0"), dict(schema=install.SCHEMA - 1)):
+            manifest.write_text(json.dumps({**document, **change}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unsupported distribution"):
+                install.verify(self.root, install.digest(manifest))
+
     def test_new_root_only_and_gate(self):
         with self.assertRaises(ValueError):
             self.app.initialize("", "")

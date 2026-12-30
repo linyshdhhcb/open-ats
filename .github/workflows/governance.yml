@@ -1,0 +1,47 @@
+name: Governance checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  current:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-16 redis-server
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          python -m pip install -r database/requirements-continuity.txt playwright==1.58.0
+          python -m playwright install --with-deps chromium
+          google-chrome --version
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+      - name: Verify current release
+        shell: pwsh
+        env:
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $comparison = @()
+          if ($env:BASE_COMMIT -match '^[0-9a-f]{40}$' -and $env:BASE_COMMIT -notmatch '^0+$') {
+              $comparison = @('-Base', $env:BASE_COMMIT)
+          } elseif (git rev-parse --verify -q 'HEAD^') {
+              $comparison = @('-Base', 'HEAD^')
+          }
+          pwsh -NoProfile -File scripts/check-regression.ps1 -Mode Full -Online @comparison

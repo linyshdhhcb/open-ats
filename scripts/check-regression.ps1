@@ -1,31 +1,66 @@
 #requires -Version 7.0
-param([string]$Python = 'python', [string]$V03Snapshot)
+param(
+    [ValidateSet('Quick','Backend','Integration','Full')][string]$Mode = 'Full',
+    [string]$Python = 'python',
+    [string]$Base,
+    [switch]$Online
+)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path $PSScriptRoot
-$work = New-Item -ItemType Directory (Join-Path $env:TEMP ("ats-tests-" + [guid]::NewGuid()))
+$work = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) ("ats-tests-" + [guid]::NewGuid()))
 $results = [ordered]@{}
+$settings = @('-gs','../settings.xml','-s','../settings.xml')
+if (!$Online) { $settings += '-o' }
+$env:JAVA_TOOL_OPTIONS = '-XX:ActiveProcessorCount=2 -Xmx1024m'
+$Python = (Get-Command $Python -CommandType Application).Source | Select-Object -First 1
+$env:PATH = (Split-Path $Python) + [IO.Path]::PathSeparator + $env:PATH
 function Invoke-RegressionStep([string]$Name,[string]$Folder,[scriptblock]$Run) {
+    Write-Host "=== $Name ==="
     Push-Location $Folder
     try {
         $results[$Name] = 'FAIL'
         & $Run
         if ($LASTEXITCODE -eq 0) { $results[$Name] = 'PASS' }
+        elseif ($Name -eq 'Maintenance' -and $LASTEXITCODE -eq 2) { $results[$Name] = 'INCOMPLETE' }
     } catch { Write-Warning $_.Exception.Message }
     finally { Pop-Location }
 }
 Write-Host "Isolated build directory $work"
-New-Item -ItemType Directory -Path "$work/server","$work/database" | Out-Null
-Copy-Item "$root/server/src","$root/server/pom.xml" "$work/server" -Recurse
-Copy-Item "$root/database/baseline.sql" "$work/database"
-Copy-Item -LiteralPath "$root/database/migrations" -Destination "$work/database" -Recurse
-Set-Content "$work/settings.xml" '<settings/>'
-$replayArgs = @()
-if ($V03Snapshot) {
-    $snapshot = (Resolve-Path -LiteralPath $V03Snapshot).Path
-    $replayArgs = @('-Dopenats.replayV03=true', "-Dopenats.v03Snapshot=$snapshot")
+
+if ($Mode -in 'Quick','Full') {
+    $baseArgs = @()
+    if ($Base) { $baseArgs = @('--base', $Base) }
+    Invoke-RegressionStep Release $root { & $Python -I -B -X utf8 scripts/release.py }
+    Invoke-RegressionStep Recruiting $root { & $Python -I -B -X utf8 scripts/generate_recruiting.py --check }
+    Invoke-RegressionStep Contracts $root { & $Python -I -B -X utf8 scripts/check_migration.py }
+    Invoke-RegressionStep Inventory $root { & $Python -I -B -X utf8 tests/performance/catalog/export.py --check }
+    Invoke-RegressionStep ToolTests $root { & $Python -I -B -X utf8 -m unittest discover -s scripts }
+    Invoke-RegressionStep Maintenance $root { & $Python -I -B -X utf8 scripts/maintenance.py @baseArgs }
+    Invoke-RegressionStep Bootstrap $root { & $Python -I -B -X utf8 -m unittest discover -s database }
+    Invoke-RegressionStep Installer $root { & $Python -I -B -X utf8 scripts/offline/test_installer.py }
+    Invoke-RegressionStep Types "$root/web" { npm run typecheck }
+    Invoke-RegressionStep Web "$root/web" {
+        node --test --test-concurrency=2 --test-reporter=tap 'tests/*.test.mjs' |
+            Tee-Object -FilePath "$work/tests.tap" | Where-Object { $_ -notmatch '^(ok |# Subtest:|  |1\.\.)' }
+    }
+    if ($results.Web -eq 'PASS') {
+        $tap = Get-Content "$work/tests.tap"
+        if (!($tap -cmatch '^# tests [1-9]\d*$') -or !($tap -cmatch '^# skipped 0$') -or
+            !($tap -cmatch '^# todo 0$') -or !($tap -cmatch '^# cancelled 0$')) {
+            $results.Web = 'INCOMPLETE'
+        }
+    }
 }
-Invoke-RegressionStep Maven "$work/server" { mvn -o -gs ../settings.xml -s ../settings.xml @replayArgs clean package }
+if ($Mode -ne 'Quick') {
+    New-Item -ItemType Directory -Path "$work/server","$work/database" | Out-Null
+    Copy-Item "$root/server/src","$root/server/pom.xml" "$work/server" -Recurse
+    Copy-Item "$root/database/baseline.sql" "$work/database"
+    Set-Content "$work/settings.xml" '<settings/>'
+}
+if ($Mode -in 'Backend','Full') {
+    Invoke-RegressionStep Maven "$work/server" { mvn @settings clean package }
+}
 if ($results.Maven -eq 'PASS') {
     $reports = Get-ChildItem "$work/server/target/surefire-reports/TEST-*.xml"
     $count = $skips = 0
@@ -64,11 +99,66 @@ if ($results.Maven -eq 'PASS') {
         $results.Maven = 'INCOMPLETE'
     }
 }
-Invoke-RegressionStep Web "$root/web" { node --test 'tests/*.test.mjs' }
-Invoke-RegressionStep Migration $root { & $Python -I -B -X utf8 scripts/check_migration.py }
-Invoke-RegressionStep Bootstrap $root { & $Python -I -B -m unittest discover -s database -p test_create_local_admin.py }
+
+if ($Mode -in 'Full','Integration') {
+    # The staging tree contains no .env files, user profiles, production data or previous builds.
+    Copy-Item "$root/release.json","$root/LICENSE","$root/README.md","$root/THIRD-PARTY-NOTICES.txt" $work
+    Get-ChildItem -File "$root/database" | Copy-Item -Destination "$work/database"
+    Copy-Item "$root/scripts" $work -Recurse
+    New-Item -ItemType Directory -Path "$work/web","$work/tests","$work/docs/versions","$work/contracts" | Out-Null
+    Copy-Item "$root/contracts/*.json" "$work/contracts"
+    Copy-Item "$root/docs/STATUS.md","$root/docs/guides" "$work/docs" -Recurse
+    Copy-Item "$root/docs/versions/v0.6.1" "$work/docs/versions" -Recurse
+    Copy-Item "$root/tests/v06" "$work/tests" -Recurse
+    foreach ($item in 'src','public','scripts','tests','index.html','careers.html','package*.json','vite.config.ts','tsconfig.json') {
+        Copy-Item "$root/web/$item" "$work/web" -Recurse
+    }
+    Invoke-RegressionStep PostgreSQL $work { & $Python -B -X utf8 database/verify_postgres.py }
+    Invoke-RegressionStep Continuity $work { & $Python -I -B -X utf8 -m unittest discover -s tests/v06 }
+    Invoke-RegressionStep Baseline $work { & $Python -I -B -X utf8 tests/v06/baseline.py }
+    if ($Mode -eq 'Integration') {
+        Invoke-RegressionStep Jar "$work/server" { mvn @settings '-DskipTests' clean package }
+    }
+    $ciOptions = @('--ignore-scripts','--no-audit','--no-fund')
+    if (!$Online) { $ciOptions += '--offline' }
+    Invoke-RegressionStep WebInstall "$work/web" { npm ci @ciOptions }
+    Invoke-RegressionStep Build "$work/web" { npm run build:preview }
+    if ($results.Build -eq 'PASS') {
+        Invoke-RegressionStep Entrypoints $work { & $Python -I -B -X utf8 web/tests/browser-entrypoints.py web/dist --channel chrome }
+        Invoke-RegressionStep Website $work { & $Python -I -B -X utf8 tests/v06/brand_browser.py web/dist }
+        Invoke-RegressionStep Forms $work { & $Python -I -B -X utf8 scripts/offline/verify_forms.py web/dist }
+        Invoke-RegressionStep Access $work { & $Python -I -B -X utf8 tests/v06/baseline_access.py --browser }
+        foreach ($panel in 'privacy','talent','data') {
+            Invoke-RegressionStep "Build-$panel" "$work/web" { node tests/build-recruiting-panel.mjs "--$panel" }
+        }
+        foreach ($panel in 'migration','privacy','data') {
+            Invoke-RegressionStep "Panel-$panel" $work { & $Python -I -B -X utf8 "web/tests/browser-v06-$panel.py" }
+        }
+        Invoke-RegressionStep Offer $work { & $Python -I -B -X utf8 scripts/verify_offer_panel.py }
+        $integration = 'BrandPanelIT','PrivacyPanelIT','PrivacyContinuityIT','OfflineRecruitmentIT','RecruitingPanelIT'
+        Invoke-RegressionStep Staff "$work/server" { mvn @settings "-Dtest=$($integration -join ',')" test }
+        if ($results.Staff -eq 'PASS') {
+            foreach ($class in $integration) {
+                $file = "$work/server/target/surefire-reports/TEST-org.openats.infrastructure.security.$class.xml"
+                if (!(Test-Path -LiteralPath $file)) { $results.Staff = 'INCOMPLETE'; continue }
+                $suite = ([xml](Get-Content -Raw -LiteralPath $file)).testsuite
+                if (![int]$suite.tests -or [int]$suite.skipped) { $results.Staff = 'INCOMPLETE' }
+            }
+        }
+        Invoke-RegressionStep Login $work { & $Python -I -B -X utf8 scripts/verify_login_page.py }
+        Invoke-RegressionStep Preview $work { & $Python -I -B -X utf8 scripts/package_preview.py }
+        Invoke-RegressionStep Demo $work { & $Python -I -B -X utf8 scripts/preview.py --demo-data --governance-demo --single-approval --check }
+        if (Test-Path "$work/server/target/openats-server.jar") {
+            New-Item -ItemType Directory -Path "$work/package" | Out-Null
+            Copy-Item "$work/server/target/openats-server.jar" "$work/package/server.jar"
+            Copy-Item "$work/database/baseline.sql" "$work/package"
+            Copy-Item "$work/web/dist" "$work/package/web" -Recurse
+            Invoke-RegressionStep Candidate $work { & $Python -I -B -X utf8 tests/v06/candidate_http.py package }
+        } else { $results.Candidate = 'NOT_RUN' }
+    } else { $results.Browser = 'NOT_RUN' }
+}
 $results | ConvertTo-Json | Tee-Object -FilePath "$work/summary.json"
 Write-Host 'Regression only. No vulnerability or credential scan. Not release approval.'
 if ($results.Values -contains 'FAIL') { exit 1 }
-if ($results.Values -contains 'INCOMPLETE') { exit 2 }
+if ($results.Values -contains 'INCOMPLETE' -or $results.Values -contains 'NOT_RUN') { exit 2 }
 exit 0
