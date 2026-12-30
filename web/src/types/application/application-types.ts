@@ -138,11 +138,14 @@ export interface BoardCard extends ApplicationReceipt<ApplicationStage> {
   allowedActions?: string[];
   terminalVisitId?: number | null;
   targets: AdvanceTarget[];
+  waiverTargets?: AdvanceTarget[];
+  missingReviews?: { roundNo: number; participationId: number; version: number; reviewerName: string }[];
   /** UI provenance from the capability-filtered candidate list, never sent to mutation endpoints. */
   eligibleFor?: ApplicationCapability;
 }
 
 export interface AdvanceApplication {
+  reviewWaivers?: { participationId: number; version: number; reason: string }[];
   applicationId: number;
   targetStage: ApplicationStage;
   flowVersion?: number;

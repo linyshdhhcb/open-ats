@@ -101,6 +101,12 @@ final class BoardDefinition {
         return new BoardFlowVO(flow.getFlowVersion(), flow.getName(), stages);
     }
 
+    List<Target> waiverTargets(String stage, org.openats.modules.application.api.VisitFacts.Interviews facts, Long visitId) {
+        // A waivable visit has no blocking round, and contains a present round with an actual submitted evaluation.
+        if (!facts.waivable().containsKey(visitId)) return List.of();
+        return forward.getOrDefault(stage, List.of());
+    }
+
     List<Target> targets(String stage, org.openats.modules.application.api.VisitFacts.Interviews facts, Long visitId) {
         if (facts.pending().contains(visitId)) return List.of();
         return forward.getOrDefault(stage, List.of()).stream()

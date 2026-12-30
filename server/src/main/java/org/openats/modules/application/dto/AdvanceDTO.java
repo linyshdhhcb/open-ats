@@ -1,12 +1,16 @@
 package org.openats.modules.application.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.util.List;
+import org.openats.modules.application.api.VisitFacts.ReviewWaiver;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
 public class AdvanceDTO extends ApplicationInput {
+    private List<@NotNull @Valid ReviewWaiver> reviewWaivers;
     @NotNull @Positive private Long applicationId;
     @NotNull @Positive private Long expectedVersion;
     @NotNull @Pattern(regexp = "[A-Z][A-Z0-9_]{0,23}") private String targetStage;

@@ -1,4 +1,6 @@
-export interface PortalProfile {
+import { consentChange, type ConsentProfile, type ConsentPurpose } from '/@/utils/portal-consent-utils';
+
+export interface PortalProfile extends ConsentProfile {
   email: string;
   applicationId?: number;
   publicationId?: number;
@@ -7,10 +9,9 @@ export interface PortalProfile {
   supplementRequest?: string;
   activeVersion?: number;
   withdrawal?: string;
-  options: { optionId: number; startsAt: string; endsAt: string; zoneId: string; location: string; selected: boolean }[];
+  cancelledRounds?: number[];
+  options: { arrangementVersion: number; roundNo: number; optionId: number; startsAt: string; endsAt: string; zoneId: string; location: string; selected: boolean }[];
   progress: { label: string; enteredAt: string }[];
-  noticeVersion: string;
-  history: { eventId: number; action: 'GRANT' | 'REVOKE'; noticeVersion: string; createdAt: string }[];
 }
 
 export const careersBase = import.meta.env.VITE_APP_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:1024' : '/api');
@@ -53,7 +54,7 @@ export const portalApi = {
     post<PortalProfile>('respond', { offerId: offer.offerId, version: offer.version, contentVersion: offer.contentVersion,
       occupationId: offer.occupationId, decision }, session),
   withdraw: (session: string, version: number) => post<PortalProfile>('withdraw/' + version, {}, session),
-  book: (session: string, optionId: number, previous?: number) => post<PortalProfile>('book', { optionId, previous }, session),
+  book: (session: string, optionId: number, previous?: number, arrangementVersion?: number) => post<PortalProfile>('book', { optionId, previous, arrangementVersion }, session),
   supplement: (session: string, data: { requestId: string; resumeText: string; assetId?: string }) =>
     post<void>('supplement', data, session),
   intake: (session: string) => post<IntakeState | undefined>('intake', {}, session),
@@ -67,9 +68,8 @@ export const portalApi = {
   profile: (session: string) => post<PortalProfile>('profile', {}, session),
   change: (session: string, email: string) => post<void>('change', { email }, session),
   confirm: (session: string, oldProof: string, newProof: string) => post<void>('confirm', { oldProof, newProof }, session),
-  consent: (session: string, profile: PortalProfile, granted: boolean) =>
-    post<PortalProfile>('consent', { granted, purpose: 'TALENT', noticeVersion: profile.noticeVersion,
-      expectedEvent: profile.history[0]?.eventId ?? 0 }, session),
+  consent: (session: string, profile: PortalProfile, purpose: ConsentPurpose) =>
+    post<PortalProfile>('consent', consentChange(profile, purpose), session),
   logout: (session: string) => post<void>('logout', {}, session),
 };
 

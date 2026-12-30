@@ -10,4 +10,5 @@ public record BoardCardVO(Long applicationId, Long openingId, String name, Strin
         Integer flowVersion, Long visitId, String stageLabel, java.util.List<BoardFlowVO.Target> targets,
         java.util.List<String> allowedActions, Long terminalVisitId, boolean withdrawalPending, boolean paused,
         Long pauseId, @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate reviewDate,
-        boolean needsReassignment, boolean closedPeriod) {}
+        boolean needsReassignment, boolean closedPeriod, java.util.List<BoardFlowVO.Target> waiverTargets,
+        java.util.List<org.openats.modules.application.api.VisitFacts.MissingReview> missingReviews) {}

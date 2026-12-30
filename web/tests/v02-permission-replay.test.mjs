@@ -42,8 +42,8 @@ test('only the original authorized participant can add an evaluation to an issue
   assert.equal(canAttend(access, row), true);
   assert.equal(canAttend(access, { ...row, canAttend: false }), false);
   const arrived = { ...row, attendance: 'PRESENT' };
-  assert.deepEqual(resultBody(access, arrived, 'EVALUATION', '通过', 'once'), {
-    participationId: 71, expectedVersion: 3, requestId: 'once', operation: 'EVALUATION', conclusion: '通过',
+  assert.deepEqual(resultBody(access, arrived, 'EVALUATION', '通过', 'once', { score: 4, privateNote: '' }), {
+    participationId: 71, expectedVersion: 3, requestId: 'once', operation: 'EVALUATION', conclusion: '通过', score: 4,
   });
   for (const change of [{ issuedVisit: false }, { canEvaluate: false }, { visitId: null }, { evaluated: true },
     { interviewerEmployeeId: 8 }]) assert.equal(canEvaluate(access, { ...arrived, ...change }), false);

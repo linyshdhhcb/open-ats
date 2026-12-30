@@ -16,6 +16,10 @@ function zoneFormat(zoneId: string) {
   });
 }
 
+export function displaySlotTime(instant: string, zoneId: string, locale: string) {
+  return new Date(instant).toLocaleString(locale.replace('_', '-'), { timeZone: zoneId, timeZoneName: 'shortOffset' });
+}
+
 export function localTime(instant: string, zoneId: string) {
   try {
     return zoneFormat(zoneId).format(new Date(instant));

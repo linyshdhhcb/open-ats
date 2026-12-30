@@ -6,8 +6,12 @@
   import { useUserStore } from '/@/store/auth/user-store';
   import { offerAccess } from './offer-policy';
   import OfferWorkspace from './components/offer-workspace.vue';
+  import OfferDetail from './components/offer-detail.vue';
+  import WorkTargetStatus from '/@/components/workspace/work-target-status.vue';
+  import { useWorkTarget } from '/@/composables/use-work-target';
 
   const user = useUserStore();
+  const { linked, focus, loading: locating, clear, refresh: locate } = useWorkTarget('/offer');
   const active = shallowRef(true);
   onActivated(() => { active.value = true; });
   onDeactivated(() => { active.value = false; });
@@ -23,12 +27,20 @@
   const companies = computed(() => (data.value?.companies ?? []).map(company => ({
     value: company.companyId, label: company.companyName, access: offerAccess(company, user.employeeId),
   })).filter(item => (create.value && item.access.create) || (item.access.read && read.value)));
-  const selected = computed(() => companies.value.find(c => c.value === companyId.value) ?? companies.value[0]);
+  const selected = computed(() => linked.value
+    ? companies.value.find(c => c.value === focus.value?.companyId)
+    : companies.value.find(c => c.value === companyId.value) ?? companies.value[0]);
   watch(() => user.token, () => { companyId.value = undefined; }, { flush: 'sync' });
 </script>
 
 <template>
   <a-card v-if="active">
+    <template v-if="linked">
+      <WorkTargetStatus :loading="locating || loading" :available="!!focus?.offerId && !!selected && read && detail" @clear="clear" />
+      <OfferDetail v-if="focus?.offerId && selected && read && detail" :key="focus.itemKey" :id="focus.offerId"
+        :access="selected.access" @denied="locate" @close="clear" />
+    </template>
+    <template v-else>
     <header>
       <div>
         <h2>{{ $ui('录用单') }}</h2>
@@ -48,6 +60,7 @@
     <OfferWorkspace v-else-if="selected" :key="selected.value" :company-id="selected.value" :access="selected.access"
       :read="read" :create="create && selected.access.create" :detail="detail" @denied="refresh" />
     <a-empty v-else :description="$ui('暂无有效的录用分工')" />
+    </template>
   </a-card>
 </template>
 

@@ -8,10 +8,16 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openats.modules.interview.mapper.InvitationMapper;
+import org.openats.modules.interview.service.InvitationQueueService;
+import org.openats.modules.interview.service.InvitationQueueService.Receipt;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
 import org.springframework.http.MediaType;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -42,10 +48,11 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
                 """);
         startSession(OTHER);
         startSession(BACKUP);
-        var approved = approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, OTHER, BACKUP));
+        var approved = approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, OTHER, BACKUP, WILDCARD));
+        approved.setManagerEmployeeIds(List.of(WILDCARD));
         approved.setInterviewerEmployeeIds(List.of(HR, OTHER, BACKUP));
         var actions = new java.util.ArrayList<>(OWNER);
-        actions.add("INTERVIEW_RESULT");
+        actions.addAll(List.of("INTERVIEW_RESULT","OPENING_REASSIGN"));
         approved.setActions(actions);
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(approved,
                 approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER))));
@@ -72,6 +79,8 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void cleanInterviews() {
+        db.batchUpdate("DELETE FROM t_interview_invite_batch","DELETE FROM t_interview_invite_item",
+                "DELETE FROM t_portal_access");
         db.batchUpdate("DELETE FROM t_interview_receipt", "DELETE FROM t_interview_evaluation",
                 "DELETE FROM t_interview_participation", "DELETE FROM t_interview", "DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit", "DELETE FROM t_application",
@@ -165,6 +174,620 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void legacyFixtureAcrossUpgrade() throws Exception {
+        var scored = success(schedule(plan(OTHER)));
+        var present = success(result(HR, attendance(scored)));
+        success(result(OTHER, evaluation(present)));
+        long upcoming = candidate("future");
+        var form = plan(BACKUP);
+        form.put("applicationId", upcoming);
+        form.put("requestId", "future");
+        form.put("startLocal", "2038-03-01T10:00:00");
+        form.put("endLocal", "2038-03-01T11:00:00");
+        form.remove("startOffset");
+        form.remove("endOffset");
+        form.put("alternatives", List.of("2038-03-02T10:00:00"));
+        success(schedule(form));
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        var options = booking.options(upcoming);
+        assertTrue(booking.choose(upcoming, options.get(0).optionId(), null));
+        assertTrue(booking.choose(upcoming, options.get(1).optionId(), options.get(0).optionId()));
+        assertEquals(NOTE, row(OTHER).required("conclusion").asText());
+        assertEquals(2, db.queryForObject("select count(*) from t_application", Integer.class));
+        if (Boolean.getBoolean("openats.captureV03")) {
+            var source = (org.springframework.jdbc.datasource.DriverManagerDataSource) db.getDataSource();
+            var uri = java.net.URI.create(source.getUrl().substring(5));
+            var dump = new ProcessBuilder("pg_dump", "-h", uri.getHost(), "-p", Integer.toString(uri.getPort()),
+                    "-U", source.getUsername(), "-d", "openats_fixture", "-f", "target/t01-fixture.sql");
+            dump.environment().put("PGPASSWORD", source.getPassword());
+            assertEquals(0, dump.inheritIO().start().waitFor());
+        }
+    }
+
+    private JsonNode futureRound(long app, int round, int day) throws Exception {
+        var form = plan(OTHER);
+        form.put("applicationId", app);
+        form.put("roundNo", round);
+        form.put("flowVersion", 1);
+        form.put("visitId", db.queryForObject("SELECT visit_id FROM t_stage_visit WHERE application_id=? AND exited_at IS NULL",
+                Long.class, app));
+        form.put("requestId", "arrange-" + app + "-" + round);
+        form.put("zoneId", "Asia/Shanghai");
+        String date = "2038-10-%02d".formatted(day);
+        form.put("startLocal", date + "T10:00:00");
+        form.put("endLocal", date + "T11:00:00");
+        form.remove("startOffset");
+        form.remove("endOffset");
+        form.put("alternatives", List.of(date + "T13:00:00"));
+        return success(schedule(form));
+    }
+
+    private static final String INVITATION = "/interview/invitation/";
+
+    private void enableInvitations() {
+        reset(bean(JavaMailSender.class));
+        db.update("INSERT INTO t_role_menu (role_id,menu_id) VALUES(43006,319)");
+        db.update("UPDATE t_recruiting_assignment SET fields='CONTACT' WHERE employee_id=? AND company_id=?",HR,company);
+        seedPortalSession();
+        db.update("UPDATE t_portal_access SET verified_at=clock_timestamp() WHERE application_id=?",application);
+        consent("GRANT");
+    }
+
+    private void consent(String action) {
+        db.update("""
+            INSERT INTO t_portal_event (access_id,action,purpose,notice_version)
+            SELECT access_id,?,'INTERVIEW_CONTACT','INTERVIEW-1' FROM t_portal_access WHERE application_id=?
+            """,action,application);
+    }
+
+    private Map<String,Object> confirmation(String request, Long... ids) throws Exception {
+        var preview = success(submit(HR,INVITATION+"preview",Map.of("companyId",company,"interviewIds",List.of(ids))));
+        assertFalse(preview.toString().contains("round@example.invalid"));
+        var selections = new java.util.ArrayList<Map<String,Object>>();
+        for (int i=0; i<ids.length; i++) {
+            var visible = preview.required("items").get(i);
+            var selection = new HashMap<String,Object>(Map.of("interviewId",ids[i]));
+            if (visible.hasNonNull("snapshot")) selection.put("snapshot",visible.get("snapshot").asText());
+            selections.add(selection);
+        }
+        return new HashMap<>(Map.of("companyId",company,"requestId",request,"items",selections,
+                "templateVersion",preview.required("templateVersion").asText()));
+    }
+
+    @Test
+    void invitationBatchesAndRecovery() throws Exception {
+        long id = futureRound(application,1,1).required("interviewId").asLong();
+        var preview = Map.of("companyId",company,"interviewIds",List.of(id));
+        denied(submit(HR,INVITATION+"preview",preview));
+        enableInvitations();
+        denied(submit(OTHER,INVITATION+"preview",preview));
+        var backup = grant(company,"inviter");
+        backup.put("employeeId",BACKUP);
+        backup.put("actions",OWNER);
+        success(send(MANAGER,"grant",backup));
+        var outside = success(submit(BACKUP,INVITATION+"preview",preview)).required("items").get(0);
+        assertEquals("UNAVAILABLE",outside.required("exclusion").asText());
+        assertFalse(outside.hasNonNull("interviewId"));
+        var command = confirmation("same",id,id,9999999L);
+        var route = INVITATION+"submit";
+        denied(submit(OTHER,route,command));
+        var foreign = new HashMap<>(command);
+        foreign.put("companyId",company+1000);
+        denied(audited(HR,post(route).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(foreign)),
+                null,"round@example.invalid","INTERVIEW_V1","#proof=","snapshot"));
+        denied(submit(HR,INVITATION+"queryPage",Map.of("companyId",company+1000,"pageNum",1,"pageSize",10)));
+        assertEquals(0,count("SELECT count(*) FROM t_interview_invite_batch"));
+        var attempts = concurrently(() -> submit(HR,route,command), () -> submit(HR,route,command));
+        var batch = success(attempts.get(0));
+        assertEquals(batch,success(attempts.get(1)));
+        var replay = success(audited(HR,post(route).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(command)),null,"round@example.invalid","INTERVIEW_V1","#proof=","snapshot"));
+        assertEquals(batch,replay);
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_batch"));
+        var rows = batch.required("items");
+        long itemId = rows.get(0).required("itemId").asLong();
+        assertEquals(itemId,rows.get(1).required("itemId").asLong());
+        assertTrue(rows.get(1).required("duplicate").asBoolean());
+        assertFalse(rows.get(2).hasNonNull("interviewId"));
+        rejected(submit(HR,route,confirmation("same",id)));
+        var otherBatch = success(submit(HR,route,confirmation("other",id)));
+        assertEquals(itemId,otherBatch.required("items").get(0).required("itemId").asLong());
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item"));
+        assertEquals(0,count("SELECT count(*) FROM t_interview_invite_batch WHERE items::text LIKE '%@%'"));
+        var ref = Map.of("companyId",company,"batchId",batch.required("batchId").asLong());
+        denied(submit(OTHER,INVITATION+"detail",ref));
+        var page = Map.of("companyId",company,"pageNum",1,"pageSize",10);
+        assertEquals(2,success(submit(HR,INVITATION+"queryPage",page)).required("total").asInt());
+        assertEquals(0,success(submit(BACKUP,INVITATION+"queryPage",page)).required("total").asInt());
+
+        var queue = bean(InvitationQueueService.class);
+        var mapper = bean(InvitationMapper.class);
+        var lease = mapper.claim(mapper.next());
+        db.update("UPDATE t_interview_invite_item SET lease_until=clock_timestamp()-interval '1 min'");
+        var sender = bean(JavaMailSender.class);
+        doThrow(new org.springframework.mail.MailAuthenticationException("fixture"))
+                .doAnswer(invocation -> {
+                    assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+                    return null;
+                }).when(sender).send(any(SimpleMailMessage.class));
+        queue.dispatch();
+        assertEquals(0,mapper.enter(lease));
+        assertEquals("FAILED",mapper.item(company,itemId).status());
+        queue.dispatch();
+        verify(sender,times(1)).send(any(SimpleMailMessage.class));
+        var retry = new HashMap<String,Object>(ref);
+        retry.putAll(Map.of("itemId",itemId,"attempt",1));
+        var race = concurrently(() -> submit(HR,INVITATION+"retry",retry), () -> submit(HR,INVITATION+"retry",retry));
+        assertEquals(1,race.stream().filter(row -> row.required("code").asInt()==0).count());
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item WHERE attempt=2 AND jsonb_array_length(attempt_history)=1"));
+        assertFalse(queue.receipt(itemId,1,Receipt.ACCEPTED));
+        queue.dispatch();
+        queue.dispatch();
+        verify(sender,times(2)).send(any(SimpleMailMessage.class));
+        assertEquals("ACCEPTED",mapper.item(company,itemId).status());
+        assertFalse(queue.receipt(itemId,2,Receipt.FAILED));
+        assertTrue(queue.receipt(itemId,2,Receipt.DELIVERED));
+        assertFalse(queue.receipt(itemId,2,Receipt.DELIVERED));
+        assertEquals("DELIVERED",success(submit(HR,INVITATION+"detail",ref)).required("items").get(1).required("status").asText());
+    }
+
+    @Test
+    void invitationChangesBeforeDelivery() throws Exception {
+        enableInvitations();
+        var first = futureRound(application,1,1);
+        var second = futureRound(application,2,2);
+        var one = first.required("interviewId").asLong();
+        var two = second.required("interviewId").asLong();
+        var preview = confirmation("versions",one,two);
+        success(change(HR,first,1,"RESCHEDULE",Map.of("zoneId","Asia/Shanghai","startLocal","2038-10-10T11:00:00")));
+        var batch = success(submit(HR,INVITATION+"submit",preview));
+        assertEquals("EXCLUDED",batch.required("items").get(0).required("status").asText());
+        assertEquals("QUEUED",batch.required("items").get(1).required("status").asText());
+        success(change(HR,second,1,"CANCEL",Map.of()));
+        var queue = bean(InvitationQueueService.class);
+        queue.dispatch();
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item WHERE status='INVALID'"));
+        var another = futureRound(application,3,3).required("interviewId").asLong();
+        success(submit(HR,INVITATION+"submit",confirmation("revoke",another)));
+        consent("REVOKE");
+        queue.dispatch();
+        assertEquals(2,count("SELECT count(*) FROM t_interview_invite_item WHERE status='INVALID'"));
+        var previewInput = Map.of("companyId",company,"interviewIds",List.of(another));
+        assertEquals("NO_CONTACT",success(submit(HR,INVITATION+"preview",previewInput))
+                .required("items").get(0).required("exclusion").asText());
+        consent("GRANT");
+        long fourth = futureRound(application,4,4).required("interviewId").asLong();
+        var claimed = success(submit(HR,INVITATION+"submit",confirmation("withdraw",fourth)));
+        db.update("UPDATE t_recruiting_assignment SET fields='' WHERE employee_id=? AND company_id=?",HR,company);
+        queue.dispatch();
+        assertEquals(3,count("SELECT count(*) FROM t_interview_invite_item WHERE status='INVALID'"));
+        denied(submit(HR,INVITATION+"detail",Map.of("companyId",company,
+                "batchId",claimed.required("batchId").asLong())));
+        verifyNoInteractions(bean(JavaMailSender.class));
+    }
+
+    @Test
+    void invitationHandoffRequiresFreshArrangement() throws Exception {
+        enableInvitations();
+        db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES(43006,?)",WILDCARD);
+        var supervisor = grant(company,"supervisor");
+        supervisor.putAll(Map.of("employeeId",WILDCARD,"roleCode","R03","actions",List.of("OPENING_READ","OPENING_REASSIGN"),
+                "fields",List.of()));
+        success(send(MANAGER,"grant",supervisor));
+        var backup = grant(company,"backup");
+        backup.put("employeeId",BACKUP);
+        backup.put("actions",OWNER);
+        success(send(MANAGER,"grant",backup));
+        var round = futureRound(application,1,1);
+        var id = round.required("interviewId").asLong();
+        var submitted = confirmation("first",id);
+        var batch = success(submit(HR,INVITATION+"submit",submitted));
+        var queue = bean(InvitationQueueService.class);
+        queue.dispatch();
+        assertEquals("ACCEPTED",db.queryForObject("SELECT status FROM t_interview_invite_item",String.class));
+        success(submit(WILDCARD,"/opening/reassign",Map.of("openingId",opening,"ownerEmployeeId",BACKUP,
+                "previousAssignmentId",owner.required("assignmentId").asLong(),"expectedVersion",1,
+                "requestId","handoff","reason","transfer")));
+        var original = success(submit(HR,INVITATION+"detail",Map.of("companyId",company,
+                "batchId",batch.required("batchId").asLong()))).required("items").get(0);
+        assertEquals("UNAVAILABLE",original.required("exclusion").asText());
+        assertFalse(original.hasNonNull("itemId"));
+        var next = success(submit(BACKUP,INVITATION+"submit",submitted)).required("items").get(0);
+        assertEquals("NOT_BOOKABLE",next.required("exclusion").asText());
+        queue.dispatch();
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item"));
+        verify(bean(JavaMailSender.class),times(1)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void invitationWithdrawalAndMenuRevocation() throws Exception {
+        enableInvitations();
+        long one = futureRound(application,1,1).required("interviewId").asLong();
+        long two = futureRound(application,2,2).required("interviewId").asLong();
+        success(submit(HR,INVITATION+"submit",confirmation("withdraw-menu",one)));
+        db.update("DELETE FROM t_role_menu WHERE role_id=43006 AND menu_id=319");
+        var queue = bean(InvitationQueueService.class);
+        queue.dispatch();
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item WHERE status='INVALID'"));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43006,319)");
+        success(submit(HR,INVITATION+"submit",confirmation("withdraw-candidate",two)));
+        success(portal("withdraw/2",Map.of()));
+        queue.dispatch();
+        assertEquals(2,count("SELECT count(*) FROM t_interview_invite_item WHERE status='INVALID'"));
+        verifyNoInteractions(bean(JavaMailSender.class));
+    }
+
+    @Test
+    void invitationConsentRevokedBetweenClaimAndDelivery() throws Exception {
+        enableInvitations();
+        long id = futureRound(application,1,1).required("interviewId").asLong();
+        success(submit(HR,INVITATION+"submit",confirmation("pending-consent",id)));
+        var queue = bean(InvitationQueueService.class);
+        try (var connection = db.getDataSource().getConnection(); var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            try (var lock = statement.executeQuery("SELECT access_id FROM t_portal_access FOR UPDATE")) {
+                assertTrue(lock.next());
+            }
+            statement.executeUpdate("""
+                INSERT INTO t_portal_event(access_id,action,purpose,notice_version)
+                SELECT access_id,'REVOKE','INTERVIEW_CONTACT','INTERVIEW-1' FROM t_portal_access
+                """);
+            var dispatch = java.util.concurrent.CompletableFuture.runAsync(queue::dispatch);
+            var until = Instant.now().plusSeconds(10);
+            while (!dispatch.isDone() && Instant.now().isBefore(until)
+                    && count("SELECT count(*) FROM t_interview_invite_item WHERE status='CLAIMED'")==0) {
+                Thread.sleep(20);
+            }
+            assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item WHERE status='CLAIMED'"));
+            connection.commit();
+            dispatch.get(10,java.util.concurrent.TimeUnit.SECONDS);
+        }
+        assertEquals(1,count("SELECT count(*) FROM t_interview_invite_item WHERE status='INVALID'"));
+        verifyNoInteractions(bean(JavaMailSender.class));
+    }
+
+    @Test
+    void invitationUnknownNeverAutoRetries() throws Exception {
+        enableInvitations();
+        long id = futureRound(application,1,1).required("interviewId").asLong();
+        var batch = success(submit(HR,INVITATION+"submit",confirmation("unknown",id)));
+        var mapper = bean(InvitationMapper.class);
+        var lease = mapper.claim(mapper.next());
+        assertEquals(1,mapper.enter(lease));
+        var mail = bean(org.openats.modules.notification.api.InterviewMail.class);
+        assertEquals(org.openats.modules.notification.api.InterviewMail.Outcome.ACCEPTED,
+                mail.sendInvitation("round@example.invalid",1,lease.itemId(),1));
+        db.update("UPDATE t_interview_invite_item SET lease_until=clock_timestamp()-interval '1 min'");
+        var queue = bean(InvitationQueueService.class);
+        queue.dispatch();
+        queue.dispatch();
+        assertEquals("UNKNOWN",mapper.item(company,lease.itemId()).status());
+        rejected(submit(HR,INVITATION+"retry",Map.of("companyId",company,"batchId",batch.required("batchId").asLong(),
+                "itemId",lease.itemId(),"attempt",1)));
+        verify(bean(JavaMailSender.class),times(1)).send(any(SimpleMailMessage.class));
+        assertTrue(queue.receipt(lease.itemId(),1,Receipt.ACCEPTED));
+        assertFalse(queue.receipt(lease.itemId(),1,Receipt.UNKNOWN));
+    }
+
+    private JsonNode change(long actor, JsonNode receipt, long version, String action, Map<String, ?> time) throws Exception {
+        var command = new HashMap<String,Object>(time);
+        command.put("participationId", receipt.required("participationId").asLong());
+        command.put("expectedVersion", version);
+        command.put("action", action);
+        return submit(actor, "/interview/arrangement", command);
+    }
+
+    private JsonNode portal(String action, Map<String, ?> body) throws Exception {
+        var request = post("/portal/" + action).contentType(MediaType.APPLICATION_JSON)
+                .header("X-Portal-Session", "round-fixture").content(json.writeValueAsBytes(body));
+        return json.readTree(mvc.perform(request).andReturn().getResponse().getContentAsByteArray());
+    }
+
+    @Test
+    void workbenchCalendarFollowsConfirmedRoundsAndRevocation() throws Exception {
+        var first = futureRound(application,1,1);
+        var second = futureRound(application,2,2);
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        var options = booking.options(application);
+        var search = new HashMap<String,Object>(Map.of("scope","MINE","kind","INTERVIEW","companyId",company,
+                "pageNum",1,"pageSize",1,"from","2038-10-01T00:00:00Z","to","2038-11-01T00:00:00Z"));
+        String route = "/workbench/queryPage";
+        assertEquals(0,success(submit(OTHER,route,search)).required("total").asInt());
+        assertTrue(booking.choose(application,options.get(0).optionId(),null,1L));
+        assertTrue(booking.choose(application,options.get(2).optionId(),null,1L));
+        search.put("keyword","Analyst");
+        var both = success(submit(OTHER,route,search));
+        assertEquals(2,both.required("total").asInt());
+        assertEquals(1,both.required("list").size());
+        assertEquals(2,both.required("calendar").size());
+        assertEquals(2,both.required("counts").required("pending").asInt());
+        assertFalse(both.toString().contains("private@example.invalid"));
+        var key = both.required("list").get(0).required("itemKey");
+        search.put("pageNum",2);
+        assertNotEquals(key,success(submit(OTHER,route,search)).required("list").get(0).required("itemKey"));
+        search.put("pageNum",1);
+        success(change(HR,first,2,"CANCEL",Map.of()));
+        var one = success(submit(OTHER,route,search));
+        assertEquals(1,one.required("total").asInt());
+        assertEquals(second.required("interviewId"),one.required("calendar").get(0).required("interviewId"));
+        search.put("itemKey",one.required("list").get(0).required("itemKey").asText());
+        success(send(MANAGER,"revoke",revoke(interviewer,"workbench-revoke")));
+        var revoked = submit(OTHER,route,search);
+        if (revoked.required("code").asInt()==0) {
+            var data = success(revoked);
+            assertEquals(0,data.required("total").asInt());
+            assertTrue(data.required("calendar").isEmpty());
+            assertTrue(data.required("owners").isEmpty());
+            assertTrue(data.required("list").isEmpty());
+        } else denied(revoked);
+        assertFalse(revoked.toString().contains("Analyst"));
+    }
+
+    @Test
+    void crossZoneAndCancellationKeepOtherRoundAndApplication() throws Exception {
+        var first = futureRound(application, 1, 1);
+        var second = futureRound(application, 2, 2);
+        seedPortalSession();
+        try {
+            var profile = success(portal("profile", Map.of()));
+            var old = profile.required("options").get(0);
+            var other = profile.required("options").get(2);
+            success(portal("book", Map.of("optionId", other.get("optionId").asLong(), "arrangementVersion", 1)));
+            var before = db.queryForMap("select stage,version from t_application where application_id=?", application);
+            var local = new HashMap<String,String>();
+            local.put("zoneId","America/New_York");
+            local.put("startLocal","2038-03-14T02:15:00");
+            rejected(change(HR,first,1,"RESCHEDULE",local));
+            local.put("startLocal","2038-11-07T01:30:00");
+            rejected(change(HR,first,1,"RESCHEDULE",local));
+            local.put("startOffset","-05:00");
+            denied(change(OTHER,first,1,"RESCHEDULE",local));
+            assertEquals(2,success(change(HR,first,1,"RESCHEDULE",local)).asInt());
+            rejected(portal("book", Map.of("optionId",old.get("optionId").asLong())));
+            var fresh = success(portal("profile",Map.of())).required("options").get(0);
+            var staff = success(page(HR,company)).required("list");
+            var staffFirst = staff.get(1);
+            assertEquals(first.get("interviewId"),staffFirst.get("interviewId"));
+            assertEquals(Instant.parse("2038-11-07T06:30:00Z"),Instant.parse(staffFirst.required("startsAt").asText()));
+            assertEquals(Instant.parse(staffFirst.get("startsAt").asText()),Instant.parse(fresh.get("startsAt").asText()));
+            assertEquals("America/New_York",fresh.get("zoneId").asText());
+            success(portal("book",Map.of("optionId",fresh.get("optionId").asLong(),"arrangementVersion",2)));
+            rejected(change(HR,first,2,"CANCEL",Map.of()));
+            success(change(HR,first,3,"CANCEL",Map.of()));
+            assertEquals(4,success(change(HR,first,3,"CANCEL",Map.of())).asInt());
+            assertEquals(1,success(portal("profile",Map.of())).required("cancelledRounds").get(0).asInt());
+            rejected(portal("book",Map.of("optionId",fresh.get("optionId").asLong())));
+            var remaining = success(portal("profile",Map.of())).required("options");
+            assertEquals(2,remaining.size());
+            assertEquals(other.get("optionId"),remaining.get(0).get("optionId"));
+            assertTrue(remaining.get(0).required("selected").asBoolean());
+            assertEquals(before,db.queryForMap("select stage,version from t_application where application_id=?",application));
+            success(change(HR,second,2,"CANCEL",Map.of()));
+            var visit = db.queryForObject("SELECT visit_id FROM t_interview WHERE interview_id=?", Long.class,first.get("interviewId").asLong());
+            var facts = bean(org.openats.modules.application.api.VisitFacts.class).interviews(company,List.of(visit));
+            assertTrue(facts.pending().isEmpty());
+            assertTrue(facts.completed().isEmpty());
+        } finally {
+            db.update("DELETE FROM t_portal_access WHERE application_id=?",application);
+        }
+    }
+
+    @Test
+    void handoffAndPauseRecheckCurrentResponsibility() throws Exception {
+        var first = futureRound(application,1,1);
+        var second = futureRound(application,2,2);
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        var oldOption = booking.options(application).get(0);
+        var assignment = grant(company,"new-scheduler");
+        assignment.put("actions",OWNER);
+        assignment.put("fields",List.of());
+        assignment.put("employeeId",BACKUP);
+        long next = success(send(MANAGER,"grant",assignment)).required("assignmentId").asLong();
+        // Isolate the scheduling contract after a handoff; the opening suite drives the handoff command.
+        db.update("UPDATE t_opening SET owner_employee_id=?,owner_assignment_id=? WHERE opening_id=?",BACKUP,next,opening);
+        var time = Map.of("zoneId","Europe/Paris","startLocal","2038-11-08T09:00:00");
+        denied(change(HR,first,1,"RESCHEDULE",time));
+        assertFalse(booking.choose(application,oldOption.optionId(),null));
+        success(change(BACKUP,first,1,"RESCHEDULE",time));
+        var revised = booking.options(application);
+        assertEquals(1,revised.size());
+        assertNotEquals(oldOption.optionId(),revised.get(0).optionId());
+        db.update("""
+                INSERT INTO t_stage_pause(company_id,application_id,visit_id,created_by,created_assignment_id,
+                    reason_code,resume_condition,review_date,handler_assignment_id)
+                SELECT company_id,application_id,visit_id,?,?,'TEST','review',current_date,?
+                FROM t_interview WHERE interview_id=?
+                """,BACKUP,next,next,first.get("interviewId").asLong());
+        try {
+            rejected(change(BACKUP,first,2,"RESCHEDULE",time));
+            assertFalse(booking.choose(application,revised.get(0).optionId(),null));
+            success(change(BACKUP,second,1,"CANCEL",Map.of()));
+        } finally {
+            db.update("DELETE FROM t_stage_pause WHERE application_id=?",application);
+        }
+    }
+
+    @Test
+    void concurrentMovesLeaveLosingBookingIntact() throws Exception {
+        long other = candidate("concurrent");
+        var first = futureRound(application,1,1);
+        var second = futureRound(other,1,2);
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        var a = booking.options(application).get(0);
+        var b = booking.options(other).get(0);
+        assertTrue(booking.choose(application,a.optionId(),null,1L));
+        assertTrue(booking.choose(other,b.optionId(),null,1L));
+        var time = Map.of("zoneId","Europe/Paris","startLocal","2038-10-20T11:00:00");
+        var replies = concurrently(() -> change(HR,first,2,"RESCHEDULE",time),
+                () -> change(HR,second,2,"RESCHEDULE",time));
+        boolean firstWon = replies.get(0).get("code").asInt()==0;
+        assertNotEquals(firstWon,replies.get(1).get("code").asInt()==0);
+        var original = firstWon ? b : a;
+        var options = booking.options(firstWon ? other : application);
+        assertEquals(original.optionId(),options.get(0).optionId());
+        assertEquals(original.startsAt(),options.get(0).startsAt());
+        assertTrue(options.get(0).selected());
+        assertEquals(2,options.get(0).arrangementVersion());
+        assertEquals(original.startsAt(),db.queryForObject("select starts_at from t_interview where interview_id=?",
+                java.sql.Timestamp.class,(firstWon ? second : first).get("interviewId").asLong()).toInstant());
+    }
+
+    @Test
+    void multipleSelectedRoundsKeepTheirOwnPreviousOption() throws Exception {
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        long visit = db.queryForObject("SELECT visit_id FROM t_stage_visit WHERE application_id=? AND exited_at IS NULL",
+                Long.class, application);
+        for (int round = 1; round <= 2; round++) {
+            var form = plan(OTHER);
+            form.put("roundNo",round);
+            form.put("visitId",visit);
+            form.put("flowVersion",1);
+            form.put("requestId","future-"+round);
+            form.put("additionalScorers",List.of(BACKUP));
+            form.put("startLocal","2038-03-0"+round+"T10:00:00");
+            form.put("endLocal","2038-03-0"+round+"T11:00:00");
+            form.remove("startOffset");
+            form.remove("endOffset");
+            form.put("alternatives",List.of("2038-03-0"+round+"T13:00:00"));
+            success(schedule(form));
+        }
+        var options = booking.options(application);
+        assertEquals(4, options.size());
+        assertEquals(List.of(1,1,2,2), options.stream().map(o -> o.roundNo()).toList());
+        assertTrue(booking.choose(application,options.get(0).optionId(),null));
+        assertTrue(booking.choose(application,options.get(2).optionId(),null));
+        assertFalse(booking.choose(application,options.get(3).optionId(),options.get(0).optionId()));
+        assertTrue(booking.choose(application,options.get(3).optionId(),options.get(2).optionId()));
+        assertTrue(booking.options(application).get(0).selected());
+    }
+
+    @Test
+    void multipleRoundsPreserveParticipationScopeAndCounts() throws Exception {
+        var first = success(schedule(plan(OTHER)));
+        success(result(OTHER, evaluation(success(result(HR, attendance(first))))));
+        long visit = row(OTHER).required("visitId").asLong();
+        var form = plan(OTHER);
+        form.put("flowVersion", 1);
+        form.put("visitId", visit);
+        form.put("roundNo", 2);
+        form.put("additionalScorers", List.of(BACKUP));
+        form.put("requestId", "second");
+        var replies = concurrently(() -> schedule(form), () -> schedule(form));
+        var second = success(replies.get(0));
+        assertEquals(second, success(replies.get(1)));
+        assertEquals(2, count("SELECT count(*) FROM t_interview"));
+        assertEquals(3, count("SELECT count(*) FROM t_interview_participation"));
+        assertEquals(1, count("SELECT count(*) FROM t_application"));
+        var facts = bean(org.openats.modules.application.api.VisitFacts.class);
+        assertFalse(facts.interviews(company, List.of(visit)).completed().contains(visit));
+        assertEquals(1, success(page(BACKUP, company)).required("total").asInt());
+        var shared = attendance(second);
+        shared.put("requestId", "second-attend");
+        success(result(HR, shared));
+        var backup = row(BACKUP);
+        assertEquals("PRESENT", backup.required("attendance").asText());
+        success(result(BACKUP, evaluation(backup)));
+        assertFalse(facts.interviews(company, List.of(visit)).completed().contains(visit));
+        var own = success(page(OTHER, company)).required("list").get(1);
+        var score = evaluation(own);
+        score.put("requestId", "second-score");
+        success(result(OTHER, score));
+        assertTrue(facts.interviews(company, List.of(visit)).completed().contains(visit));
+        form.put("roundNo", 3);
+        form.put("requestId", "third");
+        form.remove("additionalScorers");
+        form.put("observers", List.of(BACKUP));
+        var third = success(schedule(form));
+        shared = attendance(third);
+        shared.put("requestId", "third-attend");
+        success(result(HR, shared));
+        var observer = success(page(BACKUP, company)).required("list").get(1);
+        assertEquals("OBSERVER", observer.required("participantRole").asText());
+        assertFalse(observer.required("canEvaluate").asBoolean());
+        denied(result(BACKUP, evaluation(observer)));
+        form.put("additionalScorers", List.of(BACKUP));
+        rejected(schedule(form));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="openats.replayV03", matches="true")
+    void replayV03Snapshot() throws Exception {
+        // Only this fixture creates the datasource. Verify its database name before replacing its schema.
+        assertEquals("openats_fixture", db.queryForObject("select current_database()", String.class));
+        var source = (org.springframework.jdbc.datasource.DriverManagerDataSource) db.getDataSource();
+        var uri = java.net.URI.create(source.getUrl().substring(5));
+        var dump = java.nio.file.Path.of(System.getProperty("openats.v03Snapshot", "target/t01-fixture.sql"));
+        assertTrue(java.nio.file.Files.isRegularFile(dump));
+        String constraints = """
+                SELECT conrelid::regclass::text AS relation,pg_get_constraintdef(oid) AS definition
+                FROM pg_constraint WHERE conrelid IN ('t_interview'::regclass,'t_interview_participation'::regclass)
+                ORDER BY 1,2
+                """;
+        var freshConstraints = db.queryForList(constraints);
+        db.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+        var restore = new ProcessBuilder("psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
+                "-h", uri.getHost(), "-p", Integer.toString(uri.getPort()), "-U", source.getUsername(),
+                "-d", "openats_fixture", "-f", dump.toString()).redirectErrorStream(true)
+                .redirectOutput(java.nio.file.Path.of("target/t01-restore.log").toFile());
+        restore.environment().put("PGPASSWORD", source.getPassword());
+        assertEquals(0, restore.start().waitFor());
+        company = db.queryForObject("select company_id from t_opening", Long.class);
+        opening = db.queryForObject("select opening_id from t_opening", Long.class);
+        application = db.queryForObject("select min(application_id) from t_application", Long.class);
+        var history = db.queryForList("select participation_id,company_id,conclusion,submitted_by,submitted_at from t_interview_evaluation order by participation_id");
+        var receipts = db.queryForList("select * from t_interview_receipt order by actor_id,request_id");
+        var slots = db.queryForList("select option_id,interview_id,starts_at,selected_at from t_interview_option order by option_id");
+        var legacy = db.queryForList("select interview_id,attendance,actual_at,recorded_at,recorded_by from t_interview_participation order by interview_id");
+        var migration = java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations/037_interview_round.sql"));
+        // Simulate a damaged old installation without changing the valid replay sample.
+        withRolledBackFixture(() -> {
+            db.update("DELETE FROM t_interview_receipt");
+            db.update("DELETE FROM t_interview_participation WHERE interview_id=2");
+            String body = migration.substring(migration.indexOf("SET LOCAL"), migration.lastIndexOf("COMMIT;"));
+            var error = assertThrows(org.springframework.dao.DataAccessException.class, () -> db.execute(body));
+            assertTrue(error.getMessage().contains("exactly one original participant"));
+        });
+        assertEquals(slots, db.queryForList("select option_id,interview_id,starts_at,selected_at from t_interview_option order by option_id"));
+        db.execute(migration);
+        db.execute(migration);
+        db.execute(java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations/038_interview_arrangement.sql")));
+        for (String name : List.of("039_interview_evaluation.sql","040_interview_waiver.sql","041_work_reminders.sql","042_interview_invitations.sql")) {
+            String sql = java.nio.file.Files.readString(java.nio.file.Path.of("../database/migrations",name));
+            db.execute(sql);
+            db.execute(sql);
+        }
+        assertEquals(0,count("SELECT count(*) FROM t_interview_evaluation WHERE score IS NOT NULL OR private_note IS NOT NULL"));
+        assertEquals(freshConstraints, db.queryForList(constraints));
+        assertEquals(history, db.queryForList("select participation_id,company_id,conclusion,submitted_by,submitted_at from t_interview_evaluation order by participation_id"));
+        assertEquals(receipts, db.queryForList("select * from t_interview_receipt order by actor_id,request_id"));
+        assertEquals(slots, db.queryForList("select option_id,interview_id,starts_at,selected_at from t_interview_option order by option_id"));
+        assertEquals(legacy, db.queryForList("select interview_id,attendance,actual_at,recorded_at,recorded_by from t_interview order by interview_id"));
+        var booking = bean(org.openats.modules.application.api.Booking.class);
+        var upcoming = booking.options(2L);
+        assertTrue(upcoming.get(1).selected());
+        assertTrue(booking.choose(2L, upcoming.get(0).optionId(), upcoming.get(1).optionId()));
+        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43006,315) ON CONFLICT DO NOTHING");
+        var query = Map.of("company",company,"department",WEST,"openings",List.of(opening),"start","2025-01-01","end","2025-01-31");
+        var before = success(submit(HR,"/application/report/query",query)).required("result");
+        assertEquals(2,before.required("people").asInt());
+        assertEquals(2,before.required("applications").asInt());
+        var form = plan(OTHER);
+        form.put("flowVersion",1);
+        form.put("visitId",row(OTHER).required("visitId").asLong());
+        form.put("roundNo",2);
+        form.put("additionalScorers",List.of(BACKUP));
+        form.put("requestId","upgraded");
+        success(schedule(form));
+        var after = success(submit(HR,"/application/report/query",query)).required("result");
+        for (String key : List.of("people","applications","interviews","interviewRate"))
+            assertEquals(before.required(key),after.required(key));
+        assertEquals(3,count("SELECT count(*) FROM t_interview"));
+        assertEquals(4,count("SELECT count(*) FROM t_interview_participation"));
+        assertEquals(history, db.queryForList("select participation_id,company_id,conclusion,submitted_by,submitted_at from t_interview_evaluation order by participation_id"));
+        assertEquals(NOTE, success(page(OTHER,company)).required("list").get(0).required("conclusion").asText());
     }
 
     private JsonNode schedule(Map<String, Object> command) throws Exception {
@@ -363,6 +986,143 @@ class InterviewAccessPostgresTest extends RecruitingPostgresFixture {
         denied(result(HR, rate));
         assertFalse(row(HR).hasNonNull("conclusion"));
         counts(1, 1, 3);
+    }
+
+    private JsonNode summary(long actor, JsonNode interview) throws Exception {
+        return submit(actor, "/interview/reviewSummary", Map.of("interviewId", interview.required("interviewId").asLong()));
+    }
+
+    private Map<String, Object> review(JsonNode participant, String label, int score) {
+        var body = evaluation(participant);
+        body.put("score", score);
+        body.put("conclusion", "shared-" + label);
+        body.put("privateNote", "private-" + label);
+        return body;
+    }
+
+    private Map<String, Object> panel() {
+        var form = plan(OTHER);
+        form.put("flowVersion",1);
+        form.put("visitId", db.queryForObject(
+                "SELECT visit_id FROM t_stage_visit WHERE application_id=? AND exited_at IS NULL", Long.class, application));
+        return form;
+    }
+
+    private void seedPortalSession() {
+        db.update("""
+                INSERT INTO t_portal_access(company_id,application_id,email,reference_hash,session_hash,session_until)
+                VALUES(?,?,'round@example.invalid',repeat('a',64),encode(sha256(convert_to('round-fixture','UTF8')),'hex'),
+                       clock_timestamp()+interval '1 hour')
+                """, company, application);
+    }
+
+    @Test
+    void applicantAndUnsubmittedOwnerCannotReadColleagueReview() throws Exception {
+        grantInterviewer(HR,true);
+        var form = panel();
+        form.put("additionalScorers",List.of(HR));
+        var scheduled = success(schedule(form));
+        var present = success(result(HR,attendance(scheduled)));
+        success(result(OTHER,review(present,"applicant-boundary",4)));
+        denied(summary(HR,scheduled));
+        var agenda = success(page(HR,company)).required("list");
+        for (var item : agenda) assertFalse(item.required("canReadSummary").asBoolean());
+        assertFalse(agenda.toString().contains("applicant-boundary"));
+        seedPortalSession();
+        try {
+            var profile = success(portal("profile", Map.of()));
+            assertTrue(profile.findValues("privateNote").isEmpty());
+            assertTrue(profile.findValues("conclusion").isEmpty());
+            assertFalse(profile.toString().contains("applicant-boundary"));
+            var request = post("/interview/reviewSummary").header("X-Portal-Session","round-fixture")
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(
+                            Map.of("interviewId",scheduled.required("interviewId").asLong())));
+            var response = json.readTree(mvc.perform(request).andReturn().getResponse().getContentAsByteArray());
+            rejected(response);
+            assertFalse(response.toString().contains("applicant-boundary"));
+        } finally {
+            db.update("DELETE FROM t_portal_access WHERE application_id=?",application);
+        }
+    }
+
+    @Test
+    void independentReviewVisibilityAndPrivacy() throws Exception {
+        var form = panel();
+        form.put("additionalScorers", List.of(BACKUP));
+        var scheduled = success(schedule(form));
+        success(result(HR,attendance(scheduled)));
+        denied(summary(OTHER,scheduled));
+        denied(summary(BACKUP,scheduled));
+        var first = review(row(OTHER),"alpha",4);
+        var invalidScore = new HashMap<>(first);
+        invalidScore.put("score",6);
+        rejected(result(OTHER,invalidScore));
+        assertEquals(0,count("SELECT count(*) FROM t_interview_evaluation"));
+        var saved = success(audited(OTHER, post("/interview/result").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(first)),null,"private-alpha","shared-alpha"));
+        assertEquals(saved,success(result(OTHER,first)));
+        var altered = new HashMap<>(first);
+        altered.put("privateNote","different");
+        rejected(result(OTHER,altered));
+        denied(summary(BACKUP,scheduled));
+        assertFalse(row(BACKUP).required("canReadSummary").asBoolean());
+        var ownerView = success(summary(HR,scheduled));
+        assertEquals(2,ownerView.required("scorerCount").asInt());
+        assertEquals(1,ownerView.required("submittedCount").asInt());
+        assertTrue(ownerView.toString().contains("shared-alpha"));
+        assertTrue(ownerView.findValues("privateNote").isEmpty());
+        var ownView = success(summary(OTHER,scheduled));
+        assertTrue(ownView.toString().contains("private-alpha"));
+        success(result(BACKUP,review(row(BACKUP),"beta",2)));
+        for (long actor : List.of(OTHER,BACKUP,HR)) {
+            var view = success(audited(actor,post("/interview/reviewSummary").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsBytes(Map.of("interviewId",scheduled.get("interviewId").asLong()))),
+                    null,"private-alpha","private-beta","shared-alpha","shared-beta"));
+            assertEquals(2,view.required("submittedCount").asInt());
+            assertTrue(view.toString().contains("shared-alpha") && view.toString().contains("shared-beta"));
+            assertEquals(actor == OTHER,view.toString().contains("private-alpha"));
+            assertEquals(actor == BACKUP,view.toString().contains("private-beta"));
+            assertEquals(actor == HR ? 0 : 1,view.findValues("privateNote").size());
+        }
+        var another = candidate("outside-panel");
+        var outside = plan(HR);
+        outside.put("applicationId",another);
+        outside.put("requestId","other-panel");
+        grantInterviewer(HR,true);
+        denied(summary(OTHER,success(schedule(outside))));
+        success(send(MANAGER,"revoke",revoke(interviewer,"revoke-reviewed")));
+        denied(summary(OTHER,scheduled));
+    }
+
+    @Test
+    void observerAndLegacyReviewBoundaries() throws Exception {
+        var form = panel();
+        form.put("observers", List.of(BACKUP));
+        var scheduled = success(schedule(form));
+        var present = success(result(HR,attendance(scheduled)));
+        success(result(OTHER,evaluation(present)));
+        denied(summary(BACKUP,scheduled));
+        denied(result(BACKUP,review(row(BACKUP),"observer",4)));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_evaluation"));
+        var ownerView = success(summary(HR,scheduled));
+        assertEquals(1,ownerView.required("scorerCount").asInt());
+        assertFalse(ownerView.toString().contains(NOTE));
+        assertTrue(ownerView.findValues("score").isEmpty());
+        var ownView = success(summary(OTHER,scheduled));
+        assertTrue(ownView.toString().contains(NOTE));
+        assertTrue(ownView.findValues("score").isEmpty());
+    }
+
+    @Test
+    void observerOwnerCannotReadOtherScores() throws Exception {
+        grantInterviewer(HR,true);
+        var form = panel();
+        form.put("observers",List.of(HR));
+        var scheduled = success(schedule(form));
+        var present = success(result(HR,attendance(scheduled)));
+        success(result(OTHER,review(present,"hidden",4)));
+        denied(summary(HR,scheduled));
+        assertFalse(success(page(HR,company)).toString().contains("shared-hidden"));
     }
 
     @Test

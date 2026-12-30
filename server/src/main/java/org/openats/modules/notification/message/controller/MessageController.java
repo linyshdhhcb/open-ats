@@ -39,6 +39,7 @@ public class MessageController extends SupportController {
             return ApiResponse.userErrorParam("用户未登录");
         }
 
+        queryForm.setPersonal(true);
         queryForm.setSearchCount(false);
         queryForm.setReceiverUserId(user.getUserId());
         queryForm.setReceiverUserType(user.getUserType().getValue());

@@ -135,7 +135,7 @@ export const impactTypes: Record<string, string> = {
 };
 export const impactStatuses: Record<string, string> = {
   ACTIVE: '生效中', PAUSED: '暂停中', OPEN: '进行中', ENDED: '已结束', COMPLETED: '已完成', SCHEDULED: '已预约',
-  PRESENT: '已出席', SUBMITTED: '已提交', CANCELLED: '已取消', ATTENDED: '已出席', ABSENT: '缺席', PENDING: '待核实',
+  PRESENT: '已出席', SUBMITTED: '已提交', WAIVED: '缺评已豁免', CANCELLED: '已取消', ATTENDED: '已出席', ABSENT: '缺席', PENDING: '待核实',
   DRAFT: '草稿', ISSUED: '已发放', ACCEPTED: '已接受', REJECTED: '已拒绝', ARRIVED: '已到岗',
   RELEASED: '已释放', PENDING_RELEASE: '待核实释放', PENDING_ARRIVAL: '待入职',
 };

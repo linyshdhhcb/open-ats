@@ -12,6 +12,9 @@ public class InterviewEntity {
     private String openingTitle;
     private String interviewerName;
     private Long companyId;
+    private Long arrangementVersion;
+    private Integer roundNo;
+    private String participantRole;
     private Long interviewId;
     private Long participationId;
     private Long openingId;
@@ -20,6 +23,7 @@ public class InterviewEntity {
     private Long visitId;
     private Long scheduledBy;
     private Long schedulerAssignmentId;
+    private Long ownerAssignmentId;
     private Long interviewerEmployeeId;
     private Long interviewerAssignmentId;
     private Instant startsAt;
@@ -31,5 +35,7 @@ public class InterviewEntity {
     private Instant actualAt;
     private Instant evaluatedAt;
     private String conclusion;
+    private String summaryScope;
+    private boolean waived;
     private Long version;
 }

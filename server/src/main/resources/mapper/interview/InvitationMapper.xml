@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.interview.mapper.InvitationMapper">
+    <sql id="batchColumns">batch_id,company_id,actor_id,request_digest,items,created_at</sql>
+    <sql id="mine">FROM t_interview_invite_batch WHERE company_id=#{company} AND actor_id=#{actor}</sql>
+    <select id="prior" resultType="org.openats.modules.interview.mapper.InvitationMapper$Batch">
+        SELECT <include refid="batchColumns"/> <include refid="mine"/> AND request_id=#{request}
+    </select>
+    <select id="insertBatch" resultType="org.openats.modules.interview.mapper.InvitationMapper$Batch"
+            affectData="true" flushCache="true" useCache="false">
+        INSERT INTO t_interview_invite_batch(company_id,actor_id,request_id,request_digest,items)
+        VALUES(#{company},#{actor},#{request},#{digest},CAST(#{refs} AS jsonb))
+        RETURNING <include refid="batchColumns"/>
+    </select>
+    <select id="detail" resultType="org.openats.modules.interview.mapper.InvitationMapper$Batch">
+        SELECT <include refid="batchColumns"/> <include refid="mine"/> AND batch_id=#{batch}
+    </select>
+    <select id="total" resultType="long">SELECT count(*) <include refid="mine"/></select>
+    <select id="page" resultType="org.openats.modules.interview.mapper.InvitationMapper$Batch">
+        SELECT <include refid="batchColumns"/> <include refid="mine"/>
+        ORDER BY batch_id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <sql id="itemColumns">
+        item_id,company_id,application_id,interview_id,schedule_version,access_id,consent_id,actor_id,status,attempt,lease_until
+    </sql>
+    <select id="find" resultType="org.openats.modules.interview.mapper.InvitationMapper$Item">
+        SELECT <include refid="itemColumns"/> FROM t_interview_invite_item
+        WHERE company_id=#{companyId} AND application_id=#{applicationId} AND interview_id=#{interviewId}
+          AND schedule_version=#{scheduleVersion} AND access_id=#{accessId}
+          AND channel='EMAIL' AND purpose='INTERVIEW_INVITATION'
+    </select>
+    <select id="enqueue" resultType="long" affectData="true" flushCache="true" useCache="false">
+        INSERT INTO t_interview_invite_item(company_id,application_id,interview_id,schedule_version,access_id,consent_id,actor_id)
+        VALUES(#{key.companyId},#{key.applicationId},#{key.interviewId},#{key.scheduleVersion},#{key.accessId},#{consent},#{actor})
+        ON CONFLICT DO NOTHING RETURNING item_id
+    </select>
+    <select id="item" resultType="org.openats.modules.interview.mapper.InvitationMapper$Item">
+        SELECT <include refid="itemColumns"/> FROM t_interview_invite_item WHERE company_id=#{company} AND item_id=#{id}
+    </select>
+    <update id="retry">
+        UPDATE t_interview_invite_item SET
+            attempt_history=attempt_history || jsonb_build_array(jsonb_build_object(
+                'actorId',actor_id,'attempt',attempt,'status',status,'at',updated_at)),
+            status='QUEUED',attempt=attempt+1,actor_id=#{actor},updated_at=statement_timestamp(),lease_until=NULL
+        WHERE company_id=#{item.companyId} AND item_id=#{item.itemId} AND attempt=#{item.attempt} AND status='FAILED'
+    </update>
+    <!-- A lease expiring beyond the external delivery boundary can never be reclaimed. -->
+    <update id="recover">
+        UPDATE t_interview_invite_item SET status='UNKNOWN',lease_until=NULL,updated_at=statement_timestamp()
+        WHERE status='SENDING' AND lease_until &lt;= statement_timestamp()
+    </update>
+    <sql id="available">
+        (status='QUEUED' OR (status='CLAIMED' AND lease_until &lt;= statement_timestamp()))
+    </sql>
+    <select id="next" resultType="org.openats.modules.interview.mapper.InvitationMapper$Item">
+        SELECT <include refid="itemColumns"/> FROM t_interview_invite_item
+        WHERE <include refid="available"/> ORDER BY item_id LIMIT 1
+    </select>
+    <select id="claim" resultType="org.openats.modules.interview.mapper.InvitationMapper$Item"
+            affectData="true" flushCache="true" useCache="false">
+        UPDATE t_interview_invite_item SET status='CLAIMED',updated_at=statement_timestamp(),
+            lease_until=statement_timestamp()+INTERVAL '2 minutes'
+        WHERE item_id=#{itemId} AND attempt=#{attempt} AND <include refid="available"/>
+        RETURNING <include refid="itemColumns"/>
+    </select>
+    <select id="lockContact" resultType="long" flushCache="true" useCache="false">
+        SELECT access_id FROM t_portal_access
+        WHERE company_id=#{companyId} AND application_id=#{applicationId} AND access_id=#{accessId} FOR UPDATE
+    </select>
+    <select id="lockApplication" resultType="long" flushCache="true" useCache="false">
+        SELECT application_id FROM t_application
+        WHERE company_id=#{companyId} AND application_id=#{applicationId} FOR UPDATE
+    </select>
+    <select id="lockInterview" resultType="long" flushCache="true" useCache="false">
+        SELECT interview_id FROM t_interview
+        WHERE company_id=#{companyId} AND application_id=#{applicationId} AND interview_id=#{interviewId} FOR UPDATE
+    </select>
+    <sql id="ownLease">
+        WHERE item_id=#{itemId} AND attempt=#{attempt} AND status='CLAIMED'
+          AND lease_until=#{leaseUntil} AND lease_until>statement_timestamp()
+    </sql>
+    <update id="enter">
+        UPDATE t_interview_invite_item SET status='SENDING',updated_at=statement_timestamp(),
+            lease_until=statement_timestamp()+INTERVAL '2 minutes'
+        <include refid="ownLease"/>
+    </update>
+    <update id="invalidate">
+        UPDATE t_interview_invite_item SET status='INVALID',updated_at=statement_timestamp(),lease_until=NULL
+        <include refid="ownLease"/>
+    </update>
+    <update id="receipt">
+        UPDATE t_interview_invite_item SET status=#{outcome},updated_at=statement_timestamp(),lease_until=NULL
+        WHERE item_id=#{itemId} AND attempt=#{attempt} AND
+            (status='SENDING' OR (status='UNKNOWN' AND #{outcome} IN ('DELIVERED','ACCEPTED','FAILED'))
+             OR (status='ACCEPTED' AND #{outcome}='DELIVERED'))
+    </update>
+</mapper>

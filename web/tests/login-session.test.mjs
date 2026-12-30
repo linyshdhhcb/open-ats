@@ -88,6 +88,28 @@ test('old logout completion cannot clear a new login in the same window', async 
   assert.ok(user.logout(user.token));
 });
 
+test('T06 late unread counts cannot override newer counts or a replacement login', async (t) => {
+  const { messageApi } = await import('../src/api/notification/message-api.ts');
+  const pending = [];
+  t.mock.method(messageApi, 'getUnreadCount', () => new Promise(resolve => pending.push(resolve)));
+  const user = useUserStore(store);
+  assert.ok(user.startSession(profile(1)));
+  const newest = user.queryUnreadMessageCount();
+  pending[1]({ data: 3 });
+  await newest;
+  pending[0]({ data: 42 });
+  await flush();
+  assert.equal(user.unreadMessageCount, 3);
+  const old = user.queryUnreadMessageCount();
+  assert.ok(user.logout(user.token));
+  assert.ok(user.startSession(profile(2)));
+  pending[3]({ data: 1 });
+  await flush();
+  pending[2]({ data: 55 });
+  await old;
+  assert.equal(user.unreadMessageCount, 1);
+});
+
 test('dictionary reads and the two toggle actions are independent for ordinary employees', () => {
   const pinia = createPinia();
   setActivePinia(pinia);

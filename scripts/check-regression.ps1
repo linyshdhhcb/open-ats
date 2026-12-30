@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([string]$Python = 'python')
+param([string]$Python = 'python', [string]$V03Snapshot)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path $PSScriptRoot
@@ -19,7 +19,13 @@ New-Item -ItemType Directory -Path "$work/server","$work/database" | Out-Null
 Copy-Item "$root/server/src","$root/server/pom.xml" "$work/server" -Recurse
 Copy-Item "$root/database/baseline.sql" "$work/database"
 Set-Content "$work/settings.xml" '<settings/>'
-Invoke-RegressionStep Maven "$work/server" { mvn -o -gs ../settings.xml -s ../settings.xml clean package }
+$replayArgs = @()
+if ($V03Snapshot) {
+    $snapshot = (Resolve-Path -LiteralPath $V03Snapshot).Path
+    Copy-Item -LiteralPath "$root/database/migrations" -Destination "$work/database" -Recurse
+    $replayArgs = @('-Dopenats.replayV03=true', "-Dopenats.v03Snapshot=$snapshot")
+}
+Invoke-RegressionStep Maven "$work/server" { mvn -o -gs ../settings.xml -s ../settings.xml @replayArgs clean package }
 if ($results.Maven -eq 'PASS') {
     $reports = Get-ChildItem "$work/server/target/surefire-reports/TEST-*.xml"
     $count = $skips = 0

@@ -1,13 +1,15 @@
 <script setup lang="ts">
   import { ui } from '/@/i18n/ui';
-  import { computed, ref } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import { message } from 'ant-design-vue';
   import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { screenApi } from '/@/api/application/screen-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
 
-  const props = defineProps<{ applicationId: number; name: string }>();
-  const open = ref(false);
+  const props = defineProps<{ applicationId: number; name: string; initialOpen?: boolean }>();
+  const emit = defineEmits<{ finish: [] }>();
+  const open = ref(props.initialOpen);
+  watch(open, visible => { if (!visible && props.initialOpen) emit('finish'); });
   const busy = ref(false);
   const summary = ref<string[]>([]);
   const employees = ref(['']);
@@ -49,7 +51,7 @@
   }
 </script>
 <template>
-  <a-button size="small" @click="reset(); open = true">{{ $ui('简历筛选') }}</a-button>
+  <a-button v-if="!initialOpen" size="small" @click="reset(); open = true">{{ $ui('简历筛选') }}</a-button>
   <a-drawer v-model:open="open" :title="$ui('简历筛选 · ') + name" width="min(520px, 100vw)" :closable="!busy" :mask-closable="!busy">
     <a-spin v-if="loading" />
     <a-button v-else-if="!data" @click="refresh">{{ $ui('重新加载') }}</a-button>

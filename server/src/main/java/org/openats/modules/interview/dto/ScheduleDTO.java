@@ -8,6 +8,9 @@ import lombok.Setter;
 @Setter
 public class ScheduleDTO extends InterviewInput {
     @Size(max=8) private java.util.List<@NotBlank @Size(max=19) String> alternatives;
+    @Positive private Integer roundNo;
+    @Size(max=16) private java.util.List<@NotNull @Positive Long> additionalScorers;
+    @Size(max=16) private java.util.List<@NotNull @Positive Long> observers;
     @NotNull @Positive private Long applicationId;
     @Positive private Long visitId;
     @Positive private Integer flowVersion;

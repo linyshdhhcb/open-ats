@@ -44,6 +44,21 @@ test('advance command uses a fixed destination, captured version and trimmed opt
   }
 });
 
+test('waiving a missing review binds each reason to the participant version and never opens direct advance', () => {
+  const card = { ...row, stage: 'INTERVIEW', visitId: 16, flowVersion: 2, canAdvance: false, targets: [],
+    waiverTargets: [{ targetStage: 'FINAL', reasons: [], reasonRequired: false }],
+    missingReviews: [{ participationId: 27, version: 6, roundNo: 1, reviewerName: 'A' },
+      { participationId: 28, version: 3, roundNo: 2, reviewerName: 'B' }] };
+  const command = (role, reasons) => advanceBody(role, card, '', 'req', 'FINAL', undefined, reasons);
+  assert.equal(canAdvance(access, card), true);
+  assert.equal(canAdvance(readonly, card), false);
+  assert.equal(command(access), undefined);
+  assert.equal(command(access, { 27: '缺席' }), undefined);
+  assert.equal(command(readonly, { 27: '缺席', 28: '已调岗' }), undefined);
+  assert.deepEqual(command(access, { 27: ' 缺席 ', 28: '已调岗' }).reviewWaivers,
+    [{ participationId: 27, version: 6, reason: '缺席' }, { participationId: 28, version: 3, reason: '已调岗' }]);
+});
+
 test('detail stage and duration labels cover closed and newly opened visits', () => {
   assert.equal(stageLabels.WAIT_RESPONSE, '待回应');
   assert.equal(stageLabels.INTERVIEW, '面试');

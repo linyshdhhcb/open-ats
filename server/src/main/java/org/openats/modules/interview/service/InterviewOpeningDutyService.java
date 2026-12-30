@@ -17,6 +17,13 @@ public class InterviewOpeningDutyService implements OpeningDuty, org.openats.mod
     }
 
     private final InterviewMapper mapper;
+    private final org.openats.modules.organization.api.EmployeeDirectory directory;
+    private final org.openats.modules.permission.api.EmployeeAccess accessRights;
+
+    private boolean canRecord(Long employee) {
+        var allowed = accessRights.permitted(directory.findById(employee));
+        return allowed.test("interview:query") && allowed.test("interview:result");
+    }
 
     @Override
     public String domain() { return "INTERVIEW"; }
@@ -49,11 +56,20 @@ public class InterviewOpeningDutyService implements OpeningDuty, org.openats.mod
     public List<String> blockers(Change change) {
         var pending = mapper.pendingDuties(change);
         if (pending.isEmpty()) return List.of();
+        if (!change.manager() && change.actions().containsAll(InterviewService.SCHEDULER)
+                && change.actions().contains("INTERVIEW_ATTENDANCE")
+                && canRecord(mapper.successorEmployee(change))) return List.of();
+        var assignments = access.activeAssignments(change.companyId(), pending.stream()
+                .map(InterviewMapper.PendingInterview::interviewerAssignmentId).distinct().toList());
+        var withoutRecorder = new java.util.HashSet<Long>();
+        pending.forEach(task -> withoutRecorder.add(task.interviewId()));
         for (var task : pending) {
-            if (access.grants(change.companyId(), task.interviewerEmployeeId()).stream().noneMatch(g ->
-                    g.id().equals(task.interviewerAssignmentId()) && g.permits(task.departmentId(), "INTERVIEW_ATTENDANCE")))
-                return List.of("面试出席尚未登记且面试官没有登记权限，请先完成登记或授权");
+            var grant = assignments.get(task.interviewerAssignmentId());
+            if (grant != null && grant.permits(task.departmentId(), "INTERVIEW_ATTENDANCE")
+                    && canRecord(task.interviewerEmployeeId()))
+                withoutRecorder.remove(task.interviewId());
         }
+        if (!withoutRecorder.isEmpty()) return List.of("面试出席尚未登记且面试官没有登记权限，请先完成登记或授权");
         return List.of();
     }
 }

@@ -7,6 +7,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class InterviewQueryDTO extends InterviewInput {
+    @Positive private Long interviewId;
     @NotNull @Positive private Long companyId;
     private java.time.Instant from;
     private java.time.Instant to;

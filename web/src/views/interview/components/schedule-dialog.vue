@@ -13,18 +13,28 @@
   import { scheduleBody } from '../schedule-policy';
   import { useInterviewSubmit, type SubmitEvents } from '../use-interview-submit';
 
-  const props = defineProps<{ companyId: number; access: InterviewAccess }>();
+  import type { WorkItem } from '/@/types/workspace/workspace-types';
+
+  const props = defineProps<{ companyId: number; access: InterviewAccess; focus?: WorkItem }>();
   const emit = defineEmits<SubmitEvents>();
   const jobPage = shallowRef(1);
   const cardPage = shallowRef(1);
   const jobId = shallowRef<number>();
   const applicationId = shallowRef<number>();
   const alternatives = shallowRef('');
+  const roundNo = shallowRef(props.focus?.roundNo ?? 1);
+  const additional = shallowRef<string[]>([]);
+  const observers = shallowRef<string[]>([]);
   const interviewer = shallowRef('');
   const draft = reactive({ startLocal: '', endLocal: '', zoneId: 'Asia/Shanghai', startOffset: '', endOffset: '', location: '' });
   const { data: jobs, loading: jobLoading, ready: jobReady, refresh: reloadJobs } = useAuthorizedQuery(
-    () => jobPage.value, async pageNum =>
-      (await openingApi.queryPage({ companyId: props.companyId, pageNum, pageSize: 10 })).data
+    () => jobPage.value, async pageNum => {
+      if (props.focus) {
+        const job = props.focus.openingId && (await openingApi.detail(props.focus.openingId)).data;
+        return { list: job && job.openingId === props.focus.openingId ? [job] : [], total: job ? 1 : 0 };
+      }
+      return (await openingApi.queryPage({ companyId: props.companyId, pageNum, pageSize: 10 })).data;
+    }
   );
   const options = computed(() => (jobs.value?.list ?? []).filter(props.access.owns).map(row => ({
     label: row.title + ' · #' + row.openingId, value: row.openingId, departmentId: row.departmentId,
@@ -36,10 +46,11 @@
   }, { flush: 'sync' });
   const key = computed(() => job.value ? { openingId: job.value.value, pageNum: cardPage.value, pageSize: 10 } : null);
   const { data: cards, loading: cardLoading, ready: cardReady, refresh: reloadCards } = useAuthorizedQuery(() => key.value,
-    async body => (await applicationApi.queryPage({ ...body, capability: 'SCHEDULE' })).data
+    async body => (await applicationApi.queryPage({ ...body, capability: 'SCHEDULE', applicationId: props.focus?.applicationId })).data
   );
   const eligible = computed(() => (cards.value?.list ?? [])
     .filter(row => !row.closedPeriod && !row.paused && row.openingId === job.value?.value && row.flowVersion > 0 && row.visitId && row.visitId > 0)
+    .filter(row => !props.focus || (row.applicationId === props.focus.applicationId && row.visitId === props.focus.visitId))
     .map(row => ({ ...row, eligibleFor: 'SCHEDULE' as const })));
   const candidates = computed(() => eligible.value.map(row => ({
     label: row.name + ui(' · 应聘 #') + row.applicationId + ' · v' + row.flowVersion + ' · ' + ui(displayStage(row)), value: row.applicationId,
@@ -47,12 +58,16 @@
   const selected = computed(() => eligible.value.find(row => row.applicationId === applicationId.value) ?? eligible.value[0]);
   const { locked, sending, retry, problem, save } = useInterviewSubmit(() => {
     if (!job.value || !selected.value) return '请选择可约面的应聘';
+    if (!Number.isSafeInteger(roundNo.value) || roundNo.value < 1) return '请刷新并选择下一轮次';
     const employeeId = positiveId(interviewer.value);
     if (!employeeId) return '请填写已获准的面试官';
     const body = scheduleBody(draft, selected.value, job.value.value, employeeId, requestId());
     if (typeof body === 'string') return body;
     const slots = alternatives.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-    const request = { ...body, alternatives: slots };
+    const people = [interviewer.value, ...additional.value, ...observers.value];
+    if (new Set(people).size !== people.length) return '参与人重复';
+    const request = { ...body, roundNo: roundNo.value, additionalScorers: additional.value.map(Number),
+      observers: observers.value.map(Number), alternatives: slots };
     return () => interviewApi.schedule(request);
   }, () => props.access.schedule, emit);
 </script>
@@ -61,7 +76,7 @@
   <a-modal open :title="$ui('安排线下面试')" :width="660" :mask-closable="false" :closable="!sending" :keyboard="!sending"
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }" :ok-text="retry ? '按原请求重试' : '确认安排'"
     @cancel="emit('close')" @ok="save">
-    <p>{{ $ui('同一次阶段访问仅可安排一场面试。填写面试地点的当地时间，例如 2026-03-20 09:30:00。') }}</p>
+    <p>{{ $ui('同一阶段的面试从第一轮开始依次安排。请填写面试地点的当地时间。') }}</p>
     <a-form layout="vertical" :disabled="locked" autocomplete="off" @submit.prevent>
       <div class="pair">
         <a-form-item :label="$ui('负责职位')" required>
@@ -78,6 +93,15 @@
         </a-form-item>
         <a-form-item :label="$ui('面试官')" required>
           <StaffPicker v-model:value="interviewer" purpose="schedule" :company-id="companyId" :department-id="job?.departmentId" />
+        </a-form-item>
+        <a-form-item :label="$ui('面试轮次')" required>
+          <a-input-number v-model:value="roundNo" :min="1" :precision="0" />
+        </a-form-item>
+        <a-form-item :label="$ui('其他评分人')">
+          <StaffPicker v-model:members="additional" purpose="schedule" :company-id="companyId" :department-id="job?.departmentId" />
+        </a-form-item>
+        <a-form-item :label="$ui('旁听者')">
+          <StaffPicker v-model:members="observers" purpose="schedule" :company-id="companyId" :department-id="job?.departmentId" />
         </a-form-item>
         <a-form-item :label="$ui('面试地点')" required>
           <a-input v-model:value="draft.location" :placeholder="$ui('面试地点')" :maxlength="120" />
@@ -101,7 +125,7 @@
         <a-form-item :label="$ui('结束偏移')"><a-input v-model:value="draft.endOffset" :placeholder="$ui('例如 -05:00')" :maxlength="6" /></a-form-item>
       </div>
     </a-form>
-    <a-alert v-if="problem" v-focus-error="problem" type="warning" show-icon :message="problem" />
+    <a-alert v-if="problem" v-focus-error="problem" type="warning" show-icon :message="$ui(problem)" />
   </a-modal>
 </template>
 

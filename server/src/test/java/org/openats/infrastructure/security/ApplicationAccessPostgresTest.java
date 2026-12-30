@@ -266,6 +266,20 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1, isolated.required("progress").size());
         var profile = success(portal("profile", session, Map.of()));
         assertEquals(first, profile.required("applicationId").asLong());
+        assertEquals("INTERVIEW-1",profile.required("contactNoticeVersion").asText());
+        var contact = Map.of("granted",true,"purpose","INTERVIEW_CONTACT","noticeVersion","INTERVIEW-1","expectedEvent",0);
+        assertNotEquals(0,portal("consent",session,Map.of("granted",true,"purpose","INTERVIEW_CONTACT",
+                "noticeVersion","TALENT-1","expectedEvent",0)).required("code").asInt());
+        var grantedContact = success(portal("consent",session,contact));
+        assertEquals(0,grantedContact.required("history").size());
+        assertEquals(0,success(portal("profile",other,Map.of())).required("contactHistory").size());
+        assertNotEquals(0,portal("consent",session,contact).required("code").asInt());
+        long grantedId = grantedContact.required("contactHistory").get(0).required("eventId").asLong();
+        var revokedContact = success(portal("consent",session,Map.of("granted",false,"purpose","INTERVIEW_CONTACT",
+                "noticeVersion","INTERVIEW-1","expectedEvent",grantedId)));
+        assertEquals("REVOKE",revokedContact.required("contactHistory").get(0).required("action").asText());
+        success(portal("consent",session,Map.of("granted",true,"purpose","INTERVIEW_CONTACT","noticeVersion","INTERVIEW-1",
+                "expectedEvent",revokedContact.required("contactHistory").get(0).required("eventId").asLong())));
         var supplement = Map.of("requestId", java.util.UUID.randomUUID().toString(), "resumeText", "New private evidence");
         assertNotEquals(0,portal("supplement",null,supplement).required("code").asInt());
         success(portal("supplement",session,supplement));
@@ -286,6 +300,10 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(0, portal("change", session, Map.of("email", "new@example.invalid")).required("code").asInt());
         assertNotEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(4), "newProof", proofs.get(4))).required("code").asInt());
         assertEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(3), "newProof", proofs.get(4))).required("code").asInt());
+        assertEquals("REVOKE",db.queryForObject("""
+                SELECT action FROM t_portal_event JOIN t_portal_access USING(access_id) WHERE application_id=?
+                  AND purpose='INTERVIEW_CONTACT' ORDER BY event_id DESC LIMIT 1
+                """,String.class,first));
         assertNotEquals(0, portal("profile", session, Map.of()).required("code").asInt());
         assertEquals(CONTACT, success(portal("profile", other, Map.of())).required("email").asText());
         assertEquals("new@example.invalid", success(perform(HR, get("/application/detail/" + first))).required("email").asText());

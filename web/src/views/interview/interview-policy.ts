@@ -28,6 +28,16 @@ export function reviewer(access: InterviewAccess, row: Interview) {
   return access.review && row.interviewerEmployeeId === access.employeeId;
 }
 
+/** The list redacts other reviewers' contributions until the viewer can read the summary. */
+export function reviewStatusLabel(employeeId: number, row: Interview) {
+  if (row.participantRole === 'OBSERVER') return '无需评价';
+  if (row.interviewerEmployeeId !== employeeId && !row.canReadSummary) return '—';
+  if (row.reviewWaived) return '缺评已豁免';
+  if (row.evaluated) return '已评价';
+  if (row.attendance === 'ABSENT' || row.attendance === 'CANCELLED') return '无需评价';
+  return '未评价';
+}
+
 function activeVisit(row: Interview) {
   return (row.currentVisit === true || row.issuedVisit === true) && Number.isSafeInteger(row.visitId) && row.visitId > 0 &&
     Number.isSafeInteger(row.flowVersion) && row.flowVersion > 0;
@@ -39,17 +49,21 @@ export function canAttend(access: InterviewAccess, row: Interview) {
 }
 
 export function canEvaluate(access: InterviewAccess, row: Interview) {
-  return activeVisit(row) && reviewer(access, row) && row.canEvaluate === true && row.attendance === 'PRESENT' && !row.evaluated;
+  return activeVisit(row) && reviewer(access, row) && row.participantRole !== 'OBSERVER' && !row.reviewWaived && row.canEvaluate === true && row.attendance === 'PRESENT' && !row.evaluated;
 }
 
 export function resultBody(access: InterviewAccess, row: Interview, choice: 'PRESENT' | 'ABSENT' | 'EVALUATION',
-  input: string, requestId: string, now = Date.now()): InterviewResult | string {
+  input: string, requestId: string, review?: { score?: number; privateNote: string }, now = Date.now()): InterviewResult | string {
   const base = { participationId: row.participationId, expectedVersion: row.version, requestId };
   if (choice === 'EVALUATION') {
     if (!canEvaluate(access, row)) return '当前无法提交评价，请刷新日程';
     const conclusion = input.trim();
     if (!conclusion || conclusion.length > 1000) return '请填写 1 至 1000 字的评价';
-    return { ...base, operation: 'EVALUATION', conclusion };
+    const score = review?.score;
+    if (score == null || !Number.isInteger(score) || score < 1 || score > 5) return '请选择 1 至 5 分';
+    const privateNote = review?.privateNote.trim() ?? '';
+    if (privateNote.length > 1000) return '私密备注最多 1000 字';
+    return { ...base, operation: 'EVALUATION', conclusion, score, ...(privateNote && { privateNote }) };
   }
   if (!canAttend(access, row)) return '当前无法登记出席，请刷新日程';
   if (choice === 'ABSENT') return { ...base, operation: 'ATTENDANCE', attendance: 'ABSENT' };

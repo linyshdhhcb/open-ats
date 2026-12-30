@@ -114,6 +114,7 @@
           AND v.flow_version=a.flow_version AND v.stage=a.stage AND v.exited_at IS NULL
         <include refid="pauseJoin"/>
         <include refid="scope"/>
+        <if test="q.applicationId != null">AND a.application_id=#{q.applicationId}</if>
         <if test="q.capability != null or q.paused == false">AND sp.pause_id IS NULL</if>
         <if test="q.paused == true">AND sp.pause_id IS NOT NULL</if>
         AND (n.terminal OR v.visit_id IS NOT NULL)

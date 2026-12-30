@@ -5,6 +5,10 @@ export interface InterviewReceipt {
 }
 
 export interface Interview extends InterviewReceipt {
+  arrangementVersion: number;
+  canManage: boolean;
+  roundNo: number;
+  participantRole: 'SCORER' | 'OBSERVER';
   flowVersion: number;
   visitId: number;
   currentVisit: boolean;
@@ -20,8 +24,10 @@ export interface Interview extends InterviewReceipt {
   zoneId: string;
   localDate: string;
   location: string;
-  attendance: 'INVITED' | 'PENDING' | 'PRESENT' | 'ABSENT';
+  attendance: 'CANCELLED' | 'INVITED' | 'PENDING' | 'PRESENT' | 'ABSENT';
   actualAt?: string;
+  canReadSummary: boolean;
+  reviewWaived?: boolean;
   evaluated: boolean;
   conclusion?: string;
   evaluatedAt?: string;
@@ -29,7 +35,30 @@ export interface Interview extends InterviewReceipt {
   canEvaluate: boolean;
 }
 
+export interface ReviewSummary {
+  scorerCount: number;
+  submittedCount: number;
+  entries: {
+    participationId: number;
+    interviewerEmployeeId: number;
+    interviewerName?: string;
+    submitted: boolean;
+    legacy: boolean;
+    waived: boolean;
+    waiverReason?: string;
+    waivedBy?: number;
+    waivedAt?: string;
+    score?: number;
+    conclusion?: string;
+    privateNote?: string;
+    submittedAt?: string;
+  }[];
+}
+
 export interface ScheduleInterview {
+  roundNo?: number;
+  additionalScorers?: number[];
+  observers?: number[];
   flowVersion: number;
   visitId: number;
 
@@ -52,5 +81,5 @@ export type InterviewResult = {
 } & (
   | { operation: 'ATTENDANCE'; attendance: 'PRESENT'; actualAt: string }
   | { operation: 'ATTENDANCE'; attendance: 'ABSENT' }
-  | { operation: 'EVALUATION'; conclusion: string }
+  | { operation: 'EVALUATION'; conclusion: string; score: number; privateNote?: string }
 );

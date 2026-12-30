@@ -34,6 +34,22 @@ public class InterviewController {
         return service.schedule(input);
     }
 
+    @PostMapping("/interview/arrangement")
+    @PreAuthorize("@permission.has('interview:schedule')")
+    @Operation(summary = "调整或取消单轮面试")
+    public ApiResponse<Long> arrangement(@Valid @RequestBody ArrangementDTO input) {
+        return service.arrangement(input);
+    }
+
+    public record SummaryQuery(@jakarta.validation.constraints.Positive @jakarta.validation.constraints.NotNull Long interviewId) {}
+
+    @PostMapping("/interview/reviewSummary")
+    @PreAuthorize("@permission.has('interview:query')")
+    @Operation(summary = "查看本场面评汇总")
+    public ApiResponse<ReviewSummaryVO> reviewSummary(@Valid @RequestBody SummaryQuery query) {
+        return service.reviewSummary(query.interviewId());
+    }
+
     @PostMapping("/interview/result")
     @PreAuthorize("@permission.has('interview:result')")
     @Operation(summary = "登记出席或本人评价")

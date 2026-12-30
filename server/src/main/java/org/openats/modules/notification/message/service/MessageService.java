@@ -17,13 +17,32 @@ import org.openats.modules.notification.message.mapper.MessageMapper;
 import org.openats.modules.notification.message.repository.MessageRepository;
 import org.openats.modules.notification.message.vo.MessageVO;
 import org.springframework.stereotype.Service;
+import org.openats.modules.notification.api.WorkMessages;
+import org.openats.modules.notification.api.WorkInbox;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 /**
  * 
  * @date 2024/6/27 12:14 上午
  */
 @Service
-public class MessageService {
+public class MessageService implements WorkMessages {
+
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private WorkInbox workInbox;
+
+    private List<String> keys(Integer type, Long employee) {
+        if (workInbox==null || employee==null || !UserTypeEnum.ADMIN_EMPLOYEE.getValue().equals(type)
+                || !messageMapper.hasWork(employee)) return List.of();
+        return workInbox.visibleKeys(employee);
+    }
+
+    @Override
+    public boolean enqueue(Reminder reminder) {
+        int inserted = messageMapper.enqueue(reminder, reminder.day()==null ? "工作台催办" : "工作台提醒");
+        return inserted==1 || reminder.request()!=null && messageMapper.replay(reminder);
+    }
 
     @Resource
     private MessageMapper messageMapper;
@@ -34,24 +53,28 @@ public class MessageService {
     /**
      * 分页查询 消息
      */
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
     public PageResult<MessageVO> query(MessageQueryDTO queryForm) {
         Page page = PageQueryUtils.convert2PageQuery(queryForm);
-        List<MessageVO> messageVOList = messageMapper.query(page, queryForm);
+        List<MessageVO> messageVOList = messageMapper.query(page, queryForm,
+                queryForm.isPersonal() ? keys(queryForm.getReceiverUserType(),queryForm.getReceiverUserId()) : List.of());
         return PageQueryUtils.convert2PageResult(page, messageVOList);
     }
 
     /**
      * 查询未读消息数量
      */
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
     public Long getUnreadCount(UserTypeEnum userType, Long userId) {
-        return messageMapper.getUnreadCount(userType.getValue(), userId);
+        return messageMapper.getUnreadCount(userType.getValue(), userId, keys(userType.getValue(),userId));
     }
 
     /**
      * 更新已读状态
      */
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
     public void updateReadFlag(Long messageId, UserTypeEnum userType, Long receiverUserId) {
-        messageMapper.updateReadFlag(messageId, userType.getValue(), receiverUserId, true);
+        messageMapper.updateReadFlag(messageId, userType.getValue(), receiverUserId, true, keys(userType.getValue(),receiverUserId));
     }
 
     /**
@@ -89,7 +112,7 @@ public class MessageService {
         if(messageId == null){
             return ApiResponse.userErrorParam();
         }
-        messageMapper.deleteById(messageId);
+        messageMapper.deleteOrdinary(messageId);
         return ApiResponse.ok();
     }
 }

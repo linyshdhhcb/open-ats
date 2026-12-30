@@ -42,7 +42,7 @@
     </a-row>
   </a-form>
 
-  <a-table size="small" :dataSource="tableData" :columns="columns" rowKey="messageId" :pagination="false" bordered>
+  <a-table size="small" :loading="tableLoading" :dataSource="tableData" :columns="columns" rowKey="messageId" :pagination="false" bordered>
     <template #bodyCell="{ text, record, column }">
       <template v-if="column.dataIndex === 'messageType'">
         <span>{{ $enumPlugin.getDescByValue('MESSAGE_TYPE_ENUM', text) }}</span>
@@ -52,14 +52,9 @@
         <span v-show="!record.readFlag" style="color: red">{{ $ui('未读') }}</span>
       </template>
       <template v-if="column.dataIndex === 'title'">
-        <span v-show="record.readFlag">
-          <a @click="toDetail(record)" style="color: #8c8c8c"
-            >【{{ $enumPlugin.getDescByValue('MESSAGE_TYPE_ENUM', record.messageType) }}】{{ text }}</a
-          >
-        </span>
-        <span v-show="!record.readFlag">
-          <a @click="toDetail(record)">【{{ $enumPlugin.getDescByValue('MESSAGE_TYPE_ENUM', record.messageType) }}】{{ text }} </a>
-        </span>
+        <a @click="toDetail(record)" :class="{ read: record.readFlag }">
+          【{{ $ui($enumPlugin.getDescByValue('MESSAGE_TYPE_ENUM', record.messageType)) }}】{{ record.workCompanyId ? $ui(text) : text }}
+        </a>
       </template>
     </template>
   </a-table>
@@ -90,7 +85,8 @@
   import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '/@/constants/common-constants';
   import EnumSelect from '/@/components/common/enum-select.vue';
   import { errorReporter } from '/@/utils/error-reporting-utils';
-  import MessageDetail from './message-detail.vue';
+  import MessageDetail from '/@/components/notification/message-detail.vue';
+  import { useUserStore } from '/@/store/auth/user-store';
 
   const columns = reactive([
     {
@@ -144,17 +140,24 @@
   }
 
   // 查询
+  const user = useUserStore();
+  let generation = 0;
   async function ajaxQuery() {
+    const current = ++generation;
+    const token = user.token;
+    tableData.value = [];
+    total.value = 0;
     try {
       tableLoading.value = true;
-      let responseModel = await messageApi.getMyPage(queryForm);
+      const responseModel = await messageApi.getMyPage(queryForm);
+      if (generation !== current || !user.isCurrentSession(token)) return;
       const list = responseModel.data.list;
       total.value = responseModel.data.total;
       tableData.value = list;
     } catch (e) {
       errorReporter.captureError(e);
     } finally {
-      tableLoading.value = false;
+      if (generation === current) tableLoading.value = false;
     }
   }
 
@@ -168,3 +171,7 @@
 
   onMounted(ajaxQuery);
 </script>
+
+<style scoped>
+  .read { color: inherit; opacity: .7; }
+</style>

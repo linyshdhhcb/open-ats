@@ -42,9 +42,30 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-public class MailService implements LoginCodeSender, org.openats.modules.notification.api.PortalMail {
+public class MailService implements LoginCodeSender, org.openats.modules.notification.api.PortalMail,
+        org.openats.modules.notification.api.InterviewMail {
     @Value("${openats.portal.url:}")
     private String portalUrl;
+
+    @Override
+    public Outcome sendInvitation(String address, int roundNo, long itemId, int attempt) {
+        if (StringUtils.isBlank(clientMail) || StringUtils.isBlank(address)) return Outcome.FAILED;
+        var message = new org.springframework.mail.SimpleMailMessage();
+        message.setFrom(clientMail);
+        message.setTo(address);
+        message.setSubject("面试预约邀请 · 第 " + roundNo + " 轮");
+        String entry = StringUtils.isBlank(portalUrl) ? "" : "\n" + portalUrl;
+        message.setText("请登录招聘官网，在本人申请中选择面试时间。可选时段以登录后显示为准。" + entry
+                + "\n如已办理，请忽略本邮件。\n通知编号 " + itemId + "-" + attempt);
+        try {
+            javaMailSender.send(message);
+            return Outcome.ACCEPTED;
+        } catch (org.springframework.mail.MailAuthenticationException | org.springframework.mail.MailParseException rejected) {
+            return Outcome.FAILED;
+        } catch (org.springframework.mail.MailException uncertain) {
+            return Outcome.UNKNOWN;
+        }
+    }
 
     @Override
     public boolean deliver(String address, String action, String proof) {

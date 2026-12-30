@@ -136,7 +136,7 @@ class ManagementWritesTest {
         assertFalse(messages.delete(null).getOk());
         verifyNoInteractions(inbox, outbox);
         assertTrue(messages.delete(53L).getOk());
-        verify(inbox).deleteById(53L);
+        verify(inbox).deleteOrdinary(53L);
         verifyNoMoreInteractions(inbox, outbox);
     }
 

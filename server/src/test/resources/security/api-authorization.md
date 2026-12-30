@@ -112,12 +112,12 @@
 | GET | /support/file/downLoad | STAFF | - | FileController.downLoad | 所有者 ID 和类型匹配或具备文件查询权限 | 对象 | PrivateFileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
 | GET | /upload/{*path} | STAFF | - | PrivateFileController.download | 旧路径下载，沿用文件归属或文件查询权限检查 | 对象 | PrivateFileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
 | GET | /support/file/avatar | STAFF | - | FileController.avatar | 仅当前员工本人拥有的合规头像，管理员也受此限制 | 对象 | FileAccessTest#evenAdministratorsCanOnlyBindAndLoadOwnAvatar |
-| POST | /message/query | system:message:query | 301 | MessageAdminController.query | 消息管理查询 | 数据库 | SupportAccessPostgresTest#messageSearchFiltersRecipientsWithoutMarkingRead |
+| POST | /message/query | system:message:query | 301 | MessageAdminController.query | 消息管理查询，排除招聘提醒 | 数据库 | SupportAccessPostgresTest#messageSearchFiltersRecipientsWithoutMarkingRead, WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
 | POST | /message/sendMessages | system:message:send | 302 | MessageAdminController.sendMessages | 向指定员工发送消息 | 对象 | ManagementWritesTest#sendOnlyToSelectedRecipients |
-| GET | /message/delete/{messageId} | system:message:delete | 303 | MessageAdminController.delete | 删除指定消息 | 对象 | ManagementWritesTest#deleteOnlySelectedMessage |
-| POST | /support/message/queryMyMessage | STAFF | - | MessageController.query | 接收人 ID 和类型来自当前身份 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType |
-| GET | /support/message/getUnreadCount | STAFF | - | MessageController.getUnreadCount | 当前接收人未读数 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType |
-| GET | /support/message/read/{messageId} | STAFF | - | MessageController.updateReadFlag | 仅本人未读消息，更新条件包含消息 ID、接收人 ID 和类型 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType |
+| GET | /message/delete/{messageId} | system:message:delete | 303 | MessageAdminController.delete | 仅删除普通消息，不删除招聘提醒 | 数据库 | ManagementWritesTest#deleteOnlySelectedMessage, WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
+| POST | /support/message/queryMyMessage | STAFF | - | MessageController.query | 接收人 ID 和类型来自当前身份 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType, WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
+| GET | /support/message/getUnreadCount | STAFF | - | MessageController.getUnreadCount | 当前接收人未读数 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType, WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
+| GET | /support/message/read/{messageId} | STAFF | - | MessageController.updateReadFlag | 仅本人未读消息，更新条件包含消息 ID、接收人 ID 和类型 | 数据库 | PersonalAccessTest#inboxAlwaysUsesTheCurrentRecipient, PersonalDataPostgresTest#inboxIsScopedToRecipientAndType, WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
 
 ## 系统设置、字典、心跳与个人偏好
 
@@ -206,7 +206,7 @@
 | POST | /portal/profile | PUBLIC | - | PortalController.profile | 查看单份本人记录，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/change | PUBLIC | - | PortalController.change | 请求变更联系邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/confirm | PUBLIC | - | PortalController.confirm | 确认新旧邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
-| POST | /portal/consent | PUBLIC | - | PortalController.consent | 授予或撤销储备用途，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/consent | PUBLIC | - | PortalController.consent | 储备和面试联系分用途独立授权、撤销、版本校验，换邮箱终止旧联系授权 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/logout | PUBLIC | - | PortalController.logout | 退出本人访问，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | GET | /careers/jobs | PUBLIC | - | PublicationController.jobs | 仅有效公开快照 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
 | GET | /opening/publication/{id} | opening:reviseJD | 375 | PublicationController.current | 额外核对停收权限与职位分工 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
@@ -224,9 +224,11 @@
 
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | /interview/schedule | interview:schedule | 352 | InterviewController.schedule | 当前职位获权负责人仅为面试中应聘安排同范围有效面试官，重复提交不新增参面 | 数据库 | InterviewAccessPostgresTest#scheduleAcrossOffsetChange, InterviewAccessPostgresTest#scheduleReplayAndConflicts, InterviewAccessPostgresTest#receiptFailureRollsBack |
+| POST | /interview/schedule | interview:schedule | 352 | InterviewController.schedule | 当前职位获权负责人仅为面试中应聘安排同范围有效面试官，新轮次复核各参与人，重复提交不新增参面 | 数据库 | InterviewAccessPostgresTest#multipleRoundsPreserveParticipationScopeAndCounts, InterviewAccessPostgresTest#scheduleAcrossOffsetChange, InterviewAccessPostgresTest#scheduleReplayAndConflicts, InterviewAccessPostgresTest#receiptFailureRollsBack |
+| POST | /interview/reviewSummary | interview:query | 351 | InterviewController.reviewSummary | 当前职位获权负责人或同场已提交评分人读取共享评价，私注限作者本人。旁听者和候选人无读取权 | 数据库 | InterviewAccessPostgresTest#independentReviewVisibilityAndPrivacy, InterviewAccessPostgresTest#observerAndLegacyReviewBoundaries, InterviewAccessPostgresTest#observerOwnerCannotReadOtherScores, InterviewAccessPostgresTest#applicantAndUnsubmittedOwnerCannotReadColleagueReview |
 | POST | /interview/queryPage | interview:query | 351 | InterviewController.queryPage | 当前排期权限或本人获派范围内按开始时间筛选，仅获派本人可查自己的评价正文 | 数据库 | InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation, InterviewAccessPostgresTest#dualRoleNeedsSeparateAssignment |
-| POST | /interview/result | interview:result | 353 | InterviewController.result | 出席与评价分别授权，禁止混写，发放后仅按原场授权补录，仅实际到场的面试官本人可提交一次评价 | 数据库 | FlowAccessPostgresTest#customVisitOfferLifecycle, InterviewAccessPostgresTest#pendingAndAbsentAreNotEvaluations, InterviewAccessPostgresTest#mixedCommandsAreAtomic, InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation |
+| POST | /interview/arrangement | interview:schedule | 352 | InterviewController.arrangement | 当前获权职位负责人按场次版本改期或取消；候选人只通过本人预约入口选择有效时段 | 数据库 | InterviewAccessPostgresTest#crossZoneAndCancellationKeepOtherRoundAndApplication, InterviewAccessPostgresTest#concurrentMovesLeaveLosingBookingIntact |
+| POST | /interview/result | interview:result | 353 | InterviewController.result | 出席与评价分别授权，禁止混写，发放后仅按原场授权补录，候选人已出席后仅获派评分人可提交本人的一次评价，旁听者无评分权 | 数据库 | FlowAccessPostgresTest#customVisitOfferLifecycle, InterviewAccessPostgresTest#pendingAndAbsentAreNotEvaluations, InterviewAccessPostgresTest#mixedCommandsAreAtomic, InterviewAccessPostgresTest#independentRolesAndPrivateEvaluation |
 
 ## 应聘管理
 
@@ -260,7 +262,7 @@
 | POST | /application/screen/review | application:advance | 342 | ScreenController.review | 复核筛选结论，校验当前分工和访问 | 数据库 | ApplicationAccessPostgresTest#screening |
 | POST | /application/queryPage | application:board | 341 | ApplicationController.queryPage | 按当前负责人或单条协助授权筛选后分列计数、排序和分页，看板不含简历正文和联系方式 | 数据库 | ApplicationAccessPostgresTest#boardFiltersAndOrdersBeforePaging, ApplicationAccessPostgresTest#readerSeesOnlyOneSubmission, ApplicationAccessPostgresTest#readerWithoutResumeAccessLosesBoardAfterOwnerRevocation |
 | POST | /application/boardFlows | application:board | 341 | ApplicationController.boardFlows | 只返回获权岗位当前及在用版本的节点摘要，不暴露配置正文 | 数据库 | FlowAccessPostgresTest#dynamicBoardAndFirstVisit |
-| POST | /application/advance | application:advance | 342 | ApplicationController.advance | 仅有效负责人按当前版本推进初筛到面试，重试时复核原分工，阶段访问与回执一同提交 | 数据库 | ApplicationAccessPostgresTest#simultaneousAdvances, ApplicationAccessPostgresTest#retryRequiresCurrentAssignment, ApplicationAccessPostgresTest#invalidAdvanceAndVisitFailure, ApplicationAccessPostgresTest#historyUsesVisitTimes |
+| POST | /application/advance | application:advance | 342 | ApplicationController.advance | 仅有推进权的现任负责人可逐项说明并豁免缺评。核对版本、实际到场及同场已评事实，豁免与推进同一事务 | 数据库 | FlowAccessPostgresTest#waiverRequiresEligibleRoundCurrentOwnerAndActualTransition, FlowAccessPostgresTest#lateReviewRacingWaiverHasOneOutcome, FlowAccessPostgresTest#oneReviewedRoundCannotWaiveAnotherRoundWithNoReviews, ApplicationAccessPostgresTest#simultaneousAdvances, ApplicationAccessPostgresTest#retryRequiresCurrentAssignment, ApplicationAccessPostgresTest#invalidAdvanceAndVisitFailure, ApplicationAccessPostgresTest#historyUsesVisitTimes |
 | POST | /application/actionPreview | application:board | 341 | ApplicationController.actionPreview | 复核业务权、访问号、当前版本与未结事项，不写入事实 | 数据库 | FlowAccessPostgresTest#returnAndScheduleRace |
 | POST | /application/returnStage | application:returnStage | 381 | ApplicationController.returnStage | 当前获权经办仅沿显式退回边办理，未结预约阻断，同号重放不重复创建访问 | 数据库 | FlowAccessPostgresTest#returnAndScheduleRace |
 | POST | /application/eliminate | application:eliminate | 382 | ApplicationController.eliminate | 按当前版本和访问校验原因及未结面试，终结后不保留当前访问 | 数据库 | FlowAccessPostgresTest#eliminateAndReactivate |
@@ -301,3 +303,11 @@
 在项目根目录运行 `pwsh -File scripts/check-regression.ps1`，同时检查菜单基线与编译后的实际 MVC 声明。单独运行 `python -I -B -X utf8 scripts/check_migration.py` 可检查矩阵结构和菜单基线。单独在 server 下运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可检查入口、测试引用与个人身份绑定。完整复测见 [Spring Security 使用说明](../../../../../docs/architecture/spring-security.md)。
 
 变更接口时先确认角色、动作、对象及拒绝结果。按上面的八列更新预期和证据，同一路径的不同 HTTP 方法各占一行。重载的处理方法标明参数类型。共享动作必须使用同一菜单 ID。变更资源范围时同步更新相应服务层测试。此表只覆盖业务控制器，接口文档、静态资源和框架端点另行验收。
+| POST | /workbench/queryPage | STAFF | - | WorkbenchController.queryPage | 按当前员工、菜单和分工限制事项，先授权再筛选、计数、分页和投影日历，改派后重新核验 | 数据库 | WorkbenchPostgresTest#perspectiveAndHandoff, WorkbenchPostgresTest#sixSourcesAndIsolation, InterviewAccessPostgresTest#workbenchCalendarFollowsConfirmedRoundsAndRevocation |
+| POST | /workbench/deadline | workbench:remind | 318 | WorkbenchController.deadline | 当前管理范围内未暂停的内部事项，核验经办人与原期限 | 数据库 | WorkbenchPostgresTest#deadlineRequiresManagerAndFreezesAcrossPause |
+| POST | /workbench/remind | workbench:remind | 318 | ReminderController.remind | 管理范围和实际可办人双重校验，同一手动催办请求不重复 | 数据库 | WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
+| POST | /interview/invitation/preview | interview:invite | 319 | InvitationController.preview | 按场次校验当前分工、预约版本及本人联系授权 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |
+| POST | /interview/invitation/submit | interview:invite | 319 | InvitationController.submit | 同请求与跨批去重，提交时重新校验授权 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries, InterviewAccessPostgresTest#invitationHandoffRequiresFreshArrangement, InterviewAccessPostgresTest#invitationWithdrawalAndMenuRevocation, InterviewAccessPostgresTest#invitationConsentRevokedBetweenClaimAndDelivery |
+| POST | /interview/invitation/detail | interview:invite | 319 | InvitationController.detail | 仅本人批次，明细按当前可见范围返回 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |
+| POST | /interview/invitation/queryPage | interview:invite | 319 | InvitationController.queryPage | 仅本人批次，无权对象不暴露详情 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |
+| POST | /interview/invitation/retry | interview:invite | 319 | InvitationController.retry | 仅明确失败且仍可发项，按尝试号防并发重试 | 数据库 | InterviewAccessPostgresTest#invitationBatchesAndRecovery, InterviewAccessPostgresTest#invitationChangesBeforeDelivery, InterviewAccessPostgresTest#invitationUnknownNeverAutoRetries |

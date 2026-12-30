@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.openats.common.model.CurrentStaff;
+import org.openats.modules.application.api.PauseClock;
 import org.openats.modules.application.api.PauseWork;
 import org.openats.modules.application.api.PauseWork.Disposition;
 import org.openats.modules.application.dto.PauseDTO;
@@ -29,6 +30,7 @@ class PauseService {
     private final CurrentStaff identity;
     private final ApplicationMapper mapper;
     private final List<PauseWork> sources;
+    private final PauseClock clock;
 
     String json(List<Disposition> items) {
         try {
@@ -100,6 +102,7 @@ class PauseService {
             key.setPauseId(row.getPauseId());
             if (mapper.finishPause(key, resume.getEvidenceRef()) != 1) throw new IllegalStateException("暂停解除失败");
         }
+        clock.synchronize(key.getCompanyId(), row.getVisitId(), key.getPauseId());
         if (mapper.advance(key, row.getVersion(), row.getOpeningId()) != 1) throw new IllegalStateException("应聘版本已变化");
         return null;
     }

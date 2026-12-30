@@ -22,7 +22,7 @@ export const applicationApi = {
   caseCreate: (data: CaseCreate) => postRequest<CaseReceipt>('/application/caseCreate', data),
   caseDecision: (data: CaseDecision) => postRequest<CaseReceipt>('/application/caseDecision', data),
   boardFlows: (data: { openingId: number }) => postRequest<BoardFlow[]>('/application/boardFlows', data),
-  queryPage: (data: PageQuery & { openingId: number; flowVersion?: number } &
+  queryPage: (data: PageQuery & { openingId: number; applicationId?: number; flowVersion?: number } &
     ({ stage: ApplicationStage; paused?: boolean; capability?: never } | { capability: ApplicationCapability; stage?: never })) =>
     postRequest<Page<BoardCard>>('/application/queryPage', data),
   actionPreview: (data: VisitKey & { action: StageAction }) => postRequest<ActionPreview>('/application/actionPreview', data),

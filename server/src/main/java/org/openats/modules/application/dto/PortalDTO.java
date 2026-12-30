@@ -3,7 +3,7 @@ package org.openats.modules.application.dto;
 import jakarta.validation.constraints.*;
 
 public final class PortalDTO {
-    public record Book(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Long optionId, Long previous) {}
+    public record Book(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Long optionId, Long previous, @jakarta.validation.constraints.Positive Long arrangementVersion) {}
     private PortalDTO() {}
 
     public record Draft(@NotNull @Positive Long publicationId,

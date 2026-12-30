@@ -110,10 +110,10 @@ LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "�
 # Disposable demo identities only. Business assignments still require R02 approval in the UI.
 DEMO_MENUS = {
     2: ("manager", [50, 310, 311, 312, 313, 320, 340, 373, 374, 376, 377, 378, 379]),
-    3: ("recruiter", [50, 304, 305, 306, 307, 308, 314, 315, 316, 317, 310, 320, 321, 322, 330, 331, 332, 333, 334, 340, 341, 342,
+    3: ("recruiter", [50, 319, 304, 305, 306, 307, 308, 314, 315, 316, 317, 310, 320, 321, 322, 330, 331, 332, 333, 334, 340, 341, 342,
                        350, 351, 352, 353, 360, 361, 362, 363, 364, 365, 367, 368,
                        369, 370, 371, 372, 373, 375, 376, *range(380, 397)]),
-    4: ("lead", [50, 304, 305, 314, 315, 310, 320, 321, 323, 340, 341, 360, 361, 362, 366, 369, 397]),
+    4: ("lead", [50, 318, 304, 305, 314, 315, 310, 320, 321, 323, 340, 341, 360, 361, 362, 366, 369, 397]),
     5: ("successor", [50, 310, 320, 321, 330, 331, 332, 340, 341, 342, 360, 361, 362,
                        367, 368, *range(381, 387), *range(390, 395), 396]),
     6: ("reviewer", [50, 350, 351, 353]),
@@ -150,7 +150,7 @@ def check_demo(c, env):
             JOIN t_menu m USING(menu_id)
             WHERE re.employee_id BETWEEN 2 AND 6 AND NOT m.disabled_flag AND NOT m.deleted_flag"""):
         actual.setdefault(employee, set()).add(menu)
-        if 369 <= menu <= 397:
+        if menu in (318, 319) or 369 <= menu <= 397:
             assert api and api == web
     assert actual == {n: set(menus) for n, (_, menus) in DEMO_MENUS.items()}
     assert set(range(369, 398)).issubset(set.union(*actual.values()))
@@ -158,6 +158,7 @@ def check_demo(c, env):
     for employee in (3, 4, 5, 6):
         assert actual[employee].isdisjoint({311, 312, 313, 374, 377, 378, 379})
     assert all((397 in menus) == (n == 4) for n, menus in actual.items())
+    assert all((318 in menus) == (n == 4) and (319 in menus) == (n == 3) for n, menus in actual.items())
     assert {304, 305, 306, 307, 308, 314, 315, 316, 317} <= actual[3]
     assert {304, 305, 314, 315} <= actual[4]
     for employee in (2, 4, 5, 6):
@@ -328,7 +329,7 @@ def serve(port, names, check, demo_data, db=None, candidate_password=None):
                     assert len(result["data"]) == int(demo_data)
                     if demo_data:
                         assert json.loads(result["data"][0]["content"])["title"] == "数据分析师"
-                print("PASS ephemeral database, six identities, v0.3 menus, packaged web, captcha and careers")
+                print("PASS ephemeral database, six identities, v0.4 menus, packaged web, captcha and careers")
                 return
             print(url)
             print("招聘官网", url + "/careers.html")

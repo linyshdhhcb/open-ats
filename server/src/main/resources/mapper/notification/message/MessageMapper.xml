@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.notification.message.mapper.MessageMapper">
 
+    <sql id="authorized">
+        AND (work_company_id IS NULL
+        <if test="keys != null and !keys.isEmpty()">
+            OR concat(work_company_id,':',data_id) IN
+            <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+        </if>)
+    </sql>
     <!-- 更新已读状态 -->
     <update id="updateReadFlag">
         UPDATE t_message
@@ -11,6 +18,7 @@
           AND receiver_user_type = #{receiverUserType}
           AND receiver_user_id = #{receiverUserId}
           AND read_flag != #{readFlag}
+          <include refid="authorized"/>
     </update>
 
     <!-- 分页查询消息 -->
@@ -41,6 +49,7 @@
             <if test="query.endDate != null">
                 AND create_time &lt; CAST(#{query.endDate} AS date) + 1
             </if>
+          <include refid="authorized"/>
         </where>
         <if test="query.sortItemList == null or query.sortItemList.size == 0">
             ORDER BY message_id DESC
@@ -53,5 +62,6 @@
         where receiver_user_type = #{receiverUserType}
           AND receiver_user_id = #{receiverUserId}
           AND read_flag = false
+          <include refid="authorized"/>
     </select>
 </mapper>

@@ -10,9 +10,13 @@
   import { flowLibraryAccess } from '../recruiting/assignment-policy';
   import FlowLibrary from './components/flow-library.vue';
   import ScreenInbox from './components/screen-inbox.vue';
+  import ScreenPanel from './components/screen-panel.vue';
+  import WorkTargetStatus from '/@/components/workspace/work-target-status.vue';
+  import { useWorkTarget } from '/@/composables/use-work-target';
   import StageBoard from './components/stage-board.vue';
 
   const user = useUserStore();
+  const { focus, linked, loading: locating, clear } = useWorkTarget('/application');
   const active = shallowRef(true);
   onActivated(() => { active.value = true; });
   onDeactivated(() => { active.value = false; });
@@ -35,7 +39,7 @@
   const invalid = shallowRef(false);
   const filters = shallowRef({ pageNum: 1, keyword: '' });
   const { data, loading, ready, refresh } = useAuthorizedQuery(
-    () => active.value && (board.value || flows.value) ? user.employeeId : null,
+    () => active.value && !linked.value && (board.value || flows.value) ? user.employeeId : null,
     async () => (await assignmentApi.context()).data
   );
   const configCompanies = computed(() => (data.value?.companies ?? []).filter(c => flowLibraryAccess(c, user.employeeId, flows.value)));
@@ -94,7 +98,18 @@
 </script>
 
 <template>
-  <a-card v-if="active">
+  <a-card v-if="active && linked">
+    <WorkTargetStatus :loading="locating" :available="!!focus && board" @clear="clear" />
+    <template v-if="board && focus">
+      <ScreenInbox v-if="focus.taskId" :key="focus.itemKey" :initial-task-id="focus.taskId" @finish="clear" />
+      <ScreenPanel v-else-if="focus.canScreen && focus.applicationId && advance && query" :key="focus.itemKey"
+        :application-id="focus.applicationId" :name="focus.candidateName || focus.openingTitle || ''" initial-open @finish="clear" />
+      <StageBoard v-else-if="focus.applicationId && focus.openingId && focus.flowVersion && focus.stage && advance"
+        :key="focus.itemKey" :focus="focus" :access="{ openingId: focus.openingId, advance: focus.canAct, detail: false, contact: false }"
+        @denied="clear" />
+    </template>
+  </a-card>
+  <a-card v-else-if="active">
     <header>
       <h2>{{ $ui('招聘看板') }}</h2>
       <a-space wrap>

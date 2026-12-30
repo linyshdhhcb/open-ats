@@ -72,6 +72,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void clearFlows() {
+        db.update("DELETE FROM t_interview_waiver");
         db.update("DELETE FROM t_screen_round");
         bean(org.openats.modules.offer.config.OfferProperties.class).setRules(List.of());
         db.batchUpdate("DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response",
@@ -693,6 +694,166 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
                 "operation", "ATTENDANCE", "attendance", "PRESENT", "actualAt", "2025-01-01T02:15:00Z")));
         success(call(OTHER, "/interview/result", Map.of("participationId", id, "expectedVersion", 2,
                 "requestId", "evaluate-" + key, "operation", "EVALUATION", "conclusion", "Review")));
+    }
+
+    private record Panel(JsonNode application, JsonNode participation, long missingId, Map<String,Object> move) {}
+
+    private Panel waiverPanel() throws Exception {
+        publishCustom(true);
+        var approvals = bean(RecruitingApprovalProperties.class).getApprovals();
+        approvals.get(0).setInterviewerEmployeeIds(List.of(OTHER,BACKUP));
+        for (long actor : List.of(OTHER,BACKUP)) {
+            var grant = grant(company,"panel-" + actor);
+            grant.put("roleCode","R09");
+            grant.put("employeeId",actor);
+            grant.put("actions",List.of("INTERVIEW_RESULT"));
+            grant.put("fields",List.of());
+            success(send(MANAGER,"grant",grant));
+        }
+        var application = success(register("waiver"));
+        var plan = command(application,"panel");
+        plan.putAll(Map.of("interviewerEmployeeId", OTHER, "additionalScorers", List.of(BACKUP),
+                "startLocal","2025-01-01T10:00:00","endLocal","2025-01-01T11:00:00",
+                "zoneId","Asia/Shanghai","location","fixture"));
+        var planned = success(call(HR,"/interview/schedule",plan));
+        var present = success(call(HR,"/interview/result",Map.of("participationId",planned.get("participationId").asLong(),
+                "expectedVersion",1,"requestId","attended","operation","ATTENDANCE","attendance","PRESENT",
+                "actualAt","2025-01-01T02:10:00Z")));
+        long missing = db.queryForObject("SELECT participation_id FROM t_interview_participation WHERE interviewer_employee_id=?",Long.class,BACKUP);
+        var move = command(application,"proceed");
+        move.put("targetStage","MEET");
+        return new Panel(application,present,missing,move);
+    }
+
+    private JsonNode panelScore(long reviewer, long participationId) throws Exception {
+        return call(reviewer,"/interview/result",Map.of("participationId",participationId,"expectedVersion",2,
+                "requestId","score","operation","EVALUATION","score",4,"conclusion","Shared sample"));
+    }
+
+    private Map<String,Object> waiverMove(Panel panel, long id, long version, String reason) {
+        var body = new HashMap<>(panel.move());
+        body.put("reviewWaivers",List.of(Map.of("participationId",id,"version",version,"reason",reason)));
+        return body;
+    }
+
+    @Test
+    void waiverRequiresEligibleRoundCurrentOwnerAndActualTransition() throws Exception {
+        var panel = waiverPanel();
+        var move = waiverMove(panel,panel.missingId(),2,"Reviewer unavailable");
+        var zero = new HashMap<>(move);
+        zero.put("reviewWaivers",List.of(Map.of("participationId",panel.missingId(),"version",2,"reason","Unavailable"),
+                Map.of("participationId",panel.participation().get("participationId").asLong(),"version",2,"reason","Unavailable")));
+        rejected(call(HR,"/application/advance",zero));
+        success(panelScore(OTHER,panel.participation().get("participationId").asLong()));
+        var query = Map.of("openingId",opening,"stage","CHECK","flowVersion",2,"pageNum",1,"pageSize",10);
+        var card = success(call(HR,"/application/queryPage",query)).required("list").required(0);
+        assertEquals("MEET",card.required("waiverTargets").required(0).required("targetStage").asText());
+        assertEquals(panel.missingId(),card.required("missingReviews").required(0).required("participationId").asLong());
+        rejected(call(HR,"/application/advance",panel.move()));
+        denied(call(BACKUP,"/application/advance",move));
+        assertEquals(1,db.update("DELETE FROM t_role_menu WHERE role_id=43001 AND menu_id=342"));
+        try {
+            denied(call(HR,"/application/advance",move));
+            var noAction = success(call(HR,"/application/queryPage",query)).required("list").required(0);
+            assertTrue(noAction.required("missingReviews").isEmpty());
+        } finally {
+            db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43001,342)");
+        }
+        rejected(call(HR,"/application/advance",waiverMove(panel,panel.missingId(),1,"Stale")));
+        rejected(call(HR,"/application/advance",waiverMove(panel,panel.missingId(),2,"   ")));
+        var invalid = new HashMap<>(move);
+        invalid.put("targetStage","ARRIVED");
+        rejected(call(HR,"/application/advance",invalid));
+        assertEquals(0,count("SELECT count(*) FROM t_interview_waiver"));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_evaluation"));
+        db.execute("ALTER TABLE t_interview_waiver ADD CONSTRAINT fixture_reject_waiver CHECK (reason <> 'Reviewer unavailable')");
+        try {
+            rejected(call(HR,"/application/advance",move));
+            assertEquals("CHECK",db.queryForObject("SELECT stage FROM t_application WHERE application_id=?",String.class,
+                    panel.application().get("applicationId").asLong()));
+            assertEquals(0,count("SELECT count(*) FROM t_advance_receipt WHERE request_id='proceed'"));
+        } finally {
+            db.execute("ALTER TABLE t_interview_waiver DROP CONSTRAINT fixture_reject_waiver");
+        }
+        var replies = concurrently(() -> call(HR,"/application/advance",move),() -> call(HR,"/application/advance",move));
+        assertEquals(success(replies.get(0)),success(replies.get(1)));
+        assertEquals(success(replies.get(0)), success(audited(HR,post("/application/advance")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(move)),null,"Reviewer unavailable")));
+        assertEquals("MEET",db.queryForObject("SELECT stage FROM t_application WHERE application_id=?",String.class,
+                panel.application().get("applicationId").asLong()));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_waiver"));
+        assertEquals("Reviewer unavailable",db.queryForObject("SELECT reason FROM t_interview_waiver WHERE actor_id=? AND participation_id=?",
+                String.class,HR,panel.missingId()));
+        rejected(call(HR,"/application/advance",waiverMove(panel,panel.missingId(),2,"Altered replay")));
+        var summary = success(call(HR,"/interview/reviewSummary",Map.of("interviewId",panel.participation().required("interviewId").asLong())));
+        assertEquals(1,summary.required("submittedCount").asInt());
+        assertEquals(2,summary.required("scorerCount").asInt());
+        assertTrue(summary.findValues("waived").stream().anyMatch(JsonNode::asBoolean));
+        assertEquals(List.of("Reviewer unavailable"),summary.findValuesAsText("waiverReason"));
+        assertEquals(HR,summary.findValue("waivedBy").asLong());
+        assertDoesNotThrow(() -> java.time.Instant.parse(summary.findValue("waivedAt").asText()));
+        var scorerView = success(call(OTHER,"/interview/reviewSummary",Map.of("interviewId",panel.participation().required("interviewId").asLong())));
+        for (String key : List.of("waiverReason","waivedBy","waivedAt")) assertTrue(scorerView.findValues(key).isEmpty());
+        assertFalse(scorerView.toString().contains("Reviewer unavailable"));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_evaluation"));
+        var visit = panel.application().required("visitId").asLong();
+        var facts = bean(org.openats.modules.application.api.VisitFacts.class).interviews(company,List.of(visit));
+        assertTrue(facts.completed().contains(visit));
+        assertFalse(facts.pending().contains(visit));
+        assertFalse(facts.waivable().containsKey(visit));
+        var duties = bean(org.openats.modules.interview.service.InterviewOpeningDutyService.class);
+        var closure = duties.inspectOpening(company,opening,HR).stream()
+                .filter(item -> item.id().equals(panel.missingId()) && item.type().equals("INTERVIEW")).findFirst().orElseThrow();
+        assertTrue(closure.finished());
+        assertTrue(duties.inspect(company,visit,1L,HR).isEmpty());
+        for (long actor : List.of(HR,BACKUP)) {
+            var list = success(call(actor,"/interview/queryPage",Map.of("companyId",company,"pageNum",1,"pageSize",10))).required("list");
+            var waivedRow = java.util.stream.StreamSupport.stream(list.spliterator(),false)
+                    .filter(item -> item.required("participationId").asLong()==panel.missingId()).findFirst().orElseThrow();
+            assertTrue(waivedRow.required("reviewWaived").asBoolean());
+            assertFalse(waivedRow.required("canEvaluate").asBoolean());
+            assertFalse(waivedRow.required("evaluated").asBoolean());
+        }
+        rejected(panelScore(BACKUP,panel.missingId()));
+    }
+
+    @Test
+    void oneReviewedRoundCannotWaiveAnotherRoundWithNoReviews() throws Exception {
+        var panel = waiverPanel();
+        success(panelScore(OTHER,panel.participation().get("participationId").asLong()));
+        var secondPlan = command(panel.application(),"round-two");
+        secondPlan.putAll(Map.of("roundNo",2,"interviewerEmployeeId",OTHER,"location","Room 2",
+                "startLocal","2025-01-02T10:00:00","endLocal","2025-01-02T11:00:00","zoneId","Asia/Shanghai"));
+        var second = success(call(HR,"/interview/schedule",secondPlan));
+        long secondId = second.required("participationId").asLong();
+        success(call(HR,"/interview/result",Map.of("participationId",secondId,"expectedVersion",1,
+                "requestId","second-attendance","operation","ATTENDANCE","attendance","PRESENT","actualAt","2025-01-02T02:15:00Z")));
+        var both = new HashMap<>(panel.move());
+        both.put("reviewWaivers",List.of(Map.of("participationId",panel.missingId(),"version",2,"reason","Unavailable"),
+                Map.of("participationId",secondId,"version",2,"reason","Unavailable")));
+        rejected(call(HR,"/application/advance",both));
+        var query = Map.of("openingId",opening,"stage","CHECK","flowVersion",2,"pageNum",1,"pageSize",10);
+        var card = success(call(HR,"/application/queryPage",query)).required("list").required(0);
+        assertTrue(card.required("waiverTargets").isEmpty());
+        assertEquals(0,count("SELECT count(*) FROM t_interview_waiver"));
+        success(call(OTHER,"/interview/result",Map.of("participationId",secondId,"expectedVersion",2,
+                "requestId","second-score","operation","EVALUATION","score",4,"conclusion","Round two completed")));
+        success(call(HR,"/application/advance",waiverMove(panel,panel.missingId(),2,"Unavailable")));
+        assertEquals(2,count("SELECT count(*) FROM t_interview_evaluation"));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_waiver"));
+    }
+
+    @Test
+    void lateReviewRacingWaiverHasOneOutcome() throws Exception {
+        var panel = waiverPanel();
+        success(panelScore(OTHER,panel.participation().get("participationId").asLong()));
+        var move = waiverMove(panel,panel.missingId(),2,"Reviewer unavailable");
+        var replies = concurrently(() -> call(HR,"/application/advance",move),() -> panelScore(BACKUP,panel.missingId()));
+        boolean waived = replies.get(0).required("code").asInt()==0;
+        assertNotEquals(waived,replies.get(1).required("code").asInt()==0);
+        assertEquals(waived ? 1 : 0,count("SELECT count(*) FROM t_interview_waiver"));
+        assertEquals(waived ? 1 : 2,count("SELECT count(*) FROM t_interview_evaluation"));
+        if (!waived) success(call(HR,"/application/advance",panel.move()));
     }
 
     @Test

@@ -10,17 +10,19 @@
   import { reviewToday, canAdvance, actionKey, actionLabels, type BoardAccess } from '../board-policy';
 
   import ScreenPanel from './screen-panel.vue';
-  const props = defineProps<{ node: BoardNode; paused: boolean | undefined; flowVersion: number; access: BoardAccess }>();
+  const props = defineProps<{ node: BoardNode; paused: boolean | undefined; flowVersion: number; access: BoardAccess; applicationId?: number }>();
   const emit = defineEmits<{ detail: [id: number]; advance: [row: BoardCard]; transfer: [row: BoardCard, kind: CaseType]; act: [row: BoardCard, action: StageAction]; denied: [] }>();
   const actions = Object.keys(actionLabels) as StageAction[];
   const pageNum = shallowRef(1);
   const key = computed(() => ({
     ...(props.paused !== undefined && { paused: props.paused }),
+    ...(props.applicationId && { applicationId: props.applicationId }),
     openingId: props.access.openingId, stage: props.node.key, flowVersion: props.flowVersion, pageNum: pageNum.value, pageSize: 8,
   }));
   const { data, ready, loading, refresh } = useAuthorizedQuery(() => key.value, async body => {
     const page = (await applicationApi.queryPage(body)).data;
     if (page.list.some(row => row.openingId !== body.openingId || row.flowVersion !== body.flowVersion || row.stage !== body.stage ||
+      (body.applicationId && row.applicationId !== body.applicationId) ||
       (body.paused !== undefined && row.paused !== body.paused))) throw new Error('应聘范围已变更');
     return page;
   }, () => emit('denied'));
@@ -59,7 +61,7 @@
             <ScreenPanel v-if="access.advance && access.contact && node.screening && !row.paused && !row.closedPeriod"
               :application-id="row.applicationId" :name="row.name" />
             <a-button v-if="access.detail" type="link" size="small" @click="emit('detail', row.applicationId)">{{ $ui('详情') }}</a-button>
-            <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">{{ row.targets?.length === 1 && row.targets[0].targetStage === 'INTERVIEW' && row.flowVersion === 1 ? $ui('推进到面试') : $ui('推进') }}</a-button>
+            <a-button v-if="canAdvance(access, row)" type="primary" size="small" @click="emit('advance', row)">{{ !row.canAdvance ? $ui('缺评豁免并推进') : row.targets?.length === 1 && row.targets[0].targetStage === 'INTERVIEW' && row.flowVersion === 1 ? $ui('推进到面试') : $ui('推进') }}</a-button>
             <template v-if="caseSource(caseAccess(access, hasWebPermission), row)">
               <a-button v-if="row.visitId" size="small" @click="emit('transfer', row, 'TRANSFER')">{{ $ui('转荐') }}</a-button>
               <a-button size="small" @click="emit('transfer', row, 'CORRECTION')">{{ $ui('错投更正') }}</a-button>

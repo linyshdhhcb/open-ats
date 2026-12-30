@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.workbench.mapper.WorkbenchMapper">
+    <select id="lockCompany" resultType="long" flushCache="true" useCache="false">
+        SELECT company_id FROM t_recruiting_company WHERE company_id=#{company} FOR UPDATE
+    </select>
+    <select id="lockApplication" resultType="long" flushCache="true" useCache="false">
+        SELECT application_id FROM t_application WHERE company_id=#{company} AND application_id=#{application} FOR UPDATE
+    </select>
+    <insert id="setDeadline">
+        INSERT INTO t_work_deadline(company_id,item_key,application_id,visit_id,due_at,calendar_version,updated_by)
+        VALUES(#{item.companyId},#{item.itemKey},#{item.applicationId},#{item.visitId},#{due},#{version},#{actor})
+        ON CONFLICT (company_id,item_key) DO UPDATE SET due_at=excluded.due_at,
+            calendar_version=excluded.calendar_version, updated_by=excluded.updated_by, version=t_work_deadline.version+1
+        WHERE t_work_deadline.paused_at IS NULL AND t_work_deadline.visit_id=excluded.visit_id
+          AND t_work_deadline.due_at=#{item.dueAt}
+    </insert>
+    <select id="clocks" resultType="org.openats.modules.workbench.mapper.WorkbenchMapper$Clock">
+        SELECT d.item_key,d.due_at,d.calendar_version,d.version,d.remaining_ms,p.started_at,p.ended_at
+        FROM t_work_deadline d JOIN t_stage_pause p USING(company_id,application_id,visit_id)
+        WHERE d.company_id=#{company} AND d.visit_id=#{visit} AND p.pause_id=#{pause}
+          AND ((p.ended_at IS NULL AND d.paused_at IS NULL)
+            OR (p.end_kind='RESUME' AND p.ended_at IS NOT NULL AND d.paused_at=p.started_at))
+        ORDER BY d.item_key
+    </select>
+    <update id="adjustClock">
+        UPDATE t_work_deadline SET due_at=#{due},remaining_ms=#{remaining},paused_at=#{paused},version=version+1
+        WHERE company_id=#{company} AND item_key=#{key} AND version=#{version}
+    </update>
+    <select id="companies" resultType="long">
+        SELECT DISTINCT company_id FROM t_recruiting_assignment
+        WHERE employee_id=#{actor} AND revoked_at IS NULL
+        <if test="company != null">AND company_id=#{company}</if>
+    </select>
+    <sql id="screening">
+        SELECT 'SCREENING' AS source,b.visit_id AS object_id,b.owner_assignment_id AS assignment_id,b.visit_id,
+               NULL::bigint AS interview_id,NULL::bigint AS participation_id,NULL::integer AS round_no,
+               NULL::bigint AS offer_id,NULL::bigint AS task_id,b.entered_at AS opened_at,
+               NULL::timestamptz AS scheduled_at,NULL::timestamptz AS due_at,
+               b.exited_at IS NOT NULL OR coalesce(s.decision IN ('PASS','STOP') AND s.resume_id=b.resume_id,false) AS done
+        FROM base b LEFT JOIN latest s ON s.visit_id=b.visit_id
+        WHERE b.screening AND NOT b.closed AND NOT b.paused
+          AND (b.exited_at IS NOT NULL OR s.decision IS DISTINCT FROM 'RETURN' OR s.resume_id!=b.resume_id)
+        UNION ALL
+        SELECT 'ASSESS',t.task_id,t.assignment_id,b.visit_id,NULL,NULL,s.round_no,NULL,t.task_id,
+               t.assigned_at,NULL,NULL,t.submitted_at IS NOT NULL
+        FROM base b JOIN latest s ON s.visit_id=b.visit_id AND s.resume_id=b.resume_id
+        JOIN t_screen_task t ON t.round_id=s.round_id
+        WHERE b.screening AND NOT b.closed AND NOT b.paused AND b.exited_at IS NULL
+          AND s.decision IS NULL AND t.replaced_at IS NULL AND t.employee_id!=b.owner_employee_id
+        UNION ALL
+        SELECT 'SUPPLEMENT',s.round_id,b.owner_assignment_id,b.visit_id,NULL,NULL,s.round_no,NULL,NULL,
+               s.reviewed_at,NULL,NULL,s.resume_id!=b.resume_id
+        FROM base b JOIN t_screen_round s ON s.visit_id=b.visit_id
+        WHERE b.screening AND NOT b.closed AND NOT b.paused AND s.decision='RETURN'
+          AND (b.exited_at IS NULL OR s.resume_id!=b.resume_id)
+    </sql>
+    <sql id="interviews">
+        SELECT 'SCHEDULE',b.visit_id,b.owner_assignment_id,b.visit_id,NULL,NULL,NULL,NULL,NULL,
+               b.entered_at,NULL,NULL,false
+        FROM base b
+        WHERE b.can_schedule AND b.exited_at IS NULL AND NOT b.closed AND NOT b.paused
+          AND NOT EXISTS (SELECT FROM t_interview i WHERE i.visit_id=b.visit_id AND i.cancelled_at IS NULL)
+        UNION ALL
+        SELECT 'INTERVIEW',i.interview_id,b.owner_assignment_id,b.visit_id,i.interview_id,NULL,i.round_no,NULL,NULL,
+               i.scheduled_at,i.confirmed_at,NULL,i.attendance!='PENDING'
+        FROM base b JOIN meetings i USING(visit_id)
+        WHERE NOT b.closed
+        UNION ALL
+        SELECT 'PARTICIPATE',p.participation_id,p.interviewer_assignment_id,b.visit_id,i.interview_id,
+               p.participation_id,i.round_no,NULL,NULL,i.scheduled_at,i.confirmed_at,NULL,i.attendance!='PENDING'
+        FROM base b JOIN meetings i USING(visit_id) JOIN t_interview_participation p USING(interview_id)
+        WHERE i.confirmed_at IS NOT NULL
+        UNION ALL
+        SELECT 'REVIEW',p.participation_id,p.interviewer_assignment_id,b.visit_id,i.interview_id,
+               p.participation_id,i.round_no,NULL,NULL,i.recorded_at,NULL,NULL,e.participation_id IS NOT NULL
+        FROM base b JOIN meetings i USING(visit_id) JOIN t_interview_participation p USING(interview_id)
+        LEFT JOIN t_interview_evaluation e USING(participation_id)
+        WHERE NOT b.paused AND p.participant_role='SCORER' AND i.attendance='PRESENT'
+          AND NOT EXISTS (SELECT FROM t_interview_waiver w WHERE w.participation_id=p.participation_id)
+    </sql>
+    <sql id="offers">
+        SELECT CASE o.status WHEN 'DRAFT' THEN 'DRAFT' WHEN 'ISSUED' THEN 'RESPOND'
+                   WHEN 'REJECTED' THEN 'RELEASE' ELSE 'ARRIVAL' END,
+               o.offer_id,CASE WHEN o.status='REJECTED' THEN r.handler_assignment_id ELSE seat.owner_assignment_id END,
+               b.visit_id,NULL,NULL,NULL,o.offer_id,NULL,
+               coalesce(r.recorded_at,i.issued_at,o.created_at),
+               timezone('Asia/Shanghai',n.planned_date::timestamp),
+               timezone('Asia/Shanghai',(n.planned_date+1)::timestamp),
+               n.verified_at IS NOT NULL OR r.released_at IS NOT NULL
+        FROM base b JOIN t_offer o ON o.visit_id=b.visit_id
+        JOIN t_opening_seat seat ON seat.seat_id=o.seat_id
+        LEFT JOIN t_offer_issue i ON i.offer_id=o.offer_id
+        LEFT JOIN t_offer_response r ON r.offer_id=o.offer_id
+        LEFT JOIN t_onboarding n ON n.offer_id=o.offer_id
+        WHERE NOT b.paused
+          AND (o.status!='DRAFT' OR (NOT b.closed AND b.exited_at IS NULL AND o.application_version=b.version
+                AND NOT EXISTS (SELECT FROM t_offer_issue iss WHERE iss.application_id=b.application_id)))
+          AND (o.status!='ACCEPTED' OR NOT EXISTS (SELECT FROM t_portal_withdrawal w
+                WHERE w.application_id=b.application_id AND w.pending))
+          AND (NOT b.closed OR EXISTS (SELECT FROM t_opening_disposition d WHERE d.company_id=#{company}
+                AND d.object_id=o.offer_id AND d.object_type='OFFER' AND d.status='PENDING'
+                AND d.handler_assignment_id=CASE WHEN o.status='REJECTED' THEN r.handler_assignment_id ELSE seat.owner_assignment_id END))
+    </sql>
+    <select id="facts" resultType="org.openats.modules.workbench.mapper.WorkbenchMapper$Fact">
+        WITH base AS (
+            SELECT o.department_id,o.opening_id,o.title,o.confidential,o.owner_employee_id,o.owner_assignment_id,
+                   a.application_id,a.candidate_id,a.flow_version,a.version,v.visit_id,v.stage,v.entered_at,v.exited_at,
+                   v.exit_action,coalesce(node->>'metricKey'='SCREENING',false) AS screening,
+                   node->'capabilities' @> '["INTERVIEW"]'::jsonb AS can_schedule,
+                   COALESCE((SELECT s.resume_id FROM t_application_supplement s
+                       WHERE s.application_id=a.application_id ORDER BY s.resume_id DESC LIMIT 1),a.resume_id) AS resume_id,
+                   EXISTS(SELECT FROM t_stage_pause p WHERE p.visit_id=v.visit_id AND p.ended_at IS NULL) AS paused,
+                   EXISTS(SELECT FROM t_opening_period op WHERE op.opening_id=o.opening_id AND op.closed_at>=a.created_at) AS closed
+            FROM t_opening o JOIN t_application a USING(company_id,opening_id)
+            JOIN t_stage_visit v USING(company_id,application_id,flow_version)
+            JOIN t_flow_revision f USING(company_id,flow_version)
+            JOIN LATERAL (SELECT jsonb_array_elements(f.definition->'nodes') AS node) nodes ON node->>'key'=v.stage
+            WHERE o.company_id=#{company} AND f.status IN ('PUBLISHED','RETIRED')
+              AND NOT EXISTS (SELECT FROM t_application_case ac WHERE ac.source_application_id=a.application_id AND ac.status='CORRECTED')
+            <choose>
+                <when test="team">
+                    AND NOT o.confidential AND (FALSE
+                    <foreach collection="managers" item="grant">
+                        <choose>
+                            <when test="grant.department==null">OR TRUE</when>
+                            <otherwise>OR o.department_id=#{grant.department}</otherwise>
+                        </choose>
+                    </foreach>)
+                </when>
+                <otherwise>
+                    AND (o.owner_employee_id=#{actor}
+                        OR EXISTS (SELECT FROM t_interview i JOIN t_interview_participation p USING(interview_id)
+                            WHERE i.visit_id=v.visit_id AND p.interviewer_employee_id=#{actor})
+                        OR EXISTS (SELECT FROM t_screen_task t JOIN t_screen_round r USING(round_id)
+                            WHERE r.visit_id=v.visit_id AND t.employee_id=#{actor} AND t.replaced_at IS NULL)
+                        OR EXISTS (SELECT FROM t_offer_response r JOIN t_offer x USING(offer_id)
+                            WHERE x.visit_id=v.visit_id AND r.handler_employee_id=#{actor}))
+                </otherwise>
+            </choose>
+        ), latest AS (
+            SELECT DISTINCT ON (s.visit_id) s.* FROM t_screen_round s JOIN base b ON b.visit_id=s.visit_id
+            ORDER BY s.visit_id,s.round_no DESC
+        ), meetings AS (
+            SELECT i.interview_id,i.visit_id,i.attendance,i.round_no,i.recorded_at,i.scheduled_at,
+                CASE WHEN NOT EXISTS (SELECT FROM t_interview_option io WHERE io.interview_id=i.interview_id
+                    AND NOT io.retired GROUP BY io.interview_id HAVING count(io.selected_at)=0)
+                    THEN i.starts_at END AS confirmed_at
+            FROM t_interview i JOIN base b ON b.visit_id=i.visit_id
+            WHERE i.cancelled_at IS NULL AND (b.exited_at IS NULL OR b.exit_action='ISSUE' OR i.attendance!='PENDING')
+        ), tasks AS (
+            <include refid="screening"/>
+            UNION ALL
+            <include refid="interviews"/>
+            UNION ALL
+            <include refid="offers"/>
+        )
+        SELECT t.source,t.object_id,t.assignment_id,g.employee_id AS owner_id,e.actual_name AS owner_name,
+               b.department_id,b.opening_id,b.title,b.confidential,b.application_id,
+               CASE WHEN NOT #{team} AND t.source NOT IN ('ASSESS','DRAFT','RESPOND','RELEASE','ARRIVAL')
+                    THEN c.name END AS candidate_name,
+               t.visit_id,b.flow_version,b.stage,t.interview_id,t.participation_id,t.round_no,t.offer_id,t.task_id,
+               t.opened_at,t.scheduled_at,coalesce(t.due_at,d.due_at) AS due_at,t.done,b.paused
+        FROM tasks t JOIN base b USING(visit_id)
+        JOIN t_recruiting_assignment g ON g.assignment_id=t.assignment_id AND g.company_id=#{company}
+        JOIN t_employee e ON e.employee_id=g.employee_id AND NOT e.disabled_flag AND NOT e.deleted_flag
+        JOIN t_candidate c ON c.candidate_id=b.candidate_id AND c.company_id=g.company_id
+        LEFT JOIN t_work_deadline d ON d.company_id=g.company_id AND d.visit_id=t.visit_id
+            AND d.item_key=concat(t.source,'-',t.object_id)
+        WHERE g.revoked_at IS NULL
+        <if test="!team">AND g.employee_id=#{actor}</if>
+    </select>
+</mapper>

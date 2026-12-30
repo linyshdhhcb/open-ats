@@ -267,7 +267,7 @@
           <p>{{ $ui('涉及事项') }}</p>
           <p v-if="!reviewed.result.impacts.length">{{ $ui('未发现其他关联事项') }}</p>
           <p v-for="item in reviewed.result.impacts" :key="item.type + item.id">
-            {{ impactTypes[item.type] || item.type }} #{{ item.id }} · {{ impactStatuses[item.status] || item.status }}
+            {{ $ui(impactTypes[item.type] || item.type) }} #{{ item.id }} · {{ $ui(impactStatuses[item.status] || item.status) }}
           </p>
           <p>{{ $ui('应聘统计影响 · 按原始申请时间归属，不计淘汰') }}</p>
           <CorrectionMetrics preview :rows="reviewed.result.metrics" />

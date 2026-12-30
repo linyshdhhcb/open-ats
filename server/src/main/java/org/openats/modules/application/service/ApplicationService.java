@@ -408,8 +408,9 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
             boolean assigned = !row.isClosedPeriod() || continued.contains(row.getApplicationId())
                     && (!paused || continuedPauses.contains(row.getPauseId()));
             boolean reassign = PauseService.needsReassignment(scope, row) || paused && !assigned && !scope.restricted();
-            List<BoardFlowVO.Target> targets = row.isClosedPeriod() || paused || !allowAdvance || active == null || row.getVisitId() == null ? List.of()
-                    : active.targets(row.getStage(), interviews, row.getVisitId());
+            boolean eligible = !row.isClosedPeriod() && !paused && allowAdvance && active != null && row.getVisitId() != null;
+            List<BoardFlowVO.Target> targets = eligible ? active.targets(row.getStage(), interviews, row.getVisitId()) : List.of();
+            List<BoardFlowVO.Target> waiverTargets = eligible ? active.waiverTargets(row.getStage(), interviews, row.getVisitId()) : List.of();
             var actions = new java.util.ArrayList<String>();
             if (active != null) {
                 if (readCases) actions.add("APPLICATION_CASE_READ");
@@ -427,7 +428,8 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
                     row.isCorrected() && !"CORRECTED".equals(row.getStage()) ? row.getStageLabel() + "（已更正）" : row.getStageLabel(), targets,
                     List.copyOf(actions), scope.restricted() ? null : row.getTerminalVisitId(),
                     !scope.restricted() && row.isWithdrawalPending(), paused,
-                    scope.restricted() ? null : row.getPauseId(), row.getReviewDate(), reassign, row.isClosedPeriod());
+                    scope.restricted() ? null : row.getPauseId(), row.getReviewDate(), reassign, row.isClosedPeriod(),
+                    waiverTargets, waiverTargets.isEmpty() ? List.of() : interviews.waivable().get(row.getVisitId()));
         }).toList());
         return ApiResponse.ok(result);
     }
@@ -442,6 +444,10 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         Long opening = mapper.opening(input.getApplicationId());
         var scope = openings.applicationScope(opening, returning ? Operation.RETURN : Operation.ADVANCE);
         if (scope == null || scope.restricted() || returning && !identity.has("application:board")) return denied();
+        List<VisitFacts.ReviewWaiver> waivers = input.getReviewWaivers() == null ? List.of() : input.getReviewWaivers();
+        if (!waivers.isEmpty() && (returning || !identity.has("application:advance") || !scope.advance())) return denied();
+        if (!waivers.isEmpty() && (input.getFlowVersion() == null || input.getVisitId() == null))
+            return invalid("请核对缺评对应的阶段访问");
         if (returning && (input.getVisitId() == null || input.getFlowVersion() == null || input.getReasonCode() == null))
             return invalid("请核对退回访问、版本和原因");
         boolean legacy = input.getFlowVersion() == null && input.getVisitId() == null && input.getReasonCode() == null;
@@ -459,6 +465,10 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         key.setDigestVersion(2);
         key.setCommand(returning ? "RETURN" : "ADVANCE");
         key.setContentDigest(digest(2, key.getCommand(), legacyDigest, input.getFlowVersion(), input.getVisitId(), input.getReasonCode()));
+        if (!waivers.isEmpty()) {
+            var itemDigests = waivers.stream().map(w -> digest(w.participationId(), w.version(), w.reason())).sorted().toList();
+            key.setContentDigest(digest(key.getContentDigest(), "REVIEW_WAIVERS", String.join("", itemDigests)));
+        }
         if (prior != null) {
             if (prior.getApplicationId() == null) return invalid("请求编号已用于其他内容");
             if (!scope.assignmentId().equals(prior.getAssignmentId())) return denied();
@@ -478,8 +488,15 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
             return invalid("当前访问或流程版本已变化");
         var definition = new BoardDefinition(flows.byVersion(scope.companyId(), current.getFlowVersion()));
         var interviews = facts.interviews(scope.companyId(), List.of(current.getVisitId()));
-        var targets = returning ? definition.returns(current.getStage(), interviews, current.getVisitId())
-                : definition.targets(current.getStage(), interviews, current.getVisitId());
+        List<BoardFlowVO.Target> targets;
+        if (!waivers.isEmpty()) {
+            var required = interviews.waivable().getOrDefault(current.getVisitId(), List.of());
+            if (!matchesMissingReviews(required, waivers)) return invalid("缺评记录已变化或不可豁免，请刷新看板");
+            targets = definition.waiverTargets(current.getStage(), interviews, current.getVisitId());
+        } else {
+            targets = returning ? definition.returns(current.getStage(), interviews, current.getVisitId())
+                    : definition.targets(current.getStage(), interviews, current.getVisitId());
+        }
         if (!returning && definition.screening(current.getStage())
                 && screens.blocked(current.getVisitId(),input.getApplicationId()))
             return invalid("请先完成当前材料的筛选复核并确认通过");
@@ -504,7 +521,15 @@ public class ApplicationService implements InterviewAccess, org.openats.modules.
         key.setResultVisitId(mapper.startTarget(key, input.getReason()));
         if (key.getResultVisitId() == null || mapper.rememberAdvance(key) != 1)
             throw new IllegalStateException("阶段访问或回执写入不完整");
+        if (!waivers.isEmpty()) facts.recordWaivers(scope.companyId(), scope.actorId(), input.getRequestId(), current.getVisitId(), waivers);
         return receipt(key);
+    }
+
+    private static boolean matchesMissingReviews(List<VisitFacts.MissingReview> missing, List<VisitFacts.ReviewWaiver> waivers) {
+        if (missing.size() != waivers.size()) return false;
+        var versions = new java.util.HashMap<Long,Long>();
+        missing.forEach(item -> versions.put(item.participationId(), item.version()));
+        return waivers.stream().allMatch(item -> item.version().equals(versions.remove(item.participationId())));
     }
 
     private static ApplicationVO view(ApplicationEntity row, CandidateMaterials.Snapshot snapshot, Scope scope) {

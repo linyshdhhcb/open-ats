@@ -10,44 +10,94 @@
             <otherwise>FALSE</otherwise>
         </choose>
     </sql>
+    <sql id="ownedOpening">
+        <choose>
+            <when test="!v.openings.isEmpty()">
+                i.opening_id IN <foreach collection="v.openings" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>FALSE</otherwise>
+        </choose>
+    </sql>
+    <!-- The actor's own participation takes precedence even when they also manage this opening. -->
+    <sql id="summaryAccess">
+        COALESCE((
+            SELECT CASE
+                <if test="!v.interviewers.isEmpty()">
+                    WHEN me.participant_role='SCORER'
+                        AND me.interviewer_assignment_id IN
+                        <foreach collection="v.interviewers" item="id" open="(" separator="," close=")">#{id}</foreach>
+                        AND EXISTS(SELECT FROM t_interview_evaluation mine WHERE mine.company_id=me.company_id
+                            AND mine.participation_id=me.participation_id AND mine.submitted_by=#{v.actor})
+                    THEN 'SCORER'
+                </if>
+                WHEN true THEN 'DENIED' END
+            FROM t_interview_participation me
+            WHERE me.company_id=i.company_id AND me.interview_id=i.interview_id AND me.interviewer_employee_id=#{v.actor}
+        ), CASE WHEN <include refid="ownedOpening"/> THEN 'OWNER' ELSE 'DENIED' END)
+    </sql>
+    <sql id="waiverJoin">
+        LEFT JOIN t_interview_waiver w ON w.company_id=p.company_id AND w.participation_id=p.participation_id
+    </sql>
     <sql id="scope">
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
         LEFT JOIN t_interview_evaluation e ON e.company_id=p.company_id AND e.participation_id=p.participation_id
+        <include refid="waiverJoin"/>
         WHERE i.company_id=#{q.companyId}
+        <if test="q.interviewId != null">AND i.interview_id=#{q.interviewId}</if>
         <if test="q.from != null">AND i.starts_at >= #{q.from}</if>
         <if test="q.to != null">AND i.starts_at &lt; #{q.to}</if>
         AND ((<include refid="assigned"/>)
-        <if test="!v.openings.isEmpty() and !v.schedulers.isEmpty()">
-            OR (i.scheduled_by=#{v.actor} AND i.scheduler_assignment_id IN
-            <foreach collection="v.schedulers" item="id" open="(" separator="," close=")">#{id}</foreach>
-            AND i.opening_id IN
-            <foreach collection="v.openings" item="id" open="(" separator="," close=")">#{id}</foreach>)
-        </if>)
+            OR <include refid="ownedOpening"/>)
     </sql>
     <select id="count" resultType="long">
         SELECT count(*) <include refid="scope"/>
     </select>
     <select id="page" resultType="org.openats.modules.interview.entity.InterviewEntity">
-        SELECT i.interview_id,i.application_id,i.visit_id,i.opening_id,i.department_id,i.location,i.zone_id,i.local_date,
+        SELECT i.arrangement_version,i.round_no,p.participant_role,i.interview_id,i.application_id,i.visit_id,i.opening_id,i.department_id,i.location,i.zone_id,i.local_date,
                (SELECT c.name FROM t_application a JOIN t_candidate c USING(company_id,candidate_id)
                  WHERE a.company_id=i.company_id AND a.opening_id=i.opening_id AND a.application_id=i.application_id) AS candidate_name,
                (SELECT o.title FROM t_opening o WHERE o.company_id=i.company_id AND o.opening_id=i.opening_id) AS opening_title,
                (SELECT emp.actual_name FROM t_employee emp WHERE emp.employee_id=p.interviewer_employee_id) AS interviewer_name,
-               i.scheduled_by,i.scheduler_assignment_id,i.starts_at,i.ends_at,p.participation_id,
-               p.interviewer_employee_id,p.interviewer_assignment_id,<include refid="attendance"/>,p.actual_at,p.version,
-               e.submitted_at AS evaluated_at,CASE WHEN <include refid="assigned"/> THEN e.conclusion END AS conclusion
+               i.scheduled_by,i.scheduler_assignment_id,
+               (SELECT o.owner_assignment_id FROM t_opening o WHERE o.company_id=i.company_id AND o.opening_id=i.opening_id) AS owner_assignment_id,i.starts_at,i.ends_at,p.participation_id,
+               p.interviewer_employee_id,p.interviewer_assignment_id,<include refid="attendance"/>,i.actual_at,p.version,
+               <include refid="summaryAccess"/> AS summary_scope,
+               e.submitted_at AS evaluated_at,w.participation_id IS NOT NULL AS waived,
+               CASE WHEN e.submitted_by=#{v.actor} AND (<include refid="assigned"/>) THEN e.conclusion END AS conclusion
         <include refid="scope"/>
-        ORDER BY i.starts_at,i.interview_id LIMIT #{q.pageSize} OFFSET #{offset}
+        ORDER BY i.starts_at,i.interview_id,p.participation_id LIMIT #{q.pageSize} OFFSET #{offset}
+    </select>
+    <select id="companyOfInterview" resultType="long">
+        SELECT company_id FROM t_interview WHERE interview_id=#{interview}
+    </select>
+    <select id="summaryScope" resultType="string">
+        SELECT <include refid="summaryAccess"/> FROM t_interview i WHERE i.interview_id=#{interview}
+    </select>
+    <select id="reviewEntries" resultType="org.openats.modules.interview.vo.ReviewSummaryVO$Entry">
+        SELECT p.participation_id,p.interviewer_employee_id,emp.actual_name AS interviewer_name,
+               e.participation_id IS NOT NULL AS submitted,
+               e.participation_id IS NOT NULL AND e.score IS NULL AS legacy,
+               w.participation_id IS NOT NULL AS waived,
+               e.score, CASE WHEN e.score IS NOT NULL OR e.submitted_by=#{actor} THEN e.conclusion END AS conclusion,
+               CASE WHEN e.submitted_by=#{actor} THEN e.private_note END AS private_note,e.submitted_at,
+               w.reason AS waiver_reason,w.actor_id AS waived_by,w.waived_at
+        FROM t_interview_participation p LEFT JOIN t_employee emp ON emp.employee_id=p.interviewer_employee_id
+        LEFT JOIN t_interview_evaluation e USING(company_id,participation_id)
+        LEFT JOIN t_interview_waiver w ON CAST(#{owner} AS boolean)
+          AND w.company_id=p.company_id AND w.participation_id=p.participation_id
+        WHERE p.company_id=#{company} AND p.interview_id=#{interview} AND p.participant_role='SCORER'
+        ORDER BY p.participation_id
     </select>
     <sql id="attendance">
-        CASE WHEN p.attendance='PENDING' AND EXISTS (
-            SELECT FROM t_interview_option io WHERE io.interview_id=i.interview_id
+        CASE WHEN i.cancelled_at IS NOT NULL THEN 'CANCELLED' WHEN i.attendance='PENDING' AND EXISTS (
+            SELECT FROM t_interview_option io WHERE io.interview_id=i.interview_id AND NOT io.retired
             GROUP BY io.interview_id HAVING count(io.selected_at)=0
-        ) THEN 'INVITED' ELSE p.attendance END AS attendance
+        ) THEN 'INVITED' ELSE i.attendance END AS attendance
     </sql>
     <sql id="participant">
-        SELECT i.company_id,i.department_id,i.opening_id,i.interview_id,i.application_id,i.visit_id,i.starts_at,
-               i.scheduled_by,i.scheduler_assignment_id,p.interviewer_employee_id,p.interviewer_assignment_id,
+        SELECT i.arrangement_version,i.round_no,p.participant_role,i.company_id,i.department_id,i.opening_id,i.interview_id,i.application_id,i.visit_id,i.starts_at,i.ends_at,
+               i.scheduled_by,i.scheduler_assignment_id,
+               (SELECT o.owner_assignment_id FROM t_opening o WHERE o.company_id=i.company_id AND o.opening_id=i.opening_id) AS owner_assignment_id,p.interviewer_employee_id,p.interviewer_assignment_id,
                p.participation_id,p.version,<include refid="attendance"/>
         FROM t_interview_participation p JOIN t_interview i USING(company_id,interview_id)
         WHERE p.participation_id=#{id}
@@ -60,30 +110,41 @@
     </select>
     <insert id="schedule" useGeneratedKeys="true" keyColumn="interview_id" keyProperty="interviewId">
         INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,
-            local_date,location,scheduled_by,scheduler_assignment_id,visit_id)
-        VALUES(#{companyId},#{openingId},#{departmentId},#{applicationId},#{startsAt},#{endsAt},#{zoneId},
-            #{localDate},#{location},#{scheduledBy},#{schedulerAssignmentId},#{visitId})
-        ON CONFLICT (company_id,application_id,visit_id) DO NOTHING
+            local_date,location,scheduled_by,scheduler_assignment_id,visit_id,round_no)
+        SELECT #{companyId},#{openingId},#{departmentId},#{applicationId},#{startsAt},#{endsAt},#{zoneId},
+            #{localDate},#{location},#{scheduledBy},#{schedulerAssignmentId},#{visitId},#{roundNo}
+        WHERE #{roundNo}=1+(SELECT coalesce(max(round_no),0) FROM t_interview WHERE company_id=#{companyId} AND visit_id=#{visitId})
+        ON CONFLICT (company_id,application_id,visit_id,round_no) DO NOTHING
     </insert>
     <insert id="participate" useGeneratedKeys="true" keyColumn="participation_id" keyProperty="participationId">
-        INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id)
-        VALUES(#{companyId},#{interviewId},#{interviewerEmployeeId},#{interviewerAssignmentId})
+        INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id,participant_role)
+        VALUES(#{companyId},#{interviewId},#{interviewerEmployeeId},#{interviewerAssignmentId},#{participantRole})
     </insert>
     <update id="attend">
-        UPDATE t_interview_participation SET attendance=#{input.attendance},actual_at=#{input.actualAt},
-               recorded_by=#{actor},recorded_at=statement_timestamp(),version=version+1
-        WHERE participation_id=#{input.participationId} AND version=#{input.expectedVersion} AND attendance='PENDING'
+        WITH changed AS (
+            UPDATE t_interview i SET attendance=#{input.attendance},actual_at=#{input.actualAt},
+                recorded_by=#{actor},recorded_at=statement_timestamp()
+            FROM t_interview_participation p WHERE p.participation_id=#{input.participationId}
+              AND p.version=#{input.expectedVersion} AND p.interview_id=i.interview_id AND i.cancelled_at IS NULL AND i.attendance='PENDING'
+            RETURNING i.interview_id
+        )
+        UPDATE t_interview_participation p SET version=version+1 FROM changed
+        WHERE p.interview_id=changed.interview_id
     </update>
     <update id="markEvaluated">
-        UPDATE t_interview_participation SET version=version+1
-        WHERE participation_id=#{input.participationId} AND interviewer_employee_id=#{actor}
-          AND attendance='PRESENT' AND version=#{input.expectedVersion}
+        UPDATE t_interview_participation p SET version=version+1 FROM t_interview i
+        WHERE p.participation_id=#{input.participationId} AND p.interviewer_employee_id=#{actor}
+          AND p.participant_role='SCORER' AND p.interview_id=i.interview_id AND i.attendance='PRESENT'
+          AND p.version=#{input.expectedVersion}
           AND NOT EXISTS (SELECT 1 FROM t_interview_evaluation WHERE participation_id=#{input.participationId})
+          AND NOT EXISTS (SELECT 1 FROM t_interview_waiver WHERE participation_id=#{input.participationId})
     </update>
     <insert id="evaluate">
-        INSERT INTO t_interview_evaluation(company_id,participation_id,submitted_by,conclusion)
-        SELECT company_id,participation_id,#{actor},#{input.conclusion} FROM t_interview_participation
-        WHERE participation_id=#{input.participationId} AND interviewer_employee_id=#{actor} AND attendance='PRESENT'
+        INSERT INTO t_interview_evaluation(company_id,participation_id,submitted_by,conclusion,score,private_note)
+        SELECT p.company_id,p.participation_id,#{actor},#{input.conclusion},#{input.score},#{input.privateNote} FROM t_interview_participation p
+        JOIN t_interview i USING(company_id,interview_id)
+        WHERE p.participation_id=#{input.participationId} AND p.interviewer_employee_id=#{actor}
+          AND p.participant_role='SCORER' AND i.attendance='PRESENT'
     </insert>
     <select id="receipt" resultType="org.openats.modules.interview.entity.InterviewReceiptEntity">
         SELECT assignment_id,content_digest,interview_id,participation_id,version,digest_version FROM t_interview_receipt
@@ -96,41 +157,73 @@
                #{interviewId},#{participationId},#{version},#{digestVersion})
     </insert>
     <select id="facts" resultType="org.openats.modules.interview.mapper.InterviewMapper$Fact">
-        SELECT i.visit_id,p.attendance,(e.submitted_at IS NOT NULL) AS evaluated
+        SELECT i.visit_id,i.round_no,p.participation_id,p.version,coalesce(emp.actual_name, concat('#',p.interviewer_employee_id)) AS reviewer_name,
+               i.attendance,e.participation_id IS NOT NULL AS evaluated,w.participation_id IS NOT NULL AS waived,
+               count(e.participation_id) OVER (PARTITION BY i.interview_id) AS submitted_in_round
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
+        LEFT JOIN t_employee emp ON emp.employee_id=p.interviewer_employee_id
         LEFT JOIN t_interview_evaluation e ON e.company_id=p.company_id AND e.participation_id=p.participation_id
-        WHERE i.company_id=#{company} AND i.visit_id IN
+        <include refid="waiverJoin"/>
+        WHERE i.company_id=#{company} AND i.cancelled_at IS NULL AND p.participant_role='SCORER' AND i.visit_id IN
         <foreach collection="visits" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY i.visit_id,i.round_no,p.participation_id
+    </select>
+    <insert id="recordWaivers">
+        INSERT INTO t_interview_waiver(company_id,interview_id,participation_id,participation_version,actor_id,request_id,reason)
+        SELECT p.company_id,p.interview_id,p.participation_id,p.version,#{actor},#{requestId},w.reason
+        FROM (VALUES
+        <foreach collection="waivers" item="w" separator=",">
+            (CAST(#{w.participationId} AS bigint),CAST(#{w.version} AS bigint),CAST(#{w.reason} AS text))
+        </foreach>) AS w(id,version,reason)
+        JOIN t_interview_participation p ON p.participation_id=w.id AND p.version=w.version
+        JOIN t_interview i USING(company_id,interview_id)
+        WHERE p.company_id=#{company} AND i.visit_id=#{visit} AND i.cancelled_at IS NULL
+          AND p.participant_role='SCORER' AND i.attendance='PRESENT'
+          AND NOT EXISTS (SELECT FROM t_interview_evaluation e WHERE e.participation_id=p.participation_id)
+    </insert>
+    <select id="successorEmployee" resultType="long">
+        SELECT employee_id FROM t_recruiting_assignment WHERE company_id=#{companyId} AND assignment_id=#{ownerAssignmentId}
     </select>
     <select id="pendingDuties" resultType="org.openats.modules.interview.mapper.InterviewMapper$PendingInterview">
-        SELECT DISTINCT p.interviewer_employee_id,p.interviewer_assignment_id,i.department_id
+        SELECT i.interview_id,p.interviewer_employee_id,p.interviewer_assignment_id,i.department_id
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
-        WHERE i.company_id=#{companyId} AND i.opening_id=#{openingId} AND p.attendance='PENDING'
-          AND i.scheduler_assignment_id!=#{ownerAssignmentId}
+        WHERE i.company_id=#{companyId} AND i.opening_id=#{openingId} AND i.cancelled_at IS NULL AND i.attendance='PENDING'
+          AND p.participant_role='SCORER' AND i.scheduler_assignment_id!=#{ownerAssignmentId}
     </select>
     <select id="inspect" resultType="org.openats.modules.interview.mapper.InterviewMapper$PauseItem">
         SELECT p.participation_id AS id,p.version,p.interviewer_assignment_id AS assignment_id,
-               i.scheduler_assignment_id AS scheduler,i.department_id AS department
+               (SELECT o.owner_assignment_id FROM t_opening o WHERE o.opening_id=i.opening_id) AS scheduler,i.department_id AS department
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
         LEFT JOIN t_interview_evaluation e ON e.company_id=p.company_id AND e.participation_id=p.participation_id
-        WHERE i.company_id=#{company} AND i.visit_id=#{visit}
-          AND (p.attendance='PENDING' OR (p.attendance='PRESENT' AND e.participation_id IS NULL))
+        <include refid="waiverJoin"/>
+        WHERE i.cancelled_at IS NULL AND i.company_id=#{company} AND i.visit_id=#{visit}
+          AND (i.attendance='PENDING' OR (i.attendance='PRESENT' AND p.participant_role='SCORER'
+               AND e.participation_id IS NULL AND w.participation_id IS NULL))
         ORDER BY p.participation_id
     </select>
+    <sql id="dutyState">
+        CASE WHEN i.cancelled_at IS NOT NULL THEN 'CANCELLED'
+             WHEN w.participation_id IS NOT NULL THEN 'WAIVED'
+             WHEN i.attendance='PRESENT' AND p.participant_role='OBSERVER' THEN 'ATTENDED'
+             ELSE i.attendance END
+    </sql>
     <select id="impacts" resultType="org.openats.modules.interview.mapper.InterviewMapper$ImpactRow">
         SELECT CASE WHEN e.participation_id IS NULL THEN 'INTERVIEW' ELSE 'EVALUATION' END AS type,
-               p.participation_id AS id,p.version,p.attendance AS status
+               p.participation_id AS id,p.version,<include refid="dutyState"/> AS status
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
         LEFT JOIN t_interview_evaluation e ON e.company_id=p.company_id AND e.participation_id=p.participation_id
+        <include refid="waiverJoin"/>
         WHERE i.company_id=#{company} AND i.application_id=#{application} ORDER BY p.participation_id
     </select>
     <select id="closure" resultType="org.openats.modules.interview.mapper.InterviewMapper$ClosureRow">
-        SELECT 'INTERVIEW' AS type,p.participation_id AS id,p.version,p.attendance AS state,
+        SELECT 'INTERVIEW' AS type,p.participation_id AS id,p.version,<include refid="dutyState"/> AS state,
             p.interviewer_assignment_id AS assignment,'INTERVIEW_RESULT' AS action,
-            (p.attendance='ABSENT' OR e.participation_id IS NOT NULL) AS finished,
+            (i.cancelled_at IS NOT NULL OR i.attendance='ABSENT' OR e.participation_id IS NOT NULL
+                OR w.participation_id IS NOT NULL OR (p.participant_role='OBSERVER' AND i.attendance='PRESENT')) AS finished,
             CAST(NULL AS bigint) AS case_id,concat(i.starts_at,'/',i.ends_at,'/',i.location) AS detail
         FROM t_interview i JOIN t_interview_participation p USING(company_id,interview_id)
         LEFT JOIN t_interview_evaluation e USING(company_id,participation_id)
+        <include refid="waiverJoin"/>
         WHERE i.company_id=#{company} AND i.opening_id=#{opening}
     </select>
     <insert id="addOption">
@@ -140,41 +233,112 @@
         FROM t_interview i JOIN t_interview_option o ON o.interview_id=i.interview_id
         JOIN t_interview_participation p ON p.interview_id=i.interview_id
         JOIN t_stage_visit v ON v.visit_id=i.visit_id AND v.application_id=i.application_id
-        JOIN t_opening j ON j.opening_id=i.opening_id AND j.owner_assignment_id=i.scheduler_assignment_id
+        JOIN t_opening j ON j.opening_id=i.opening_id AND j.owner_assignment_id=coalesce(i.handling_assignment_id,i.scheduler_assignment_id)
         JOIN t_recruiting_assignment r ON r.assignment_id=p.interviewer_assignment_id
-        WHERE i.application_id=#{application} AND v.exited_at IS NULL AND p.attendance='PENDING'
+        WHERE i.application_id=#{application} AND v.exited_at IS NULL AND i.cancelled_at IS NULL AND i.attendance='PENDING'
         AND r.revoked_at IS NULL AND (r.valid_until IS NULL OR r.valid_until>clock_timestamp())
-        AND o.starts_at>clock_timestamp()
-        AND NOT EXISTS(SELECT FROM t_stage_pause s WHERE s.visit_id=i.visit_id AND (s.ended_at IS NULL OR s.started_at>=i.scheduled_at))
+        AND NOT EXISTS (SELECT FROM t_interview_participation member
+            JOIN t_recruiting_assignment grant_row ON grant_row.assignment_id=member.interviewer_assignment_id
+            WHERE member.interview_id=i.interview_id AND (grant_row.revoked_at IS NOT NULL
+               OR grant_row.valid_until &lt;=clock_timestamp()))
+        AND NOT o.retired AND o.starts_at>clock_timestamp()
+        AND NOT EXISTS(SELECT FROM t_stage_pause s WHERE s.visit_id=i.visit_id AND (s.ended_at IS NULL OR s.started_at>=coalesce(i.revised_at,i.scheduled_at)))
         AND NOT EXISTS(SELECT FROM t_interview_option x WHERE x.interview_id=i.interview_id
-            AND x.selected_at IS NOT NULL AND x.starts_at &lt;= clock_timestamp())
+            AND NOT x.retired AND x.selected_at IS NOT NULL AND x.starts_at &lt;= clock_timestamp())
     </sql>
+    <select id="lockInvitationCompany" resultType="long" flushCache="true" useCache="false">
+        SELECT company_id FROM t_recruiting_company WHERE company_id=#{company} FOR UPDATE
+    </select>
+    <select id="invitationSubject" resultType="org.openats.modules.interview.mapper.InterviewMapper$InvitationSubject">
+        SELECT i.application_id,j.department_id,j.owner_assignment_id,j.confidential,i.arrangement_version,i.round_no
+        FROM t_interview i JOIN t_opening j USING(company_id,opening_id)
+        WHERE i.company_id=#{company} AND i.interview_id=#{interview} AND j.owner_employee_id=#{actor}
+    </select>
+    <select id="awaitingBooking" resultType="boolean">
+        SELECT EXISTS (SELECT 1 <include refid="bookable"/>
+            AND i.interview_id=#{interview}
+            AND NOT EXISTS (SELECT FROM t_interview_option x WHERE x.interview_id=i.interview_id
+                AND NOT x.retired AND x.selected_at IS NOT NULL)
+            AND NOT EXISTS (SELECT FROM t_portal_withdrawal t WHERE t.application_id=i.application_id)
+            AND NOT EXISTS (SELECT FROM t_application_case ac WHERE ac.source_application_id=i.application_id
+                AND ac.status='CORRECTED')
+            AND NOT EXISTS (SELECT FROM t_opening_period op JOIN t_application app USING(company_id,opening_id)
+                WHERE app.application_id=i.application_id AND op.closed_at>=app.created_at))
+    </select>
+    <select id="verifiedContact" resultType="org.openats.modules.interview.mapper.InterviewMapper$Contact"
+            useCache="false" flushCache="true">
+        SELECT a.access_id,e.event_id,a.email
+        FROM t_portal_access a JOIN t_portal_event e ON e.access_id=a.access_id
+        WHERE a.company_id=#{company} AND a.application_id=#{application} AND a.verified_at IS NOT NULL
+          AND e.event_id=(SELECT max(event_id) FROM t_portal_event
+                          WHERE access_id=a.access_id AND purpose='INTERVIEW_CONTACT')
+          AND e.action='GRANT' AND e.notice_version='INTERVIEW-1'
+    </select>
+    <select id="cancelledRounds" resultType="int">
+        SELECT i.round_no FROM t_interview i JOIN t_stage_visit v USING(company_id,application_id,visit_id)
+        WHERE i.application_id=#{application} AND v.exited_at IS NULL AND i.cancelled_at IS NOT NULL ORDER BY i.round_no
+    </select>
     <select id="options" resultType="org.openats.modules.interview.mapper.InterviewMapper$Slot">
-        SELECT o.option_id,o.starts_at,o.starts_at+(i.ends_at-i.starts_at) AS ends_at,i.zone_id,i.location,
-               o.selected_at IS NOT NULL AS selected
-        <include refid="bookable"/> ORDER BY o.starts_at
+        SELECT DISTINCT o.option_id,o.starts_at,o.starts_at+(i.ends_at-i.starts_at) AS ends_at,i.zone_id,i.location,
+               o.selected_at IS NOT NULL AS selected,i.round_no,i.arrangement_version
+        <include refid="bookable"/> ORDER BY i.round_no,o.starts_at
     </select>
     <select id="lockBooking" resultType="long">
-        SELECT i.interview_id <include refid="bookable"/> AND o.option_id=#{option} FOR UPDATE
+        SELECT i.interview_id FROM t_interview i WHERE i.interview_id IN (
+            SELECT i.interview_id <include refid="bookable"/> AND o.option_id=#{option} ORDER BY r.assignment_id FOR UPDATE
+        ) FOR UPDATE
     </select>
     <select id="selected" resultType="long">
-        SELECT option_id FROM t_interview_option WHERE interview_id=#{interview} AND selected_at IS NOT NULL
+        SELECT option_id FROM t_interview_option WHERE interview_id=#{interview} AND NOT retired AND selected_at IS NOT NULL
     </select>
-    <select id="conflict" resultType="boolean">
-        SELECT EXISTS(SELECT FROM t_interview i JOIN t_interview_participation p USING(interview_id)
-        JOIN t_interview_option o ON o.option_id=#{option}
-        JOIN t_interview_participation other ON other.interviewer_employee_id=p.interviewer_employee_id
-        JOIN t_interview b ON b.interview_id=other.interview_id
-        JOIN t_stage_visit v ON v.visit_id=b.visit_id AND v.exited_at IS NULL
-        WHERE i.interview_id=#{interview} AND b.interview_id!=i.interview_id
-          AND b.starts_at &lt; o.starts_at+(i.ends_at-i.starts_at) AND b.ends_at>o.starts_at
-          AND NOT EXISTS(SELECT FROM t_interview_option x WHERE x.interview_id=b.interview_id
-              GROUP BY x.interview_id HAVING count(x.selected_at)=0))
+    <!-- The same company lock is acquired by staff scheduling through recruiting.lockForWrite. -->
+    <select id="lockBookingCompany" resultType="long">
+        SELECT company_id FROM t_recruiting_company WHERE company_id=(
+            SELECT i.company_id FROM t_interview i JOIN t_interview_option o USING(interview_id)
+            WHERE i.application_id=#{application} AND o.option_id=#{option}
+        ) FOR UPDATE
     </select>
-    <update id="clearBooking">UPDATE t_interview_option SET selected_at=NULL WHERE interview_id=#{interview}</update>
+    <select id="paused" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_stage_pause WHERE visit_id=#{visit} AND ended_at IS NULL)
+    </select>
+    <select id="slot" resultType="org.openats.modules.interview.mapper.InterviewMapper$BookingSlot">
+        SELECT i.company_id,o.starts_at,o.starts_at+(i.ends_at-i.starts_at) AS ends_at,i.arrangement_version
+        FROM t_interview i JOIN t_interview_option o USING(interview_id) WHERE o.option_id=#{option} AND NOT o.retired
+    </select>
+    <sql id="reserved">
+        b.cancelled_at IS NULL AND NOT EXISTS(SELECT FROM t_interview_option x
+            WHERE x.interview_id=b.interview_id AND NOT x.retired
+            GROUP BY x.interview_id HAVING count(x.selected_at)=0 AND b.arrangement_version=1)
+    </sql>
+    <select id="overlaps" resultType="boolean">
+        SELECT EXISTS(SELECT FROM t_interview b JOIN t_stage_visit v USING(visit_id)
+        WHERE b.company_id=#{company} AND b.interview_id!=#{except} AND v.exited_at IS NULL
+          AND b.starts_at &lt; #{end} AND b.ends_at>#{start} AND <include refid="reserved"/>
+          AND (b.application_id=#{application} OR EXISTS (SELECT FROM t_interview_participation p
+              WHERE p.interview_id=b.interview_id AND p.interviewer_employee_id IN
+              <foreach collection="employees" item="employee" open="(" separator="," close=")">#{employee}</foreach>)))
+    </select>
+    <select id="participants" resultType="long">
+        SELECT interviewer_employee_id FROM t_interview_participation WHERE interview_id=#{interview}
+    </select>
+    <update id="cancel">
+        UPDATE t_interview SET cancelled_at=statement_timestamp(),arrangement_version=arrangement_version+1 WHERE interview_id=#{interview}
+    </update>
+    <update id="retireOptions">
+        UPDATE t_interview_option SET retired=true WHERE interview_id=#{interview} AND NOT retired
+    </update>
+    <update id="move">
+        UPDATE t_interview SET starts_at=#{start},ends_at=#{end},zone_id=#{zone},revised_at=statement_timestamp(),handling_assignment_id=#{assignment},
+            local_date=timezone(#{zone},CAST(#{start} AS timestamptz))::date,arrangement_version=arrangement_version+1
+        WHERE interview_id=#{interview}
+    </update>
+    <update id="invalidateParticipationVersions">
+        UPDATE t_interview_participation SET version=version+1 WHERE interview_id=#{interview}
+    </update>
+    <update id="clearBooking">UPDATE t_interview_option SET selected_at=NULL WHERE interview_id=#{interview} AND NOT retired</update>
     <update id="selectBooking">UPDATE t_interview_option SET selected_at=clock_timestamp() WHERE option_id=#{option}</update>
     <update id="reschedule">
-        UPDATE t_interview i SET starts_at=o.starts_at, ends_at=o.starts_at+(i.ends_at-i.starts_at),
+        UPDATE t_interview i SET arrangement_version=arrangement_version+1, starts_at=o.starts_at, ends_at=o.starts_at+(i.ends_at-i.starts_at),
           local_date=CAST(timezone(i.zone_id,o.starts_at) AS date)
         FROM t_interview_option o WHERE i.interview_id=#{interview} AND o.option_id=#{option}
     </update>

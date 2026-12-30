@@ -1,11 +1,14 @@
 <script setup lang="ts">
   import { ui } from '/@/i18n/ui';
   import { useI18n } from 'vue-i18n';
-  import { computed, ref, onMounted } from 'vue';
+  import { ref, onMounted, onScopeDispose } from 'vue';
   import { uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
 
+  import { displaySlotTime } from '../interview/schedule-policy';
   import { formatSalary } from '../offer/offer-policy';
   import PortalIntake from './portal-intake.vue';
+  import PortalConsent from './components/portal-consent.vue';
+  import { consentState, type ConsentPurpose } from '/@/utils/portal-consent-utils';
   const intake = ref<InstanceType<typeof PortalIntake>>();
   const publication = Number(new URLSearchParams(location.search).get('draft'));
   const reference = ref('');
@@ -17,6 +20,7 @@
   const newProof = ref('');
   const profile = ref<PortalProfile>();
   const { locale } = useI18n();
+  const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const props = defineProps<{ access?: string }>();
   const emit = defineEmits(['close']);
   const session = ref(props.access || '');
@@ -25,7 +29,6 @@
   const notice = ref('');
   const failure = ref('');
   const changing = ref(false);
-  const granted = computed(() => profile.value?.history[0]?.action === 'GRANT');
 
   const supplementText = ref('');
   const supplementAsset = ref<string>();
@@ -66,8 +69,11 @@
   const choice = ref<number>();
   async function book() {
     if (!choice.value || !profile.value) return;
-    const previous = profile.value.options.find(item => item.selected)?.optionId;
-    profile.value = await portalApi.book(session.value, choice.value, previous);
+    const slots = profile.value.options;
+    const chosen = slots.find(item => item.optionId === choice.value);
+    if (!chosen) return;
+    const previous = slots.find(item => item.roundNo === chosen.roundNo && item.selected)?.optionId;
+    profile.value = await portalApi.book(session.value, choice.value, previous, chosen.arrangementVersion);
     choice.value = undefined;
     notice.value = '面试预约已更新';
   }
@@ -79,9 +85,14 @@
     replacement.value = oldProof.value = newProof.value = proof.value = '';
     changing.value = false;
   }
-  window.addEventListener('pagehide', () => {
+  function clearPrivateState() {
     clear();
     reference.value = email.value = '';
+  }
+  window.addEventListener('pagehide', clearPrivateState);
+  onScopeDispose(() => {
+    window.removeEventListener('pagehide', clearPrivateState);
+    clearPrivateState();
   });
 
   async function run(action: () => Promise<void>) {
@@ -124,10 +135,13 @@
       throw error;
     }
   }
-  async function consent() {
+  async function consent(purpose: ConsentPurpose) {
     if (!profile.value) return;
-    profile.value = await portalApi.consent(session.value, profile.value, !granted.value);
-    notice.value = granted.value ? '已同意人才储备联系' : '已撤销人才储备联系授权';
+    profile.value = await portalApi.consent(session.value, profile.value, purpose);
+    const granted = consentState(profile.value, purpose)?.granted;
+    notice.value = purpose === 'INTERVIEW_CONTACT'
+      ? granted ? '已同意接收面试预约邮件' : '已撤销面试邮件授权'
+      : granted ? '已同意人才储备联系' : '已撤销人才储备联系授权';
   }
   async function change() {
     await portalApi.change(session.value, replacement.value);
@@ -178,13 +192,17 @@
         <section v-if="profile.applicationId">
           <h2>{{ $ui('应聘进度') }}</h2>
           <ol><li v-for="(step, index) in profile.progress" :key="index">{{ $ui(step.label) }} · {{ new Date(step.enteredAt).toLocaleString(locale.replace('_', '-')) }}</li></ol>
+          <p v-for="round in profile.cancelledRounds" :key="'cancelled-' + round">{{ $ui('面试轮次') }} {{ round }} · {{ $ui('已取消') }}</p>
+          <PortalConsent :profile="profile" purpose="INTERVIEW_CONTACT" :revoke-only="!!profile.withdrawal"
+            @change="purpose => run(() => consent(purpose))" />
           <form v-if="profile.options.length" @submit.prevent="run(book)">
             <h2>{{ $ui('预约面试或改期') }}</h2>
             <p v-for="slot in profile.options" :key="slot.optionId">
               <input :id="'slot-' + slot.optionId" v-model="choice" type="radio" name="slot" :value="slot.optionId" />
-              <label :for="'slot-' + slot.optionId">{{ slot.selected ? $ui('已约 · ') : '' }}
-                {{ new Date(slot.startsAt).toLocaleString(locale.replace('_', '-'), { timeZone: slot.zoneId }) }} –
-                {{ new Date(slot.endsAt).toLocaleString(locale.replace('_', '-'), { timeZone: slot.zoneId }) }} · {{ slot.zoneId }} · {{ slot.location }}</label>
+              <label :for="'slot-' + slot.optionId">{{ $ui('面试轮次') }} {{ slot.roundNo }} · {{ slot.selected ? $ui('已约 · ') : '' }}
+                {{ displaySlotTime(slot.startsAt, slot.zoneId, locale) }} –
+                {{ displaySlotTime(slot.endsAt, slot.zoneId, locale) }} · {{ slot.zoneId }} · {{ slot.location }}
+                <small v-if="viewerZone && viewerZone !== slot.zoneId">({{ viewerZone }} · {{ displaySlotTime(slot.startsAt, viewerZone, locale) }} – {{ displaySlotTime(slot.endsAt, viewerZone, locale) }})</small></label>
             </p>
             <button :disabled="!choice">{{ $ui('确认预约') }}</button>
           </form>
@@ -207,15 +225,7 @@
             <button :disabled="!supplementText.trim() && !supplementAsset">{{ $ui('提交补件') }}</button>
           </form>
           </template>
-          <h2>{{ $ui('人才储备联系') }}</h2>
-          <p>{{ $ui('同意后，招聘团队可保存本次应聘资料，并就其他合适职位联系你。撤销后停止此用途的联系，当前应聘继续办理。') }}</p>
-          <p>{{ $ui('告知版本') }} {{ profile.noticeVersion }} · {{ granted ? $ui('已授权') : $ui('未授权') }}</p>
-          <button @click="run(consent)">{{ granted ? $ui('撤销授权') : $ui('同意人才储备联系') }}</button>
-          <ul>
-            <li v-for="item in profile.history" :key="item.eventId">
-              {{ new Date(item.createdAt).toLocaleString(locale.replace('_', '-')) }} · {{ item.action === 'GRANT' ? $ui('授权') : $ui('撤销') }} · {{ item.noticeVersion }}
-            </li>
-          </ul>
+          <PortalConsent :profile="profile" purpose="TALENT" @change="purpose => run(() => consent(purpose))" />
         </section>
         <section>
           <h2>{{ $ui('更换联系邮箱') }}</h2>

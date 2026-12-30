@@ -16,15 +16,17 @@
   import StageActionDialog from './stage-action-dialog.vue';
   import AdvanceDialog from './advance-dialog.vue';
 
-  const props = defineProps<{ access: BoardAccess }>();
+  import type { WorkItem } from '/@/types/workspace/workspace-types';
+
+  const props = defineProps<{ access: BoardAccess; focus?: WorkItem }>();
   const emit = defineEmits<{ denied: [] }>();
   const { data, ready, loading, refresh } = useAuthorizedQuery(() => props.access.openingId, async openingId => {
     const flows = (await applicationApi.boardFlows({ openingId })).data;
     if (!validFlows(flows)) throw new Error('流程定义不可用');
     return flows;
   });
-  const version = shallowRef<number>();
-  const flow = computed(() => data.value?.find(item => item.flowVersion === version.value) ?? data.value?.[0]);
+  const version = shallowRef(props.focus?.flowVersion);
+  const flow = computed(() => data.value?.find(item => item.flowVersion === version.value) ?? (props.focus ? undefined : data.value?.[0]));
   const versions = computed(() => data.value?.map(item => ({
     label: (item.name === '默认招聘流程' ? ui('默认招聘流程') : item.name) + ' · v' + item.flowVersion, value: item.flowVersion,
   })));
@@ -44,7 +46,7 @@
   const pending = shallowRef<{ row: BoardCard; action: StageAction }>();
   const receipt = shallowRef<ApplicationReceipt>();
   const conflict = shallowRef(false);
-  watch(flow, () => { selected.value = undefined; page.value = 1; }, { flush: 'sync' });
+  watch(flow, () => { selected.value = props.focus?.stage; page.value = 1; }, { flush: 'sync' });
   watch([() => props.access, flow, selected, page, pauseFilter], () => {
     transfer.value = undefined;
     inbox.value = undefined;
@@ -84,7 +86,7 @@
   </a-result>
   <a-empty v-else-if="!flow" :description="$ui('没有可查看的流程')" />
   <template v-else>
-    <div class="ats-list-toolbar">
+    <div v-if="!focus" class="ats-list-toolbar">
       <a-select :value="flow.flowVersion" @change="(id: number) => version = id" :options="versions"
         class="selection" :aria-label="$ui('切换流程版本')" />
       <a-select v-model:value="selected" :options="options" show-search option-filter-prop="label" allow-clear
@@ -103,7 +105,7 @@
     <a-alert v-if="receipt" type="success" closable class="feedback" @close="receipt = undefined"
       :message="receiptText(receipt, false, $ui)" />
     <div :key="flow.flowVersion + '-' + generation" class="columns" :class="{ single: !!selected }">
-      <StageColumn v-for="node in visible" :key="node.key + ':' + pauseFilter" :node="node"
+      <StageColumn v-for="node in visible" :key="node.key + ':' + pauseFilter" :node="node" :application-id="focus?.applicationId"
         :paused="pauseFilter === 'all' ? undefined : pauseFilter === 'yes'" :flow-version="flow.flowVersion" :access="access"
         @transfer="(row, kind) => transfer = { row, kind }" @detail="id => detail = id" @advance="row => target = row" @act="(row, action) => pending = { row, action }" @denied="denied" />
     </div>

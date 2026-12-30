@@ -9,7 +9,7 @@
 <template>
   <div>
     <a-popover v-model:open="show" trigger="click" placement="bottomLeft" :getPopupContainer="getPopupContainer">
-      <a-button type="text" @click="showMessage" style="padding: 4px 5px">
+      <a-button type="text" style="padding: 4px 5px" :aria-label="$ui('未读消息')">
         <a-badge :count="unreadMessageCount">
           <div style="width: 26px; height: 26px">
             <BellOutlined :style="{ fontSize: '16px' }" />
@@ -31,7 +31,7 @@
                     <template #title>
                       <div class="title">
                         <a-badge status="error" />
-                        <a @click="showMessageDetail(item)">{{ item.title }}</a>
+                        <a @click="showMessageDetail(item)">{{ item.workCompanyId ? $ui(item.title) : item.title }}</a>
                       </div>
                     </template>
                     <template #description>
@@ -48,21 +48,22 @@
         </a-spin>
       </template>
     </a-popover>
-    <HeaderMessageDetailModal ref="messageDetailModalRef" @refresh="queryMessage" />
+    <MessageDetail ref="messageDetailModalRef" @refresh="queryMessage" />
   </div>
 </template>
 
 <script setup lang="ts">
   import type { MessageItem } from '/@/types/notification/message-types';
-  import { computed, ref } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import { BellOutlined } from '@ant-design/icons-vue';
   import { useUserStore } from '/@/store/auth/user-store';
-  import { errorReporter } from '/@/utils/error-reporting-utils';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { messageApi } from '/@/api/notification/message-api';
   import dayjs from 'dayjs';
   import { theme } from 'ant-design-vue';
   import { useRouter } from 'vue-router';
-  import HeaderMessageDetailModal from './header-message-detail-modal.vue';
+  import MessageDetail from '/@/components/notification/message-detail.vue';
+  import { useI18n } from 'vue-i18n';
 
   const { useToken } = theme;
   const { token } = useToken();
@@ -71,53 +72,22 @@
     return document.body;
   }
 
-  const loading = ref(false);
+  const user = useUserStore();
   const show = ref(false);
+  const unreadMessageCount = computed(() => user.unreadMessageCount);
+  // Closing or reopening the popover must invalidate previous responses, including in the same session.
+  watch(() => user.token, () => { show.value = false; }, { flush: 'sync' });
+  watch(show, open => { if (open) user.queryUnreadMessageCount(); });
+  const { data: messageList, loading, refresh: queryMessage } = useAuthorizedQuery(
+    () => show.value && user.token ? user.token : null,
+    async () => (await messageApi.getMyPage({ pageNum: 1, pageSize: 3, readFlag: false })).data.list
+  );
 
-  // 点击按钮打开消息气泡卡片的同时刷新消息
-  function showMessage() {
-    show.value = true;
-    queryMessage();
-  }
-
-  function closeMessage() {
-    show.value = false;
-  }
-
-  // ------------------------- 查询消息  -------------------------
-
-  // 未读消息
-  const unreadMessageCount = computed(() => {
-    return useUserStore().unreadMessageCount;
-  });
-
-  // 消息列表
-  const messageList = ref<MessageItem[]>([]);
-
-  // 查询我的未读消息
-  async function queryMessage() {
-    try {
-      loading.value = true;
-      let responseModel = await messageApi.getMyPage({
-        pageNum: 1,
-        pageSize: 3,
-        readFlag: false,
-      });
-      messageList.value = responseModel.data.list;
-      // 若中途有新消息了 打开列表也能及时更新未读数量
-      useUserStore().queryUnreadMessageCount();
-    } catch (e) {
-      errorReporter.captureError(e);
-    } finally {
-      loading.value = false;
-    }
-  }
-
-  const messageDetailModalRef = ref<InstanceType<typeof HeaderMessageDetailModal>>();
+  const messageDetailModalRef = ref<InstanceType<typeof MessageDetail>>();
 
   function showMessageDetail(data: MessageItem) {
     messageDetailModalRef.value?.show(data);
-    closeMessage();
+    show.value = false;
   }
 
   const router = useRouter();
@@ -128,46 +98,18 @@
   }
 
   // ------------------------- 时间计算  -------------------------
+  const { locale } = useI18n();
   function timeago(dateStr: string) {
-    let dateTimeStamp = dayjs(dateStr).toDate().getTime();
-    let result = '';
-    let minute = 1000 * 60; //把分，时，天，周，半个月，一个月用毫秒表示
-    let hour = minute * 60;
-    let day = hour * 24;
-    let week = day * 7;
-    let month = day * 30;
-    let now = new Date().getTime(); //获取当前时间毫秒
-    let diffValue = now - dateTimeStamp; //时间差
-
-    if (diffValue < 0) {
-      return '刚刚';
+    const created = dayjs(dateStr);
+    if (!created.isValid()) return dateStr;
+    const format = new Intl.RelativeTimeFormat(locale.value.replace('_', '-'), { numeric: 'auto' });
+    const elapsed = dayjs();
+    if (elapsed.diff(created, 'day') > 30) return created.format('YYYY-MM-DD');
+    for (const unit of ['week', 'day', 'hour', 'minute'] as const) {
+      const amount = elapsed.diff(created, unit);
+      if (amount > 0) return format.format(-amount, unit);
     }
-    let minC = diffValue / minute; //计算时间差的分，时，天，周，月
-    let hourC = diffValue / hour;
-    let dayC = diffValue / day;
-    let weekC = diffValue / week;
-    let monthC = diffValue / month;
-    if (monthC >= 1 && monthC <= 3) {
-      result = ' ' + Math.trunc(monthC) + '月前';
-    } else if (weekC >= 1 && weekC <= 3) {
-      result = ' ' + Math.trunc(weekC) + '周前';
-    } else if (dayC >= 1 && dayC <= 6) {
-      result = ' ' + Math.trunc(dayC) + '天前';
-    } else if (hourC >= 1 && hourC <= 23) {
-      result = ' ' + Math.trunc(hourC) + '小时前';
-    } else if (minC >= 1 && minC <= 59) {
-      result = ' ' + Math.trunc(minC) + '分钟前';
-    } else if (diffValue >= 0 && diffValue <= minute) {
-      result = '刚刚';
-    } else {
-      let datetime = new Date();
-      datetime.setTime(dateTimeStamp);
-      let year = datetime.getFullYear();
-      let month = datetime.getMonth() + 1 < 10 ? '0' + (datetime.getMonth() + 1) : datetime.getMonth() + 1;
-      let date = datetime.getDate() < 10 ? '0' + datetime.getDate() : datetime.getDate();
-      result = year + '-' + month + '-' + date;
-    }
-    return result;
+    return format.format(0, 'second');
   }
 </script>
 

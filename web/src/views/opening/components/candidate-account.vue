@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { onMounted, onUnmounted, ref } from 'vue';
   import { post, portalApi } from '/@/api/application/portal-api';
-  import CareerAction from './career-action.vue';
+  import CareerAction from '/@/components/opening/career-action.vue';
   import CandidatePortal from '../../application/candidate-portal.vue';
 
   const props = defineProps<{ publication?: number; token: string; title?: string; testEmail?: string }>();

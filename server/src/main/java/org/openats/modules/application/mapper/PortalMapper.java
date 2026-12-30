@@ -28,5 +28,5 @@ public interface PortalMapper {
     void event(@Param("id") long id, @Param("action") String action,
                @Param("purpose") String purpose, @Param("version") String version);
     List<PortalVO.Progress> progress(@Param("id") long id);
-    List<PortalVO.Decision> history(@Param("id") long id);
+    List<PortalVO.Decision> history(@Param("id") long id, @Param("purpose") String purpose);
 }

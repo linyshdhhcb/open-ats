@@ -56,12 +56,20 @@ body {
 }
 .careers .brand {
   gap: var(--control-gap);
+  flex: 0 0 auto;
+  max-width: min(25vw, 330px);
   font-size: 24px;
   letter-spacing: -0.5px;
   line-height: 1.25;
 }
+.careers .brand strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .careers .brand img {
-  max-height: 42px;
+  flex-shrink: 0;
+  height: 42px;
   max-width: 120px;
   object-fit: contain;
 }
@@ -450,6 +458,7 @@ body {
 }
 
 .careers { --page-heading:clamp(28px,3.1vw,46px); --panel-bg:#f3f6fb; }
+.careers [data-purpose] .career-action { max-width: 100%; white-space: normal; }
 .careers .career-action:hover { filter:brightness(.94); }
 .careers :is(button,a,select,input,summary):focus-visible { outline:3px solid #87caff; outline-offset:2px; }
 .careers .positions .list-head h2,.careers .about h2,.careers .detail article>h2,.careers .identity h1 {font-size:var(--page-heading);line-height:1.25;letter-spacing:-.025em}

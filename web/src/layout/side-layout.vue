@@ -1,7 +1,13 @@
 <template>
   <a-layout class="admin-layout" style="min-height: 100%">
     <!-- 侧边菜单 side-menu -->
-    <a-layout-sider
+    <a-drawer v-if="compact" v-model:open="menuOpen" placement="left" :width="sideMenuWidth"
+      :closable="false" :body-style="{ padding: 0, background: theme === 'dark' ? token.colorBgBase : token.colorBgContainer }">
+      <a-layout-sider :id="LAYOUT_ELEMENT_IDS.menu" class="side-menu" :width="sideMenuWidth" :theme="theme" style="min-height: 100%">
+        <SideMenu :collapsed="false" />
+      </a-layout-sider>
+    </a-drawer>
+    <a-layout-sider v-else
       :id="LAYOUT_ELEMENT_IDS.menu"
       class="side-menu"
       :width="sideMenuWidth"
@@ -25,7 +31,10 @@
             }"
           >
             <div class="layout-header-box">
-              <span class="collapsed-button">
+              <a-button v-if="compact" type="text" class="menu-toggle" :aria-label="$ui('打开导航')" @click="menuOpen = true">
+                <template #icon><MenuUnfoldOutlined /></template>
+              </a-button>
+              <span v-else class="collapsed-button">
                 <menu-unfold-outlined v-if="collapsed" class="trigger" @click="() => (collapsed = !collapsed)" />
                 <menu-fold-outlined v-else class="trigger" @click="() => (collapsed = !collapsed)" />
               </span>
@@ -93,6 +102,8 @@
   import { theme as antDesignTheme } from 'ant-design-vue';
 
   const windowHeight = ref(window.innerHeight);
+  const compact = ref(window.innerWidth <= 760);
+  const menuOpen = ref(false);
   //是否全屏
   const fullScreenFlag = computed(() => useAppConfigStore().$state.fullScreenFlag);
   //菜单宽度
@@ -189,12 +200,15 @@
 
   function syncHeight() {
     windowHeight.value = window.innerHeight;
+    compact.value = window.innerWidth <= 760;
+    if (!compact.value) menuOpen.value = false;
   }
   onMounted(() => window.addEventListener('resize', syncHeight));
   onBeforeUnmount(() => window.removeEventListener('resize', syncHeight));
 
   // ----------------------- keep-alive相关 -----------------------
   let { route, keepAliveIncludes } = useKeepAlive();
+  watch(() => route.fullPath, () => { menuOpen.value = false; });
 
   const { useToken } = antDesignTheme;
   const { token } = useToken();
@@ -253,6 +267,12 @@
       margin-left: 15px;
       line-height: @header-user-height;
     }
+  }
+
+  .menu-toggle { align-self: center; margin-inline-start: 4px; }
+  @media (max-width: 760px) {
+    .layout-header-user { flex-wrap: nowrap; }
+    .layout-header-left .location-breadcrumb { display: none; }
   }
 
   .layout-header-right {

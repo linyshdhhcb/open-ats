@@ -123,15 +123,15 @@ def populate_demo(db, business_actions):
                     app,
                 )
                 meet = one(
-                    """INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,local_date,location,scheduled_by,scheduler_assignment_id,visit_id)
-                      VALUES(1,1,1,%s,now()-interval '2 hours',now()-interval '1 hour','Asia/Shanghai',((now()-interval '2 hours') AT TIME ZONE 'Asia/Shanghai')::date,'上海 · 会议室 A',3,%s,%s) RETURNING interview_id""",
+                    """INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,local_date,location,scheduled_by,scheduler_assignment_id,visit_id,attendance,actual_at,recorded_by,recorded_at)
+                      VALUES(1,1,1,%s,now()-interval '2 hours',now()-interval '1 hour','Asia/Shanghai',((now()-interval '2 hours') AT TIME ZONE 'Asia/Shanghai')::date,'上海 · 会议室 A',3,%s,%s,'PRESENT',now()-interval '2 hours',3,now()) RETURNING interview_id""",
                     app,
                     ids[3],
                     v,
                 )
                 c.execute(
-                    """INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id,attendance,actual_at,recorded_by,recorded_at,version)
-                     VALUES(1,%s,6,%s,'PRESENT',now()-interval '2 hours',3,now(),2)""",
+                    """INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id,version)
+                     VALUES(1,%s,6,%s,2)""",
                     (meet, ids[6]),
                 )
         c.execute("""INSERT INTO t_opening_jd_revision(company_id,opening_id,revision_no,body_format,

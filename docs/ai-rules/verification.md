@@ -26,6 +26,7 @@ pwsh -File scripts/check-regression.ps1 -Python (Resolve-Path .runtime/venv/Scri
 
 [聚合脚本](../../scripts/check-regression.ps1)在临时目录离线构建后端，核对本次 Surefire 报告中的入口执行数和矩阵引用方法，并运行 Node 测试、迁移检查及 Python 管理员初始化单测。前端类型检查、生产构建、`database/verify_postgres.py`、浏览器与真实前后端联调单独执行。
 
+- v0.4 的完整回归额外传 `-V03Snapshot server/target/t01-fixture.sql`，使用 T01 从旧版生成的虚构快照。缺少该快照时，历史兼容用例跳过，聚合结果标为不完整。
 - 退出码 `0` 表示脚本覆盖的检查通过。`1` 表示有步骤失败。`2` 表示验证不完整，例如测试跳过、入口执行数不符或缺少引用用例的执行记录。
 - 对照输出中的临时目录、`summary.json` 和 Surefire XML 定位缺项。Windows 无法创建符号链接时，记录实际跳过的测试及原因，不通过删用例、弱化断言或忽略退出码获得通过结果。
 

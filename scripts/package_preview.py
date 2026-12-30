@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".runtime"
-NAME = "OpenATS-v0.3-preview.zip"
+NAME = "OpenATS-v0.4-internal.1.zip"
 
 
 def digest(path):
@@ -18,6 +18,8 @@ def digest(path):
 
 def package():
     files = [
+        "docs/versions/v0.4/delivery.md", "docs/versions/v0.4/acceptance.md",
+        "docs/versions/v0.4/tasks.md", "docs/versions/v0.4/technical-design.md",
         "docs/STATUS.md", "docs/versions/v0.3/delivery.md", "docs/versions/v0.3/acceptance.md",
         "docs/versions/v0.3/tasks.md", "docs/versions/v0.3/technical-design.md",
         "LICENSE", "README.md", "THIRD-PARTY-NOTICES.txt", "server/target/openats-server.jar",
@@ -49,7 +51,7 @@ def package():
             expected, item = row.split("  ", 1)
             if digest(extracted / item) != expected:
                 raise ValueError(item)
-        subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "scripts/preview.py", "--demo-data", "--check"],
+        subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "scripts/preview.py", "--demo-data", "--candidate-test-login", "--check"],
                        cwd=extracted, check=True)
         if any((extracted / ".runtime").iterdir()):
             raise RuntimeError("Preview did not clean up")

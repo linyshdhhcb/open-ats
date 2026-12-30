@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { interviewAccess, canEvaluate, canAttend, resultBody } from '../src/views/interview/interview-policy.ts';
-import { localTime, scheduleBody } from '../src/views/interview/schedule-policy.ts';
+import { interviewAccess, canEvaluate, canAttend, resultBody, reviewStatusLabel } from '../src/views/interview/interview-policy.ts';
+import { displaySlotTime, localTime, scheduleBody } from '../src/views/interview/schedule-policy.ts';
 import { canRevoke } from '../src/views/recruiting/assignment-policy.ts';
 
 const grant = { employeeId: 11, companyId: 7, departmentId: 2, roleCode: 'R04', assignmentId: 45, status: 'ACTIVE',
@@ -42,13 +42,29 @@ test('attend once and evaluate only your own present, assigned, unevaluated part
   }
 });
 
+test('redacted agenda statuses remain neutral and waivers never appear as reviews', () => {
+  const other = { ...present, interviewerEmployeeId: 22, participantRole: 'SCORER', canReadSummary: false };
+  for (const state of [{ evaluated: true }, { evaluated: false }, { reviewWaived: true }]) {
+    assert.equal(reviewStatusLabel(11, { ...other, ...state }), '—');
+  }
+  assert.equal(reviewStatusLabel(11, { ...other, canReadSummary: true, evaluated: true }), '已评价');
+  assert.equal(reviewStatusLabel(11, { ...other, canReadSummary: true, reviewWaived: true }), '缺评已豁免');
+  assert.equal(reviewStatusLabel(22, { ...other, reviewWaived: true }), '缺评已豁免');
+  assert.equal(reviewStatusLabel(22, { ...other, participantRole: 'OBSERVER' }), '无需评价');
+  assert.equal(canEvaluate(access(reviewer), { ...present, reviewWaived: true }), false);
+});
+
 test('operation-specific payloads exclude unrelated fields and use participation version', () => {
   const base = { participationId: 3, expectedVersion: 2, requestId: 'req' };
   assert.deepEqual(resultBody(access(grant), row, 'ABSENT', 'ignored', 'req'), { ...base, operation: 'ATTENDANCE', attendance: 'ABSENT' });
   assert.deepEqual(resultBody(access(grant), row, 'PRESENT', '2025-02-01 00:01:02', 'req'),
     { ...base, operation: 'ATTENDANCE', attendance: 'PRESENT', actualAt: '2025-01-31T16:01:02.000Z' });
-  assert.deepEqual(resultBody(access(reviewer), present, 'EVALUATION', ' 通过 ', 'req'),
-    { ...base, operation: 'EVALUATION', conclusion: '通过' });
+  assert.deepEqual(resultBody(access(reviewer), present, 'EVALUATION', ' 通过 ', 'req', { score: 4, privateNote: ' 本人笔记 ' }),
+    { ...base, operation: 'EVALUATION', conclusion: '通过', score: 4, privateNote: '本人笔记' });
+  for (const score of [undefined, 0, 6, 2.5]) {
+    assert.equal(typeof resultBody(access(reviewer), present, 'EVALUATION', '内容', 'req', { score, privateNote: '' }), 'string');
+  }
+  assert.equal(typeof resultBody(access(reviewer), { ...present, participantRole: 'OBSERVER' }, 'EVALUATION', '内容', 'req', { score: 5, privateNote: '' }), 'string');
   for (const value of ['', '2099-01-02 00:00:00', '2025-02-31 08:22:13']) {
     assert.equal(typeof resultBody(access(grant), row, 'PRESENT', value, 'req'), 'string');
   }
@@ -79,7 +95,13 @@ test('rejects DST gaps and resolves repeated wall times by explicit offset', () 
   assert.equal(build({ ...fold, startOffset: '-04:00', endOffset: '-05:00' }).endOffset, '-05:00');
 });
 
-test('T06 API uses the three interview POST routes', async t => {
+test('the two New York 01:30 appointments display different offsets', () => {
+  assert.match(displaySlotTime('2038-11-07T05:30:00Z', 'America/New_York', 'en-US'), /GMT-4/);
+  assert.match(displaySlotTime('2038-11-07T06:30:00Z', 'America/New_York', 'en-US'), /GMT-5/);
+  assert.match(displaySlotTime('2038-11-07T06:30:00Z', 'Asia/Shanghai', 'en-US'), /GMT\+8/);
+});
+
+test('interview API uses the authorized POST routes', async t => {
   const stub = 'export const postRequest = (url, data) => [url, data];';
   const hooks = registerHooks({
     resolve(name, context, next) {
@@ -90,7 +112,8 @@ test('T06 API uses the three interview POST routes', async t => {
   });
   t.after(() => hooks.deregister());
   const { interviewApi } = await import('../src/api/interview/interview-api.ts');
-  const payloads = { schedule: build({}), queryPage: { companyId: 7, pageNum: 1, pageSize: 10 },
-    result: resultBody(access(reviewer), present, 'EVALUATION', '通过', 'req') };
+  assert.deepEqual(interviewApi.reviewSummary(12), ['/interview/reviewSummary', { interviewId: 12 }]);
+  const payloads = { schedule: build({}), arrangement: { action: "CANCEL", participationId: 3, expectedVersion: 2 }, queryPage: { companyId: 7, pageNum: 1, pageSize: 10 },
+    result: resultBody(access(reviewer), present, 'EVALUATION', '通过', 'req', { score: 5, privateNote: '' }) };
   for (const [name, data] of Object.entries(payloads)) assert.deepEqual(interviewApi[name](data), ['/interview/' + name, data]);
 });

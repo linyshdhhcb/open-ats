@@ -501,6 +501,42 @@ def verify_v02_legacy_fixture(db, owner, archive):
     current = snapshot(db)
     db.execute(migration)
     assert current == snapshot(db)
+    # No v0.4 business writes yet. Rehearse a complete restore with the old application schema.
+    backup_v03 = archive.with_name("pre-v04.dump")
+    recovery_tool(owner, "pg_dump", "-Fc", "-d", "restored_assets", "-f", backup_v03)
+    prior_v03 = snapshot(db)
+    rounds = (HERE / "migrations/037_interview_round.sql").read_text(encoding="utf-8")
+    db.execute(rounds)
+    migrated = snapshot(db)
+    db.execute(rounds)
+    assert migrated == snapshot(db)
+    arrangement = (HERE / "migrations/038_interview_arrangement.sql").read_text(encoding="utf-8")
+    db.execute(arrangement)
+    installed = snapshot(db)
+    db.execute(arrangement)
+    assert snapshot(db) == installed
+    permissions = {"041_work_reminders.sql": (318,"t_work_deadline"),
+                   "042_interview_invitations.sql": (319,"t_interview_invite_batch")}
+    for filename in ("039_interview_evaluation.sql", "040_interview_waiver.sql", *permissions):
+        upgrade = (HERE / "migrations" / filename).read_text(encoding="utf-8")
+        if filename in permissions:
+            menu, table = permissions[filename]
+            db.execute("INSERT INTO t_role_menu(role_id,menu_id) VALUES(9100,%s)", (menu,))
+            try:
+                db.execute(upgrade)
+            except psycopg.errors.RaiseException as error:
+                db.execute("ROLLBACK")
+                assert "residual role grant" in str(error)
+                assert db.execute("SELECT to_regclass(%s)", (table,)).fetchone() == (None,)
+            else:
+                raise AssertionError(f"{filename} accepted a stale role grant")
+            db.execute("DELETE FROM t_role_menu WHERE role_id=9100 AND menu_id=%s", (menu,))
+            print(filename, "rejected a stale permission and rolled back.")
+        db.execute(upgrade)
+        installed = snapshot(db)
+        db.execute(upgrade)
+        assert snapshot(db) == installed
+    restore_fixture(owner, db, "pre_v04_recovery", backup_v03, prior_v03)
     verify_v02_recovery(db, owner, archive, before)
 
 
@@ -861,6 +897,8 @@ def verify_interview_visit_upgrade(db):
         INSERT INTO t_interview(company_id,opening_id,department_id,application_id,starts_at,ends_at,zone_id,local_date,location,
             scheduled_by,scheduler_assignment_id)
         VALUES(1,1,1,1,now(),now()+interval '30 minutes','UTC',current_date,'Fixture',2,1);
+        INSERT INTO t_interview_participation(company_id,interview_id,interviewer_employee_id,interviewer_assignment_id)
+        SELECT company_id,interview_id,2,1 FROM t_interview WHERE application_id=1;
         INSERT INTO t_offer(offer_id,company_id,application_id,opening_id,seat_id,assignment_id,created_by,
             request_id,application_version,status,version)
         SELECT n,1,1,1,s.seat_id,1,2,'sample-'||n,2,CASE WHEN n=3 THEN 'ACCEPTED' ELSE 'DRAFT' END,
@@ -1148,19 +1186,19 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 77
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 840
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 81
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 895
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'
                          AND column_name='actions' AND data_type='text' AND is_nullable='NO'""") == 1
-        assert scalar("SELECT count(*) FROM t_menu") == 130
+        assert scalar("SELECT count(*) FROM t_menu") == 132
         assert scalar("SELECT count(*) FROM t_menu WHERE menu_type=2 AND NOT deleted_flag") == 21
         assert scalar("SELECT count(*) FROM t_config WHERE jsonb_typeof(config_value::jsonb)='object'") == 2
         assert not scalar("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")
         assert not scalar("SELECT has_table_privilege('t_employee', 'TRUNCATE')")
         assert scalar("SELECT nextval(pg_get_serial_sequence('t_menu','menu_id')) > max(menu_id) FROM t_menu")
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 53
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'") == 55
 
         # Timestamp trigger, Unicode text, booleans, a failed write and full rollback.
         with db.transaction(force_rollback=True):

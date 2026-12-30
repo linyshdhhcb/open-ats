@@ -6,7 +6,7 @@
   import { computed, ref, onUnmounted, watchEffect } from 'vue';
   import { EnvironmentOutlined, ArrowRightOutlined, CloseOutlined } from '@ant-design/icons-vue';
   import { careersBase, post } from '/@/api/application/portal-api';
-  import CareerAction from './components/career-action.vue';
+  import CareerAction from '/@/components/opening/career-action.vue';
   import { ConfigProvider, Select as LocationSelect } from 'ant-design-vue';
   import CareerSearch from './components/career-search.vue';
   import PublicJob from './components/public-job.vue';
@@ -116,8 +116,11 @@
     if (favicon) favicon.href = logo.value;
     document.title = ui(title) + ' · ' + name.value;
   });
+  // A page restored from the browser cache must not accept results from its previous account or application.
+  const accessGeneration = ref(0);
   function clear() {
     token.value = '';
+    accessGeneration.value++;
   }
   window.addEventListener('popstate', restore);
   window.addEventListener('pagehide', clear);
@@ -173,7 +176,7 @@
         <CareerAction class="sign" @click="navigate(undefined, true)">{{ token ? (en ? 'My applications' : $ui('我的申请')) : en ? 'Log in' : $ui('登录') }}</CareerAction>
       </div>
     </header>
-    <div v-if="mode !== 'jobs'" class="access-bg">
+    <div v-if="mode !== 'jobs'" :key="accessGeneration" class="access-bg">
       <CandidatePortal v-if="mode === 'legacy'" />
       <CandidateAccount
         v-else

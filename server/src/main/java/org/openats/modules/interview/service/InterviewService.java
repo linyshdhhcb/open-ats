@@ -1,8 +1,5 @@
 package org.openats.modules.interview.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
@@ -20,6 +17,7 @@ import org.openats.modules.interview.mapper.InterviewMapper;
 import org.openats.modules.interview.mapper.InterviewMapper.Visibility;
 import org.openats.modules.interview.vo.InterviewReceiptVO;
 import org.openats.modules.interview.vo.InterviewVO;
+import org.openats.modules.interview.vo.ReviewSummaryVO;
 import org.openats.modules.opening.api.ApplicationAccess;
 import org.openats.modules.recruiting.api.OpeningAccess;
 import org.openats.modules.recruiting.api.OpeningAccess.Grant;
@@ -31,29 +29,45 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class InterviewService implements org.openats.modules.application.api.Booking {
     @Override
+    public List<Integer> cancelledRounds(Long application) {
+        return application == null ? List.of() : mapper.cancelledRounds(application);
+    }
+
+    @Override
     public List<Option> options(Long application) {
         if (application == null) return List.of();
         return mapper.options(application).stream().map(slot -> new Option(slot.optionId(), slot.startsAt(),
-                slot.endsAt(), slot.zoneId(), slot.location(), slot.selected())).toList();
+                slot.endsAt(), slot.zoneId(), slot.location(), slot.selected(), slot.roundNo(), slot.arrangementVersion())).toList();
     }
 
     @Override
     @Transactional
     public boolean choose(Long application, Long option, Long previous) {
+        return choose(application, option, previous, null);
+    }
+
+    @Override
+    @Transactional
+    public boolean choose(Long application, Long option, Long previous, Long version) {
+        if (mapper.lockBookingCompany(application, option) == null) return false;
         Long interview = mapper.lockBooking(application, option);
         if (interview == null) return false;
+        var slot = mapper.slot(option);
+        if (slot == null || (version != null && version != slot.arrangementVersion())) return false;
         var current = mapper.selected(interview);
         if (option.equals(current)) return true;
-        if (!java.util.Objects.equals(current, previous) || mapper.conflict(interview, option)) return false;
+        if (!Objects.equals(current, previous) || mapper.overlaps(slot.companyId(), application,
+                mapper.participants(interview), interview, slot.startsAt(), slot.endsAt())) return false;
         mapper.clearBooking(interview);
         requireOne(mapper.selectBooking(option));
         requireOne(mapper.reschedule(interview, option));
+        mapper.invalidateParticipationVersions(interview);
         return true;
     }
 
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
             .withResolverStyle(ResolverStyle.STRICT);
-    private static final List<String> SCHEDULER = List.of("OPENING_READ", "APPLICATION_READ", "INTERVIEW_SCHEDULE");
+    static final List<String> SCHEDULER = List.of("OPENING_READ", "APPLICATION_READ", "INTERVIEW_SCHEDULE");
     private final CurrentStaff identity;
     private final InterviewMapper mapper;
     private final InterviewAccess applications;
@@ -68,11 +82,8 @@ public class InterviewService implements org.openats.modules.application.api.Boo
             return invalid("结束时间应晚于开始时间");
         }
         var grants = recruiting.grants(input.getCompanyId(), actor);
-        var schedulers = grants.stream().filter(g -> g.actions().containsAll(SCHEDULER)).map(Grant::id).toList();
-        var interviewers = grants.stream().filter(g -> g.actions().contains("INTERVIEW_RESULT")).map(Grant::id).toList();
-        if (schedulers.isEmpty() && interviewers.isEmpty()) return denied();
-        var owned = openings.scheduledOpenings(input.getCompanyId(), actor, schedulers);
-        var visibility = new Visibility(actor, schedulers, owned, interviewers);
+        var visibility = visibility(input.getCompanyId(), actor, grants);
+        if (visibility.schedulers().isEmpty() && visibility.interviewers().isEmpty()) return denied();
         int size = input.getPageSize();
         long total = mapper.count(input, visibility);
         var rows = mapper.page(input, visibility, (input.getPageNum() - 1L) * size);
@@ -83,17 +94,40 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         page.setTotal(total);
         page.setEmptyFlag(rows.isEmpty());
         var visits = applications.visits(input.getCompanyId(), rows.stream().map(InterviewEntity::getVisitId).toList());
-        page.setList(rows.stream().map(r -> view(r, grants, owned, visits.get(r.getVisitId()))).toList());
+        page.setList(rows.stream().map(r -> view(r, actor, grants, visibility.openings(), visits.get(r.getVisitId()))).toList());
         return ApiResponse.ok(page);
     }
 
-    private static InterviewVO view(InterviewEntity row, List<Grant> grants, List<Long> owned,
+    private Visibility visibility(Long company, Long actor, List<Grant> grants) {
+        var schedulers = grants.stream().filter(g -> g.actions().containsAll(SCHEDULER)).map(Grant::id).toList();
+        var interviewers = grants.stream().filter(g -> g.actions().contains("INTERVIEW_RESULT")).map(Grant::id).toList();
+        return new Visibility(actor, schedulers, openings.scheduledOpenings(company, actor, schedulers), interviewers);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ApiResponse<ReviewSummaryVO> reviewSummary(Long interview) {
+        Long actor = identity.currentStaffId();
+        if (actor == null) return denied();
+        Long company = mapper.companyOfInterview(interview);
+        if (company == null) return denied();
+        var scope = mapper.summaryScope(interview, visibility(company, actor, recruiting.grants(company, actor)));
+        boolean owner = "OWNER".equals(scope);
+        if (!owner && !"SCORER".equals(scope)) return denied();
+        var entries = mapper.reviewEntries(company, interview, actor, owner);
+        var submitted = entries.stream().filter(ReviewSummaryVO.Entry::submitted).toList();
+        return ApiResponse.ok(new ReviewSummaryVO(entries.size(), submitted.size(), owner ? entries : submitted));
+    }
+
+    private static InterviewVO view(InterviewEntity row, Long actor, List<Grant> grants, List<Long> owned,
             org.openats.modules.application.api.VisitAccess.Visit visit) {
         boolean current = visit != null && visit.current() && visit.schedule();
         boolean recordable = visit != null && visit.canRecordInterview();
-        boolean mine = permitted(grants, row.getInterviewerAssignmentId(), row.getDepartmentId(), "INTERVIEW_RESULT");
+        boolean mine = actor.equals(row.getInterviewerEmployeeId()) && actorIsScorer(row)
+                && permitted(grants, row.getInterviewerAssignmentId(), row.getDepartmentId(), "INTERVIEW_RESULT");
+        boolean owner = "OWNER".equals(row.getSummaryScope());
+        boolean canReadSummary = owner || "SCORER".equals(row.getSummaryScope());
         boolean attended = "PRESENT".equals(row.getAttendance());
-        boolean evaluated = row.getEvaluatedAt() != null;
+        boolean evaluated = row.getEvaluatedAt() != null && (mine || canReadSummary);
         boolean canAttend = "PENDING".equals(row.getAttendance()) && !row.getStartsAt().isAfter(Instant.now())
                 && recorder(grants, owned, row) != null;
         return new InterviewVO(row.getInterviewId(), row.getParticipationId(), row.getApplicationId(),
@@ -101,8 +135,11 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                 row.getInterviewerName(), row.getStartsAt(), row.getEndsAt(),
                 row.getZoneId(), row.getLocalDate(), row.getLocation(), row.getAttendance(), row.getActualAt(),
                 evaluated, mine ? row.getConclusion() : null, mine ? row.getEvaluatedAt() : null, row.getVersion(),
-                recordable && canAttend, recordable && mine && attended && !evaluated, row.getVisitId(),
-                visit == null ? null : visit.flowVersion(), current, visit != null && visit.issuedVisit());
+                recordable && canAttend, recordable && mine && attended && !evaluated && !row.isWaived(), row.getVisitId(),
+                visit == null ? null : visit.flowVersion(), current, visit != null && visit.issuedVisit(), row.getRoundNo(), row.getParticipantRole(),
+                row.getArrangementVersion(), current && owned.contains(row.getOpeningId())
+                        && List.of("PENDING", "INVITED").contains(row.getAttendance()), canReadSummary,
+                row.isWaived() && (mine || owner));
     }
 
     @Transactional
@@ -115,11 +152,22 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         Long company = subject.companyId();
         Long actor = subject.actorId();
         Long interviewer = input.getInterviewerEmployeeId();
-        if (!recruiting.lockForWrite(company, subject.departmentId(), actor, interviewer)) return denied();
-        var assigned = recruiting.grants(company, interviewer).stream()
-                .filter(g -> g.permits(subject.departmentId(), "INTERVIEW_RESULT"))
-                .map(Grant::id).max(Long::compareTo).orElse(null);
-        if (assigned == null) return denied();
+        int round = input.getRoundNo() == null ? 1 : input.getRoundNo();
+        var members = new LinkedHashMap<Long, String>();
+        members.put(interviewer, "SCORER");
+        if (!addMembers(members, input.getAdditionalScorers(), "SCORER")
+                || !addMembers(members, input.getObservers(), "OBSERVER")) return invalid("参与人重复");
+        boolean extended = round != 1 || members.size() > 1;
+        if (extended && legacy) return invalid("请指定当前流程版本和面试访问");
+        if (!recruiting.lockForWrite(company, List.of(subject.departmentId()), List.copyOf(members.keySet()))) return denied();
+        var assignments = new HashMap<Long, Long>();
+        for (Long employee : members.keySet()) {
+            var grant = recruiting.grants(company, employee).stream()
+                    .filter(g -> g.permits(subject.departmentId(), "INTERVIEW_RESULT"))
+                    .map(Grant::id).max(Long::compareTo);
+            if (grant.isEmpty()) return denied();
+            assignments.put(employee, grant.get());
+        }
         var row = new InterviewEntity();
         try {
             if (!ZoneId.getAvailableZoneIds().contains(input.getZoneId())) return invalid("请选择有效时区");
@@ -150,9 +198,11 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                 return invalid("备选时段应在未来且不能重复");
             key.setContentDigest(command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(), key.getContentDigest(), options).getContentDigest());
         }
+        if (extended) key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
+                key.getContentDigest(), round, new TreeMap<>(members));
         var prior = mapper.receipt(key);
         if (prior != null && prior.getDigestVersion() == 1)
-            return legacy ? replay(key, prior) : invalid("请求编号已用于其他内容");
+            return legacy && !extended ? replay(key, prior) : invalid("请求编号已用于其他内容");
         key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
                 2, key.getContentDigest(), input.getFlowVersion(), input.getVisitId());
         key.setDigestVersion(2);
@@ -161,6 +211,10 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                 || (legacy ? subject.flowVersion() != 1 || subject.version() != 2L
                         : !input.getFlowVersion().equals(subject.flowVersion()) || !input.getVisitId().equals(subject.visitId())))
             return invalid("请刷新应聘并确认当前面试访问");
+        if (mapper.paused(subject.visitId())) return invalid("当前阶段不可排期");
+        if (options.isEmpty() && row.getStartsAt().isAfter(Instant.now()) && mapper.overlaps(company,
+                input.getApplicationId(), List.copyOf(members.keySet()), 0L, row.getStartsAt(), row.getEndsAt()))
+            return invalid("面试时段冲突");
         row.setVisitId(subject.visitId());
         row.setCompanyId(company);
         row.setApplicationId(input.getApplicationId());
@@ -170,11 +224,70 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         row.setScheduledBy(actor);
         row.setSchedulerAssignmentId(subject.assignmentId());
         row.setInterviewerEmployeeId(interviewer);
-        row.setInterviewerAssignmentId(assigned);
-        if (mapper.schedule(row) != 1) return invalid("这条应聘已有面试安排");
-        requireOne(mapper.participate(row));
+        row.setRoundNo(round);
+        if (mapper.schedule(row) != 1) return invalid("请刷新并选择下一轮次");
+        Long primaryParticipation = null;
+        for (var member : members.entrySet()) {
+            row.setInterviewerEmployeeId(member.getKey());
+            row.setInterviewerAssignmentId(assignments.get(member.getKey()));
+            row.setParticipantRole(member.getValue());
+            requireOne(mapper.participate(row));
+            if (member.getKey().equals(interviewer)) primaryParticipation = row.getParticipationId();
+        }
+        row.setParticipationId(primaryParticipation);
         for (Instant start : options) mapper.addOption(row.getInterviewId(), start);
         return remember(key, row, 1L);
+    }
+
+    @Transactional
+    public ApiResponse<Long> arrangement(ArrangementDTO input) {
+        var subject = mapper.subject(input.getParticipationId());
+        if (subject == null) return denied();
+        // Same company / opening / application lock order as initial scheduling.
+        var scope = openings.applicationScope(subject.getOpeningId(), ApplicationAccess.Operation.SCHEDULE);
+        if (scope == null || scope.restricted() || !scope.companyId().equals(subject.getCompanyId())) return denied();
+        var row = mapper.lock(input.getParticipationId());
+        if (row == null) return denied();
+        var visit = applications.visits(scope.companyId(), List.of(row.getVisitId())).get(row.getVisitId());
+        if (visit == null || !visit.current() || !visit.schedule()) return invalid("当前阶段不可排期");
+        boolean cancel = input.getAction() == ArrangementDTO.Action.CANCEL;
+        if (cancel && (input.getStartLocal() != null || input.getStartOffset() != null || input.getZoneId() != null))
+            return invalid("取消操作不能包含新时段");
+        if (cancel && "CANCELLED".equals(row.getAttendance()) && input.getExpectedVersion() == row.getArrangementVersion()-1)
+            return ApiResponse.ok(row.getArrangementVersion());
+        if (!input.getExpectedVersion().equals(row.getArrangementVersion())
+                || !List.of("PENDING", "INVITED").contains(row.getAttendance()))
+            return invalid("面试安排已变化，请刷新");
+        Long interview = row.getInterviewId();
+        if (cancel) {
+            requireOne(mapper.cancel(interview));
+            mapper.retireOptions(interview);
+        } else {
+            if (visit.withdrawalPending() || mapper.paused(row.getVisitId())) return invalid("当前阶段不可排期");
+            if (input.getStartLocal() == null || input.getZoneId() == null
+                    || !ZoneId.getAvailableZoneIds().contains(input.getZoneId())) return invalid("请选择有效时区");
+            Instant start;
+            try {
+                start = resolve(ZoneId.of(input.getZoneId()), LocalDateTime.parse(input.getStartLocal(), LOCAL),
+                        input.getStartOffset());
+            } catch (DateTimeException ex) {
+                return invalid("请核对当地时间及夏令时偏移，重叠时间须明确选择偏移");
+            }
+            Instant end = start.plus(Duration.between(row.getStartsAt(), row.getEndsAt()));
+            if (!start.isAfter(Instant.now()) || mapper.overlaps(scope.companyId(), row.getApplicationId(),
+                    mapper.participants(interview), interview, start, end)) return invalid("面试时段冲突");
+            requireOne(mapper.move(interview, start, end, input.getZoneId(), scope.assignmentId()));
+            mapper.retireOptions(interview);
+            mapper.addOption(interview, start);
+        }
+        mapper.invalidateParticipationVersions(interview);
+        return ApiResponse.ok(row.getArrangementVersion()+1);
+    }
+
+    private static boolean addMembers(Map<Long, String> members, List<Long> employees, String role) {
+        if (employees == null) return true;
+        for (Long employee : employees) if (members.putIfAbsent(employee, role) != null) return false;
+        return true;
     }
 
     private static Instant resolve(ZoneId zone, LocalDateTime local, String supplied) {
@@ -192,7 +305,7 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         Long actor = identity.currentStaffId();
         if (actor == null) return denied();
         var subject = mapper.subject(input.getParticipationId());
-        if (subject == null || (!actor.equals(subject.getScheduledBy()) && !actor.equals(subject.getInterviewerEmployeeId()))) {
+        if (subject == null || ("EVALUATION".equals(input.getOperation()) && !actor.equals(subject.getInterviewerEmployeeId()))) {
             return denied();
         }
         Long company = subject.getCompanyId();
@@ -204,42 +317,54 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         boolean attendance = "ATTENDANCE".equals(input.getOperation());
         Long assignment;
         if (attendance) {
-            if ("INVITED".equals(row.getAttendance())) return invalid("候选人尚未确认面试时段");
-            var owned = openings.scheduledOpenings(company, actor, List.of(row.getSchedulerAssignmentId()));
+            var owned = openings.scheduledOpenings(company, actor, List.of(row.getOwnerAssignmentId()));
             assignment = recorder(grants, owned, row);
             if (assignment == null) return denied();
+            if ("INVITED".equals(row.getAttendance())) return invalid("候选人尚未确认面试时段");
             boolean present = "PRESENT".equals(input.getAttendance());
-            if (input.getConclusion() != null || input.getAttendance() == null || present != (input.getActualAt() != null)
+            if (input.getConclusion() != null || input.getPrivateNote() != null || input.getScore() != null
+                    || input.getAttendance() == null || present != (input.getActualAt() != null)
                     || row.getStartsAt().isAfter(Instant.now()) || (present && input.getActualAt().isAfter(Instant.now()))) {
                 return invalid("请核对出席状态和实际面试时间");
             }
         } else {
             assignment = row.getInterviewerAssignmentId();
-            if (!actor.equals(row.getInterviewerEmployeeId())
+            if (!actorIsScorer(row) || !actor.equals(row.getInterviewerEmployeeId())
                     || !permitted(grants, assignment, row.getDepartmentId(), "INTERVIEW_RESULT")) return denied();
             if (input.getAttendance() != null || input.getActualAt() != null || input.getConclusion() == null
                     || input.getConclusion().isBlank()) return invalid("请仅提交本人评价");
+            if (input.getPrivateNote() != null && (input.getScore() == null || input.getPrivateNote().isBlank()))
+                return invalid("私密备注须与评分一起提交");
         }
         var key = command(company, actor, assignment, input.getOperation(), input.getRequestId(),
                 input.getParticipationId(), input.getExpectedVersion(), input.getAttendance(),
                 input.getActualAt(), input.getConclusion());
+        if (input.getScore() != null) {
+            // Legacy receipts keep their existing digest. New receipts bind all review fields.
+            key = command(company, actor, assignment, input.getOperation(), input.getRequestId(),
+                    key.getContentDigest(), input.getScore(), input.getPrivateNote());
+        }
         var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
         var visit = applications.visits(company, List.of(row.getVisitId())).get(row.getVisitId());
         if (visit == null || !visit.canRecordInterview()) return invalid("原面试访问已结束");
         int changed = attendance ? mapper.attend(input, actor) : mapper.markEvaluated(input, actor);
-        if (changed != 1) return invalid("参面状态或版本已变化，请刷新日程");
+        if (changed < 1) return invalid("参面状态或版本已变化，请刷新日程");
         if (!attendance) requireOne(mapper.evaluate(input, actor));
         return remember(key, row, input.getExpectedVersion() + 1);
     }
 
+    private static boolean actorIsScorer(InterviewEntity row) {
+        return "SCORER".equals(row.getParticipantRole());
+    }
+
     private static Long recorder(List<Grant> grants, List<Long> owned, InterviewEntity row) {
-        Long scheduler = row.getSchedulerAssignmentId();
+        Long scheduler = row.getOwnerAssignmentId();
         Long interviewer = row.getInterviewerAssignmentId();
         Long dept = row.getDepartmentId();
         if (owned.contains(row.getOpeningId()) && permitted(grants, scheduler, dept, "INTERVIEW_ATTENDANCE")
                 && grants.stream().anyMatch(g -> scheduler.equals(g.id()) && g.actions().containsAll(SCHEDULER))) return scheduler;
-        return permitted(grants, interviewer, dept, "INTERVIEW_ATTENDANCE") ? interviewer : null;
+        return actorIsScorer(row) && permitted(grants, interviewer, dept, "INTERVIEW_ATTENDANCE") ? interviewer : null;
     }
 
     private static boolean permitted(List<Grant> grants, Long assignment, Long dept, String action) {
@@ -254,16 +379,7 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         key.setAssignmentId(assignment);
         key.setCommand(command);
         key.setRequestId(requestId);
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            for (Object part : parts) {
-                String text = part == null ? "" : part.toString();
-                digest.update(((part == null ? -1 : text.length()) + ":" + text).getBytes(StandardCharsets.UTF_8));
-            }
-            key.setContentDigest(HexFormat.of().formatHex(digest.digest()));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        key.setContentDigest(InterviewDigest.of(parts));
         return key;
     }
 

@@ -9,6 +9,7 @@ export interface MessageRequest {
 
 export interface MessageItem extends MessageRequest {
   messageId: number;
+  workCompanyId?: number;
   readFlag: boolean;
   readTime?: string;
   createTime: string;

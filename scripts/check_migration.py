@@ -42,6 +42,10 @@ current_jd_fk = ("ALTER TABLE t_opening ADD CONSTRAINT fk_opening_current_jd FOR
                  "    REFERENCES t_opening_jd_revision(company_id,opening_id,revision_no);")
 check(sql.count(current_jd_fk) == 1, "Missing or duplicate current JD foreign key")
 ddl = sql.replace(current_jd_fk, "")
+# t_message predates recruiting. Allow only this additive FK column after its parent exists.
+work_column = "ALTER TABLE t_message\n    ADD COLUMN work_company_id bigint REFERENCES t_recruiting_company,"
+check(ddl.count(work_column) == 1, "Missing or duplicate work message owner column")
+ddl = ddl.replace(work_column, "")
 for table in ("offer_response", "candidate", "resume", "application", "stage_visit", "resume_asset"):
     target = "t_portal_access(company_id,access_id) ON DELETE CASCADE" if table == "resume_asset" else ("t_portal_access(company_id,access_id)" if table in ("resume", "offer_response") else "t_portal_intake(company_id,access_id)")
     fk = f"ALTER TABLE t_{table} ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES {target};"
@@ -124,7 +128,7 @@ for row in matrix.splitlines():
         continue
     check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
           f"Missing or conflicting button for {method} {path}")
-check(len(routes) == 224, f"Expected 224 API routes, found {len(routes)}")
+check(len(routes) == 234, f"Expected 234 API routes, found {len(routes)}")
 check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
 seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
 check(seed_buttons.keys() == expected_buttons.keys(),

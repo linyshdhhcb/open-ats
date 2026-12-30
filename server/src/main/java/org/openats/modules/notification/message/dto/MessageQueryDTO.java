@@ -51,4 +51,7 @@ public class MessageQueryDTO extends PageQueryDTO {
 
     @Schema(description = "接收人类型")
     private Integer receiverUserType;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean personal;
 }

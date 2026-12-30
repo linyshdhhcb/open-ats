@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PortalService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String NOTICE = "TALENT-1";
+    private static final String CONTACT = "INTERVIEW_CONTACT";
+    private static final String CONTACT_NOTICE = "INTERVIEW-1";
     private final PortalMapper portal;
     private final org.openats.modules.application.mapper.TalentMapper talent;
     private final org.openats.modules.application.api.OnlineOffer online;
@@ -82,7 +84,7 @@ public class PortalService {
     public ApiResponse<PortalVO> book(String session, org.openats.modules.application.dto.PortalDTO.Book input) {
         var user = portal.bySession(digest(session));
         if (user == null || user.getApplicationId() == null) return invalid();
-        if (!booking.choose(user.getApplicationId(), input.optionId(), input.previous()))
+        if (!booking.choose(user.getApplicationId(), input.optionId(), input.previous(), input.arrangementVersion()))
             return ApiResponse.userErrorParam("时段已变化或已被预约，请刷新后重选");
         return profile(user);
     }
@@ -232,9 +234,10 @@ public class PortalService {
     private ApiResponse<PortalVO> profile(PortalAccessEntity row) {
         var target = row.getApplicationId() == null ? null : portal.target(row.getApplicationId());
         return ApiResponse.ok(new PortalVO(row.getEmail(), row.getApplicationId(), row.getPublicationId(),
-                NOTICE, portal.history(row.getAccessId()), portal.progress(row.getAccessId()), booking.options(row.getApplicationId()),
+                NOTICE, portal.history(row.getAccessId(),"TALENT"), CONTACT_NOTICE,
+                portal.history(row.getAccessId(),CONTACT), portal.progress(row.getAccessId()), booking.options(row.getApplicationId()),
                 target == null ? null : target.version(), portal.withdrawal(row.getApplicationId()), online.current(row.getApplicationId()),
-                target == null ? null : portal.supplementRequest(row.getApplicationId())));
+                target == null ? null : portal.supplementRequest(row.getApplicationId()), booking.cancelledRounds(row.getApplicationId())));
     }
 
     @Transactional
@@ -253,6 +256,9 @@ public class PortalService {
                 || !digest(input.oldProof()).equals(row.getProofHash())
                 || !digest(input.newProof()).equals(row.getNewProofHash())) return invalid();
         if (portal.changeEmail(row) != 1) return invalid();
+        var history = portal.history(row.getAccessId(),CONTACT);
+        if (!history.isEmpty() && "GRANT".equals(history.get(0).action()))
+            portal.event(row.getAccessId(),"REVOKE",CONTACT,CONTACT_NOTICE);
         record(row, "CHANGE_EMAIL");
         return ApiResponse.ok();
     }
@@ -260,15 +266,18 @@ public class PortalService {
     @Transactional
     public ApiResponse<PortalVO> consent(String session, PortalDTO.Consent input) {
         var row = portal.bySession(digest(session));
-        if (row == null || row.getApplicationId() == null || !NOTICE.equals(input.noticeVersion())
-                || !"TALENT".equals(input.purpose())) return invalid();
-        var history = portal.history(row.getAccessId());
+        boolean contact = CONTACT.equals(input.purpose());
+        if (row == null || row.getApplicationId() == null
+                || !(contact ? CONTACT_NOTICE.equals(input.noticeVersion())
+                    : "TALENT".equals(input.purpose()) && NOTICE.equals(input.noticeVersion()))) return invalid();
+        if (contact && input.granted() && portal.withdrawal(row.getApplicationId())!=null) return invalid();
+        var history = portal.history(row.getAccessId(),input.purpose());
         long latest = history.isEmpty() ? 0 : history.get(0).eventId();
         if (input.expectedEvent() != latest) return ApiResponse.userErrorParam("授权记录已更新，请刷新");
         boolean granted = !history.isEmpty() && "GRANT".equals(history.get(0).action());
         if (granted != input.granted()) {
-            portal.event(row.getAccessId(), input.granted() ? "GRANT" : "REVOKE", input.purpose(), NOTICE);
-            if (!input.granted()) talent.revoke(row.getApplicationId());
+            portal.event(row.getAccessId(), input.granted() ? "GRANT" : "REVOKE", input.purpose(), input.noticeVersion());
+            if (!contact && !input.granted()) talent.revoke(row.getApplicationId());
         }
         return profile(row);
     }

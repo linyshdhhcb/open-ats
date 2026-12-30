@@ -85,6 +85,7 @@ export const useUserStore = defineStore({
     keepAliveIncludes: Array<string>(),
     // 未读消息数量
     unreadMessageCount: 0,
+    unreadRequest: 0,
   }),
   getters: {
     getToken(state) {
@@ -139,8 +140,10 @@ export const useUserStore = defineStore({
     // 查询未读消息数量
     async queryUnreadMessageCount() {
       try {
-        let result = await messageApi.getUnreadCount();
-        this.unreadMessageCount = result.data;
+        const token = this.token;
+        const request = ++this.unreadRequest;
+        const result = await messageApi.getUnreadCount();
+        if (this.unreadRequest === request && this.isCurrentSession(token)) this.unreadMessageCount = result.data;
       } catch (e) {
         errorReporter.captureError(e);
       }

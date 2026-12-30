@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { SearchOutlined } from '@ant-design/icons-vue';
-  import CareerAction from './career-action.vue';
+  import CareerAction from '/@/components/opening/career-action.vue';
   defineProps<{ en: boolean }>();
   defineEmits<{ search: [] }>();
   const keyword = defineModel<string>({ required: true });

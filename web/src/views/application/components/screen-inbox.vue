@@ -1,22 +1,29 @@
 <script setup lang="ts">
   import { ref, watch } from 'vue';
+  import { ui } from '/@/i18n/ui';
   import { message } from 'ant-design-vue';
   import { screenApi, type Work } from '/@/api/application/screen-api';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
 
-  const open = ref(false);
+  const props = defineProps<{ initialTaskId?: number }>();
+  const emit = defineEmits<{ finish: [] }>();
+  const open = ref(!!props.initialTaskId);
+  watch(open, visible => { if (!visible && props.initialTaskId) emit('finish'); });
   const busy = ref(false);
   const selected = ref<Work>();
   const { data, loading, refresh } = useAuthorizedQuery(() => open.value ? true : null,
     async () => (await screenApi.mine()).data);
-  watch(data, () => { selected.value = undefined; }, { flush: 'sync' });
+  watch(data, tasks => {
+    const ownTask = tasks?.find(task => task.taskId === props.initialTaskId);
+    selected.value = ownTask && { ...ownTask };
+  }, { flush: 'sync' });
   async function save(submit: boolean) {
     const item = selected.value;
     if (!item || busy.value) return;
     busy.value = true;
     try {
       await screenApi.rate(item, submit);
-      message.success(submit ? '评分已提交' : '草稿已暂存');
+      message.success(ui(submit ? '评分已提交' : '草稿已暂存'));
       refresh();
     } finally {
       busy.value = false;
@@ -24,11 +31,12 @@
   }
 </script>
 <template>
-  <a-button @click="open = true">{{ $ui('我的简历评估') }}</a-button>
+  <a-button v-if="!initialTaskId" @click="open = true">{{ $ui('我的简历评估') }}</a-button>
   <a-drawer v-model:open="open" :title="$ui('我的简历评估')" width="min(480px, 100vw)">
     <a-button :loading="loading" @click="refresh">{{ $ui('刷新任务') }}</a-button>
     <a-empty v-if="data && !data.length" :description="$ui('暂无评估任务')" />
-    <p v-for="task in data" :key="task.taskId">
+    <a-alert v-if="initialTaskId && !loading && !selected" type="warning" :message="$ui('事项已更新或已无权查看')" />
+    <p v-for="task in initialTaskId ? [] : data" :key="task.taskId">
       <a-button :disabled="busy" @click="selected = { ...task }">
         {{ $ui('任务 #') }}{{ task.taskId }} {{ $ui('· 第') }} {{ task.roundNo }} {{ $ui('轮 ·') }} {{ task.submitted ? $ui('已提交') : $ui('待评分') }}
       </a-button>

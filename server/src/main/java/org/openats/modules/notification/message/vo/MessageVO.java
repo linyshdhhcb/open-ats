@@ -29,6 +29,7 @@ public class MessageVO {
 
     @Schema(description = "相关业务id")
     private String dataId;
+    private Long workCompanyId;
 
     @Schema(description = "消息标题")
     private String title;
