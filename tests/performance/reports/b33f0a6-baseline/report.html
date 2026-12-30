@@ -1,0 +1,20 @@
+<meta charset="utf-8"><title>OpenATS performance baseline</title><h1>OpenATS performance baseline</h1><img src="baseline.png" alt="P95 and throughput by workload"><table cellpadding="6"><tr><th>rows</th><th>users</th><th>samples</th><th>p95_ms</th><th>rps</th><th>errors</th><th>error_pct</th><th>mean_bytes</th></tr><tr><td>30</td><td>1</td><td>2805</td><td>7</td><td>188.42</td><td>0</td><td>0.0</td><td>15385</td></tr><tr><td>30</td><td>8</td><td>13211</td><td>11</td><td>886.23</td><td>0</td><td>0.0</td><td>15385</td></tr><tr><td>30</td><td>24</td><td>15036</td><td>28</td><td>1013.0</td><td>0</td><td>0.0</td><td>15385</td></tr><tr><td>1000</td><td>1</td><td>71</td><td>224</td><td>4.8</td><td>0</td><td>0.0</td><td>498781</td></tr><tr><td>1000</td><td>8</td><td>3948</td><td>29</td><td>265.07</td><td>0</td><td>0.0</td><td>498781</td></tr><tr><td>1000</td><td>24</td><td>5567</td><td>94</td><td>372.72</td><td>0</td><td>0.0</td><td>498781</td></tr></table><h2>Offer race</h2><pre>{
+  &quot;pairs&quot;: 3,
+  &quot;issued&quot;: 3,
+  &quot;expected_conflicts&quot;: 3,
+  &quot;active_occupations&quot;: 3,
+  &quot;application_stages_verified&quot;: true
+}</pre><h2>Environment</h2><pre>{
+  &quot;commit&quot;: &quot;b33f0a6fc4113cd29c1a2ec1be5af9b09df8f2cf&quot;,
+  &quot;system&quot;: &quot;Windows-11-10.0.26300-SP0&quot;,
+  &quot;cpu&quot;: &quot;Intel64 Family 6 Model 186 Stepping 2, GenuineIntel&quot;,
+  &quot;logical_cpus&quot;: 20,
+  &quot;seconds&quot;: 15,
+  &quot;race_rounds&quot;: 3,
+  &quot;jmeter&quot;: &quot;apache-jmeter-5.6.3&quot;,
+  &quot;topology&quot;: &quot;localhost, backend and load generator on same machine&quot;,
+  &quot;java&quot;: &quot;java version \&quot;21.0.2\&quot; 2024-01-16 LTS&quot;,
+  &quot;postgres&quot;: &quot;pg_ctl (PostgreSQL) 16.13&quot;,
+  &quot;processor_model&quot;: &quot;Intel Core i7-13700H&quot;,
+  &quot;ram_gib&quot;: 31.6
+}</pre>

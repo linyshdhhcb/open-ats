@@ -1,0 +1,14 @@
+[
+  {
+    "endpoint": "account-mine",
+    "samples": 1728,
+    "errors": 0,
+    "p95_ms": 24
+  },
+  {
+    "endpoint": "portal-profile",
+    "samples": 1728,
+    "errors": 0,
+    "p95_ms": 61
+  }
+]

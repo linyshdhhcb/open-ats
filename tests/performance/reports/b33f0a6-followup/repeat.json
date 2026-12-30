@@ -1,0 +1,56 @@
+[
+  {
+    "phase": 1,
+    "users": 1,
+    "samples": 109,
+    "errors": 0,
+    "p95_ms": 169,
+    "rps": 7.28,
+    "autoanalyze": null
+  },
+  {
+    "phase": 2,
+    "users": 8,
+    "samples": 3553,
+    "errors": 0,
+    "p95_ms": 36,
+    "rps": 238.62,
+    "autoanalyze": "2026-12-30 01:34:38.846582+08"
+  },
+  {
+    "phase": 3,
+    "users": 1,
+    "samples": 792,
+    "errors": 0,
+    "p95_ms": 20,
+    "rps": 53.43,
+    "autoanalyze": "2026-12-30 01:34:38.846582+08"
+  },
+  {
+    "phase": 4,
+    "users": 8,
+    "samples": 4097,
+    "errors": 0,
+    "p95_ms": 28,
+    "rps": 275.45,
+    "autoanalyze": "2026-12-30 01:34:38.846582+08"
+  },
+  {
+    "phase": 5,
+    "users": 1,
+    "samples": 757,
+    "errors": 0,
+    "p95_ms": 19,
+    "rps": 50.91,
+    "autoanalyze": "2026-12-30 01:34:38.846582+08"
+  },
+  {
+    "phase": 6,
+    "users": 8,
+    "samples": 3941,
+    "errors": 0,
+    "p95_ms": 31,
+    "rps": 264.39,
+    "autoanalyze": "2026-12-30 01:34:38.846582+08"
+  }
+]

@@ -52,7 +52,7 @@ def launch(args, work, env, name):
                     proc.wait()
 
 
-def run(secret, check, demo_data=False, mail_port=None, candidate_password=None):
+def run(secret, check, demo_data=False, mail_port=None, candidate_password=None, on_ready=None):
     if not __debug__:
         raise SystemExit("Run without Python optimization so checks are enabled.")
     if not JAR.is_file() or not (DIST / "index.html").is_file():
@@ -101,7 +101,7 @@ def run(secret, check, demo_data=False, mail_port=None, candidate_password=None)
                     time.sleep(.5)
                 else:
                     raise RuntimeError("Packaged server not ready")
-                serve(port, names, check, demo_data, db, candidate_password)
+                serve(port, names, check, demo_data, db, candidate_password, on_ready)
 
 
 LABELS = ["", "平台管理员", "公司管理员", "招聘员", "负责人", "接替人", "面试官"]
@@ -197,7 +197,7 @@ def seed(db, secret, env, check=False):
     return names
 
 
-def serve(port, names, check, demo_data, db=None, candidate_password=None):
+def serve(port, names, check, demo_data, db=None, candidate_password=None, on_ready=None):
     candidate_email = "candidate@example.invalid"
     class Handler(SimpleHTTPRequestHandler):
         extensions_map = {".js": "application/javascript", ".css": "text/css", ".mjs": "application/javascript"}
@@ -331,6 +331,8 @@ def serve(port, names, check, demo_data, db=None, candidate_password=None):
                         assert json.loads(result["data"][0]["content"])["title"] == "数据分析师"
                 print("PASS ephemeral database, six identities, v0.4 menus, packaged web, captcha and careers")
                 return
+            if on_ready is not None:
+                return on_ready(url, port, names, db)
             print(url)
             print("招聘官网", url + "/careers.html")
             for n, name in names.items():

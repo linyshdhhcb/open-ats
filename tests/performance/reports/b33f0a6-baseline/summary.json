@@ -1,0 +1,62 @@
+[
+  {
+    "rows": 30,
+    "users": 1,
+    "samples": 2805,
+    "p95_ms": 7,
+    "rps": 188.42,
+    "errors": 0,
+    "mean_bytes": 15385,
+    "error_pct": 0.0
+  },
+  {
+    "rows": 30,
+    "users": 8,
+    "samples": 13211,
+    "p95_ms": 11,
+    "rps": 886.23,
+    "errors": 0,
+    "mean_bytes": 15385,
+    "error_pct": 0.0
+  },
+  {
+    "rows": 30,
+    "users": 24,
+    "samples": 15036,
+    "p95_ms": 28,
+    "rps": 1013.0,
+    "errors": 0,
+    "mean_bytes": 15385,
+    "error_pct": 0.0
+  },
+  {
+    "rows": 1000,
+    "users": 1,
+    "samples": 71,
+    "p95_ms": 224,
+    "rps": 4.8,
+    "errors": 0,
+    "mean_bytes": 498781,
+    "error_pct": 0.0
+  },
+  {
+    "rows": 1000,
+    "users": 8,
+    "samples": 3948,
+    "p95_ms": 29,
+    "rps": 265.07,
+    "errors": 0,
+    "mean_bytes": 498781,
+    "error_pct": 0.0
+  },
+  {
+    "rows": 1000,
+    "users": 24,
+    "samples": 5567,
+    "p95_ms": 94,
+    "rps": 372.72,
+    "errors": 0,
+    "mean_bytes": 498781,
+    "error_pct": 0.0
+  }
+]

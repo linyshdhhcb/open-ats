@@ -1,13 +1,13 @@
-# OpenATS v0.3 本地预览候选版部署与回退
+# OpenATS v0.3 开源预览版部署与回退
 
-适用于单人本机、虚构数据和开发分支隔离测试库。请勿连接现有业务库、共享 Redis 或对公网开放。启动器只绑定 IPv4 回环地址。面向单企业，候选人自助的核验邮件需另接本机测试收件箱。本包不包含运行时和依赖安装器。
+适用于单人本机和虚构数据。启动器只绑定 IPv4 回环地址，自行创建临时 PostgreSQL 和 Redis。本包不包含运行时和依赖安装器。走通候选人流程可使用本机测试账号；验证邮件投递时另接测试收件箱。
 
 ## 从源码启动预览
 
 在 Windows PowerShell 安装 Git、JDK 21、Maven 3.9、Node.js 22、Python 3.12、PostgreSQL 16 的服务端及客户端工具，以及提供 redis-server 命令的 Redis。确保这些工具在 PATH 中，从新的目录执行以下命令。预览启动器在项目的 .runtime 中新建数据库集群，自动分配服务端口。
 
 ~~~powershell
-# 在含 docs/versions/v0.3/delivery.md 的候选版源码根目录执行
+# 在解压后含有 server、web 和 database 的源码根目录执行
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r database/requirements.txt
 mvn -f server/pom.xml -DskipTests package
@@ -19,7 +19,15 @@ cd ..
 .\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data
 ~~~
 
-按提示设置本次临时密码，并使用终端打印的登录名、角色和地址。省略 --demo-data 可从空业务表开始。按回车结束预览会清理本轮数据库。
+从 GitHub 下载 ZIP 时，Windows 建议解压到较短的目录（例如 `C:\src`）。源码含有较深的 Java 包路径，解压到多层临时目录时可能触及路径长度限制。
+
+按提示设置员工临时密码，并使用终端打印的登录名、角色和地址。如果要从官网投递并在线答复 Offer，将最后一条启动命令改为：
+
+~~~powershell
+.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data --candidate-test-login
+~~~
+
+打开终端打印的招聘官网，进入「全部职位 → 数据分析师 → 申请职位」，选择「使用测试账号密码」。本次候选人密码由终端另行打印。员工端使用同一端口的根地址登录。省略 `--demo-data` 可从空业务表开始；按回车结束预览会清理本轮数据库。
 
 ### 从应聘走到实际到岗
 

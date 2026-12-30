@@ -7,8 +7,9 @@
 | 已实现的功能、限制及验收依据 | [STATUS.md](STATUS.md) |
 | 长期业务规则、后续版本范围 | [产品定义](product/definition.md)、[开发计划](product/roadmap.md) |
 | 跨版本的数据模型、ER 图与基础架构 | [architecture/](architecture/)；招聘领域模型从[全生命周期设计](architecture/lifecycle/README.md)进入 |
-| 某个版本如何实现、如何验收 | [v0.2 设计](versions/v0.2/technical-design.md) · [任务](versions/v0.2/tasks.md) · [验收](versions/v0.2/acceptance.md)；[v0.1 资料](versions/v0.1/) |
+| 某个版本如何实现、如何验收 | [v0.4 开发计划](versions/v0.4/tasks.md) · [v0.2 设计](versions/v0.2/technical-design.md) · [任务](versions/v0.2/tasks.md) · [验收](versions/v0.2/acceptance.md)；[v0.1 资料](versions/v0.1/) |
 | 安装、升级、演示等持续维护的操作说明 | [guides/](guides/) |
+| 接口压测清单、JMeter 场景与结果图表 | [接口压力测试](../tests/performance/README.md) |
 | 开发流程、Agent 编码约定 | [贡献指南](../CONTRIBUTING.md) · [Agent 入口](../AGENTS.md) · [技术专题](ai-rules/README.md) |
 | 商业 ATS 调研和外部参考原件 | [research/](research/) |
 | 早期迁移、评审及历史索引 | [archive/](archive/) |
