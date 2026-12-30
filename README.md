@@ -4,37 +4,38 @@
 
 简体中文 · [繁體中文](README.zh-TW.md) · [English](README.en.md)
 
-**v0.3 开源预览版** · [功能现状](docs/STATUS.md) · [验收记录](docs/versions/v0.3/acceptance.md)
+OpenATS 是供单个企业自行部署的招聘管理系统。候选人通过招聘官网投递，HR 也可以手录应聘或受理员工内推。招聘员、用人负责人、面试官和审批人围绕同一份应聘记录协作。
 
-OpenATS 是供单个企业自行部署的招聘管理系统。适合主要通过**招聘官网、HR 人工登记和员工内推**收集简历的中小企业，让招聘员、用人负责人和面试官围绕同一份应聘记录协作。
+**当前源码为 0.6.1 开发版，数据库结构为 056。** 本次工程治理尚未合入 main 或对外发布，日常 5308 环境未切换。请仅使用隔离环境和虚构数据。[工程计划](docs/versions/v0.6.1/tasks.md) · [验收与限制](docs/versions/v0.6.1/acceptance.md) · [项目现状](docs/STATUS.md)
 
-## 试用前先看两项限制
+已发布的开源预览版仍是 `v0.3.0-preview.1`。[该版验收记录](docs/versions/v0.3/acceptance.md)中的流程和限制只对应当时的制品。当前源码已停止支持旧版客户端、旧版服务端以及从早期数据库结构就地升级或降级。
 
-- **外部招聘渠道暂缓。** 当前无法自动向第三方招聘网站同步职位、接收投递或统计渠道成效。来自外部网站的应聘可由 HR 人工登记。
-- **Offer 单级审批尚未实现。** 已支持按免审规则发放 Offer。如果企业要求每份 Offer 都由主管在系统内批准后才能发放，当前版本还不能满足这项要求。
+## 选择运行方式
 
-## 已走通的招聘流程
+| 目的 | 操作 |
+|---|---|
+| 临时体验 | 按[预览启动指南](docs/guides/preview-deployment.md)构建，使用 `--demo-data` 载入三岗、四份应聘和一场待评价面试。退出时清理本轮数据 |
+| 演示新版能力 | 在 `--demo-data` 后加 `--governance-demo`，按[演示步骤](docs/guides/preview-demo.md)核对三语品牌、表单修订、在途迁移和隐私审核。加 `--single-approval` 可另设独立录用审批人 |
+| 保留本地开发数据 | 按[持久化开发指南](docs/guides/local-development.md)配置专用数据库、缓存、管理员与招聘分工 |
+| 隔离安装与恢复 | 新安装看[离线手册](docs/versions/v0.6.1/offline.md)。已有 056 看[数据库核对及同版菜单校准](docs/versions/v0.6.1/database.md)，请勿重导基线 |
 
-在本地浏览器验收中，候选人从官网投递 PDF 并补件，招聘团队完成筛选、面试和 Offer 发放，候选人在线接受，最后由 HR 确认到岗。全程沿用同一份应聘记录。[查看验收证据](docs/versions/v0.3/acceptance.md)
+## 招聘流程
 
-| 环节 | 候选人和招聘团队可以做什么 |
-| --- | --- |
-| 发布与投递 | 企业配置官网品牌并发布职位；候选人提交简历、查看进度并补交正文或 PDF |
-| 筛选与面试 | 招聘员派发匿名评估、复核并推进；候选人预约或改期，面试官提交评价 |
-| Offer 与到岗 | 招聘员起草并发放 Offer；候选人在线接受或拒绝，也可由 HR 登记线下答复；HR 核实实际到岗日 |
-| 招聘运营 | 管理人才库和员工内推，按角色控制资料访问，查看招聘统计和操作记录 |
+企业可发布职位，按申请保留原件和补件，派发匿名筛选，安排多轮面试并收集评分。录用须明确配置免审或单级审批。候选人可在线答复，HR 也可登记线下答复、核实交接及到岗。外部招聘网站的自动发布、投递导入和渠道统计仍暂缓。
 
-**界面语言**：简体中文、繁體中文、English。可在招聘官网或员工登录页切换，已登录员工可在后台设置中切换。职位描述和候选人填写的材料按原文展示。
+界面支持简体中文、繁體中文和 English。可在招聘官网、员工登录页或登录后的设置中切换。企业文案和候选人资料按原文保存。
 
-## 在本机体验
+## 本机快速启动
 
-1. 准备 Git、JDK 21、Maven 3.9、Node.js 22、Python 3.12、PostgreSQL 16 和 Redis。
-2. 按[预览启动指南](docs/guides/preview-deployment.md)构建并启动。使用 `--demo-data` 可载入三个职位、四位候选人和一场待评价面试。预览使用临时数据库，退出后清理。
-3. 打开终端给出的地址进入员工后台，同一地址的 `/careers.html` 是招聘官网。候选人邮箱核验见[演示数据与测试收件箱](docs/guides/preview-demo.md)。
+1. 准备 PowerShell 7、Git、JDK 21、Maven 3.9、Node.js 24、Python 3.12、PostgreSQL 16 及 Redis。按[构建步骤](docs/guides/preview-deployment.md#从源码启动预览)准备依赖。
+2. 体验时运行临时启动器，无需配置持久库。持久开发则按[连接开发实例](docs/guides/local-development.md#连接开发实例)设置 `OPENATS_DB_USER` 和 `OPENATS_DB_PASSWORD`。
+3. 打开终端显示的员工端地址，同源 `/careers.html` 是招聘官网。邮箱核验仅接本机测试收件箱。
+
+在已备依赖的源码根目录，运行 `pwsh -File scripts/check-regression.ps1 -Mode Quick` 检查本次改动，交付前使用 `-Mode Full`。两种模式默认离线。[验证说明](docs/guides/local-development.md#分层验证)
 
 ## 开发与贡献
 
-[持久化本地开发](docs/guides/local-development.md) · [产品蓝图](docs/product/definition.md) · [架构与依赖](docs/architecture/foundation-normalization.md) · [文档导航](docs/README.md) · [贡献指南](CONTRIBUTING.md)
+[产品定义](docs/product/definition.md) · [架构与依赖](docs/architecture/foundation-normalization.md) · [文档导航](docs/README.md) · [贡献指南](CONTRIBUTING.md)
 
 ## 许可
 

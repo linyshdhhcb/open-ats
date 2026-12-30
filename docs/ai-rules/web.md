@@ -139,7 +139,7 @@ views/organization/employee/
 | 导入、导出、上传、下载 | `importData()`、`exportData()`、`upload()`、`download()` |
 
 - 按实际业务语义选用方法，只为已有能力提供封装。例如 `employeeApi.getPage(params)` 对应员工分页查询，保留 `POST /employee/query`、请求参数和响应结构。
-- 保留 [ApiResponse](../../server/src/main/java/org/openats/common/response/ApiResponse.java) 的业务码语义。成功码为 `0`，客户端另有 `1` 的兼容处理。`30007`、`30008` 等按现有分支处理。不能仅凭 HTTP 200 判断成功，也不能直接套用其他系统的 302/401 规则。
+- [ApiResponse](../../server/src/main/java/org/openats/common/response/ApiResponse.java) 的成功码仅为数字 0。旧值 1、空值和字符串都不能当作成功。30007、30008 等沿用现有会话逻辑，另查 HTTP 状态、下载流和响应头。
 - 分别验证普通 JSON、加密请求与响应、文件 Blob。涉及身份、权限、文件或外部系统时同步查阅[访问控制](access.md)。
 
 ## 七、代码标识符与前后端类型
@@ -177,9 +177,9 @@ views/organization/employee/
 ## 九、动态路由与权限
 
 1. 目录整理保持业务逻辑、页面布局、交互、浏览器 URL、权限标识和接口契约不变。核对静态路由、动态菜单、组件引用、Pinia 标识、缓存和标签页。
-2. [路由入口](../../web/src/router/index.ts) 通过 `import.meta.glob('../views/**/*.vue')` 收集页面。菜单 `path` 决定浏览器地址，`component` 对应 `views` 下的真实文件，大小写和扩展名必须一致。文件缺失时路由可能被跳过。
-3. [历史路径映射](../../web/src/router/legacy-views.json) 保留 13 条原始路径和 9 条本轮迁移前路径，共 22 条直达别名。例如 `/system/employee/index.vue` 指向 `/organization/employee/employee-list.vue`。当前加载器只查一次别名。再次移动页面时，将历史路径和迁移前路径都直接映射到最终文件，避免链式跳转。禁止通过重灌基线修复存量菜单。
-4. [迁移检查脚本](../../scripts/check_migration.py) 按后端业务域、新目录格式和旧菜单逐项校验。`api/http-client.ts` 是公共客户端，`workspace` 和 `error` 仅供前端使用。以后移动菜单页面时同步更新脚本中的 `page_history` 及别名表，检查路径存在性、大小写、导入和历史菜单。
+2. [菜单组件](../../web/src/router/menu-views.ts)直接使用 Vite 构建收集的 Vue 文件。菜单 path 决定浏览器地址，component 为 views 下以 / 开头的完整路径，大小写及 .vue 扩展名必须匹配。
+3. 新增、删除或移动 Vue 文件后执行 python -I -B -X utf8 scripts/check_migration.py --write-views，复核生成的 [服务端组件清单](../../server/src/main/resources/menu-views.txt)。服务端新增和编辑内部页面也会核对文件。已发布 056 的九个组件路径按[同版校准](../versions/v0.6.1/database.md)维护。自定义组件另行核查，禁止重灌基线。
+4. [静态检查](../../scripts/check_migration.py)核对当前页面、菜单种子和代码引用。组件不存在时不加载。修改页面后用两个正式构建入口覆盖刷新、深链与未知路径。
 5. 核对菜单动作、[权限指令](../../web/src/directives/permission-directive.ts)与服务端授权。有权用户验证菜单进入、深链、刷新和数据加载。无权用户验证操作不可见，并用隔离请求确认服务端拒绝。撤权后单独验证旧会话。
 
 ## 十、表单、会话与异步请求

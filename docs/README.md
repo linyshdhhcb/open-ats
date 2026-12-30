@@ -7,6 +7,7 @@
 | 已实现的功能、限制及验收依据 | [STATUS.md](STATUS.md) |
 | 长期业务规则、后续版本范围 | [产品定义](product/definition.md)、[开发计划](product/roadmap.md) |
 | 跨版本的数据模型、ER 图与基础架构 | [architecture/](architecture/)；招聘领域模型从[全生命周期设计](architecture/lifecycle/README.md)进入 |
+| 当前工程治理与操作 | [v0.6.1 任务](versions/v0.6.1/tasks.md) · [评审](versions/v0.6.1/review.md) · [验收](versions/v0.6.1/acceptance.md) · [空库与配置](versions/v0.6.1/database.md) · [运维](versions/v0.6.1/operations.md) |
 | 某个版本如何实现、如何验收 | [v0.4 开发计划](versions/v0.4/tasks.md) · [v0.2 设计](versions/v0.2/technical-design.md) · [任务](versions/v0.2/tasks.md) · [验收](versions/v0.2/acceptance.md)；[v0.1 资料](versions/v0.1/) |
 | 安装、升级、演示等持续维护的操作说明 | [guides/](guides/) |
 | 接口压测清单、JMeter 场景与结果图表 | [接口压力测试](../tests/performance/README.md) |
@@ -15,6 +16,8 @@
 | 早期迁移、评审及历史索引 | [archive/](archive/) |
 
 ## 下一版怎么放
+
+v0.6.1 之前的说明和验收仅记录当时行为。旧升级代码与旧操作步骤可在 Git 6c39d43 查阅。当前构建与测试不依赖旧提交。
 
 v0.6 独立部署的[五项业务规则](versions/v0.6/tasks.md#已确认业务规则)已确认，主分支的安装、恢复和交付限制见[运维手册](versions/v0.6/operations.md)及[技术设计](versions/v0.6/technical-design.md)、[单人任务清单](versions/v0.6/tasks.md)和[验收用例](versions/v0.6/acceptance.md)。[v0.5 开发计划](versions/v0.5/tasks.md)列出录用与入职的业务范围及已确认规则。[v0.4 内部验证](versions/v0.4/delivery.md)记录开发分支的试用和回退方式，[v0.3 交付核对](versions/v0.3/delivery.md)记录公开预览版范围和缺口。新版本按 `docs/versions/vX.Y/` 建目录。沿用 `technical-design.md`、`tasks.md`、`acceptance.md`，有实际内容再建文件。验收结果优先写进对应的验收用例；独立报告较多时才建 `evidence/` 并从用例链接。小修复随 Issue、PR 或提交记录即可。
 

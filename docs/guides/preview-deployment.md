@@ -1,73 +1,71 @@
-# OpenATS v0.3 开源预览版部署与回退
+# OpenATS 0.6.1 本机预览
 
-适用于单人本机和虚构数据。启动器只绑定 IPv4 回环地址，自行创建临时 PostgreSQL 和 Redis。本包不包含运行时和依赖安装器。走通候选人流程可使用本机测试账号；验证邮件投递时另接测试收件箱。
+此页适用于 0.6.1 开发源码或用它在本机生成的预览包。该版本尚未合入 main 或对外发布，本轮没有切换日常 5308 环境。已公开的 `v0.3.0-preview.1` 仍按[当时的交付记录](../versions/v0.3/delivery.md)查阅。
+
+[工程计划](../versions/v0.6.1/tasks.md) · [实际验收与限制](../versions/v0.6.1/acceptance.md) · [演示步骤](preview-demo.md)
+
+预览仅供单人在本机使用虚构数据。启动器为每一轮创建独立 PostgreSQL、Redis 和随机回环端口，关闭时清理。若要保留数据，选择[持久化开发环境](local-development.md)或[离线新安装](../versions/v0.6.1/offline.md)。当前源码只支持配套客户端、服务端和 PostgreSQL 结构 056。已停止支持旧版混用、早期数据库的就地升级和降级。
 
 ## 从源码启动预览
 
-在 Windows PowerShell 安装 Git、JDK 21、Maven 3.9、Node.js 22、Python 3.12、PostgreSQL 16 的服务端及客户端工具，以及提供 redis-server 命令的 Redis。确保这些工具在 PATH 中，从新的目录执行以下命令。预览启动器在项目的 .runtime 中新建数据库集群，自动分配服务端口。
+在短路径下的干净检出中，从包含 `server`、`web`、`database` 和 `release.json` 的仓库根目录运行。建议使用 PowerShell 7、Git、JDK 21、Maven 3.9、Node.js 24、Python 3.12、PostgreSQL 16 及 Redis。以下命令假定 Maven 本地仓库和 npm 缓存已备齐、Python 依赖已安装。依赖准备见[本机开发指南](local-development.md#准备工具和依赖)。
 
 ~~~powershell
-# 在解压后含有 server、web 和 database 的源码根目录执行
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r database/requirements.txt
-mvn -f server/pom.xml -DskipTests package
-cd web
-npm ci
-npm run build:preview
-cd ..
-.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data --check
-.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data
+Get-Command git, java, mvn, node, npm, python, initdb, pg_ctl, psql, pg_dump, pg_restore, redis-server -ErrorAction Stop
+python -I -B -X utf8 scripts/release.py
+python -I -B -X utf8 scripts/generate_recruiting.py --check
+mvn -o -f server/pom.xml "-DskipTests" clean package
+Push-Location web
+try {
+    npm ci --offline --ignore-scripts --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw '请先准备 npm 离线缓存' }
+    npm run build:preview
+    if ($LASTEXITCODE -ne 0) { throw '前端构建失败' }
+} finally {
+    Pop-Location
+}
+python -I -B -X utf8 scripts/preview.py --demo-data --governance-demo --check
 ~~~
 
-从 GitHub 下载 ZIP 时，Windows 建议解压到较短的目录（例如 `C:\src`）。源码含有较深的 Java 包路径，解压到多层临时目录时可能触及路径长度限制。
+逐条核对退出码，失败时先解决报错。`-DskipTests` 仅用于生成本轮预览 JAR，工程验收另跑[完整检查](local-development.md#分层验证)。前端预览构建固定使用同源 `/api`，检查员工端 `index.html` 和官网 `careers.html`。后端及 Web 产物应分别位于 `server/target/openats-server.jar` 与 `web/dist`。
 
-按提示设置员工临时密码，并使用终端打印的登录名、角色和地址。如果要从官网投递并在线答复 Offer，将最后一条启动命令改为：
+## 选择演示场景
+
+在交互式终端执行以下一条启动命令，按提示输入本轮独用的员工密码。使用终端给出的登录名和网址，按页面提示输入图形验证码。
 
 ~~~powershell
-.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --demo-data --candidate-test-login
+python -I -B -X utf8 scripts/preview.py --demo-data
+python -I -B -X utf8 scripts/preview.py --demo-data --governance-demo
+python -I -B -X utf8 scripts/preview.py --demo-data --governance-demo --single-approval --candidate-test-login
 ~~~
 
-打开终端打印的招聘官网，进入「全部职位 → 数据分析师 → 申请职位」，选择「使用测试账号密码」。本次候选人密码由终端另行打印。员工端使用同一端口的根地址登录。省略 `--demo-data` 可从空业务表开始；按回车结束预览会清理本轮数据库。
+| 参数 | 效果 |
+|---|---|
+| 省略 `--demo-data` | 仅建临时员工和菜单，从空业务表手工初始化公司并授予分工 |
+| `--demo-data` | 载入 Example 公司、岗位、应聘和已出席面试，默认按明确免审规则办理录用 |
+| `--governance-demo` | 必须同时加 `--demo-data`，提供三语品牌及表单配置权限、两种表单、在途迁移和隐私审核演示 |
+| `--single-approval` | 使用单级审批，增加独立 R11。空业务表模式仍需人工赋予分工 |
+| `--candidate-test-login` | 仅预览代理开放虚构候选人密码入口。终端显示本轮一次性测试密码 |
+| `--mail-port 1025` | 使用事先启动、只监听本机且不转发的 SMTP 测试收件箱。请按实际测试端口填写 |
+| `--check` | 自动检查初始化、菜单、临时身份、首页、图形验证码响应和官网，然后退出。不会保留可操作的页面 |
 
-### 从应聘走到实际到岗
+员工端在根地址，官网为同一地址的 `/careers.html`。选择“全部职位 → 数据分析师 → 申请职位”。仅显式启用候选人测试登录时，页面才显示“使用测试账号密码”。每轮结束先退出账户，再在启动终端按回车。强制中断后先确认本轮进程已停，核对临时目录归属，保留其他实例及其数据。
 
-选择 Example 公司。产品经理职位已有周宁的初筛记录。也可在“候选人档案”手录一份新的虚构应聘。从招聘员的“招聘看板”将应聘推进到面试，在“线下面试”安排面试官、时间和地点，开始后登记出席。切换面试官填写评价，再以招聘员打开“录用草稿”，选中该应聘和空闲名额，输入报价，保存草稿并在详情确认发放。登记模拟的接受答复、核验时间和依据，最后核实实际到岗日。录用详情应显示“已接受 · 已到岗”，职位的已到岗席位随之增加。要直接体验评价环节，可以选择数据分析师职位下已出席的陈宇。
+## 生成与使用预览压缩包
 
-## 直接使用压缩包
-
-1. 在可信本机用 Get-FileHash 对照旁边的 SHA256 文件，解压到新的短路径可写目录，进入包根目录。不要把旧配置、密钥或数据目录放进来。
-2. 安装 Java 21、Python 3.12、PostgreSQL 16 的服务器与客户端工具及兼容 redis-server 的本地可执行程序。用普通用户运行。以下命令在 PowerShell 执行。离线环境从本地 wheel 目录安装同版本依赖。
-3. 自检成功后再启动交互演示。压缩包已含服务端和静态资源，无需 Maven、Node 或再次构建。
+只有源码检出提供打包工具。在根目录执行以下命令。打包器核对 `release.json` 与两个构建结果，在临时目录解压后校验文件并执行启动自检。成功时会替换同名本机预览包。
 
 ~~~powershell
-Get-Command java, python, initdb, pg_ctl, psql, pg_dump, pg_restore, redis-server -ErrorAction Stop
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r database/requirements.txt
-.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py --check
-.\.venv\Scripts\python.exe -I -B -X utf8 scripts/preview.py
+python -I -B -X utf8 scripts/package_preview.py
+Get-FileHash -Algorithm SHA256 .runtime/OpenATS-0.6.1-preview.zip
 ~~~
 
-压缩包同样支持在启动命令末尾添加 `--demo-data` 载入虚构样例。默认自检新建临时集群并加载完整基线，验证六个身份、首页与真实验证码响应，随后退出。交互模式使用同一套初始化流程。请为本次六人演示输入独立于其他系统的一次性共用密码。仅在自己的本机使用。按终端给出的地址访问，使用页面随机验证码。静态入口和 /api 位于同一端口，代理仅用于本机演示。按[演示步骤](preview-demo.md)从空业务表开始建立公司、授权和两条录用路径。业务日期以北京时间为准。
+将结果与通过独立可信渠道取得的摘要核对。输出目录还包含 `OpenATS-0.6.1-preview.zip.sha256`。本机生成的 ZIP 不代表项目已发布该版本。解压到新的短路径可写目录。包内含 JAR 和编译后的 Web，仍需本机 Java、Python、PostgreSQL、Redis 工具与 `database/requirements.txt` 对应依赖。
 
-按回车正常停止。启动器关闭服务并清理本轮临时数据库、缓存目录和日志。重启会重新生成身份与端口。强制断电或杀进程可能遗留临时文件，应先核实进程和本次 .runtime 子目录的归属，确认已停服后仅清理本轮目录。关闭专用浏览器配置文件。不要保留真实人员资料或终端截图。
+在解压目录运行 `python -I -B -X utf8 scripts/preview.py --demo-data --check`。自检通过后，去掉 `--check` 并按上表选用需要的参数。压缩包只附带部分资料，其他开发文档请查阅对应源码。
 
-## 开发分支复建
+## 数据与恢复边界
 
-从源码根目录按 README.md 配置构建环境。执行 scripts/check-regression.ps1 后使用日志首行隔离构建目录下的 server/target/openats-server.jar，复制到工作树相同相对路径。在 web 中执行 npm ci、npm run typecheck 和 npm run build:preview。大资源分块告警不影响本地运行。回到根目录执行上述自检。在专用干净工作树执行 python -I -B -X utf8 scripts/package_preview.py 可重建 .runtime/OpenATS-v0.3-preview.zip。打包脚本先验证解压目录的 SHA256SUMS、启动和临时数据清理，通过后才替换同名包。包内证据表中的源码与测试路径请在对应开发分支查阅。源码回归如退出 2 必须逐项核对跳过项与证据矩阵，不能按全绿处理。
-
-## 隔离库安装、升级与恢复
-
-运行以下命令可自动创建独立实例并复演，不接收存量库连接参数。
-
-~~~powershell
-python -B -X utf8 database/verify_postgres.py
-~~~
-
-- 新库仅导入 baseline.sql 一次，按[数据库手册](../../database/README.md)授予普通应用角色表和序列权限。开发库如需持久管理员才运行 create_local_admin.py。预览启动器已自动初始化。
-- 只允许开发分支隔离副本。本包供本机预览，参见[交付判断](../versions/v0.3/delivery.md)、[前端切换核对](../versions/v0.2/web-delivery.md)。真实组织、外部消息和生产切流不在本次范围。
-- 升级前停止写入及后台作业，保存前后端制品、配置和角色权限。用 pg_dump -Fc 备份并确认可读。对于已完成 010 的 v0.1 副本，按数字前缀顺序，从 011_assignment_actions.sql 到 024_opening_disposition.sql 逐个执行。已到 024 的 v0.2 隔离副本从 025_opening_publication.sql 到 035_report.sql 连续执行 11 个文件，包括 034 内推和 035 统计。T07 暂缓，无渠道迁移。每个文件用 psql -X -v ON_ERROR_STOP=1 指向该隔离副本，退出码必须为零。记录每一步快照和版本。遇冲突停止并核对，回滚后重试当前步。已升级到后续版本时不得从头重新跑，早期迁移对当时结构有检查。禁止向旧库重放 baseline.sql。
-- 由库所有者在升级后依照数据库手册重新核准新表、视图和序列权限，核实非所有者的运行账号可用。隔离库演练分别使用新旧角色，旧角色不保留业务表读写或序列使用权。新角色验证建立公司触发默认流程及读取 v_flow_node。应用菜单和业务分工另行核准，新按钮不会自动授给已有角色。
-- 切换前按公司核对授权、保密范围、在办和终态、未释放占用、材料摘要、历史面试和报价访问。只启用配套的服务和静态资源，隔离缓存并要求旧窗口退出重登。不得把新旧服务放在同一可写库并发运行。
-- 升级后先核对旧账号和应聘，确认历史职位未自动公开。按需单独分配内推 304–308、统计 314–317，核对分工及数据范围。禁止回放演示种子。
-- 产生新语义之前可停写并将原归档恢复到另一空库。使用同一角色环境和 pg_restore --exit-on-error --single-transaction，恢复后逐表核对行摘要、约束、索引、序列和授权。仅在核实无新事实、无权限差异后才可用配套旧版。
-- 有官网受理、本人授权、答复、内推、保密、换版、重复访问、暂停、跨岗替代、关岗或重开记录时禁止原库降级。先隔离旧版读写，再保存包含增量的归档并恢复到新空库。核对新权限、撤权和增量后仅允许配套新版向前修复。旧库不能覆盖新事实。隔离恢复及实际旧角色拒绝已演练，真实网关、历史客户端和生产流量切换未演练。
+- 临时预览每次从空库初始化，结束后不保留。请勿把日常库、现有员工、真实简历、可用凭据或历史备份放入解压目录。
+- 现有 056 数据库按[结构核对及菜单校准](../versions/v0.6.1/database.md)维护。先核对数据库和同版组件路径，再决定是否需要执行已经批准的菜单校准。不得重复导入 `baseline.sql`。
+- 真实的备份、隔离恢复与授权复核使用独立维护流程。过往升级脚本和历史版本说明最后可在 Git 提交 `6c39d43` 查阅，当前验证无需检出旧代码。

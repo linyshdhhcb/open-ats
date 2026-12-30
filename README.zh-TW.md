@@ -4,38 +4,39 @@
 
 [简体中文](README.md) · 繁體中文 · [English](README.en.md)
 
-**v0.3 開源預覽版** · [功能現況](docs/STATUS.md) · [驗收紀錄](docs/versions/v0.3/acceptance.md)
+OpenATS 是供單一企業自行部署的招募管理系統。應徵者可透過徵才網站投遞履歷，人資也能手動登錄應徵資料或受理員工推薦。招募人員、用人主管、面試官和簽核人員可共同處理同一筆應徵紀錄。
 
-OpenATS 是供單一企業自行部署的招募管理系統，適合主要透過**企業徵才網站、人資手動登錄及員工推薦**收取履歷的中小企業。招募人員、用人主管與面試官可共同處理同一筆應徵紀錄。
+**目前原始碼為 0.6.1 開發版，資料庫結構為 056。** 本次工程調整尚未合併至 main 或對外發佈，日常 5308 環境尚未切換。請僅使用隔離環境和虛構資料。[工程計畫](docs/versions/v0.6.1/tasks.md) · [驗收與限制](docs/versions/v0.6.1/acceptance.md) · [專案現況](docs/STATUS.md)
 
-## 試用前先看兩項限制
+已發佈的開源預覽版仍為 `v0.3.0-preview.1`。[該版驗收紀錄](docs/versions/v0.3/acceptance.md)只適用於當時的版本。目前原始碼已停止支援舊版用戶端、舊版伺服器，以及從早期資料庫結構就地升級或降級。
 
-- **外部求職平台串接暫緩。** 目前無法自動同步職缺、接收平台上的應徵資料或統計各平台的招募成效。人資可手動登錄來自外部平台的應徵資料。
-- **錄用通知的單層簽核尚未實作。** 符合免簽核規則的錄用通知可以直接發出。若企業規定每份錄用通知都必須先由主管在系統內核准，目前版本尚無法滿足這項要求。
+## 選擇執行方式
 
-## 已驗證的招募流程
+| 目的 | 操作 |
+|---|---|
+| 暫時體驗 | 依[預覽啟動指南](docs/guides/preview-deployment.md)建置，使用 `--demo-data` 載入三個職缺、四筆應徵和一場待評分面試。結束時清除本次資料 |
+| 示範新版功能 | 在 `--demo-data` 後加 `--governance-demo`，依[示範步驟](docs/guides/preview-demo.md)檢查三語品牌、表單修訂、進行中應徵流程轉移和隱私申請審核。加 `--single-approval` 可另設獨立錄用簽核人 |
+| 保留本機開發資料 | 依[本機開發指南](docs/guides/local-development.md)設定專用資料庫、快取、管理員及招募分工 |
+| 隔離安裝與還原 | 新安裝請參閱[離線手冊](docs/versions/v0.6.1/offline.md)。現有 056 請先[核對資料庫及同版選單](docs/versions/v0.6.1/database.md)，不要重新匯入基線 |
 
-在本機瀏覽器驗收中，應徵者從徵才網站投遞 PDF 履歷並補件，招募團隊完成篩選、面試並發出錄用通知，應徵者在線上接受，最後由人資確認報到。全程沿用同一筆應徵紀錄。[查看驗收紀錄](docs/versions/v0.3/acceptance.md)
+## 招募流程
 
-| 階段 | 應徵者與招募團隊可以做什麼 |
-| --- | --- |
-| 刊登與應徵 | 企業設定徵才網站品牌並刊登職缺；應徵者投遞履歷、查詢進度並補交文字資料或 PDF |
-| 篩選與面試 | 招募人員指派匿名評估、複核並推進流程；應徵者預約或更改面試時段，面試官提交評語 |
-| 錄用與報到 | 招募人員擬定並發出錄用通知；應徵者可在線上接受或婉拒，人資也可登錄線下答覆並確認實際報到日 |
-| 招募管理 | 管理人才庫與員工推薦，依角色限制資料存取，查看招募統計與操作紀錄 |
+企業可刊登職缺、按應徵紀錄保留履歷原件與補件、安排匿名初篩及多輪面試、收集評分。錄用規則須明確指定免簽核或單層簽核。應徵者可線上答覆，人資也可登錄線下答覆、核實交接與報到。外部求職平台的自動刊登、應徵資料匯入及通路統計仍暫緩。
 
-**介面語言**：簡體中文、繁體中文、English。可從招募網站或員工登入頁切換語言，也可在登入後透過後台設定切換。職缺說明與應徵者填寫的資料保留原文。
+介面支援簡體中文、繁體中文和 English，可從徵才網站、員工登入頁或登入後的設定切換。企業文案與應徵者填寫的資料保留原文。
 
-## 在本機試用
+## 本機快速啟動
 
-1. 準備 Git、JDK 21、Maven 3.9、Node.js 22、Python 3.12、PostgreSQL 16 和 Redis。
-2. 按[預覽啟動指南](docs/guides/preview-deployment.md)建置並啟動。使用 `--demo-data` 可載入三個職位、四位候選人和一場待評價面試。預覽使用臨時資料庫，退出後清理。
-3. 開啟終端給出的地址進入員工後臺，同一地址的 `/careers.html` 是招募官網。候選人郵箱核驗見[演示資料與測試收件箱](docs/guides/preview-demo.md)。
+1. 準備 PowerShell 7、Git、JDK 21、Maven 3.9、Node.js 24、Python 3.12、PostgreSQL 16 及 Redis，依[建置步驟](docs/guides/preview-deployment.md#从源码启动预览)準備相依套件。
+2. 體驗時執行臨時啟動器。若要保留開發資料，依[連線說明](docs/guides/local-development.md#连接开发实例)設定 `OPENATS_DB_USER` 和 `OPENATS_DB_PASSWORD`。
+3. 開啟終端顯示的員工端網址，同一主機的 `/careers.html` 是徵才網站。信箱驗證請使用本機測試收件匣。
+
+在已備妥相依套件的原始碼根目錄執行 `pwsh -File scripts/check-regression.ps1 -Mode Quick` 檢查改動，交付前使用 `-Mode Full`。兩種模式預設離線。[驗證說明](docs/guides/local-development.md#分层验证)
 
 ## 開發與貢獻
 
-[持久化本地開發](docs/guides/local-development.md) · [產品藍圖](docs/product/definition.md) · [架構與依賴](docs/architecture/foundation-normalization.md) · [文件導航](docs/README.md) · [貢獻指南](CONTRIBUTING.md)
+[產品定義](docs/product/definition.md) · [架構與相依套件](docs/architecture/foundation-normalization.md) · [文件導覽](docs/README.md) · [貢獻指南](CONTRIBUTING.md)
 
-## 許可
+## 授權
 
-OpenATS 使用 [MIT 許可證](LICENSE)，基於 SmartAdmin 開發。再分發時請保留[上游版權宣告](THIRD-PARTY-NOTICES.txt)。
+OpenATS 採用 [MIT 授權條款](LICENSE)，以 SmartAdmin 為基礎開發。再散布時請保留[上游版權聲明](THIRD-PARTY-NOTICES.txt)。

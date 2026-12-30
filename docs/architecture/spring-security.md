@@ -72,18 +72,18 @@ Spring MVC 的 `RequestContextHolder` 仍用于读取审计和防重复提交所
 
 | 入口要求 | 数量 | 允许条件 | 需要区分的情况 |
 | --- | ---: | --- | --- |
-| PUBLIC | 30 | 可在没有员工会话的情况下进入 | 官网和候选人接口在业务层另验本人身份、申请和办理资格。登录验证码公开，`/support/captcha` 要求员工会话 |
-| STAFF | 31 | 已登录且账号有效 | 个人查询和维护使用当前身份。下载与头像还有文件归属检查 |
+| PUBLIC | 31 | 可在没有员工会话的情况下进入 | 官网和候选人接口在业务层另验本人身份、申请和办理资格。登录验证码公开，`/support/captcha` 要求员工会话 |
+| STAFF | 30 | 已登录且账号有效 | 个人查询和维护使用当前身份。下载与头像还有文件归属检查 |
 | ADMIN | 13 | 当前员工有管理员标志 | 包含安全策略、内部职务、系统心跳及管理员专属查询 |
 | 具体动作 | 160 | 有效员工持有匹配动作，或为管理员 | 业务层继续核对资源和分工。面试日程和面评汇总复用 `interview:query`，汇总额外核对本人提交状态、场次身份和字段范围 |
 
-v0.6 的 270 条路由中，195 条动作入口共用 122 个按钮，另有 1 个员工角色字段权限。迁移检查按矩阵和字段约定核对 123 个按钮的 ID、类型、API 编码、Web 编码和启用状态。写入继续执行禁止自授、委派上限和对象规则。[迁移检查](../../scripts/check_migration.py)
+v0.6.1 的 268 条路由中，194 条动作入口共用 122 个按钮，另有 1 个员工角色字段权限。迁移检查按矩阵和字段约定核对 123 个按钮的 ID、类型、API 编码、Web 编码和启用状态。写入继续执行禁止自授、委派上限和对象规则。[迁移检查](../../scripts/check_migration.py)
 
 工作台登录后按有效分工取数。团队管理权限与个人办理权限分别核对。菜单 318 `workbench:remind` 不授予代办权限，消息管理页不展示或删除招聘提醒。菜单 319 `interview:invite` 还需查询及排期动作、本人当前职位分工、联系方式范围和候选人的申请级面试联系授权。后台分发按已记录的发起人重新核验。
 
 ### 菜单、角色与成员读取
 
-登录及资料刷新只加载当前员工自己的导航和动作，不依赖管理目录读取权。管理员按既有标志进入管理接口，普通员工按下表授权。存量部署先执行[增量迁移](../../database/README.md#升级已有的-openats-库)，根据实际分工给角色配置读取按钮。页面授权和写按钮均不会自动授予读权。
+登录及资料刷新只加载当前员工自己的导航和动作，不依赖管理目录读取权。管理员按既有标志进入管理接口，普通员工按下表授权。既有 056 先核对[菜单与配置](../versions/v0.6.1/database.md)，根据实际分工给角色配置读取按钮。页面授权和写按钮均不会自动授予读权。
 
 | 按钮 | 读取动作 | 适用范围 |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ v0.6 的 270 条路由中，195 条动作入口共用 122 个按钮，另有 1 �
 | 271 | `system:role:query` | 角色管理页 76 的角色目录和详情。与所需页签权组合授予 |
 | 272 | `system:role:menu:query` | 角色功能权限页签。保存仍需 104 |
 | 273 | `system:role:dataScope:query` | 角色数据范围页签和枚举选项。保存仍需 100 |
-| 274 | `system:role:employee:query` | 角色成员页签、日常和残留分页及兼容列表。新增、单移、批移分别需要 103、102、101 |
+| 274 | `system:role:employee:query` | 角色成员页签、日常和残留分页。新增、单移、批移分别需要 103、102、101 |
 | 275 | `system:employee:role:query` | 员工页 46 的角色 ID 和名称字段。资料编辑省略角色列表时保持原关系，实际替换需在锁内复核 275 和相应的新增或单移权限 |
 
 员工分页、消息接收人和选人组件仍可按原有入口查询。无 275 时服务器跳过关联查询并省略两个角色字段。创建员工时可不分配角色。已有 103 的人员使用 `/role/assignable` 获取委派范围内的角色 ID 和名称，使用 `/role/employee/selectedIds/{roleId}` 获取已关联未删除员工的 ID。两者都不返回完整目录或成员资料。旧接口 `/menu/auth/url`、`/role/employee/getRoles/{employeeId}` 仅限管理员。
@@ -173,7 +173,7 @@ Pop-Location
 - [登录流程测试](../../server/src/test/java/org/openats/modules/auth/login/controller/LoginFlowTest.java) 贯通登录、获取资料、注销与失效。
 - [异常响应测试](../../server/src/test/java/org/openats/infrastructure/security/StaffSecurityErrorsTest.java) 对照过滤链、MVC、服务拒绝与已提交的文件流。[前端回归](../../web/tests/private-images.test.mjs) 覆盖 JSON、Blob、延迟响应和重登。
 - 在 server 目录单独运行 `mvn "-Dtest=ManagementAccessTest,PersonalAccessTest" test` 可复测全部入口与个人身份绑定。
-- 在 server 目录运行 `mvn "-Dtest=ManagementAccessTest,*AccessPostgresTest" test` 可复测入口及本轮 42 个接口的新增用例。需要隔离 PostgreSQL 和 Redis，完整引用核对仍使用聚合脚本。
+- 在 server 目录运行 `mvn "-Dtest=ManagementAccessTest,*AccessPostgresTest" test` 可复测入口及分域数据库用例。需要隔离 PostgreSQL 和 Redis，完整引用核对仍使用聚合脚本。
 - [迁移记录](../archive/foundation/migration-result.md) 记录实际构建、隔离浏览器联调和未覆盖范围。
 
 ### 招聘操作审计与异常处理
