@@ -68,7 +68,7 @@
             </a-table-column>
             <a-table-column :title="$ui('职责与范围')" key="role" :width="155">
               <template #default="{ record }">
-                {{ $ui(roleNames[record.roleCode] ?? '未知角色') }}
+                {{ $ui(grantRoleLabel(record.roleCode)) }}
                 <div class="muted detail">{{ record.departmentId == null ? $ui('全公司') : company?.departmentNames?.[record.departmentId] || $ui('部门 ') + record.departmentId }}</div>
               </template>
             </a-table-column>
@@ -122,7 +122,7 @@
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { useUserStore } from '/@/store/auth/user-store';
-  import { actionLabels, canManage, canRevoke, configPermissions, effectiveStatus, fieldLabels } from './assignment-policy';
+  import { actionLabels, canManage, canRevoke, configPermissions, effectiveStatus, fieldLabels, grantRoleLabel } from './assignment-policy';
   import AssignmentDialog from './components/assignment-dialog.vue';
   import TransferPanel from './components/transfer-panel.vue';
   import BrandDialog from '../system/config/components/brand-dialog.vue';
@@ -169,7 +169,6 @@
   const query = computed(() => allowRead.value && company.value ? { ...filter.value, companyId: company.value.companyId } : null);
   const listing = useAuthorizedQuery(() => query.value, async key => (await assignmentApi.assignments(key)).data);
   const rows = computed(() => allowRead.value ? listing.data.value?.list ?? [] : company.value?.assignments ?? []);
-  const roleNames: Record<string, string> = { R02: '招聘管理员', R03: '招聘负责人', R04: '招聘 HR', R09: '面试官', R11: '录用审批人' };
   watch([company, rows, clock], (_, __, cleanup) => {
     // Expire local labels and action buttons at the next deadline, even on a page left open.
     let next = Infinity;

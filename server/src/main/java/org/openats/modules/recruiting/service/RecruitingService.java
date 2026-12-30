@@ -15,6 +15,7 @@ import org.openats.common.response.PageResult;
 import org.openats.modules.organization.api.EmployeeDirectory;
 import org.openats.modules.organization.api.EmployeeProfile;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
+import org.openats.modules.recruiting.constant.RecruitingCatalog;
 import org.openats.modules.recruiting.api.ConfigurationAccess;
 import org.openats.modules.recruiting.api.OpeningAccess;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties.Approval;
@@ -62,7 +63,8 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
         if (company == null) return denied();
         Approval a = policyFor(mapper.company(company, false));
         if (a == null) return denied();
-        if (Set.of("R03", "R04", "R09", "R11").contains(purpose)) {
+        if (purpose == null) return denied();
+        if (RecruitingCatalog.ACTIONS.containsKey(purpose)) {
             if (!identity.has("recruiting:assignment:grant") || !manager(company, actor, a)) return denied();
             var permitted = switch (purpose) {
                 case "R03" -> a.getManagerEmployeeIds();

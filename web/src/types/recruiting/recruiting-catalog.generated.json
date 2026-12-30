@@ -1,0 +1,311 @@
+{
+  "maximumActionsPerGrant": 52,
+  "fields": {
+    "CONTACT": "联系方式",
+    "SALARY": "薪资"
+  },
+  "roles": {
+    "R04": {
+      "label": "招聘 HR",
+      "actions": [
+        "APPLICATION_ADVANCE",
+        "APPLICATION_CASE_CREATE",
+        "APPLICATION_CASE_DECISION",
+        "APPLICATION_CASE_READ",
+        "APPLICATION_CORRECT",
+        "APPLICATION_ELIMINATE",
+        "APPLICATION_METRIC_ADJUST",
+        "APPLICATION_MIGRATE",
+        "APPLICATION_MIGRATE_REVERT",
+        "APPLICATION_PAUSE",
+        "APPLICATION_REACTIVATE",
+        "APPLICATION_READ",
+        "APPLICATION_REGISTER",
+        "APPLICATION_RESUME",
+        "APPLICATION_RETURN_STAGE",
+        "APPLICATION_WITHDRAW",
+        "INTERVIEW_ATTENDANCE",
+        "INTERVIEW_SCHEDULE",
+        "OFFER_ARRIVAL",
+        "OFFER_CREATE",
+        "OFFER_ISSUE",
+        "OFFER_READ",
+        "OFFER_RELEASE",
+        "OFFER_RESPOND",
+        "ONBOARD_EXPORT",
+        "OPENING_BIND_FLOW",
+        "OPENING_CLOSE",
+        "OPENING_CONFIDENTIALITY",
+        "OPENING_CONFIDENTIAL_READ",
+        "OPENING_CREATE",
+        "OPENING_FREEZE_SEAT",
+        "OPENING_READ",
+        "OPENING_REOPEN",
+        "OPENING_RESOLVE_DISPOSITION",
+        "OPENING_RESUME_INTAKE",
+        "OPENING_REVISE_JD",
+        "OPENING_STOP_INTAKE",
+        "OPENING_UNFREEZE_SEAT",
+        "PRIVACY_REGISTER",
+        "RESUME_READ",
+        "RESUME_REUSE",
+        "SALARY_WRITE",
+        "TRANSFER_EXPORT"
+      ],
+      "fields": [
+        "CONTACT",
+        "SALARY"
+      ]
+    },
+    "R11": {
+      "label": "录用审批人",
+      "actions": [
+        "OFFER_APPROVE"
+      ],
+      "fields": [
+        "SALARY"
+      ]
+    },
+    "R09": {
+      "label": "面试官",
+      "actions": [
+        "INTERVIEW_ATTENDANCE",
+        "INTERVIEW_RESULT"
+      ],
+      "fields": []
+    },
+    "R03": {
+      "label": "招聘负责人",
+      "actions": [
+        "APPLICATION_READ",
+        "OFFER_REASSIGN",
+        "OPENING_BIND_FLOW",
+        "OPENING_CLOSE",
+        "OPENING_CONFIDENTIALITY",
+        "OPENING_CONFIDENTIAL_READ",
+        "OPENING_CREATE",
+        "OPENING_FREEZE_SEAT",
+        "OPENING_READ",
+        "OPENING_REASSIGN",
+        "OPENING_REASSIGN_DISPOSITION",
+        "OPENING_REOPEN",
+        "OPENING_RESOLVE_DISPOSITION",
+        "OPENING_RESUME_INTAKE",
+        "OPENING_REVISE_JD",
+        "OPENING_STOP_INTAKE",
+        "OPENING_UNFREEZE_SEAT",
+        "PRIVACY_ASSIGN",
+        "PRIVACY_DOWNLOAD",
+        "PRIVACY_EXECUTE",
+        "PRIVACY_POLICY",
+        "PRIVACY_REGISTER",
+        "PRIVACY_REVIEW",
+        "TRANSFER_EXPORT"
+      ],
+      "fields": [
+        "CONTACT",
+        "SALARY"
+      ]
+    }
+  },
+  "actions": {
+    "PRIVACY_REGISTER": "登记隐私请求",
+    "PRIVACY_ASSIGN": "分派隐私请求",
+    "PRIVACY_REVIEW": "审核隐私请求",
+    "PRIVACY_EXECUTE": "执行隐私请求",
+    "PRIVACY_DOWNLOAD": "交付个人副本",
+    "PRIVACY_POLICY": "维护留存规则",
+    "TRANSFER_EXPORT": "企业数据迁出",
+    "APPLICATION_MIGRATE": "迁移在途应聘",
+    "APPLICATION_MIGRATE_REVERT": "回退在途迁移",
+    "OPENING_READ": "查看职位",
+    "OPENING_CREATE": "创建职位",
+    "OPENING_REASSIGN": "改派职位负责人",
+    "OPENING_REVISE_JD": "修订职位描述",
+    "OPENING_BIND_FLOW": "绑定招聘流程",
+    "OPENING_CONFIDENTIAL_READ": "查看保密职位",
+    "OPENING_CONFIDENTIALITY": "调整保密范围",
+    "OPENING_STOP_INTAKE": "停止收件",
+    "OPENING_RESUME_INTAKE": "恢复收件",
+    "OPENING_FREEZE_SEAT": "冻结名额",
+    "OPENING_UNFREEZE_SEAT": "解除冻结",
+    "OPENING_CLOSE": "关闭职位",
+    "OPENING_REOPEN": "重开职位",
+    "OPENING_RESOLVE_DISPOSITION": "办结关岗事项",
+    "OPENING_REASSIGN_DISPOSITION": "改派关岗事项",
+    "RESUME_READ": "查看简历",
+    "RESUME_REUSE": "复用本岗档案",
+    "APPLICATION_READ": "查看应聘",
+    "APPLICATION_REGISTER": "手录应聘",
+    "APPLICATION_ADVANCE": "推进应聘",
+    "APPLICATION_RETURN_STAGE": "退回阶段",
+    "APPLICATION_PAUSE": "暂停应聘",
+    "APPLICATION_RESUME": "恢复应聘",
+    "APPLICATION_ELIMINATE": "淘汰应聘",
+    "APPLICATION_REACTIVATE": "重新激活",
+    "APPLICATION_WITHDRAW": "登记撤回",
+    "APPLICATION_CASE_READ": "查看转荐与更正",
+    "APPLICATION_CASE_CREATE": "发起转荐与更正",
+    "APPLICATION_CASE_DECISION": "办理转荐",
+    "APPLICATION_CORRECT": "确认错录更正",
+    "APPLICATION_METRIC_ADJUST": "调整统计归属",
+    "INTERVIEW_SCHEDULE": "安排面试",
+    "INTERVIEW_RESULT": "填写评价",
+    "INTERVIEW_ATTENDANCE": "登记出席",
+    "OFFER_APPROVE": "审批录用条款",
+    "OFFER_READ": "查看录用单",
+    "OFFER_CREATE": "创建录用草稿",
+    "SALARY_WRITE": "填写报价",
+    "OFFER_ISSUE": "发放录用单",
+    "OFFER_RESPOND": "登记线下答复",
+    "OFFER_REASSIGN": "改派释放事项",
+    "OFFER_RELEASE": "核实释放名额",
+    "OFFER_ARRIVAL": "核实到岗",
+    "ONBOARD_EXPORT": "导出入职交接"
+  },
+  "management": {
+    "MANAGE_ASSIGNMENTS": "管理分工"
+  },
+  "groups": [
+    {
+      "title": "数据管理",
+      "codes": [
+        "PRIVACY_REGISTER",
+        "PRIVACY_ASSIGN",
+        "PRIVACY_REVIEW",
+        "PRIVACY_EXECUTE",
+        "PRIVACY_DOWNLOAD",
+        "PRIVACY_POLICY",
+        "TRANSFER_EXPORT",
+        "APPLICATION_MIGRATE",
+        "APPLICATION_MIGRATE_REVERT"
+      ]
+    },
+    {
+      "title": "职位与保密",
+      "codes": [
+        "OPENING_READ",
+        "OPENING_CREATE",
+        "OPENING_REASSIGN",
+        "OPENING_REVISE_JD",
+        "OPENING_BIND_FLOW",
+        "OPENING_CONFIDENTIAL_READ",
+        "OPENING_CONFIDENTIALITY"
+      ]
+    },
+    {
+      "title": "收件与名额",
+      "codes": [
+        "OPENING_STOP_INTAKE",
+        "OPENING_RESUME_INTAKE",
+        "OPENING_FREEZE_SEAT",
+        "OPENING_UNFREEZE_SEAT"
+      ]
+    },
+    {
+      "title": "关岗与续办",
+      "codes": [
+        "OPENING_CLOSE",
+        "OPENING_REOPEN",
+        "OPENING_RESOLVE_DISPOSITION",
+        "OPENING_REASSIGN_DISPOSITION"
+      ]
+    },
+    {
+      "title": "简历与应聘",
+      "codes": [
+        "RESUME_READ",
+        "RESUME_REUSE",
+        "APPLICATION_READ",
+        "APPLICATION_REGISTER"
+      ]
+    },
+    {
+      "title": "流程办理",
+      "codes": [
+        "APPLICATION_ADVANCE",
+        "APPLICATION_RETURN_STAGE",
+        "APPLICATION_PAUSE",
+        "APPLICATION_RESUME",
+        "APPLICATION_ELIMINATE",
+        "APPLICATION_REACTIVATE",
+        "APPLICATION_WITHDRAW"
+      ]
+    },
+    {
+      "title": "转荐与更正",
+      "codes": [
+        "APPLICATION_CASE_READ",
+        "APPLICATION_CASE_CREATE",
+        "APPLICATION_CASE_DECISION",
+        "APPLICATION_CORRECT",
+        "APPLICATION_METRIC_ADJUST"
+      ]
+    },
+    {
+      "title": "面试",
+      "codes": [
+        "INTERVIEW_SCHEDULE",
+        "INTERVIEW_RESULT",
+        "INTERVIEW_ATTENDANCE"
+      ]
+    },
+    {
+      "title": "录用与入职",
+      "codes": [
+        "OFFER_APPROVE",
+        "OFFER_READ",
+        "OFFER_CREATE",
+        "SALARY_WRITE",
+        "OFFER_ISSUE",
+        "OFFER_RESPOND",
+        "OFFER_REASSIGN",
+        "OFFER_RELEASE",
+        "OFFER_ARRIVAL",
+        "ONBOARD_EXPORT"
+      ]
+    }
+  ],
+  "configuration": {
+    "BRAND_CONFIG": {
+      "label": "发布官网品牌",
+      "menu": "application:brand"
+    },
+    "FORM_READ": {
+      "label": "查看表单",
+      "menu": "application:formRead"
+    },
+    "FORM_EDIT": {
+      "label": "编辑表单",
+      "menu": "application:formEdit"
+    },
+    "FORM_PUBLISH": {
+      "label": "发布表单",
+      "menu": "application:formPublish"
+    },
+    "FLOW_READ": {
+      "label": "查看流程",
+      "menu": "application:flowRead"
+    },
+    "FLOW_EDIT": {
+      "label": "编辑流程",
+      "menu": "application:flowEdit"
+    },
+    "FLOW_PUBLISH": {
+      "label": "发布流程",
+      "menu": "application:flowPublish"
+    },
+    "FLOW_RETIRE": {
+      "label": "停用流程",
+      "menu": "application:flowRetire"
+    },
+    "TEMPLATE_QUERY": {
+      "label": "查看职位模板",
+      "menu": "opening:templateQuery"
+    },
+    "TEMPLATE_SAVE": {
+      "label": "维护职位模板",
+      "menu": "opening:templateSave"
+    }
+  }
+}

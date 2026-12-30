@@ -1,0 +1,172 @@
+"""Generate static recruitment choices only. No employee access or menu grants are inferred here."""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "contracts/recruiting.json"
+JAVA = Path("server/src/main/java/org/openats/modules/recruiting/constant/RecruitingCatalog.java")
+WEB = Path("web/src/types/recruiting/recruiting-catalog.generated.json")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def unique_object(pairs):
+    require(len(dict(pairs)) == len(pairs), "Duplicate object key in recruiting contract")
+    return dict(pairs)
+
+
+def load_contract(path):
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+
+
+def keys(row, expected):
+    require(isinstance(row, dict) and set(row) == set(expected), "Missing or unrecognized contract property")
+
+
+def label(value):
+    require(isinstance(value, str) and value.strip() and value == value.strip(), "Missing or invalid label")
+    return value
+
+
+def code(value):
+    require(isinstance(value, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,47}", value), "Invalid action or field key")
+    return value
+
+
+def subset(values, available):
+    require(isinstance(values, list) and all(isinstance(item, str) and item in available for item in values)
+            and len(values) == len(set(values)), "Unknown or duplicate role or field")
+
+
+def catalog(contract):
+    keys(contract, ("maximumActionsPerGrant", "fields", "roles", "groups", "management"))
+    maximum = contract["maximumActionsPerGrant"]
+    require(type(maximum) is int and 0 < maximum <= 2147483647, "Invalid maximum per grant")
+    fields = {code(key): label(value) for key, value in contract["fields"].items()}
+    roles = {}
+    for role, info in contract["roles"].items():
+        require(re.fullmatch(r"R[0-9]{2}", role) and role != "R02", "Invalid delegable role")
+        keys(info, ("label", "fields"))
+        subset(info["fields"], fields)
+        roles[role] = {"label": label(info["label"]), "actions": [], "fields": info["fields"]}
+
+    management = contract["management"]
+    keys(management, ("role", "action", "label", "configuration"))
+    require(management["role"] == "R02", "Management role must be R02")
+    actions = {}
+    groups = []
+    titles = set()
+    reserved = {code(management["action"])}
+    for group in contract["groups"]:
+        keys(group, ("title", "actions"))
+        title = label(group["title"])
+        require(title not in titles and group["actions"], "Duplicate or empty action group")
+        titles.add(title)
+        codes = []
+        for item in group["actions"]:
+            keys(item, ("code", "label", "roles"))
+            key = code(item["code"])
+            require(key not in reserved and item["roles"], "Duplicate, reserved or unassigned action: " + key)
+            subset(item["roles"], roles)
+            actions[key] = label(item["label"])
+            reserved.add(key)
+            codes.append(key)
+            for role in item["roles"]:
+                roles[role]["actions"].append(key)
+        groups.append({"title": title, "codes": codes})
+    require(roles and all(0 < len(item["actions"]) <= maximum for item in roles.values()), "Invalid grant width")
+    for item in roles.values():
+        item["actions"].sort()
+    configuration = {}
+    menu_codes = set()
+    for item in management["configuration"]:
+        keys(item, ("code", "label", "menu"))
+        key = code(item["code"])
+        menu = item["menu"]
+        require(key not in reserved and isinstance(menu,str) and re.fullmatch(r"[a-z]+:[a-zA-Z]+",menu)
+                and menu not in menu_codes, "Invalid or duplicate configuration action: " + key)
+        configuration[key] = {"label": label(item["label"]), "menu": menu}
+        reserved.add(key)
+        menu_codes.add(menu)
+    require(fields and configuration, "Fields and configuration actions are required")
+    return {"maximumActionsPerGrant": maximum, "fields": fields, "roles": roles, "actions": actions,
+            "management": {management["action"]: label(management["label"])},
+            "groups": groups, "configuration": configuration}
+
+
+def java_roles(roles, attr):
+    entries = []
+    for role, value in roles.items():
+        names = [json.dumps(item) for item in value[attr]]
+        lines = [", ".join(names[offset:offset+3]) for offset in range(0, len(names), 3)]
+        values = ",\n                    ".join(lines)
+        if len(lines) > 1:
+            values = "\n                    " + values
+        entries.append(f'            "{role}", Set.of({values})')
+    return ",\n".join(entries)
+
+
+def outputs(contract):
+    data = catalog(contract)
+    choices = data["roles"]
+    menus = ",\n".join(f'            Map.entry("{key}", "{entry["menu"]}")'
+                      for key, entry in data["configuration"].items())
+    java = f"""// Generated by scripts/generate_recruiting.py from contracts/recruiting.json. Do not edit.
+package org.openats.modules.recruiting.constant;
+
+import java.util.Map;
+import java.util.Set;
+
+public final class RecruitingCatalog {{
+    private RecruitingCatalog() {{}}
+
+    public static final int MAX_ACTIONS = {data["maximumActionsPerGrant"]};
+    public static final int MAX_FIELDS = {len(data["fields"])};
+    public static final String ROLE_PATTERN = "{'|'.join(choices)}";
+    public static final Map<String, String> CONFIG_PERMISSIONS = Map.ofEntries(
+{menus});
+    public static final Map<String, Set<String>> ACTIONS = Map.of(
+{java_roles(choices, "actions")});
+    public static final Map<String, Set<String>> FIELDS = Map.of(
+{java_roles(choices, "fields")});
+}}
+"""
+    return {JAVA: java, WEB: json.dumps(data, ensure_ascii=False, indent=2) + "\n"}
+
+
+def sync(root, files, *, check):
+    stale = []
+    for name, content in files.items():
+        path = root / name
+        if path.is_file() and path.read_text(encoding="utf-8") == content:
+            continue
+        stale.append(name)
+        if not check:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(content,encoding="utf-8",newline="\n")
+    return stale
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Fail on drift or missing outputs without rewriting")
+    args = parser.parse_args()
+    source = load_contract(SOURCE)
+    files = outputs(source)
+    stale = sync(ROOT, files, check=args.check)
+    if args.check and stale:
+        for name in stale:
+            print("Stale generated file:", name.as_posix(), file=sys.stderr)
+        sys.exit("Run python -I -B -X utf8 scripts/generate_recruiting.py")
+    print("Verified recruitment catalog:", len(catalog(source)["actions"]), "actions,",
+          len(source["roles"]), "roles,", source["maximumActionsPerGrant"], "actions per command")
+
+
+if __name__ == "__main__":
+    main()

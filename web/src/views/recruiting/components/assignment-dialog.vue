@@ -1,7 +1,7 @@
 <template>
-  <a-modal :open="true" :width="mode === 'grant' ? 720 : 520" :body-style="{ maxHeight: '65vh', overflowY: 'auto', paddingInline: '3px' }" :title="titles[mode]" :mask-closable="false" :closable="!saving"
+  <a-modal :open="true" :width="mode === 'grant' ? 720 : 520" :body-style="{ maxHeight: '65vh', overflowY: 'auto', paddingInline: '3px' }" :title="$ui(titles[mode])" :mask-closable="false" :closable="!saving"
     :keyboard="!saving" :confirm-loading="saving" :cancel-button-props="{ disabled: saving }"
-    :ok-button-props="{ danger: revoke, disabled: mode === 'grant' && !options.actions.length }" :ok-text="unknown ? '按原请求重试' : revoke ? '确认撤销' : titles[mode]"
+    :ok-button-props="{ danger: revoke, disabled: mode === 'grant' && !options.actions.length }" :ok-text="$ui(unknown ? '按原请求重试' : revoke ? '确认撤销' : titles[mode])"
     @cancel="!saving && emit('close')" @ok="save">
     <a-form layout="vertical" :disabled="saving || unknown" class="form" @submit.prevent>
       <a-alert v-if="mode === 'initialize'" type="info" show-icon :message="$ui('请按企业核准名单填写。任命生效后请保留回执。')" />
@@ -22,10 +22,7 @@
       <template v-if="!revoke">
         <a-form-item v-if="mode === 'grant'" :label="$ui('招聘角色')" required>
           <a-radio-group v-model:value="roleCode">
-            <a-radio value="R04">{{ $ui('招聘 HR') }}</a-radio>
-            <a-radio value="R11">{{ $ui('录用审批人') }}</a-radio>
-            <a-radio value="R09">{{ $ui('面试官') }}</a-radio>
-            <a-radio value="R03">{{ $ui('招聘负责人') }}</a-radio>
+            <a-radio v-for="item in grantRoles" :key="item" :value="item">{{ $ui(grantRoleLabel(item)) }}</a-radio>
           </a-radio-group>
           <div v-if="roleCode === 'R09'" class="role-tip">{{ $ui('仅可指定核准的面试官。兼任招聘 HR 时需单独授予此分工。') }}</div>
           <div v-if="roleCode === 'R03'" class="role-tip">{{ $ui('仅可指定核准的负责人。保密职位与办理权限需分别核验。') }}</div>
@@ -54,7 +51,7 @@
             <div class="role-tip" aria-live="polite">{{ $ui('已选') }} {{ actions.length }} / {{ options.actions.length }} {{ $ui('项 · 仅显示本角色获准操作') }}</div>
             <a-checkbox-group v-model:value="actions" class="actions">
               <fieldset v-for="group in options.sections" :key="group.title">
-                <legend>{{ group.title }}</legend>
+                <legend>{{ $ui(group.title) }}</legend>
                 <div class="action-grid">
                   <a-checkbox v-for="code in group.codes" :key="code" :value="code"
                     :disabled="saving || unknown || code === 'INTERVIEW_RESULT'">{{ $ui(actionLabels[code]) }}</a-checkbox>
@@ -85,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+  import { ui } from '/@/i18n/ui';
   import { vFocusError } from '/@/directives/focus-error-directive';
   import StaffPicker from '/@/views/recruiting/components/staff-picker.vue';
   import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
@@ -93,7 +91,7 @@
   import { useUserStore } from '/@/store/auth/user-store';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
   import { positiveId, requestId, departmentIds } from '/@/utils/recruiting-id-utils';
-  import { actionLabels, fieldLabels, grantOptions, validateGrant } from '../assignment-policy';
+  import { actionLabels, fieldLabels, grantOptions, grantRoleLabel, grantRoles, validateGrant } from '../assignment-policy';
 
   const titles = { initialize: '初始化公司', grant: '新增分工', receipt: '撤销管理员任命', revoke: '撤销招聘分工' };
   const props = defineProps<{
@@ -109,7 +107,7 @@
   const roleCode = shallowRef<GrantRole>('R04');
   const scope = shallowRef<GrantScope>();
   const options = computed(() => grantOptions(roleCode.value, scope.value));
-  const fieldOptions = computed(() => options.value.fields.map(value => ({ value, label: fieldLabels[value] })));
+  const fieldOptions = computed(() => options.value.fields.map(value => ({ value, label: ui(fieldLabels[value]) })));
   const name = ref('');
   const departments = ref('');
   const employee = ref('');

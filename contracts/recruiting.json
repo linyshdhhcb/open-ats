@@ -1,0 +1,190 @@
+{
+  "maximumActionsPerGrant": 52,
+  "roles": {
+    "R04": {
+      "label": "招聘 HR",
+      "fields": [
+        "CONTACT",
+        "SALARY"
+      ]
+    },
+    "R11": {
+      "label": "录用审批人",
+      "fields": [
+        "SALARY"
+      ]
+    },
+    "R09": {
+      "label": "面试官",
+      "fields": []
+    },
+    "R03": {
+      "label": "招聘负责人",
+      "fields": [
+        "CONTACT",
+        "SALARY"
+      ]
+    }
+  },
+  "fields": {
+    "CONTACT": "联系方式",
+    "SALARY": "薪资"
+  },
+  "management": {
+    "role": "R02",
+    "action": "MANAGE_ASSIGNMENTS",
+    "label": "管理分工",
+    "configuration": [
+      {
+        "code": "BRAND_CONFIG",
+        "label": "发布官网品牌",
+        "menu": "application:brand"
+      },
+      {
+        "code": "FORM_READ",
+        "label": "查看表单",
+        "menu": "application:formRead"
+      },
+      {
+        "code": "FORM_EDIT",
+        "label": "编辑表单",
+        "menu": "application:formEdit"
+      },
+      {
+        "code": "FORM_PUBLISH",
+        "label": "发布表单",
+        "menu": "application:formPublish"
+      },
+      {
+        "code": "FLOW_READ",
+        "label": "查看流程",
+        "menu": "application:flowRead"
+      },
+      {
+        "code": "FLOW_EDIT",
+        "label": "编辑流程",
+        "menu": "application:flowEdit"
+      },
+      {
+        "code": "FLOW_PUBLISH",
+        "label": "发布流程",
+        "menu": "application:flowPublish"
+      },
+      {
+        "code": "FLOW_RETIRE",
+        "label": "停用流程",
+        "menu": "application:flowRetire"
+      },
+      {
+        "code": "TEMPLATE_QUERY",
+        "label": "查看职位模板",
+        "menu": "opening:templateQuery"
+      },
+      {
+        "code": "TEMPLATE_SAVE",
+        "label": "维护职位模板",
+        "menu": "opening:templateSave"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "title": "数据管理",
+      "actions": [
+        {"code": "PRIVACY_REGISTER", "label": "登记隐私请求", "roles": ["R03", "R04"]},
+        {"code": "PRIVACY_ASSIGN", "label": "分派隐私请求", "roles": ["R03"]},
+        {"code": "PRIVACY_REVIEW", "label": "审核隐私请求", "roles": ["R03"]},
+        {"code": "PRIVACY_EXECUTE", "label": "执行隐私请求", "roles": ["R03"]},
+        {"code": "PRIVACY_DOWNLOAD", "label": "交付个人副本", "roles": ["R03"]},
+        {"code": "PRIVACY_POLICY", "label": "维护留存规则", "roles": ["R03"]},
+        {"code": "TRANSFER_EXPORT", "label": "企业数据迁出", "roles": ["R03", "R04"]},
+        {"code": "APPLICATION_MIGRATE", "label": "迁移在途应聘", "roles": ["R04"]},
+        {"code": "APPLICATION_MIGRATE_REVERT", "label": "回退在途迁移", "roles": ["R04"]}
+      ]
+    },
+    {
+      "title": "职位与保密",
+      "actions": [
+        {"code": "OPENING_READ", "label": "查看职位", "roles": ["R03", "R04"]},
+        {"code": "OPENING_CREATE", "label": "创建职位", "roles": ["R03", "R04"]},
+        {"code": "OPENING_REASSIGN", "label": "改派职位负责人", "roles": ["R03"]},
+        {"code": "OPENING_REVISE_JD", "label": "修订职位描述", "roles": ["R03", "R04"]},
+        {"code": "OPENING_BIND_FLOW", "label": "绑定招聘流程", "roles": ["R03", "R04"]},
+        {"code": "OPENING_CONFIDENTIAL_READ", "label": "查看保密职位", "roles": ["R03", "R04"]},
+        {"code": "OPENING_CONFIDENTIALITY", "label": "调整保密范围", "roles": ["R03", "R04"]}
+      ]
+    },
+    {
+      "title": "收件与名额",
+      "actions": [
+        {"code": "OPENING_STOP_INTAKE", "label": "停止收件", "roles": ["R03", "R04"]},
+        {"code": "OPENING_RESUME_INTAKE", "label": "恢复收件", "roles": ["R03", "R04"]},
+        {"code": "OPENING_FREEZE_SEAT", "label": "冻结名额", "roles": ["R03", "R04"]},
+        {"code": "OPENING_UNFREEZE_SEAT", "label": "解除冻结", "roles": ["R03", "R04"]}
+      ]
+    },
+    {
+      "title": "关岗与续办",
+      "actions": [
+        {"code": "OPENING_CLOSE", "label": "关闭职位", "roles": ["R03", "R04"]},
+        {"code": "OPENING_REOPEN", "label": "重开职位", "roles": ["R03", "R04"]},
+        {"code": "OPENING_RESOLVE_DISPOSITION", "label": "办结关岗事项", "roles": ["R03", "R04"]},
+        {"code": "OPENING_REASSIGN_DISPOSITION", "label": "改派关岗事项", "roles": ["R03"]}
+      ]
+    },
+    {
+      "title": "简历与应聘",
+      "actions": [
+        {"code": "RESUME_READ", "label": "查看简历", "roles": ["R04"]},
+        {"code": "RESUME_REUSE", "label": "复用本岗档案", "roles": ["R04"]},
+        {"code": "APPLICATION_READ", "label": "查看应聘", "roles": ["R03", "R04"]},
+        {"code": "APPLICATION_REGISTER", "label": "手录应聘", "roles": ["R04"]}
+      ]
+    },
+    {
+      "title": "流程办理",
+      "actions": [
+        {"code": "APPLICATION_ADVANCE", "label": "推进应聘", "roles": ["R04"]},
+        {"code": "APPLICATION_RETURN_STAGE", "label": "退回阶段", "roles": ["R04"]},
+        {"code": "APPLICATION_PAUSE", "label": "暂停应聘", "roles": ["R04"]},
+        {"code": "APPLICATION_RESUME", "label": "恢复应聘", "roles": ["R04"]},
+        {"code": "APPLICATION_ELIMINATE", "label": "淘汰应聘", "roles": ["R04"]},
+        {"code": "APPLICATION_REACTIVATE", "label": "重新激活", "roles": ["R04"]},
+        {"code": "APPLICATION_WITHDRAW", "label": "登记撤回", "roles": ["R04"]}
+      ]
+    },
+    {
+      "title": "转荐与更正",
+      "actions": [
+        {"code": "APPLICATION_CASE_READ", "label": "查看转荐与更正", "roles": ["R04"]},
+        {"code": "APPLICATION_CASE_CREATE", "label": "发起转荐与更正", "roles": ["R04"]},
+        {"code": "APPLICATION_CASE_DECISION", "label": "办理转荐", "roles": ["R04"]},
+        {"code": "APPLICATION_CORRECT", "label": "确认错录更正", "roles": ["R04"]},
+        {"code": "APPLICATION_METRIC_ADJUST", "label": "调整统计归属", "roles": ["R04"]}
+      ]
+    },
+    {
+      "title": "面试",
+      "actions": [
+        {"code": "INTERVIEW_SCHEDULE", "label": "安排面试", "roles": ["R04"]},
+        {"code": "INTERVIEW_RESULT", "label": "填写评价", "roles": ["R09"]},
+        {"code": "INTERVIEW_ATTENDANCE", "label": "登记出席", "roles": ["R04", "R09"]}
+      ]
+    },
+    {
+      "title": "录用与入职",
+      "actions": [
+        {"code": "OFFER_APPROVE", "label": "审批录用条款", "roles": ["R11"]},
+        {"code": "OFFER_READ", "label": "查看录用单", "roles": ["R04"]},
+        {"code": "OFFER_CREATE", "label": "创建录用草稿", "roles": ["R04"]},
+        {"code": "SALARY_WRITE", "label": "填写报价", "roles": ["R04"]},
+        {"code": "OFFER_ISSUE", "label": "发放录用单", "roles": ["R04"]},
+        {"code": "OFFER_RESPOND", "label": "登记线下答复", "roles": ["R04"]},
+        {"code": "OFFER_REASSIGN", "label": "改派释放事项", "roles": ["R03"]},
+        {"code": "OFFER_RELEASE", "label": "核实释放名额", "roles": ["R04"]},
+        {"code": "OFFER_ARRIVAL", "label": "核实到岗", "roles": ["R04"]},
+        {"code": "ONBOARD_EXPORT", "label": "导出入职交接", "roles": ["R04"]}
+      ]
+    }
+  ]
+}
