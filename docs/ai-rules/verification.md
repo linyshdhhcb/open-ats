@@ -2,6 +2,8 @@
 
 ## 按范围运行
 
+先查[行为地图](../feature-map/README.md)中的角色、操作、拒绝与关联范围。跨会话任务按[恢复与证据手册](../versions/v0.6.3/usage.md)记录检查点。修复可重复发生的缺陷时对照[防复发记录](../engineering-lessons/README.md)，复用现有断言。Quick 与 Full 自动发现 scripts/test_quality_loop.py，核对地图覆盖、反例关联、状态转换和证据失效。
+
 命令从相应工作目录执行。运行应用前按 [README](../../README.md) 确认使用独立虚构数据库、Redis 及模拟外部依赖。不执行真实通知或写入上游。没有隔离环境时报告缺口，不临时连默认实例。
 
 | 变更 | 目录和命令 | 核对重点 |

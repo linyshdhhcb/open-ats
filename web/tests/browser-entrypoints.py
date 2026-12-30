@@ -41,7 +41,13 @@ def install_routes(page, dist, api):
     return failures
 
 
-def employee(browser, dist, permission):
+def finish(page, screenshot):
+    if screenshot is not None:
+        page.screenshot(path=screenshot)
+    page.close()
+
+
+def employee(browser, dist, permission, screenshot=None):
     # No real employee or service. The fixture independently supplies the menu and business grants.
     page = browser.new_page(viewport={"width": 1280, "height": 850}, service_workers="block")
     page.add_init_script("localStorage.setItem('openats_user_token','synthetic-browser')")
@@ -114,14 +120,14 @@ def employee(browser, dist, permission):
             page.goto(ORIGIN + "/index.html#/" + path)
             expect(page.get_by_text("对不起，您访问的内容不存在！", exact=True)).to_be_visible()
     assert not failures, failures
-    page.close()
+    finish(page, screenshot)
 
 
 def translation(value):
     return {lang: value for lang in ("zh_CN", "zh_TW", "en_US")}
 
 
-def applicant(browser, dist, width):
+def applicant(browser, dist, width, screenshot=None):
     page = browser.new_page(viewport={"width": width, "height": 880}, service_workers="block")
     fields = []
     for kind in ("SHORT", "LONG", "NUMBER", "DATE", "SINGLE", "MULTI"):
@@ -175,10 +181,10 @@ def applicant(browser, dist, width):
     assert values == dict(SHORT="Sample", LONG="Synthetic answer", NUMBER=12, DATE=values["DATE"],
                           SINGLE="OPT", MULTI=["OPT"])
     assert not failures, failures
-    page.close()
+    finish(page, screenshot)
 
 
-def offer_round(browser, dist):
+def offer_round(browser, dist, screenshot=None):
     page = browser.new_page(viewport={"width": 390, "height": 880}, service_workers="block")
     offer = dict(offerId=27, contentVersion=3, occupationId=71, version=4, title="Offer Example",
                  currency="CNY", period="MONTH", amount=1000, location="Test")
@@ -209,7 +215,7 @@ def offer_round(browser, dist):
     expect(accept).to_have_count(0)
     assert answers == [dict(offerId=27, contentVersion=3, occupationId=71, version=4, issueSeq=2, decision="ACCEPT")]
     assert not failures, failures
-    page.close()
+    finish(page, screenshot)
 
 
 if __name__ == "__main__":

@@ -179,9 +179,15 @@ def main():
             parser.error("Evidence requires only --summary, --mode and --exit-code")
         result = evidence(args.mode, json.loads(args.summary.read_text("utf-8-sig")), args.exit_code)
     elif args.intent:
-        result = plan(args.intent, args.path + (changed(ROOT, args.base or "HEAD") if args.changed or args.base else []))
+        paths = args.path + (changed(ROOT, args.base or "HEAD") if args.changed or args.base else [])
+        result = plan(args.intent, paths)
     else:
         parser.error("Choose an intent or supply gate evidence")
+    if args.intent and (args.path or args.changed or args.base):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import feature_map
+        features, routes = feature_map.catalog()
+        result["impact"] = feature_map.impact(features, routes, paths, [], [])
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return result.get("exitCode", 0)
 

@@ -7,6 +7,7 @@
 | 已实现的功能、限制及验收依据 | [STATUS.md](STATUS.md) |
 | 长期业务规则、后续版本范围 | [产品定义](product/definition.md)、[开发计划](product/roadmap.md) |
 | 跨版本的数据模型、ER 图与基础架构 | [architecture/](architecture/)；招聘领域模型从[全生命周期设计](architecture/lifecycle/README.md)进入 |
+| 任务恢复与业务验收 | [使用说明](versions/v0.6.3/usage.md) · [行为地图](feature-map/README.md) · [防复发记录](engineering-lessons/README.md) · [验收](versions/v0.6.3/acceptance.md) |
 | 项目级 Agent 开发 | [v0.6.2 使用与分流](versions/v0.6.2/usage.md) · [设计与审查](versions/v0.6.2/tasks.md) · [验收](versions/v0.6.2/acceptance.md) |
 | 当前工程治理与操作 | [v0.6.1 任务](versions/v0.6.1/tasks.md) · [评审](versions/v0.6.1/review.md) · [验收](versions/v0.6.1/acceptance.md) · [空库与配置](versions/v0.6.1/database.md) · [运维](versions/v0.6.1/operations.md) |
 | 某个版本如何实现、如何验收 | [v0.4 开发计划](versions/v0.4/tasks.md) · [v0.2 设计](versions/v0.2/technical-design.md) · [任务](versions/v0.2/tasks.md) · [验收](versions/v0.2/acceptance.md)；[v0.1 资料](versions/v0.1/) |
