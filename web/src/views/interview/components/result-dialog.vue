@@ -24,6 +24,10 @@
   <a-modal open :title="evaluation ? $ui('填写评价') : $ui('登记出席')" :mask-closable="false" :closable="!sending" :keyboard="!sending"
     :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
     :ok-text="retry ? $ui('按原请求重试') : evaluation ? $ui('提交评价') : $ui('确认登记')" @cancel="emit('close')" @ok="save">
+    <p style="overflow-wrap: anywhere">
+      <strong>{{ row.candidateName || $ui('候选人') }} · {{ row.openingTitle || $ui('职位') }}</strong>
+      · {{ $ui('面试轮次') }} {{ row.roundNo }}
+    </p>
     <p>{{ $ui('面试 #') }}{{ row.interviewId }} {{ $ui('· 应聘 #') }}{{ row.applicationId }} · {{ row.localDate }}</p>
     <p v-if="row.issuedVisit">{{ $ui('本次补录仅归属发放前的原场次。') }}</p>
     <p>{{ $ui('流程 v') }}{{ row.flowVersion }} {{ $ui('· 本场访问 #') }}{{ row.visitId }}</p>

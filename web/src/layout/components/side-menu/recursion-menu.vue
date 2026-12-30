@@ -80,7 +80,10 @@
       return;
     }
 
-    let needOpenKeys = map(parentList, 'name').map(Number);
+    const needOpenKeys = map(parentList, 'name').map(Number);
+    if (!needOpenKeys.length && menuTree.value.length === 1 && menuTree.value[0].children?.length) {
+      needOpenKeys.push(menuTree.value[0].menuId);
+    }
     if (menuSingleExpandFlag.value) {
       openKeys.value = [...needOpenKeys];
     } else {

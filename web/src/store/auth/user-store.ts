@@ -311,7 +311,13 @@ function buildMenuTree(menuList: MenuEntry[]) {
   for (const topCatalog of topCatalogList) {
     buildMenuChildren(topCatalog, catalogAndMenuList);
   }
-  return topCatalogList;
+  // The default catalog also hosts recruiting pages. Label only a recruiting-only projection.
+  const hiring = new Set(['/recruiting/assignments', '/opening/list', '/candidate', '/application', '/interview', '/offer', '/referral', '/report']);
+  return topCatalogList.map((item) =>
+    item.menuName === '系统设置' && item.children?.length && item.children.every((child) => hiring.has(child.path ?? ''))
+      ? { ...item, menuName: '招聘管理' }
+      : item
+  );
 }
 
 function buildMenuChildren(menu: MenuEntry, allMenuList: MenuEntry[]) {
