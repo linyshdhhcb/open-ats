@@ -147,7 +147,7 @@ public class FlowService {
             var error = FlowDefinition.validate(view(row).definition(), true);
             if (error != null) return conflict(error);
         } else if (row.getFlowVersion() == 1 || usage.accepting(company, row.getFlowRevisionId())) {
-            return conflict("兼容版本或接收中的职位所用流程不能停用");
+            return conflict("默认流程或接收中的职位所用流程不能停用");
         }
         if (mapper.decide(row, key) != 1) throw new IllegalStateException("流程状态写入失败");
         return remember(key, row, row.getVersion() + 1);

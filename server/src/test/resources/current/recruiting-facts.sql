@@ -1,4 +1,4 @@
--- V02-T01. One aggregate per company with openings in the isolated v0.1 fixture.
+-- Current. One aggregate per company with openings in the isolated recruitment fixture.
 WITH handoffs AS (
     SELECT h.*,
            row_number() OVER chain + 1 AS expected_version,

@@ -11,6 +11,8 @@ import org.openats.modules.application.dto.BoardQueryDTO;
 import org.openats.modules.application.dto.AdvanceDTO;
 import org.openats.modules.application.vo.BoardCardVO;
 import org.openats.modules.application.dto.ResumeQueryDTO;
+import org.openats.modules.application.service.ApplicationBoardService;
+import org.openats.modules.application.service.ApplicationMoveService;
 import org.openats.modules.application.service.ApplicationService;
 import org.openats.modules.application.vo.ApplicationVO;
 import org.openats.modules.application.vo.RegistrationVO;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ApplicationController {
     private final ApplicationService service;
+    private final ApplicationBoardService board;
+    private final ApplicationMoveService moves;
 
     private final org.openats.modules.application.service.IntakeService intake;
 
@@ -64,7 +68,7 @@ public class ApplicationController {
     @PreAuthorize("@permission.has('application:returnStage')")
     @Operation(summary = "按显式退回路径重新办理")
     public ApiResponse<RegistrationVO> returnStage(@Valid @RequestBody AdvanceDTO request) {
-        return actions.returnStage(request);
+        return moves.returnStage(request);
     }
 
     @PostMapping("/application/boardFlows")
@@ -72,21 +76,21 @@ public class ApplicationController {
     @Operation(summary = "看板可见流程与阶段")
     public ApiResponse<java.util.List<org.openats.modules.application.vo.BoardFlowVO>> boardFlows(
             @Valid @RequestBody org.openats.modules.application.dto.BoardFlowsDTO request) {
-        return service.boardFlows(request);
+        return board.boardFlows(request);
     }
 
     @PostMapping("/application/queryPage")
     @PreAuthorize("@permission.has('application:board')")
     @Operation(summary = "招聘看板")
     public ApiResponse<PageResult<BoardCardVO>> queryPage(@Valid @RequestBody BoardQueryDTO request) {
-        return service.queryPage(request);
+        return board.queryPage(request);
     }
 
     @PostMapping("/application/advance")
     @PreAuthorize("@permission.has('application:advance')")
     @Operation(summary = "推进应聘")
     public ApiResponse<RegistrationVO> advance(@Valid @RequestBody AdvanceDTO request) {
-        return service.advance(request);
+        return moves.advance(request);
     }
 
     @PostMapping("/application/upload")

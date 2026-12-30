@@ -32,6 +32,8 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
     private final SeatService capacity;
     private final FlowCatalog flows;
     private static final String BIND = "OPENING_BIND_FLOW";
+    private static final String MIGRATION_ACTION = "APPLICATION_MIGRATE";
+    private static final String REVERT_ACTION = "APPLICATION_MIGRATE_REVERT";
     private final org.openats.modules.opening.mapper.JdMapper jd;
     private final CurrentStaff identity;
     private final OpeningAccess access;
@@ -111,11 +113,10 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
         if (row == null) return null;
         Long company = row.getCompanyId();
         Long department = row.getDepartmentId();
-        boolean writing = operation == Operation.PAUSE || operation == Operation.RESUME
-                || operation == Operation.WITHDRAW || operation == Operation.ELIMINATE || operation == Operation.REACTIVATE
-                || operation == Operation.RETURN || operation == Operation.REGISTER || operation == Operation.ADVANCE || operation == Operation.SCHEDULE
-                || operation == Operation.DRAFT || operation == Operation.ISSUE
-                || operation == Operation.MIGRATE || operation == Operation.REVERT_FLOW;
+        boolean writing = switch (operation) {
+            case MATERIAL, BOARD, PREVIEW_MIGRATION, PREVIEW_REVERT -> false;
+            default -> true;
+        };
         if (writing) {
             if (!access.lockForWrite(company, department, actor, actor)) return null;
             row = mapper.find(openingId, true);
@@ -134,8 +135,8 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
                 case MATERIAL -> read;
                 case BOARD -> board;
                 case ADVANCE -> advance;
-                case MIGRATE -> advance && grant.actions().contains("APPLICATION_MIGRATE");
-                case REVERT_FLOW -> advance && grant.actions().contains("APPLICATION_MIGRATE_REVERT");
+                case PREVIEW_MIGRATION, MIGRATE -> mayMigrate(row, grant, MIGRATION_ACTION);
+                case PREVIEW_REVERT, REVERT_FLOW -> mayMigrate(row, grant, REVERT_ACTION);
                 case RETURN -> board && grant.actions().contains("APPLICATION_RETURN_STAGE");
                 case PAUSE -> board && grant.actions().contains("APPLICATION_PAUSE");
                 case RESUME -> board && grant.actions().contains("APPLICATION_RESUME");
@@ -224,16 +225,19 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
                 .findFirst().orElse(null);
     }
 
+    private static boolean mayMigrate(OpeningVO row, Grant grant, String action) {
+        return !grant.manager() && grant.id().equals(row.getOwnerAssignmentId()) && visible(row, grant)
+                && grant.actions().containsAll(List.of("APPLICATION_READ", "APPLICATION_ADVANCE", action));
+    }
+
     private static void describe(OpeningVO row, List<Grant> grants, FlowCatalog.Revision flow) {
         if (flow != null) {
             row.setFlowName(flow.name());
             row.setFlowVersion(flow.number());
         }
         var actions = new java.util.ArrayList<>(CHANGES.stream().filter(action -> authorized(row, grants, action) != null).toList());
-        for (String action : List.of("APPLICATION_MIGRATE", "APPLICATION_MIGRATE_REVERT")) {
-            var owner = authorized(row, grants, action);
-            if (owner != null && owner.id().equals(row.getOwnerAssignmentId()) && !owner.manager()
-                    && owner.actions().containsAll(List.of("APPLICATION_ADVANCE", "APPLICATION_READ"))) actions.add(action);
+        for (String action : List.of(MIGRATION_ACTION, REVERT_ACTION)) {
+            if (grants.stream().anyMatch(grant -> mayMigrate(row, grant, action))) actions.add(action);
         }
         row.setAllowedActions(actions);
     }
@@ -298,7 +302,7 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
 
         var key = command(company, actor, "CREATE", input.getRequestId(), dept, input.getTitle(),
                 input.getLocation(), owner, input.getSeatCount(), input.getTargetDate());
-        // Keep legacy public-create digests stable.
+        // Plain, confidential and explicitly bound openings have distinct request identities.
         if (input.isConfidential()) key = command(company, actor, "CREATE", input.getRequestId(),
                 key.getContentDigest(), true);
         if (input.getFlowRevisionId() != null) key = command(company, actor, "CREATE", input.getRequestId(),

@@ -31,11 +31,10 @@ public class FlowMigrationService {
         if (!actor.has("application:board") || !actor.has("application:advance")
                 || !actor.has(revert ? "application:migrateRevert" : "application:migrate")
                 || lock && !revert && !actor.has("application:migrateExecute")) return null;
-        var operation = !lock ? Operation.BOARD : (revert ? Operation.REVERT_FLOW : Operation.MIGRATE);
-        var scope = openings.applicationScope(opening,operation);
-        return scope != null && !scope.restricted() && scope.advance() && scope.flowRevisionId() != null
-                && scope.actions().contains(revert ? "APPLICATION_MIGRATE_REVERT" : "APPLICATION_MIGRATE")
-                ? scope : null;
+        var operation = revert
+                ? (lock ? Operation.REVERT_FLOW : Operation.PREVIEW_REVERT)
+                : (lock ? Operation.MIGRATE : Operation.PREVIEW_MIGRATION);
+        return openings.applicationScope(opening,operation);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

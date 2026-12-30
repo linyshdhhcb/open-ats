@@ -154,7 +154,7 @@
         <a-form-item :label="company.companyName + $ui(' · 所属部门')" required>
           <a-select v-model:value="department" :options="options" />
         </a-form-item>
-        <a-form-item v-if="chooseFlow" :label="$ui('招聘流程')" :extra="$ui('留空使用兼容版 v1')">
+        <a-form-item v-if="chooseFlow" :label="$ui('招聘流程')" :extra="$ui('留空使用默认流程 v1')">
           <FlowSelector :key="department" v-model="flow" :company-id="company.companyId" :department-id="department"
             :disabled="submitting || uncertain" @denied="emit('denied')" />
           <a-alert v-if="flow && flow.flowVersion !== 1" type="warning" :message="flowWarning" />

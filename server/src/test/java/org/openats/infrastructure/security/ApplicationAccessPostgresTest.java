@@ -812,11 +812,15 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
 
     private JsonNode board(long actor, String stage, int number) throws Exception {
         return submit(actor, "/application/queryPage",
-                Map.of("openingId", opening, "stage", stage, "pageNum", number, "pageSize", 1));
+                Map.of("openingId", opening, "stage", stage, "flowVersion", 1, "pageNum", number, "pageSize", 1));
     }
 
     private Map<String, Object> move(long id, String key) {
+        long firstVisit = db.queryForObject("""
+                SELECT visit_id FROM t_stage_visit WHERE application_id=? AND previous_stage IS NULL AND flow_version=1
+                """,Long.class,id);
         return new HashMap<>(Map.of("applicationId", id, "targetStage", "INTERVIEW",
+                "flowVersion", 1, "visitId", firstVisit,
                 "expectedVersion", 1, "requestId", key, "reason", "Ready for interview"));
     }
 
@@ -1137,8 +1141,9 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         var review = Map.of("applicationId",id,"roundId",round,"decision","PASS","basis","verified");
         denied(submit(OTHER,root+"review",review));
         success(submit(HR,root+"review",review));
-        var receipt = success(advance(HR,move(id,"next")));
-        assertEquals(receipt,success(advance(HR,move(id,"next"))));
+        var progress = move(id,"next");
+        var receipt = success(advance(HR,progress));
+        assertEquals(receipt,success(advance(HR,progress)));
         advancedOnce(id);
     }
 
@@ -1206,27 +1211,66 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
     }
 
     @Test
-    void legacyAdvanceReceiptStillReplaysAfterUpgrade() throws Exception {
-        long id = add("legacy-receipt");
-        var command = move(id, "old-request");
-        var result = success(advance(HR, command));
-        assertEquals(1, count("SELECT count(*) FROM t_advance_receipt WHERE digest_version=2 AND source_visit_id IS NOT NULL"));
-        // Model the pre-upgrade row with its original field order, no visit identifiers and the original length framing.
+    void advanceRequiresExplicitVisitAndFlow() throws Exception {
+        long id = add("explicit-visit");
+        var command = move(id, "explicit");
+        var other = success(register(HR,input("another-visit")));
+        for (var omitted : List.of(List.of("flowVersion","visitId"),List.of("flowVersion"),List.of("visitId"))) {
+            var incomplete = new HashMap<>(command);
+            omitted.forEach(incomplete::remove);
+            assertNotEquals(0,advance(HR,incomplete).required("code").asInt());
+        }
+        var wrong = new HashMap<>(command);
+        wrong.put("visitId",other.required("visitId").asLong());
+        assertNotEquals(0,advance(HR,wrong).required("code").asInt());
+        wrong = new HashMap<>(command);
+        wrong.put("flowVersion",2);
+        assertNotEquals(0,advance(HR,wrong).required("code").asInt());
+        assertNotEquals(0,submit(HR,"/application/queryPage",Map.of("openingId",opening,
+                "stage","SCREENING","pageNum",1,"pageSize",10)).required("code").asInt());
+        assertEquals(2,count("SELECT count(*) FROM t_application WHERE stage='SCREENING' AND version=1"));
+        assertEquals(2,count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL"));
+        assertEquals(0,count("SELECT count(*) FROM t_advance_receipt"));
+        assertEquals(0,count("SELECT count(*) FROM t_seat_occupation"));
+        assertEquals(0,count("SELECT count(*) FROM t_interview_invite_item"));
+        success(advance(HR,command));
+        advancedOnce(id);
+    }
+
+    private static String receiptHash(String payload) throws Exception {
+        var bytes = payload.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+
+    @Test
+    void currentAdvanceDigestPreservesTheOriginalVisitAndRejectsOccupiedKeys() throws Exception {
+        long id = add("receipt");
+        var command = move(id,"current-request");
+        var result = success(advance(HR,command));
+        // Independent expectation for the 056 current contract, including null framing.
         StringBuilder payload = new StringBuilder();
         for (String field : List.of("applicationId", "targetStage", "expectedVersion", "reason")) {
             var value = command.get(field).toString();
             payload.append(value.length()).append(':').append(value);
         }
-        var bytes = payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        var digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        var visit = command.get("visitId").toString();
+        var expected = receiptHash("1:2" + "7:ADVANCE" + "64:" + receiptHash(payload.toString())
+                + "1:1" + visit.length() + ":" + visit + "-1:");
+        assertEquals(expected,db.queryForObject("""
+            SELECT content_digest FROM t_advance_receipt WHERE request_id='current-request'
+            AND digest_version=2 AND source_visit_id=? AND result_visit_id=?
+            """,String.class,command.get("visitId"),result.required("visitId").asLong()));
+        assertEquals(result,success(advance(HR,command)));
+        // An occupied request number must never become eligible for a new write.
         assertEquals(1, db.update("""
                 UPDATE t_advance_receipt SET digest_version=1,source_visit_id=NULL,result_visit_id=NULL,
-                    target_stage=NULL,content_digest=? WHERE request_id='old-request'
-                """, digest));
-        assertEquals(result, success(advance(HR, command)));
-        command.put("flowVersion", 1);
-        command.put("visitId", result.required("visitId").asLong());
+                    target_stage=NULL WHERE request_id='current-request'
+                """));
         assertNotEquals(0, advance(HR, command).required("code").asInt());
+        long other = add("another");
+        assertNotEquals(0,advance(HR,move(other,"current-request")).required("code").asInt());
+        assertEquals(1,count("SELECT count(*) FROM t_advance_receipt"));
+        assertEquals(1,count("SELECT count(*) FROM t_application WHERE stage='SCREENING'"));
         advancedOnce(id);
     }
 

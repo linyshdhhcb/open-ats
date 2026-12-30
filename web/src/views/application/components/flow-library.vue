@@ -36,7 +36,7 @@
 
 <template>
   <a-drawer :open="true" :title="company.companyName + $ui(' · 招聘流程')" width="min(930px, 100vw)" :mask-closable="false" @close="emit('close')">
-    <a-alert type="info" :message="$ui('可从兼容版 v1 新建流程，或复制任一版本进行修订。')" :description="flowWarning" />
+    <a-alert type="info" :message="$ui('可从默认流程 v1 新建流程，或复制任一版本进行修订。')" :description="flowWarning" />
     <div class="ats-list-toolbar">
       <a-input-search :placeholder="$ui('搜索流程名称')" style="width: 225px" :maxlength="100" allow-clear
         @search="(keyword: string) => filters = { ...filters, keyword: keyword.trim() || undefined, pageNum: 1 }" />

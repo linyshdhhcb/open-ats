@@ -19,7 +19,7 @@ const company = { companyId: 1, departmentIds: [3], assignments: [owner] };
 const job = { flowVersion: 1, intakeStatus: 'ACCEPTING', openingId: 55, ownerEmployeeId: 14, ownerAssignmentId: 30, companyId: 1, departmentId: 3,
   seats: [{ seatId: 123, status: 'OPEN', groupCode: 'IDLE', available: true, frozen: false, anomaly: false }] };
 
-test('V02-T01: the same legacy grant governs resume, board, scheduling and drafting after handoff', () => {
+test('V02-T01: the same effective grant governs resume, board, scheduling and drafting after handoff', () => {
   function scopes(context, opening) {
     return [
       resumeAccess(context, 14, opening, true, true).register,
@@ -40,7 +40,7 @@ test('V02-T01: the same legacy grant governs resume, board, scheduling and draft
   }
 });
 
-test('V02-T01: legacy transitions and interview commands preserve the source application version', () => {
+test('V02-T01: current transitions and interview commands preserve the source application version', () => {
   const board = ownerBoard(company, 14, job, true, true);
   const grants = offerAccess(company, 14);
   const times = { zoneId: 'Asia/Shanghai', startLocal: '2030-08-01T09:00:00', endLocal: '2030-08-01T10:00:00',
@@ -48,13 +48,14 @@ test('V02-T01: legacy transitions and interview commands preserve the source app
   for (const [stage, label] of Object.entries({ SCREENING: '初筛', INTERVIEW: '面试', WAIT_RESPONSE: '待回应',
     PENDING_ARRIVAL: '待入职', REJECTED: '已拒绝', ARRIVED: '已到岗' })) {
     assert.equal(stageLabels[stage], label);
-    const card = { applicationId: 81, openingId: 55, stage, version: 7, canAdvance: true };
+    const card = { applicationId: 81, openingId: 55, stage, version: 7, flowVersion: 1, visitId: 12,
+      canAdvance: stage === 'SCREENING',
+      targets: stage === 'SCREENING' ? [{ targetStage: 'INTERVIEW', reasonRequired: false, reasons: [] }] : [] };
     const advance = advanceBody(board, card, '', 'advance-1');
     assert.deepEqual(advance, stage === 'SCREENING' ?
-      { applicationId: 81, expectedVersion: 7, targetStage: 'INTERVIEW', requestId: 'advance-1' } : undefined);
-    const visit = { ...card, flowVersion: 1, visitId: 12 };
-    const schedule = scheduleBody(times, { ...visit, eligibleFor: 'SCHEDULE' }, 55, 15, 'schedule-1');
-    const draft = draftBody(grants, job, { ...visit, eligibleFor: 'DRAFT' }, 123, { amount: '100', currency: 'CNY', period: 'MONTH' }, 'draft-1');
+      { applicationId: 81, expectedVersion: 7, targetStage: 'INTERVIEW', requestId: 'advance-1', flowVersion: 1, visitId: 12 } : undefined);
+    const schedule = scheduleBody(times, { ...card, eligibleFor: 'SCHEDULE' }, 55, 15, 'schedule-1');
+    const draft = draftBody(grants, job, { ...card, eligibleFor: 'DRAFT' }, 123, { amount: '100', currency: 'CNY', period: 'MONTH' }, 'draft-1');
     if (stage === 'INTERVIEW') {
       for (const body of [schedule, draft]) {
         assert.equal(body.applicationId, 81);
@@ -67,7 +68,7 @@ test('V02-T01: legacy transitions and interview commands preserve the source app
   }
 });
 
-test('V02-T01: PDF paths stay application-scoped and identical legacy retries preserve the material reference', async t => {
+test('V02-T01: PDF paths stay application-scoped and identical retries preserve the material reference', async t => {
   const stub = 'export const getRequest = url => ["GET", url]; export const postRequest = (url, body) => ["POST", url, body];';
   const hooks = registerHooks({
     resolve(name, context, next) {
@@ -93,14 +94,14 @@ test('V02-T01: PDF paths stay application-scoped and identical legacy retries pr
   assert.deepEqual(applicationApi.original(81, 'download'), ['GET', '/application/download/81']);
 });
 
-test('V02-T01: five legacy seat outcomes are distinguished by the current occupation and response', () => {
+test('V02-T01: five seat outcomes are distinguished by the current occupation and response', () => {
   const access = offerAccess({ ...company, assignments: [{ ...owner, actions: [
     ...owner.actions, 'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL',
   ] }] }, 14);
   const flags = { canRespond: true, canRelease: true, canConfirmArrival: true };
   const rows = [
     ['OPEN', { status: 'REJECTED', responseId: 1, workStatus: 'RELEASED' }, []],
-    ['OCCUPIED', { status: 'ISSUED' }, ['respondOffline']],
+    ['OCCUPIED', { status: 'ISSUED', issueSeq: 1 }, ['respondOffline']],
     ['OCCUPIED', { status: 'REJECTED', responseId: 2, workStatus: 'PENDING_RELEASE' }, ['confirmRelease']],
     ['OCCUPIED', { status: 'ACCEPTED', responseId: 3, workStatus: 'PENDING_ARRIVAL', onboardingId: 4 }, ['confirmArrival']],
     ['FILLED', { status: 'ACCEPTED', responseId: 5, workStatus: 'ARRIVED', onboardingId: 6 }, []],

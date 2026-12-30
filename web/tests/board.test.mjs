@@ -9,7 +9,8 @@ const grant = {
   actions: ['OPENING_READ', 'APPLICATION_READ', 'APPLICATION_ADVANCE', 'RESUME_READ'], fields: ['CONTACT'],
 };
 const opening = { openingId: 20, ownerEmployeeId: 11, ownerAssignmentId: 32, departmentId: 5, companyId: 4 };
-const row = { openingId: 20, applicationId: 52, stage: 'SCREENING', version: 4, canAdvance: true };
+const row = { openingId: 20, applicationId: 52, stage: 'SCREENING', version: 4, canAdvance: true,
+  visitId: 82, flowVersion: 1, targets: [{ targetStage: 'INTERVIEW', label: '面试', reasonRequired: false, reasons: [] }] };
 const company = (...assignments) => ({ companyId: 4, departmentIds: [5, 6], assignments });
 const access = ownerBoard(company(grant), 11, opening, true, true);
 const readonly = { openingId: 20, detail: false, contact: false, advance: false };
@@ -34,12 +35,14 @@ test('shared board never exposes contact or transitions even with full grants an
   assert.equal(canAdvance(sharedBoard(20, grants, true), row), false);
 });
 
-test('advance command uses a fixed destination, captured version and trimmed optional reason', () => {
-  const base = { applicationId: 52, targetStage: 'INTERVIEW', expectedVersion: 4, requestId: 'req' };
+test('advance command uses server targets, visit, flow revision and captured version', () => {
+  const base = { applicationId: 52, targetStage: 'INTERVIEW', expectedVersion: 4, requestId: 'req', flowVersion: 1, visitId: 82 };
   assert.deepEqual(advanceBody(access, row, ' ', 'req'), base);
   assert.deepEqual(advanceBody(access, row, ' 初筛通过 ', 'req'), { ...base, reason: '初筛通过' });
   assert.equal(advanceBody(access, row, 'x'.repeat(201), 'req'), undefined);
-  for (const change of [{ stage: 'INTERVIEW' }, { stage: 'WAIT_RESPONSE' }, { openingId: 22 }, { canAdvance: false }]) {
+  for (const change of [{ stage: 'INTERVIEW' }, { stage: 'WAIT_RESPONSE' }, { openingId: 22 }, { canAdvance: false },
+      { flowVersion: undefined, visitId: undefined, targets: undefined }, { visitId: null }, { version: undefined },
+      { version: 0 }, { applicationId: -1 }, { flowVersion: undefined }, { targets: undefined }]) {
     assert.equal(advanceBody(access, { ...row, ...change }, '', 'req'), undefined);
   }
 });
@@ -96,7 +99,7 @@ test('board uses separate stage queries and the agreed advance endpoint', async 
     assert.deepEqual(applicationApi.queryPage(data), ['/application/queryPage', data]);
   }
   for (const stage of ['SCREENING', 'INTERVIEW', 'WAIT_RESPONSE']) {
-    const body = { openingId: 20, stage, pageNum: stage === 'SCREENING' ? 2 : 1, pageSize: 8 };
+    const body = { openingId: 20, stage, flowVersion: 1, pageNum: stage === 'SCREENING' ? 2 : 1, pageSize: 8 };
     assert.deepEqual(applicationApi.queryPage(body), ['/application/queryPage', body]);
   }
   const input = advanceBody(access, row, '', 'req');

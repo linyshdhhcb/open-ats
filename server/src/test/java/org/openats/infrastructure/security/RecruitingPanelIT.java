@@ -33,6 +33,13 @@ class RecruitingPanelIT extends RecruitingPostgresFixture {
         return command;
     }
 
+    private static void assertVisitCommand(JsonNode source, Map<String, ?> command) {
+        assertEquals(source.required("applicationId").asLong(), ((Number)command.get("applicationId")).longValue());
+        assertEquals(source.required("visitId").asLong(), ((Number)command.get("visitId")).longValue());
+        assertEquals(source.required("flowVersion").asInt(), ((Number)command.get("flowVersion")).intValue());
+        assertEquals(source.required("version").asLong(), ((Number)command.get("expectedVersion")).longValue());
+    }
+
     private JsonNode writeOpening(long actor, String operation, Map<String, ?> body) throws Exception {
         return perform(actor, post("/opening/" + operation).contentType("application/json")
                 .content(json.writeValueAsBytes(body)));
@@ -95,6 +102,7 @@ class RecruitingPanelIT extends RecruitingPostgresFixture {
         var job = success(perform(HR, get("/opening/detail/{id}", id)));
         var command = render(Map.of("operation", "returnStage", "actor", HR, "company", context(HR).required(0),
                 "card", card, "target", job, "preview", preview, "permissions", List.of("application:board", "application:returnStage")));
+        assertVisitCommand(card, command);
         denied(application(MANAGER, "returnStage", command));
         var result = success(application(HR, "returnStage", command));
         assertEquals("SCREENING", result.required("stage").asText());
@@ -141,7 +149,7 @@ class RecruitingPanelIT extends RecruitingPostgresFixture {
         success(choices);
         var command = render(Map.of("actor", HR, "operation", "schedule", "jobs", jobs, "cards", cards,
                 "company", context(HR).required(0), "roles", Map.of("schedule", choices)));
-        assertEquals(advanced.required("visitId").asLong(), ((Number) command.get("visitId")).longValue());
+        assertVisitCommand(advanced, command);
         var data = json.writeValueAsBytes(command);
         denied(perform(MANAGER, post("/interview/schedule").contentType("application/json").content(data)));
         var receipt = success(perform(HR, post("/interview/schedule").contentType("application/json").content(data)));
@@ -279,7 +287,7 @@ class RecruitingPanelIT extends RecruitingPostgresFixture {
             assertEquals(registered.required("applicationId"), card.required("applicationId"));
             var command = render(Map.of("actor", HR, "target", detail, "card", card, "operation", "advance",
                     "company", context(HR).required(0)));
-            assertEquals(card.required("visitId").asLong(), ((Number) command.get("visitId")).longValue());
+            assertVisitCommand(card, command);
             denied(application(MANAGER, "advance", command));
             var advanced = success(application(HR, "advance", command));
             assertEquals("INTERVIEW", advanced.required("stage").asText());

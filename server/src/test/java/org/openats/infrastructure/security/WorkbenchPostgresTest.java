@@ -112,13 +112,21 @@ class WorkbenchPostgresTest extends RecruitingPostgresFixture {
         return page.required("list").get(0);
     }
 
+    private long visit(long id, String stage) {
+        return db.queryForObject("""
+                SELECT visit_id FROM t_stage_visit WHERE application_id=? AND stage=? AND flow_version=1 AND exited_at IS NULL
+                """,Long.class,id,stage);
+    }
+
     private JsonNode advance(long actor, long id) throws Exception {
         return call(actor,"/application/advance",Map.of("applicationId",id,"expectedVersion",1,
+                "flowVersion",1,"visitId",visit(id,"SCREENING"),
                 "targetStage","INTERVIEW","requestId","move-"+id));
     }
 
     private JsonNode schedule(long actor, long id) throws Exception {
         return success(call(actor,"/interview/schedule",Map.of("applicationId",id,"expectedVersion",2,
+                "flowVersion",1,"visitId",visit(id,"INTERVIEW"),
                 "interviewerEmployeeId",OTHER,"zoneId","Asia/Shanghai","startLocal","2025-01-02T10:00:00",
                 "endLocal","2025-01-02T11:00:00","location","room","requestId","plan")));
     }
@@ -328,6 +336,7 @@ class WorkbenchPostgresTest extends RecruitingPostgresFixture {
         rule.setIssueEnabled(true);
         bean(OfferProperties.class).setRules(List.of(rule));
         var saved = success(call(HR,"/offer/create",Map.of("applicationId",id,"expectedVersion",2,"seatId",seat,
+                "flowVersion",1,"visitId",visit(id,"INTERVIEW"),
                 "amount","12345.67","currency","EUR","period","YEAR","agreedDate","2035-03-12","requestId","draft")));
         long offer = saved.required("offerId").asLong();
         var item = only(HR,"OFFER");

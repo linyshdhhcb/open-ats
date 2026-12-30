@@ -149,6 +149,7 @@ class OpeningClosurePostgresTest extends RecruitingPostgresFixture {
         assertFalse(restricted.required("periods").required(1).hasNonNull("closedBy"));
         success(register("new"));
         rejected(request(HR, "/application/advance", Map.of("applicationId", old.required("applicationId").asLong(),
+                "flowVersion",old.required("flowVersion").asInt(),"visitId",old.required("visitId").asLong(),
                 "expectedVersion", 1, "targetStage", "INTERVIEW", "requestId", "stale", "reason", "Old")));
         assertEquals(2, db.queryForObject("SELECT count(*) FROM t_opening_period", Integer.class));
     }
@@ -245,9 +246,11 @@ class OpeningClosurePostgresTest extends RecruitingPostgresFixture {
     private long draft(String key) throws Exception {
         var first = success(register(key));
         long id = first.required("applicationId").asLong();
-        success(request(HR, "/application/advance", Map.of("applicationId", id, "targetStage", "INTERVIEW",
+        var meeting = success(request(HR, "/application/advance", Map.of("applicationId", id, "targetStage", "INTERVIEW",
+                "flowVersion",first.required("flowVersion").asInt(),"visitId",first.required("visitId").asLong(),
                 "expectedVersion", 1, "requestId", "move-" + key, "reason", "Eligible")));
         return success(request(HR, "/offer/create", Map.of("applicationId", id, "expectedVersion", 2,
+                "flowVersion",meeting.required("flowVersion").asInt(),"visitId",meeting.required("visitId").asLong(),
                 "requestId", "draft-" + key, "amount", "1000.00", "currency", "EUR", "period", "YEAR",
                 "seatId", db.queryForObject("SELECT seat_id FROM t_opening_seat", Long.class)))).required("offerId").asLong();
     }
@@ -328,10 +331,13 @@ class OpeningClosurePostgresTest extends RecruitingPostgresFixture {
         interviewer.put("actions", List.of("INTERVIEW_RESULT"));
         interviewer.put("fields", List.of());
         success(send(MANAGER, "grant", interviewer));
-        long id = success(register("interview")).required("applicationId").asLong();
-        success(request(HR, "/application/advance", Map.of("applicationId", id, "targetStage", "INTERVIEW",
+        var first = success(register("interview"));
+        long id = first.required("applicationId").asLong();
+        var meeting = success(request(HR, "/application/advance", Map.of("applicationId", id, "targetStage", "INTERVIEW",
+                "flowVersion",first.required("flowVersion").asInt(),"visitId",first.required("visitId").asLong(),
                 "expectedVersion", 1, "requestId", "move", "reason", "Interview")));
         var scheduled = success(request(HR, "/interview/schedule", Map.of("applicationId", id, "expectedVersion", 2,
+                "flowVersion",meeting.required("flowVersion").asInt(),"visitId",meeting.required("visitId").asLong(),
                 "requestId", "interview", "interviewerEmployeeId", OTHER, "startLocal", "2025-01-01T10:00:00",
                 "endLocal", "2025-01-01T11:00:00", "zoneId", "Asia/Shanghai", "location", "West")));
         long participant = scheduled.required("participationId").asLong();
@@ -343,7 +349,7 @@ class OpeningClosurePostgresTest extends RecruitingPostgresFixture {
         assertEquals(((List<?>) before.get("dispositions")).size(), ((List<?>) after.get("dispositions")).size());
         assertNotEquals(before.get("previewDigest"), after.get("previewDigest"));
         success(request(OTHER, "/interview/result", Map.of("participationId", participant, "expectedVersion", 2,
-                "requestId", "evaluate", "operation", "EVALUATION", "conclusion", "Review")));
+                "requestId", "evaluate", "operation", "EVALUATION", "score",4,"conclusion", "Review")));
         rejected(request(HR, "/opening/close", after));
         success(request(HR, "/opening/close", closeForm()));
     }

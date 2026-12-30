@@ -70,17 +70,14 @@ export function validFlows(rows: BoardFlow[]) {
       row.nodes.every(node => /^[A-Z][A-Z0-9_]{0,23}$/.test(node.key) && node.label.trim()));
 }
 
-const reserved = ['WAIT_RESPONSE', 'PENDING_ARRIVAL', 'ARRIVED', 'REJECTED', 'ELIMINATED', 'WITHDRAWN', 'CORRECTED'];
+const reserved = ['WAIT_RESPONSE', 'PENDING_ARRIVAL', 'OFFER_CLOSED', 'ARRIVED', 'REJECTED', 'ELIMINATED', 'WITHDRAWN', 'CORRECTED'];
 
 export function availableTargets(access: BoardAccess, row: BoardCard, withWaiver = false): AdvanceTarget[] {
   if (row.closedPeriod || row.paused || row.withdrawalPending || !access.advance || access.openingId !== row.openingId) return [];
   if (withWaiver ? !row.missingReviews?.length : row.canAdvance !== true) return [];
   const targetList = withWaiver ? row.waiverTargets : row.targets;
-  if (!withWaiver && row.flowVersion === undefined && row.targets === undefined && row.stage === 'SCREENING') {
-    return [{ targetStage: 'INTERVIEW', label: '面试', reasonRequired: false, reasons: [] }];
-  }
-  if (!Number.isSafeInteger(row.flowVersion) || row.flowVersion < 1 || !row.visitId ||
-    !Number.isSafeInteger(row.visitId) || row.visitId < 1 || !Array.isArray(targetList)) return [];
+  if (reserved.includes(row.stage) || !row.visitId || !Array.isArray(targetList) ||
+    ![row.applicationId, row.version, row.flowVersion, row.visitId].every(n => Number.isSafeInteger(n) && n > 0)) return [];
   return targetList.filter(target => target.targetStage !== row.stage &&
     /^[A-Z][A-Z0-9_]{0,23}$/.test(target.targetStage) && Array.isArray(target.reasons) &&
     !reserved.includes(target.targetStage));
@@ -238,7 +235,7 @@ export function advanceBody(access: BoardAccess, row: BoardCard, reason: string,
   targetStage?: string, reasonCode?: string, waiverReasons?: Readonly<Record<number, string>>): AdvanceApplication | undefined {
   const choices = availableTargets(access, row, waiverReasons !== undefined);
   const target = choices.find(t => t.targetStage === targetStage) ?? (!targetStage && choices.length === 1 ? choices[0] : undefined);
-  if (!target || reason.trim().length > 200) return;
+  if (!target || !row.visitId || reason.trim().length > 200) return;
   const reviewWaivers = waiverReasons && row.missingReviews?.map(({ participationId, version }) => ({
     participationId, version, reason: waiverReasons[participationId]?.trim() || '',
   }));
@@ -248,7 +245,7 @@ export function advanceBody(access: BoardAccess, row: BoardCard, reason: string,
   return {
     applicationId: row.applicationId, expectedVersion: row.version, requestId, targetStage: target.targetStage,
     ...(reviewWaivers && { reviewWaivers }),
-    ...(row.flowVersion && row.visitId ? { flowVersion: row.flowVersion, visitId: row.visitId } : {}),
+    flowVersion: row.flowVersion, visitId: row.visitId,
     ...(option && { reasonCode: option.code }),
     ...(reason.trim() && { reason: reason.trim() }),
   };

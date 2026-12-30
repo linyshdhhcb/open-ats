@@ -32,14 +32,14 @@ abstract class RecruitingPostgresFixture extends ManagementPostgresFixture {
 
     private static String baselineSql;
 
-    /** V02-T01: inspect the v0.1 synthetic fixture, never a configured application datasource. */
+    /** Inspect the current synthetic fixture using an independent connection. */
     protected Map<String, Object> baseline(long company) {
         return db.queryForMap(baselineSql, company);
     }
 
     @org.junit.jupiter.api.BeforeAll
     static void loadBaseline() throws java.io.IOException {
-        var resource = new org.springframework.core.io.ClassPathResource("v02/t01-baseline.sql");
+        var resource = new org.springframework.core.io.ClassPathResource("current/recruiting-facts.sql");
         String sql = resource.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         baselineSql = "SELECT * FROM (" + sql + ") AS baseline WHERE company_id=?";
     }

@@ -160,14 +160,10 @@
     </select>
     <select id="advanceReceipt" resultType="org.openats.modules.application.entity.RegistrationEntity">
         SELECT r.application_id,r.assignment_id,r.content_digest,r.version,r.stage,r.digest_version,r.command,r.pause_id,
-               result.flow_version,CASE WHEN r.result_visit_id IS NOT NULL OR r.digest_version=1 THEN result.visit_id END AS result_visit_id
-        FROM t_advance_receipt r LEFT JOIN LATERAL (
-            SELECT v.visit_id,v.flow_version FROM t_stage_visit v
-            WHERE v.company_id=r.company_id AND v.application_id=r.application_id
-              AND (v.visit_id=coalesce(r.result_visit_id,r.source_visit_id)
-                OR (r.digest_version=1 AND v.stage=r.stage AND v.previous_stage='SCREENING' AND v.flow_version=1))
-            ORDER BY v.entered_at,v.visit_id LIMIT 1
-        ) result ON true
+               v.flow_version,r.result_visit_id
+        FROM t_advance_receipt r LEFT JOIN t_stage_visit v
+            ON v.company_id=r.company_id AND v.application_id=r.application_id
+            AND v.visit_id=coalesce(r.result_visit_id,r.source_visit_id)
         WHERE r.company_id=#{companyId} AND r.actor_id=#{actorId} AND r.request_id=#{requestId}
     </select>
     <select id="lockApplication" resultType="long">

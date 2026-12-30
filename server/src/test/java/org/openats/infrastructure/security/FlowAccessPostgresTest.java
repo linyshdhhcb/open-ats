@@ -6,568 +6,15 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.transaction.support.DefaultTransactionDefinition;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-class FlowAccessPostgresTest extends RecruitingPostgresFixture {
-    private static final String FLOW = "/application/flow/";
-    private static final List<String> CONFIG = List.of("FLOW_READ", "FLOW_EDIT", "FLOW_PUBLISH", "FLOW_RETIRE");
-    private static final List<String> BUSINESS = List.of("OPENING_CREATE", "OPENING_READ", "OPENING_BIND_FLOW",
-            "APPLICATION_ELIMINATE", "APPLICATION_WITHDRAW", "APPLICATION_REACTIVATE", "APPLICATION_PAUSE", "APPLICATION_RESUME", "APPLICATION_RETURN_STAGE", "INTERVIEW_SCHEDULE", "INTERVIEW_ATTENDANCE", "OFFER_ISSUE", "OFFER_RESPOND", "OFFER_RELEASE",
-            "OFFER_ARRIVAL", "OFFER_READ", "OFFER_CREATE", "SALARY_WRITE", "RESUME_READ",
-            "APPLICATION_REGISTER", "APPLICATION_READ", "APPLICATION_ADVANCE", "OPENING_STOP_INTAKE", "OPENING_RESUME_INTAKE");
-    private long company, north, initial, opening;
-    private ObjectNode graph;
-    private volatile boolean dynamicEnabled;
-
-    @Override
-    protected void registerTestBeans(org.springframework.beans.factory.config.ConfigurableListableBeanFactory beans) {
-        beans.registerSingleton("dynamicIntake",
-                (org.openats.modules.application.service.DynamicIntake) () -> dynamicEnabled);
-    }
-
-    @BeforeEach
-    void prepareFlows() throws Exception {
-        dynamicEnabled = true;
-        db.update("""
-                INSERT INTO t_role_menu(role_id,menu_id)
-                SELECT 43001,menu_id FROM t_menu WHERE menu_id IN (321,322,323,331,332,341,342,351,352,353,361,362,363,364,365,366,367,368,369,371,372,376,377,378,379,380,381,382,383,384,385,386)
-                """);
-        db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES (43001,41003),(43001,41004),(43001,41008)");
-        startSession(OTHER);
-        startSession(BACKUP);
-        var main = approval("main", MANAGER, List.of(EAST, WEST), List.of(MANAGER, HR, OTHER, BACKUP));
-        main.setManagerEmployeeIds(List.of(BACKUP));
-        main.setConfigActions(CONFIG);
-        var actions = new java.util.ArrayList<>(BUSINESS);
-        actions.add("INTERVIEW_RESULT");
-        actions.add("OPENING_REASSIGN");
-        main.setActions(actions);
-        main.setInterviewerEmployeeIds(List.of(OTHER));
-        var second = approval("north", SECOND_MANAGER, List.of(NORTH), List.of(SECOND_MANAGER));
-        second.setConfigActions(CONFIG);
-        bean(RecruitingApprovalProperties.class).setApprovals(List.of(main, second));
-        company = initialize().required("companyId").asLong();
-        north = initializeNorth();
-        var grant = grant(company, "assign-flow");
-        grant.put("actions", BUSINESS);
-        grant.put("fields", List.of());
-        success(send(MANAGER, "grant", grant));
-        var first = success(call(MANAGER, FLOW + "queryPage", page(company))).required("list").required(0);
-        assertEquals(1, first.required("flowVersion").asInt());
-        assertEquals("PUBLISHED", first.required("status").asText());
-        initial = first.required("flowRevisionId").asLong();
-        graph = (ObjectNode) detail(initial).required("definition");
-        opening = success(call(HR, "/opening/create", Map.of("companyId", company, "departmentId", WEST,
-                "ownerEmployeeId", HR, "seatCount", 1, "title", "Analyst", "location", "West", "requestId", "job")))
-                .required("openingId").asLong();
-        assertEquals(initial, db.queryForObject("SELECT flow_revision_id FROM t_opening", Long.class));
-    }
-
-    @AfterEach
-    void clearFlows() {
-        db.update("DELETE FROM t_flow_migration_item");
-        db.update("DELETE FROM t_interview_waiver");
-        db.update("DELETE FROM t_screen_round");
-        bean(org.openats.modules.offer.config.OfferProperties.class).setRules(List.of());
-        db.batchUpdate("DELETE FROM t_offer_action", "DELETE FROM t_onboarding", "DELETE FROM t_offer_response",
-                "DELETE FROM t_offer_issue", "DELETE FROM t_seat_occupation", "DELETE FROM t_offer_content",
-                "DELETE FROM t_offer", "DELETE FROM t_interview_receipt", "DELETE FROM t_interview_evaluation",
-                "DELETE FROM t_interview_participation", "DELETE FROM t_interview", "DELETE FROM t_advance_receipt", "DELETE FROM t_stage_pause", "DELETE FROM t_application_receipt", "DELETE FROM t_stage_visit",
-                "DELETE FROM t_application", "DELETE FROM t_resume", "DELETE FROM t_candidate",
-                "DELETE FROM t_opening_receipt", "DELETE FROM t_opening_handoff", "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period",
-                "DELETE FROM t_opening");
-    }
-
-    private JsonNode call(long user, String path, Map<String, ?> body) throws Exception {
-        return perform(user, post(path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
-    }
-
-    private static final String MIGRATION = "/application/migration/";
-
-    private void permitMigration() {
-        var companyPolicy = bean(RecruitingApprovalProperties.class).getApprovals().get(0);
-        var actions = new java.util.ArrayList<>(companyPolicy.getActions());
-        actions.addAll(List.of("APPLICATION_MIGRATE", "APPLICATION_MIGRATE_REVERT"));
-        companyPolicy.setActions(actions);
-        db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43001,404),(43001,405),(43001,406)");
-        db.update("""
-                UPDATE t_recruiting_assignment SET actions=actions||',APPLICATION_MIGRATE,APPLICATION_MIGRATE_REVERT'
-                WHERE assignment_id=(SELECT owner_assignment_id FROM t_opening WHERE opening_id=?)
-                """,opening);
-    }
-
-    private Map<String,Object> migrationCommand(String request, boolean revert, long... ids) throws Exception {
-        return migrationFor(HR,request,revert,ids);
-    }
-
-    private Map<String,Object> migrationFor(long actor, String request, boolean revert, long... ids) throws Exception {
-        var q = new HashMap<String,Object>();
-        q.put("openingId", opening);
-        q.put("ids", ids);
-        var preview = success(call(actor, MIGRATION + (revert ? "revertPreview" : "preview"), q));
-        assertTrue(preview.required("allowed").asBoolean(), preview.toString());
-        q.remove("ids");
-        q.put("mappings",preview.required("rows"));
-        q.put("previewDigest", preview.required("digest"));
-        q.put("requestId", request);
-        q.put("reason", "已核实业务阶段等价");
-        return q;
-    }
-
-    @Test
-    void migrationPreservesFilteredCalendarsAndCompletedWork() throws Exception {
-        var manager = grant(company,"team");
-        manager.putAll(Map.of("roleCode","R03","employeeId",BACKUP,"actions",List.of("OPENING_READ"),"fields",List.of()));
-        success(send(MANAGER,"grant",manager));
-        var interviewer = grant(company,"interviewer");
-        interviewer.putAll(Map.of("roleCode","R09","employeeId",OTHER,"actions",List.of("INTERVIEW_RESULT"),"fields",List.of()));
-        success(send(MANAGER,"grant",interviewer));
-        var scheduled = success(register("scheduled"));
-        var advance = command(scheduled,"move");
-        advance.put("targetStage","INTERVIEW");
-        var plan = command(success(call(HR,"/application/advance",advance)),"schedule");
-        plan.putAll(Map.of("interviewerEmployeeId",OTHER,"startLocal","2025-01-02T10:00:00",
-                "endLocal","2025-01-02T11:00:00","zoneId","Asia/Shanghai","location","West"));
-        success(call(HR,"/interview/schedule",plan));
-        var original = success(register("pending"));
-        long id = original.required("applicationId").asLong();
-        long visit = original.required("visitId").asLong();
-        db.update("""
-            INSERT INTO t_work_deadline(company_id,item_key,application_id,visit_id,due_at,calendar_version,updated_by)
-            VALUES(?,?,?,?,'2025-01-03 09:00+08',1,?)
-            """,company,"SCREENING-"+visit,id,visit,BACKUP);
-        publishCustom(false);
-        permitMigration();
-        var meeting = Map.<String,Object>of("from","2025-01-02T02:00:00Z","to","2025-01-02T03:00:00Z",
-                "keyword","Analyst","kind","INTERVIEW","status","PENDING");
-        var screening = Map.<String,Object>of("kind","SCREENING","ownerId",HR,"keyword","Analyst",
-                "status","OVERDUE","from","2025-01-03T01:00:00Z","to","2025-01-03T02:00:00Z");
-        var completed = Map.<String,Object>of("kind","SCREENING","ownerId",HR,"status","DONE");
-        var history = migrationWork(HR,completed);
-        assertEquals(1,history.required("total").asInt());
-        var originalTask = migrationWork(HR,screening).required("list").required(0);
-        var interview = migrationWork(OTHER,meeting);
-        assertEquals(1,interview.required("calendar").size());
-        var formerKeys = new java.util.ArrayList<String>();
-        for (int iteration=0;iteration<3;iteration++) {
-            if (iteration>0) {
-                boolean revert = iteration==2;
-                var command = migrationCommand("batch-"+iteration,revert,id);
-                visit = success(call(HR,MIGRATION+(revert ? "revert" : "execute"),command))
-                        .required(0).required("targetVisitId").asLong();
-            }
-            assertEquals(history,migrationWork(HR,completed));
-            assertEquals(interview,migrationWork(OTHER,meeting));
-            assertEquals(0,migrationWork(OTHER,screening).required("total").asInt());
-            assertEquals(0,migrationWork(MANAGER,screening).required("total").asInt());
-            for (long actor : List.of(HR,BACKUP)) {
-                var inbox = migrationWork(actor,screening);
-                assertEquals(1,inbox.required("total").asInt());
-                assertEquals(1,inbox.required("counts").required("overdue").asInt());
-                assertEquals(inbox.required("list"),inbox.required("calendar"));
-                var task = inbox.required("list").required(0);
-                assertEquals("SCREENING-"+visit,task.required("itemKey").asText());
-                assertEquals(originalTask.required("dueAt"),task.required("dueAt"));
-                assertEquals(originalTask.required("openedAt"),task.required("openedAt"));
-                assertEquals(actor==HR,task.hasNonNull("applicationId"));
-                for (String stale : formerKeys)
-                    assertEquals(0,migrationWork(actor,Map.of("itemKey",stale)).required("total").asInt());
-                var interviews = new HashMap<>(meeting);
-                interviews.put("ownerId",HR);
-                var appointment = migrationWork(actor,interviews);
-                assertEquals(1,appointment.required("total").asInt());
-                assertEquals(appointment.required("list"),appointment.required("calendar"));
-            }
-            formerKeys.add("SCREENING-"+visit);
-        }
-        assertEquals(1,count("SELECT count(*) FROM t_interview"));
-        assertEquals(0,count("SELECT count(*) FROM t_interview_invite_item"));
-    }
-
-    private JsonNode migrationWork(long actor, Map<String,?> filters) throws Exception {
-        var query = new HashMap<String,Object>(filters);
-        query.putAll(Map.of("scope",actor==BACKUP ? "TEAM" : "MINE","companyId",company,"pageNum",1,"pageSize",1));
-        return success(call(actor,"/workbench/queryPage",query));
-    }
-
-    @Test
-    void migrationCompetingRequestsAndRevokedReplay() throws Exception {
-        var a = success(register("contest"));
-        long id = a.required("applicationId").asLong();
-        publishCustom(false);
-        permitMigration();
-        var left = migrationCommand("left",false,id);
-        var right = migrationCommand("right",false,id);
-        var race = heldUntilBlocked(() -> call(HR,MIGRATION+"execute",left),
-                () -> call(HR,MIGRATION+"execute",right));
-        var receipt = success(race.get(0));
-        rejectedWithoutData(race.get(1));
-        assertEquals(receipt,success(call(HR,MIGRATION+"execute",left)));
-        var different = new HashMap<>(left);
-        var mappings = ((JsonNode)left.get("mappings")).deepCopy();
-        ((ObjectNode)mappings.required(0)).put("targetFlow",3);
-        different.put("mappings",mappings);
-        rejectedWithoutData(call(HR,MIGRATION+"execute",different));
-        long owner = db.queryForObject("SELECT owner_assignment_id FROM t_opening",Long.class);
-        var revoked = heldUntilBlocked(() -> send(MANAGER,"revoke",Map.of("companyId",company,
-                "assignmentId",owner,"expectedVersion",1,"reason","End responsibility","requestId","lost")),
-                () -> call(HR,MIGRATION+"execute",left));
-        denied(revoked.get(1));
-        rejectedWithoutData(call(HR,MIGRATION+"execute",left));
-        assertEquals(1,count("SELECT count(*) FROM t_flow_migration_item"));
-        assertEquals(1,count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL AND flow_version=2"));
-        assertEquals(1,count("SELECT count(*) FROM t_stage_visit WHERE exit_action='MIGRATE'"));
-        assertEquals(1,count("SELECT count(*) FROM t_application WHERE version=2"));
-    }
-
-    @Test
-    void migrationTwoOwnersContendForOneVisit() throws Exception {
-        long id = success(register("handover")).required("applicationId").asLong();
-        publishCustom(false);
-        permitMigration();
-        var former = migrationCommand("former",false,id);
-        var handoff = migrationHandoff();
-        success(call(BACKUP,"/opening/reassign",handoff));
-        var current = migrationFor(OTHER,"current",false,id);
-        assertEquals(former.get("mappings"),current.get("mappings"));
-        var race = heldUntilBlocked(() -> call(OTHER,MIGRATION+"execute",current),
-                () -> call(HR,MIGRATION+"execute",former));
-        denied(race.get(1));
-        rejectedWithoutData(call(HR,MIGRATION+"execute",former));
-        assertEquals(success(race.get(0)),success(call(OTHER,MIGRATION+"execute",current)));
-        assertEquals(OTHER,db.queryForObject("SELECT actor_id FROM t_flow_migration_item",Long.class));
-        assertEquals(1,count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL"));
-        assertEquals(2,count("SELECT count(*) FROM t_stage_visit"));
-    }
-
-    private Map<String,Object> migrationHandoff() throws Exception {
-        var lead = grant(company,"lead");
-        lead.putAll(Map.of("roleCode","R03","employeeId",BACKUP,"actions",List.of("OPENING_READ","OPENING_REASSIGN"),
-                "fields",List.of()));
-        success(send(MANAGER,"grant",lead));
-        var next = grant(company,"next");
-        var rights = new java.util.ArrayList<>(BUSINESS);
-        rights.add("APPLICATION_MIGRATE");
-        next.putAll(Map.of("employeeId",OTHER,"actions",rights,"fields",List.of()));
-        success(send(MANAGER,"grant",next));
-        return Map.of("openingId",opening,"expectedVersion",db.queryForObject("SELECT version FROM t_opening",Long.class),
-                "previousAssignmentId",db.queryForObject("SELECT owner_assignment_id FROM t_opening",Long.class),
-                "requestId","reassign","ownerEmployeeId",OTHER,"reason","Handoff");
-    }
-
-    private void rejectedWithoutData(JsonNode result) {
-        rejected(result);
-        assertFalse(result.hasNonNull("data"));
-        assertFalse(result.toString().contains("fixture@example.invalid"));
-    }
-
-    /** Run the first request in a real outer transaction. Commit only after PostgreSQL
-     * confirms the other MVC worker is on an independent connection waiting for us. */
-    private List<JsonNode> heldUntilBlocked(Callable<JsonNode> winner, Callable<JsonNode> challenger) throws Exception {
-        var manager = bean(DataSourceTransactionManager.class);
-        var jdbc = new JdbcTemplate(java.util.Objects.requireNonNull(manager.getDataSource()));
-        var worker = Executors.newSingleThreadExecutor();
-        var tx = manager.getTransaction(new DefaultTransactionDefinition());
-        try {
-            Integer holder = jdbc.queryForObject("SELECT pg_backend_pid()",Integer.class);
-            var first = winner.call();
-            success(first);
-            long start = System.nanoTime();
-            var waiter = worker.submit(challenger);
-            List<Integer> waiting;
-            do {
-                waiting = jdbc.queryForList("""
-                        SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND ?=ANY(pg_blocking_pids(pid))
-                        """,Integer.class,holder);
-                if (!waiting.isEmpty()) break;
-                assertFalse(waiter.isDone(),"Competing command completed before the first transaction committed");
-                Thread.sleep(10);
-            } while (System.nanoTime()-start < TimeUnit.SECONDS.toNanos(30));
-            assertEquals(1,waiting.size(),"The second connection never waited on the first");
-            assertNotEquals(holder,waiting.get(0));
-            assertFalse(waiter.isDone());
-            manager.commit(tx);
-            var second = waiter.get(30,TimeUnit.SECONDS);
-            assertEquals(0,db.queryForObject("SELECT cardinality(pg_blocking_pids(?))",Integer.class,waiting.get(0)));
-            System.out.printf("Migration lock observed, elapsed to completion %d ms, business codes %d / %d%n",
-                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start),first.path("code").asInt(),second.path("code").asInt());
-            return List.of(first,second);
-        } finally {
-            if (!tx.isCompleted()) manager.rollback(tx);
-            worker.shutdownNow();
-            assertTrue(worker.awaitTermination(30,TimeUnit.SECONDS));
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings={"advance","schedule","draft","handoff"})
-    void migrationLosesWhenTheSecondApplicationChanges(String action) throws Exception {
-        raceMigrationAgainst(action,false);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings={"advance","schedule","draft","handoff"})
-    void migrationWinsBeforeTheOldVisitCommand(String action) throws Exception {
-        raceMigrationAgainst(action,true);
-    }
-
-    private void raceMigrationAgainst(String action, boolean migrationFirst) throws Exception {
-        var untouched = success(register("first"));
-        var subject = success(register("second"));
-        boolean meetingStage = "schedule".equals(action) || "draft".equals(action);
-        if (meetingStage) {
-            var advance = command(subject,"advance-first");
-            advance.put("targetStage","INTERVIEW");
-            subject = success(call(HR,"/application/advance",advance));
-        }
-        publishCustom(false);
-        permitMigration();
-        var batch = migrationCommand("batch",false,untouched.required("applicationId").asLong(),
-                subject.required("applicationId").asLong());
-        var body = command(subject,"competing-action");
-        String endpoint;
-        switch (action) {
-            case "schedule" -> {
-                var interviewer = grant(company,"interviewer");
-                interviewer.putAll(Map.of("roleCode","R09","employeeId",OTHER,"actions",List.of("INTERVIEW_RESULT"),"fields",List.of()));
-                success(send(MANAGER,"grant",interviewer));
-                body.putAll(Map.of("interviewerEmployeeId",OTHER,"startLocal","2025-01-01T10:00:00",
-                        "endLocal","2025-01-01T11:00:00","zoneId","Asia/Shanghai","location","West"));
-                endpoint = "/interview/schedule";
-            }
-            case "draft" -> {
-                body.putAll(Map.of("amount","1000.00","currency","EUR","period","YEAR",
-                        "seatId",db.queryForObject("SELECT seat_id FROM t_opening_seat",Long.class)));
-                endpoint = "/offer/create";
-            }
-            case "handoff" -> {
-                body.clear();
-                body.putAll(migrationHandoff());
-                endpoint = "/opening/reassign";
-            }
-            default -> {
-                body.put("targetStage","INTERVIEW");
-                endpoint = "/application/advance";
-            }
-        }
-        boolean handoff = "handoff".equals(action);
-        Callable<JsonNode> competing = () -> call(handoff ? BACKUP : HR,endpoint,body);
-        Callable<JsonNode> migration = () -> call(HR,MIGRATION+"execute",batch);
-        var race = migrationFirst ? heldUntilBlocked(migration,competing) : heldUntilBlocked(competing,migration);
-        if (migrationFirst && handoff) {
-            // Reassignment compares the opening's own version. The old application visit still cannot be used.
-            success(race.get(1));
-            var stale = command(subject,"stale");
-            stale.put("targetStage","INTERVIEW");
-            rejectedWithoutData(call(OTHER,"/application/advance",stale));
-            denied(migration.call());
-        } else {
-            rejectedWithoutData(race.get(1));
-            rejectedWithoutData((migrationFirst ? competing : migration).call());
-        }
-        assertEquals(migrationFirst ? 2 : 0,count("SELECT count(*) FROM t_flow_migration_item"));
-        assertEquals(migrationFirst ? 2 : 0,count("SELECT count(*) FROM t_application WHERE flow_version=2"));
-        assertEquals(2,count("SELECT count(*) FROM t_stage_visit WHERE exited_at IS NULL"));
-        assertEquals(!migrationFirst && action.equals("schedule") ? 1 : 0,count("SELECT count(*) FROM t_interview"));
-        assertEquals(!migrationFirst && action.equals("draft") ? 1 : 0,count("SELECT count(*) FROM t_offer"));
-        assertEquals(0,count("SELECT count(*) FROM t_interview_invite_item"));
-        assertEquals(0,count("SELECT count(*) FROM t_seat_occupation"));
-        assertEquals(handoff ? OTHER : HR,db.queryForObject("SELECT owner_employee_id FROM t_opening",Long.class));
-        assertEquals(migrationFirst ? 2L : 1L,db.queryForObject("SELECT version FROM t_application WHERE application_id=?",
-                Long.class,untouched.required("applicationId").asLong()));
-    }
-
-    @Test
-    void migrateAndCompensate() throws Exception {
-        var a = success(register("original"));
-        long id = a.required("applicationId").asLong();
-        long visit = a.required("visitId").asLong();
-        publishCustom(false);
-        var q = Map.of("openingId", opening, "ids", List.of(id));
-        rejected(call(HR,MIGRATION+"preview",q));
-        permitMigration();
-        rejected(call(MANAGER,MIGRATION+"preview",q));
-        rejected(call(OTHER,MIGRATION+"preview",q));
-        db.update("""
-            INSERT INTO t_work_deadline(company_id,item_key,application_id,visit_id,due_at,calendar_version,updated_by)
-            VALUES(?,?,?,?,'2030-01-01 09:00+08',1,?)
-            """,company,"SCREENING-"+visit,id,visit,MANAGER);
-        var labels = success(call(HR,MIGRATION+"preview",q)).required("stageLabels");
-        assertEquals(graph.required("nodes").required(0).required("label").asText(),labels.required("2").required("CHECK").asText());
-        assertFalse(labels.required("2").has("MEET"), "only project stages visible in this preview");
-        var move = migrationCommand("move",false,id);
-        var fake = new HashMap<>(move);
-        var invented = ((JsonNode)move.get("mappings")).deepCopy();
-        ((ObjectNode)invented.required(0)).put("targetStage","MEET");
-        fake.put("mappings",invented);
-        rejected(call(HR,MIGRATION+"execute",fake));
-        rejected(call(HR,MIGRATION+"preview",Map.of("openingId",opening,"ids",List.of(id,id))));
-        assertEquals(0,db.queryForObject("SELECT count(*) FROM t_flow_migration_item",Integer.class));
-        assertEquals(1,success(register("original")).required("flowVersion").asInt());
-        assertEquals(2,success(register("new")).required("flowVersion").asInt());
-        var done = success(call(HR,MIGRATION+"execute",move));
-        assertEquals(done,success(call(HR,MIGRATION+"execute",move)));
-        assertEquals(1,success(register("original")).required("flowVersion").asInt());
-        long next = done.required(0).required("targetVisitId").asLong();
-        assertNotEquals(visit,next);
-        assertEquals("CHECK", db.queryForObject("SELECT stage FROM t_application WHERE application_id=?",String.class,id));
-        assertEquals(1,db.queryForObject("""
-            SELECT count(*) FROM t_stage_visit s JOIN t_stage_visit d ON s.exited_at=d.entered_at
-            WHERE s.visit_id=? AND d.visit_id=? AND s.flow_version=1 AND d.flow_version=2
-                AND s.exit_action='MIGRATE' AND d.exited_at IS NULL
-            """, Integer.class,visit,next));
-        assertEquals(next,db.queryForObject("""
-            SELECT visit_id FROM t_work_deadline WHERE item_key=? AND due_at='2030-01-01 09:00+08'
-            """,Long.class,"SCREENING-"+next));
-        var stale = command(a,"stale");
-        stale.put("targetStage","INTERVIEW");
-        rejected(call(HR,"/application/advance",stale));
-        var altered = new HashMap<>(move);
-        altered.put("reason","changed");
-        rejected(call(HR,MIGRATION+"execute",altered));
-        var undo = migrationCommand("undo",true,id);
-        var compensated = success(call(HR,MIGRATION+"revert",undo));
-        assertEquals(compensated,success(call(HR,MIGRATION+"revert",undo)));
-        assertEquals(3,db.queryForObject("SELECT count(*) FROM t_stage_visit WHERE application_id=?",Integer.class,id));
-        assertEquals(3,db.queryForObject("SELECT version FROM t_application WHERE application_id=? AND flow_version=1",Integer.class,id));
-        undo.put("requestId","second-undo");
-        rejected(call(HR,MIGRATION+"revert",undo));
-        db.update("UPDATE t_recruiting_assignment SET actions=replace(actions,',APPLICATION_MIGRATE,',',') WHERE employee_id=?",HR);
-        rejected(call(HR,MIGRATION+"execute",move));
-        assertEquals(2,db.queryForObject("SELECT count(*) FROM t_flow_migration_item",Integer.class));
-    }
-
-    @Test
-    void migrationRechecksWholeBatchAndPreventsLaterUndo() throws Exception {
-        var a = success(register("a"));
-        var b = success(register("b"));
-        long first = a.required("applicationId").asLong(), second = b.required("applicationId").asLong();
-        publishCustom(false);
-        permitMigration();
-        var batch = migrationCommand("both",false,first,second);
-        success(call(HR,"/application/pause",pauseInput(HR,b,"hold")));
-        rejected(call(HR,MIGRATION+"execute",batch));
-        assertEquals(0,db.queryForObject("SELECT count(*) FROM t_flow_migration_item",Integer.class));
-        assertEquals(2,db.queryForObject("SELECT count(*) FROM t_application WHERE flow_version=1",Integer.class));
-        var single = migrationCommand("race",false,first);
-        var pair = concurrently(() -> call(HR,MIGRATION+"execute",single), () -> call(HR,MIGRATION+"execute",single));
-        assertEquals(success(pair.get(0)),success(pair.get(1)));
-        var undo = migrationCommand("undo",true,first);
-        var move = command(a,"progress");
-        move.put("visitId",success(pair.get(0)).required(0).required("targetVisitId").asLong());
-        move.put("flowVersion",2);
-        move.put("expectedVersion",2);
-        move.put("targetStage","MEET");
-        success(call(HR,"/application/advance",move));
-        rejected(call(HR,MIGRATION+"revert",undo));
-        assertEquals(1,db.queryForObject("SELECT count(*) FROM t_flow_migration_item",Integer.class));
-    }
-
-    @Test
-    void migrationReplaysTheOriginalAdvanceAndProtectsTheClock() throws Exception {
-        var a = success(register("history"));
-        var forward = command(a,"interview");
-        forward.put("targetStage","INTERVIEW");
-        var original = success(call(HR,"/application/advance",forward));
-        publishCustom(false);
-        permitMigration();
-        long id = a.required("applicationId").asLong();
-        var move = migrationCommand("move-interview",false,id);
-        var result = success(call(HR,MIGRATION+"execute",move)).required(0);
-        assertEquals(original,success(call(HR,"/application/advance",forward)));
-        var undo = migrationCommand("undo-interview",true,id);
-        long visit=result.required("targetVisitId").asLong();
-        db.update("""
-                INSERT INTO t_work_deadline(company_id,item_key,application_id,visit_id,due_at,calendar_version,updated_by)
-                VALUES(?,?,?,?,'2030-01-01 09:00+08',1,?)
-                """,company,"SCHEDULE-"+visit,id,visit,MANAGER);
-        rejected(call(HR,MIGRATION+"revert",undo));
-        var p=success(call(HR,MIGRATION+"revertPreview",Map.of("openingId",opening,"ids",List.of(id))));
-        assertEquals("CHANGED",p.required("rows").required(0).required("blocker").asText());
-        assertEquals(1,db.queryForObject("SELECT count(*) FROM t_flow_migration_item",Integer.class));
-    }
-
-    @Test
-    void migrationRejectsChangedGate() throws Exception {
-        long id = success(register("app")).required("applicationId").asLong();
-        publishCustom(true);
-        permitMigration();
-        var p = success(call(HR,MIGRATION+"preview",Map.of("openingId",opening,"ids",List.of(id))));
-        assertFalse(p.required("allowed").asBoolean());
-        assertEquals("GATE",p.required("rows").required(0).required("blocker").asText());
-        assertEquals(0,db.queryForObject("SELECT count(*) FROM t_flow_migration_item",Integer.class));
-    }
-
-    private Map<String, Object> page(long companyId) {
-        return new HashMap<>(Map.of("companyId", companyId, "pageNum", 1, "pageSize", 20));
-    }
-
-    private JsonNode detail(long id) throws Exception {
-        return success(call(MANAGER, FLOW + "detail", Map.of("companyId", company, "flowRevisionId", id)));
-    }
-
-    private Map<String, Object> draft(String key) {
-        return new HashMap<>(Map.of("companyId", company, "name", "Hiring", "definition", graph,
-                "sourceRevisionId", initial, "expectedVersion", 0, "requestId", key));
-    }
-
-    private Map<String, Object> decision(long id, long expected, String key) {
-        return Map.of("companyId", company, "flowRevisionId", id, "expectedVersion", expected, "requestId", key);
-    }
-
-    private Map<String, Object> bind(long id, long expected, String key) {
-        return Map.of("openingId", opening, "flowRevisionId", id, "expectedVersion", expected, "requestId", key);
-    }
-
-    private JsonNode register(String key) throws Exception {
-        return call(HR, "/application/register", Map.of("openingId", opening, "requestId", key,
-                "name", "Applicant", "email", "fixture@example.invalid", "resumeText", "Resume",
-                "sourceCode", "REFERRAL", "intentConfirmed", true, "evidenceRef", "confirmed",
-                "appliedDate", "2025-01-01", "precision", "DATE"));
-    }
-
-    private static void rejected(JsonNode response) {
-        assertNotEquals(0, response.required("code").asInt());
-    }
-
-    private void publishCustom(boolean interviewRequired) throws Exception {
-        dynamicEnabled = true;
-        var nodes = graph.required("nodes");
-        ((ObjectNode) nodes.required(0)).put("key", "CHECK");
-        ((ObjectNode) nodes.required(1)).put("key", "MEET");
-        var edges = graph.required("edges");
-        ((ObjectNode) edges.required(0)).put("from", "CHECK").put("to", "MEET");
-        ((ObjectNode) edges.required(1)).put("from", "MEET");
-        if (interviewRequired) {
-            ((ArrayNode) nodes.required(0).required("capabilities")).add("INTERVIEW");
-            ((ArrayNode) edges.required(0).required("conditions")).add("INTERVIEW_COMPLETED");
-        }
-        long id = success(call(MANAGER, FLOW + "save", draft("new-flow"))).required("flowRevisionId").asLong();
-        success(call(MANAGER, FLOW + "publish", decision(id, 1, "pub")));
-        success(call(HR, "/opening/bindFlow", bind(id, 1, "bind")));
-    }
-
-    private Map<String, Object> command(JsonNode receipt, String key) {
-        return new HashMap<>(Map.of("applicationId", receipt.required("applicationId").asLong(),
-                "visitId", receipt.required("visitId").asLong(), "flowVersion", receipt.required("flowVersion").asInt(),
-                "expectedVersion", receipt.required("version").asLong(), "requestId", key));
-    }
-
+class FlowAccessPostgresTest extends FlowPostgresFixture {
     private void recordIntent(String stage, long offer) throws Exception {
         var query = Map.of("openingId", opening, "stage", stage, "flowVersion", 2, "pageNum", 1, "pageSize", 10);
         var card = success(call(HR, "/application/queryPage", query)).required("list").required(0);
@@ -602,23 +49,6 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals("OCCUPIED", db.queryForObject("SELECT status FROM t_opening_seat", String.class));
     }
 
-    private Map<String, Object> pauseInput(long actor, JsonNode source, String request) throws Exception {
-        var preview = command(source, request);
-        preview.remove("requestId");
-        preview.put("action", "PAUSE");
-        var impact = success(call(actor, "/application/actionPreview", preview));
-        assertTrue(impact.required("allowed").asBoolean(), impact.toString());
-        assertEquals("OTHER", impact.required("reasons").required(0).required("code").asText());
-        var input = command(source, request);
-        input.put("handlerAssignmentId", impact.required("handlerAssignmentId").asLong());
-        input.put("reasonCode", "OTHER");
-        input.put("reasonNote", "Awaiting availability");
-        input.put("resumeCondition", "Availability confirmed");
-        input.put("reviewDate", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString());
-        input.put("dispositions", impact.required("dispositions"));
-        return input;
-    }
-
     private Map<String, Object> resumeInput(JsonNode paused, String request) {
         var body = command(paused, request);
         body.put("pauseId", paused.required("pauseId").asLong());
@@ -646,7 +76,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         var paused = success(call(HR, "/application/pause", input));
         assertEquals(paused, success(call(HR, "/application/pause", input)));
         assertEquals(first.required("visitId"), paused.required("visitId"));
-        var q = Map.of("openingId", opening, "pageNum", 1, "pageSize", 10, "stage", "SCREENING", "paused", true);
+        var q = Map.of("openingId", opening, "pageNum", 1, "pageSize", 10, "stage", "SCREENING", "flowVersion", 1, "paused", true);
         var page = success(call(HR, "/application/queryPage", q));
         assertEquals(1, page.required("total").asInt());
         var card = page.required("list").required(0);
@@ -720,7 +150,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         success(call(HR, "/interview/result", Map.of("participationId", id, "expectedVersion", 1, "requestId", "post-attend",
                 "operation", "ATTENDANCE", "attendance", "PRESENT", "actualAt", "2025-01-01T02:15:00Z")));
         success(call(OTHER, "/interview/result", Map.of("participationId", id, "expectedVersion", 2,
-                "requestId", "post-eval", "operation", "EVALUATION", "conclusion", "Approved")));
+                "requestId", "post-eval", "operation", "EVALUATION", "score", 4, "conclusion", "Approved")));
         success(call(HR, "/application/resume", resumeInput(stopped, "resume")));
     }
 
@@ -1059,6 +489,13 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         back.put("reasonCode", "RECHECK");
         rejected(call(HR, "/application/returnStage", back));
         back.put("reason", "Review again");
+        for (String field : List.of("visitId","flowVersion","expectedVersion","reasonCode")) {
+            var incomplete = new HashMap<>(back);
+            incomplete.remove(field);
+            rejected(call(HR, "/application/returnStage", incomplete));
+        }
+        assertEquals(0,count("SELECT count(*) FROM t_advance_receipt WHERE command='RETURN'"));
+        assertEquals(1,count("SELECT count(*) FROM t_stage_visit WHERE stage='MEET' AND exited_at IS NULL"));
         denied(call(OTHER, "/application/returnStage", back));
         var schedule = command(meeting, "plan-meeting");
         schedule.putAll(Map.of("interviewerEmployeeId", OTHER, "startLocal", "2025-01-01T10:00:00",
@@ -1119,7 +556,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         success(call(HR, "/interview/result", Map.of("participationId", id, "expectedVersion", 1, "requestId", "attend-" + key,
                 "operation", "ATTENDANCE", "attendance", "PRESENT", "actualAt", "2025-01-01T02:15:00Z")));
         success(call(OTHER, "/interview/result", Map.of("participationId", id, "expectedVersion", 2,
-                "requestId", "evaluate-" + key, "operation", "EVALUATION", "conclusion", "Review")));
+                "requestId", "evaluate-" + key, "operation", "EVALUATION", "score", 4, "conclusion", "Review")));
     }
 
     private record Panel(JsonNode application, JsonNode participation, long missingId, Map<String,Object> move) {}
@@ -1317,7 +754,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
                 "operation", "ATTENDANCE", "attendance", "PRESENT", "actualAt", "2025-01-01T02:15:00Z")));
         rejected(call(HR, "/application/advance", move));
         var evaluation = Map.of("participationId", attended.required("participationId").asLong(),
-                "expectedVersion", 2, "requestId", "evaluate", "operation", "EVALUATION", "conclusion", "Approved");
+                "expectedVersion", 2, "requestId", "evaluate", "operation", "EVALUATION", "score", 4, "conclusion", "Approved");
         denied(call(HR, "/interview/result", evaluation));
         success(call(OTHER, "/interview/result", evaluation));
         var page = success(call(HR, "/application/queryPage", Map.of("openingId", opening,
@@ -1397,7 +834,7 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
         assertTrue(mine.required("canEvaluate").asBoolean());
         assertEquals(moved.required("visitId"), mine.required("visitId"));
         var evaluate = Map.of("participationId", participant, "expectedVersion", 2, "requestId", "post-eval",
-                "operation", "EVALUATION", "conclusion", "Approved");
+                "operation", "EVALUATION", "score", 4, "conclusion", "Approved");
         denied(call(HR, "/interview/result", evaluate));
         success(call(OTHER, "/interview/result", evaluate));
         assertEquals(1, count("SELECT count(*) FROM t_stage_visit WHERE stage='WAIT_RESPONSE' AND exited_at IS NULL"));

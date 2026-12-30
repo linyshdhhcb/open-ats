@@ -144,14 +144,10 @@ export interface BoardCard extends ApplicationReceipt<ApplicationStage> {
   eligibleFor?: ApplicationCapability;
 }
 
-export interface AdvanceApplication {
+export interface AdvanceApplication extends VisitKey {
   reviewWaivers?: { participationId: number; version: number; reason: string }[];
-  applicationId: number;
   targetStage: ApplicationStage;
-  flowVersion?: number;
-  visitId?: number;
   reasonCode?: string;
-  expectedVersion: number;
   requestId: string;
   reason?: string;
 }

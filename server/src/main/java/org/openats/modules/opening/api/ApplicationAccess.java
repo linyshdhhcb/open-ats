@@ -4,7 +4,10 @@ package org.openats.modules.opening.api;
 public interface ApplicationAccess {
     record ReportJob(Long id, Long company, Long department, String title, boolean detail) {}
     java.util.List<ReportJob> reportJobs();
-    enum Operation { REGISTER, MATERIAL, BOARD, ADVANCE, RETURN, PAUSE, RESUME, WITHDRAW, ELIMINATE, REACTIVATE, SCHEDULE, DRAFT, ISSUE, MIGRATE, REVERT_FLOW }
+    enum Operation {
+        REGISTER, MATERIAL, BOARD, ADVANCE, RETURN, PAUSE, RESUME, WITHDRAW, ELIMINATE, REACTIVATE,
+        SCHEDULE, DRAFT, ISSUE, PREVIEW_MIGRATION, MIGRATE, PREVIEW_REVERT, REVERT_FLOW
+    }
 
     /** A restricted scope requires a matching application reader row before any resource is visible. */
     record Scope(Long companyId, Long actorId, Long assignmentId, boolean contact, boolean reuse,

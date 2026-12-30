@@ -26,7 +26,7 @@ test('A09: appointments and drafts use the application visit, not the currently 
     assert.equal('eligibleFor' in first, false);
     assert.deepEqual(first, command(card));
     for (const change of [{ visitId: 0 }, { visitId: undefined }, { visitId: -1 }, { flowVersion: 0 },
-      { flowVersion: undefined }, { openingId: 8 }]) assert.equal(typeof command({ ...card, ...change }), 'string');
+      { flowVersion: undefined }, { applicationId: 0 }, { version: undefined }, { version: -1 }, { openingId: 8 }]) assert.equal(typeof command({ ...card, ...change }), 'string');
   }
 });
 
@@ -52,7 +52,7 @@ test('A10: old drafts cannot issue; once issued the occupation governs response,
   assert.ok(issueBody({ issue: true }, offer, 'issue'));
   for (const change of [{ currentVisit: false }, { currentVisit: undefined }, { visitId: 0 }, { canIssue: false }])
     assert.equal(issueBody({ issue: true }, { ...offer, ...change }, 'issue'), undefined);
-  const issued = { ...offer, occupationId: 50, currentVisit: false, status: 'ISSUED', canRespond: true };
+  const issued = { ...offer, issueSeq: 2, occupationId: 50, currentVisit: false, status: 'ISSUED', canRespond: true };
   const accepted = { ...issued, status: 'ACCEPTED', workStatus: 'PENDING_ARRIVAL', onboardingId: 60, canConfirmArrival: true };
   const rejected = { ...issued, status: 'REJECTED', workStatus: 'PENDING_RELEASE', responseId: 70, canRelease: true };
   for (const [action, row] of [['respondOffline', issued], ['confirmArrival', accepted], ['confirmRelease', rejected]]) {

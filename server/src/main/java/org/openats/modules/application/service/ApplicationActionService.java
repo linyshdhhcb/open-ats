@@ -167,12 +167,7 @@ public class ApplicationActionService {
         if (input instanceof ResumeDTO resume)
             key.setContentDigest(ApplicationService.digest(original, resume.getPauseId(), resume.getEvidenceRef()));
         var prior = mapper.advanceReceipt(key);
-        if (prior != null) {
-            if (!scope.assignmentId().equals(prior.getAssignmentId())) return denied();
-            if (!key.getCommand().equals(prior.getCommand()) || !key.getContentDigest().equals(prior.getContentDigest()))
-                return invalid("请求编号已用于其他内容");
-            return ApplicationService.receipt(prior);
-        }
+        if (prior != null) return ApplicationService.replayStage(key, prior);
         if (mapper.lockApplication(scope.companyId(), input.getApplicationId()) == null) return denied();
         var row = mapper.detail(scope, opening, input.getApplicationId());
         if (row == null || !service.enabled(row.getFlowVersion())) return denied();
@@ -216,11 +211,6 @@ public class ApplicationActionService {
         if (action == Operation.WITHDRAW) portal.stopContact(input.getApplicationId());
         if (mapper.rememberAdvance(key) != 1) throw new IllegalStateException("应聘回执写入失败");
         return ApplicationService.receipt(key);
-    }
-
-    @Transactional
-    public ApiResponse<RegistrationVO> returnStage(AdvanceDTO input) {
-        return service.move(input, true);
     }
 
     private static <T> ApiResponse<T> denied() {

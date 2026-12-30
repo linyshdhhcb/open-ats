@@ -87,7 +87,7 @@ test('A11: an existing commitment keeps the visit pending and blocks a second co
     assert.match(receiptText({ ...card, withdrawalPending: true }), /名额仍占用/);
   }
   const rates = { respondOffline: true, confirmArrival: true };
-  const issued = { offerId: 15, occupationId: 7, status: 'ISSUED', version: 3, contentVersion: 1, canRespond: true,
+  const issued = { offerId: 15, issueSeq: 1, occupationId: 7, status: 'ISSUED', version: 3, contentVersion: 1, canRespond: true,
     issuedAt: '2024-01-01T00:00:00Z', withdrawalPending: true };
   const form = { decision: 'REJECT', respondedAt: time, evidence: 'R-9' };
   assert.equal(workCommand('respondOffline', rates, issued, form, 'r').body.decision, 'REJECT');

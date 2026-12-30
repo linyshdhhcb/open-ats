@@ -310,10 +310,12 @@ class ApplicationCasePostgresTest extends RecruitingPostgresFixture {
         var row = correction();
         handoff();
         var moved = success(call(OTHER, "advance", Map.of("applicationId", applicant, "targetStage", "INTERVIEW",
+                "flowVersion",first.required("flowVersion").asInt(),"visitId",first.required("visitId").asLong(),
                 "expectedVersion", 1, "requestId", "advance", "reason", "Ready for interview")));
         sourceVersion = moved.required("version").asLong();
         var form = confirmed(row);
         success(postBody(OTHER, "/interview/schedule", Map.of("applicationId", applicant, "expectedVersion", sourceVersion,
+                "flowVersion",moved.required("flowVersion").asInt(),"visitId",moved.required("visitId").asLong(),
                 "requestId", "interview", "interviewerEmployeeId", HR, "startLocal", "2025-01-01T10:00:00",
                 "endLocal", "2025-01-01T11:00:00", "zoneId", "Asia/Shanghai", "location", "West")));
         rejected(call(OTHER, "correct", form));
