@@ -118,6 +118,9 @@ print(data["state"], data["seq"], data["handoff"])
         stale = self.step("resume", None)
         self.assertEqual(stale["evidenceStatus"], "STALE")
         self.assertEqual(stale["next"], "rework")
+        reopened = self.step("rework", 6)
+        for key in ("reviewNote", "review", "run", "digest", "handoff", "verifyNote"):
+            self.assertIsNone(reopened[key])
 
     def test_rejection_and_stale_sequence(self):
         self.verified()

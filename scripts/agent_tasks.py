@@ -131,9 +131,11 @@ def execute(args, root=ROOT):
     if not data["seq"] or args.seq != data["seq"] or data["state"] not in STEPS[action]:
         raise ValueError("Unexpected state or stale --seq, resume first")
     if action in {"start", "checkpoint", "rework"}:
-        return save(path, data, "developing", "developer", args.note, digest=None, run=None, review=None, revision=None)
+        return save(path, data, "developing", "developer", args.note, digest=None, run=None, review=None,
+                    revision=None, reviewNote=None, handoff=None, verifyNote=None)
     if action == "reject":
-        return save(path, data, "developing", "reviewer", args.note, digest=None, run=None, review=None, revision=None)
+        return save(path, data, "developing", "reviewer", args.note, digest=None, run=None, review=None,
+                    revision=None, reviewNote=None, handoff=None, verifyNote=None)
     current = revision(root)
     if action in {"approve", "complete"}:
         check(path, data, current)
