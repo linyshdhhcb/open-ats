@@ -142,6 +142,7 @@
   </section>
 </template>
 <style scoped>
+  h3 { margin: 24px 0 12px; color: inherit; font-weight: 600; }
   form { margin-top: 16px; }
   form > .ant-space { display: flex; margin-bottom: 16px; }
 </style>

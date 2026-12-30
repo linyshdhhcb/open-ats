@@ -122,7 +122,7 @@ const modules = {
         if (sample.target.openingId !== data.openingId) throw Error('Unexpected opening');
         if (path === '/application/migration/' + (sample.undo ? 'revertPreview' : 'preview')) {
           const rows = sample.rows.filter(row => !data.ids || data.ids.includes(row.applicationId));
-          return {data:{rows, allowed:!!data.ids && rows.every(row => !row.blocker), digest:'b'.repeat(64)}};
+          return {data:{rows, stageLabels:sample.stageLabels, allowed:!!data.ids && rows.every(row => !row.blocker), digest:'b'.repeat(64)}};
         }
         if (path !== '/application/migration/' + (sample.undo ? 'revert' : 'execute')) throw Error('Unexpected migration');
         window.submitted = data;

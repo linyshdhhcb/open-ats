@@ -76,3 +76,10 @@ mvn -o "-Dtest=BrandPanelIT,PrivacyPanelIT,PrivacyContinuityIT,OfflineRecruitmen
 ~~~
 
 制品核对时提供经独立渠道确认的清单 SHA-256。[媒体验证](../../tests/v06/verify_media.py)逐层验证归档，不连接 Docker。[安装演练](../../tests/v06/offline_rehearsal.py)会导入包内镜像，使用本地新容器、随机回环端口和独立卷，完成后仅清理本次创建且标签匹配的资源。仅在本地 Linux Docker 引擎执行。前者不代替在无缓存目标机器上的安装。
+
+交付版浏览器测试从仓库根目录运行，参数为已经验证过的解压目录。两条命令各用自己的虚构库和临时服务。staff_buttons.py 复用 OfflineRecruitmentIT，两者结果不重复累计。
+
+~~~powershell
+python -I -B -X utf8 tests/v06/candidate_http.py 'D:/release/openats-06'
+python -I -B -X utf8 tests/v06/staff_buttons.py 'D:/release/openats-06'
+~~~

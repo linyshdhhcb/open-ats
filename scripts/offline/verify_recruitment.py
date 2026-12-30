@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -13,6 +13,75 @@ ORIGIN = "http://openats.invalid"
 def send(actor, path, data=None, method="POST"):
     print(json.dumps({"actor": actor, "method": method, "path": path, "data": data or {}}), flush=True)
     return json.loads(input())
+
+
+def capture(page, mode, step):
+    evidence=Path("target/offline-evidence")
+    evidence.mkdir(parents=True,exist_ok=True)
+    page.screenshot(path=evidence / (mode+"-"+step+".png"), full_page=True, animations="disabled")
+
+
+def save(page, mode, label, endpoint, step):
+    modal=page.locator(".ant-modal:visible").last
+    capture(page,mode,step)
+    with page.expect_response("**/api/"+endpoint,timeout=15000) as received:
+        modal.get_by_role("button",name=label,exact=True).click()
+    result=received.value.json()
+    assert result.get("code")==0, (step,result.get("code"),result.get("msg"))
+    modal.wait_for(state="hidden",timeout=10000)
+    print("PASS browser button",mode,label,flush=True,file=sys.stderr)
+    return result["data"]
+
+
+def create_opening(page, sample):
+    mode=sample["mode"]
+    try:
+        page.get_by_role("button",name="新建职位").click()
+        dialog=page.locator(".ant-modal:visible").last
+        dialog.get_by_placeholder("请输入职位名称").fill("Offline Analyst")
+        dialog.get_by_placeholder("城市、办公地点或门店").fill("Local office")
+        picker=dialog.locator(".ant-select").filter(has_text="搜索姓名、部门或编号")
+        picker.locator(".ant-select-selector").click()
+        option=page.locator(".ant-select-dropdown:visible .ant-select-item-option-content").filter(
+                has_text="#"+str(sample["owner"]))
+        option.first.click(timeout=10000)
+        return save(page,mode,"创建职位","opening/create","create")
+    except Exception:
+        capture(page,mode,"failed-create")
+        raise
+
+
+def register(page, sample):
+    mode=sample["mode"]
+    try:
+        page.get_by_role("button",name="手录应聘").click()
+        dialog=page.locator(".ant-modal:visible").last
+        dialog.get_by_label("候选人姓名",exact=True).fill("Offline Candidate")
+        dialog.locator(".ant-select-selector").first.click()
+        page.locator(".ant-select-dropdown:visible").get_by_text("员工推荐",exact=True).first.click()
+        dialog.get_by_label("邮箱",exact=True).fill("offline@example.invalid")
+        dialog.get_by_label("简历正文",exact=True).fill("Synthetic profile")
+        date=dialog.locator(".ant-picker input").first
+        date.click()
+        page.locator(".ant-picker-dropdown:visible .ant-picker-today-btn").click()
+        dialog.get_by_placeholder("填写凭证编号，无需粘贴原文").fill("manual-proof")
+        dialog.get_by_text("已确认候选人本人有意应聘此职位",exact=True).click()
+        return save(page,mode,"确认登记","application/register","register")
+    except Exception:
+        capture(page,mode,"failed-register")
+        raise
+
+
+def advance(page, sample):
+    mode=sample["mode"]
+    try:
+        page.get_by_role("button",name="推进到面试",exact=True).first.click()
+        dialog=page.locator(".ant-modal:visible").last
+        dialog.get_by_placeholder("请勿填写联系方式等敏感信息").fill("Ready")
+        return save(page,mode,"确认推进","application/advance","advance")
+    except Exception:
+        capture(page,mode,"failed-advance")
+        raise
 
 
 def exercise(browser, web, sample):
@@ -30,6 +99,8 @@ def exercise(browser, web, sample):
         if url.path.startswith("/api/"):
             path = url.path[4:]
             body = route.request.post_data_json if route.request.post_data else {}
+            if route.request.method == "GET":
+                body = {key: values[0] for key, values in parse_qs(url.query).items()}
             actor = route.request.headers.get("x-fixture-actor", staff)
             result = send(actor, path, body, route.request.method)
             seen.append(path)
@@ -73,14 +144,11 @@ def exercise(browser, web, sample):
             page.screenshot(path=evidence / (mode+"-"+path.replace("/","-")+".png"),full_page=True)
         print("Verified UI", mode, path, file=sys.stderr, flush=True)
 
-    job = call("opening/create", dict(companyId=company, departmentId=sample["department"],
-                                      ownerEmployeeId=owner, title="Offline Analyst", location="Local office",
-                                      seatCount=1, requestId="opening"))
+    job = create_opening(page, sample)
     opening = job["openingId"]
     screen("opening/list", "Offline Analyst")
-    candidate = call("application/register", dict(openingId=opening, requestId="candidate", name="Offline Candidate",
-                    email="offline@example.invalid", resumeText="Synthetic profile", sourceCode="REFERRAL",
-                    intentConfirmed=True, evidenceRef="manual-proof", appliedDate="2025-01-02", precision="DATE"))
+    screen("candidate", "手录应聘")
+    candidate = register(page, sample)
     app = candidate["applicationId"]
     screen("candidate", "Offline Candidate")
     panel = "application/screen/panel/" + str(app)
@@ -92,7 +160,8 @@ def exercise(browser, web, sample):
          "interviewer")
     round_id = call(panel)["history"][0]["round"]["roundId"]
     call("application/screen/review", dict(applicationId=app, roundId=round_id, decision="PASS", basis="screened"))
-    visit = call("application/advance", dict(applicationId=app, requestId="move", expectedVersion=1, targetStage="INTERVIEW"))
+    screen("application", "推进到面试")
+    visit = advance(page, sample)
     for n in (1, 2):
         planned = call("interview/schedule", dict(applicationId=app, expectedVersion=2,
                        interviewerEmployeeId=sample["interviewer"], startLocal=f"2025-02-0{n}T10:00:00",

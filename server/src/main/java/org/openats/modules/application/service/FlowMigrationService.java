@@ -52,6 +52,7 @@ public class FlowMigrationService {
         var bound = flows.detail(scope.companyId(),scope.flowRevisionId());
         var revisions = new HashMap<Integer,FlowEntity>();
         var graphs = new HashMap<Integer,FlowEquivalence>();
+        var labels = new TreeMap<Integer,Map<String,String>>();
         var rows = new ArrayList<Row>();
         var checks = new ArrayList<String>();
         for (var f : facts.subList(0,Math.min(50,facts.size()))) {
@@ -72,6 +73,9 @@ public class FlowMigrationService {
                 mapping = from.equivalent(f.stage(),to);
                 if (mapping == null || revert && !mapping.equals(f.previousStage())) blocker = "GATE";
             }
+            // Display names are version-specific and must never become part of the replay key.
+            projectLabel(labels,graphs,source,f.stage());
+            projectLabel(labels,graphs,target,mapping);
             rows.add(new Row(f.applicationId(),f.version(),f.visitId(),f.flowVersion(),f.stage(),
                     target == null ? null : target.getFlowVersion(),mapping,revert ? f.itemId() : null,blocker));
             checks.add(ApplicationService.digest(f.openingVersion(),f.stateDigest(),
@@ -81,7 +85,15 @@ public class FlowMigrationService {
         boolean allowed = selected && !rows.isEmpty() && eligible == rows.size();
         String digest = allowed ? ApplicationService.digest(scope.companyId(),opening,scope.assignmentId(),
                 scope.actorId(),scope.flowRevisionId(),revert,rows,checks) : null;
-        return new Preview(rows,eligible,allowed,facts.size()>50 ? rows.get(49).applicationId() : null,digest);
+        return new Preview(rows,eligible,allowed,facts.size()>50 ? rows.get(49).applicationId() : null,digest,labels);
+    }
+
+    private static void projectLabel(Map<Integer,Map<String,String>> labels, Map<Integer,FlowEquivalence> graphs,
+                                     FlowEntity revision, String stage) {
+        if (revision == null || stage == null) return;
+        Integer version = revision.getFlowVersion();
+        String label = graphs.computeIfAbsent(version, ignored -> new FlowEquivalence(revision)).label(stage);
+        if (label != null) labels.computeIfAbsent(version, ignored -> new TreeMap<>()).put(stage,label);
     }
 
     @Transactional

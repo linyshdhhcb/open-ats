@@ -9,6 +9,7 @@ import org.openats.modules.application.entity.FlowEntity;
  * same capabilities, edges and preconditions. Node order is unique in a published revision. */
 final class FlowEquivalence {
     private final Map<String,Integer> order = new HashMap<>();
+    private final Map<String,String> labels = new HashMap<>();
     private final Map<Integer,String> names = new HashMap<>();
     private final Map<Integer,JsonNode> nodes = new HashMap<>();
     private final Set<JsonNode> edges = new HashSet<>();
@@ -22,6 +23,7 @@ final class FlowEquivalence {
         for (var node : graph.required("nodes")) {
             int rank = node.required("order").asInt();
             String key = node.required("key").asText();
+            labels.put(key,node.required("label").asText());
             order.put(key,rank);
             names.put(rank,key);
             ObjectNode comparable = node.deepCopy();
@@ -44,6 +46,10 @@ final class FlowEquivalence {
         node.required(key).forEach(entry -> codes.add(entry.asText()));
         var sorted = node.putArray(key);
         codes.forEach(sorted::add);
+    }
+
+    String label(String stage) {
+        return labels.get(stage);
     }
 
     String equivalent(String stage, FlowEquivalence target) {

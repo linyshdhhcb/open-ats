@@ -407,6 +407,9 @@ class FlowAccessPostgresTest extends RecruitingPostgresFixture {
             INSERT INTO t_work_deadline(company_id,item_key,application_id,visit_id,due_at,calendar_version,updated_by)
             VALUES(?,?,?,?,'2030-01-01 09:00+08',1,?)
             """,company,"SCREENING-"+visit,id,visit,MANAGER);
+        var labels = success(call(HR,MIGRATION+"preview",q)).required("stageLabels");
+        assertEquals(graph.required("nodes").required(0).required("label").asText(),labels.required("2").required("CHECK").asText());
+        assertFalse(labels.required("2").has("MEET"), "only project stages visible in this preview");
         var move = migrationCommand("move",false,id);
         var fake = new HashMap<>(move);
         var invented = ((JsonNode)move.get("mappings")).deepCopy();

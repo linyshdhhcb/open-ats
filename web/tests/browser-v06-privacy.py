@@ -26,6 +26,13 @@ def run(page, sample, size, locale, review, execute, title):
     page.add_style_tag(path=PANEL / "panel.css")
     page.add_script_tag(path=PANEL / "panel.js")
     page.get_by_text(title, exact=True).first.wait_for()
+    # Wrapped Ant Space previously used a negative bottom margin that obscured the
+    # lower edge of the registration button with the table heading.
+    assert page.locator(".ant-drawer-body").evaluate("""drawer => {
+        const controls = drawer.querySelector('.toolbar');
+        const table = drawer.querySelector('.ant-table-wrapper');
+        return table.getBoundingClientRect().top >= controls.getBoundingClientRect().bottom + 8;
+    }""")
     row = page.locator("tbody button", has_text="#" + str(sample["request"]))
     row.click()
     page.get_by_role("button", name=review, exact=True).click()

@@ -5,6 +5,7 @@
   import { hasWebPermission } from '/@/directives/permission-directive';
   import { vFocusError } from '/@/directives/focus-error-directive';
   import { requestId } from '/@/utils/recruiting-id-utils';
+  import { displayStage, stageLabels } from '/@/utils/application-stage-utils';
   import { flowMigrationApi, type MigrationCommand, type MigrationPreview } from '/@/api/application/flow-migration-api';
   import type { Opening } from '/@/types/opening/opening-types';
 
@@ -16,6 +17,14 @@
     OFFER: '已有录用单或未结占用', CLOCK: '现有期限无法迁移', CHANGED: '迁移后已办理，需人工核对',
     UNAVAILABLE: '目标流程已停用或不可用', CURRENT: '已在目标流程', GATE: '阶段关口不等价',
   };
+  const systemStages = new Set(['WAIT_RESPONSE', 'PENDING_ARRIVAL', 'REJECTED', 'ARRIVED', 'OFFER_CLOSED']);
+  function stageName(stage: string, flowVersion?: number) {
+    // A business node in a custom flow can reuse a v1 code with a different meaning.
+    const builtin = (flowVersion === 1 || systemStages.has(stage)) && Object.hasOwn(stageLabels, stage);
+    const names = (preview.value ?? list.value)?.stageLabels;
+    const label = flowVersion == null ? undefined : names?.[flowVersion]?.[stage];
+    return displayStage({ stage, flowVersion, stageLabel: label || (builtin ? stageLabels[stage] : stage) });
+  }
   const selected = ref<number[]>([]);
   const list = shallowRef<MigrationPreview>();
   const preview = shallowRef<MigrationPreview>();
@@ -138,12 +147,13 @@
       </a-table-column>
       <a-table-column :title="$ui('原流程与访问')">
         <template #default="{ record }">
-          v{{ record.sourceFlow }} · {{ record.sourceStage }} <span v-if="record.visitId">#{{ record.visitId }}</span>
+          <span class="stage">v{{ record.sourceFlow }} · {{ $ui(stageName(record.sourceStage, record.sourceFlow)) }}</span>
+          <span v-if="record.visitId"> #{{ record.visitId }}</span>
         </template>
       </a-table-column>
       <a-table-column :title="$ui('目标流程')">
         <template #default="{ record }">
-          <span v-if="record.targetStage">v{{ record.targetFlow }} · {{ record.targetStage }}</span>
+          <span v-if="record.targetStage" class="stage">v{{ record.targetFlow }} · {{ $ui(stageName(record.targetStage, record.targetFlow)) }}</span>
           <span v-else>—</span>
         </template>
       </a-table-column>
@@ -179,4 +189,5 @@
 
 <style scoped>
   .ant-table-wrapper, .ant-alert, .ant-form { margin-block: 14px; }
+  .stage { overflow-wrap: anywhere; }
 </style>

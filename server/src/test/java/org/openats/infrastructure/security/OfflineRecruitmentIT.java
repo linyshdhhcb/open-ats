@@ -97,6 +97,10 @@ class OfflineRecruitmentIT extends RecruitingPostgresFixture {
         assertTrue(path.matches("/[a-zA-Z0-9/_-]+"));
         var request="GET".equals(command.path("method").asText()) ? get(path)
                 : post(path).contentType("application/json").content(command.path("data").toString());
+        if ("GET".equals(command.path("method").asText())) {
+            command.path("data").fields().forEachRemaining(entry ->
+                    request.param(entry.getKey(),entry.getValue().asText()));
+        }
         var response=perform(actor,request);
         if ("/login/getLoginInfo".equals(path) && response.path("data") instanceof ObjectNode data)
             data.put("token","synthetic-browser");

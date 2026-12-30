@@ -16,10 +16,17 @@ def load(page, locale, undo, allowed=True):
         "operation": "flowMigration", "language": locale, "permissions": permissions, "undo": undo,
         "target": {"openingId": 12, "title": "Synthetic", "allowedActions": ["APPLICATION_MIGRATE_REVERT" if undo
                                                                                else "APPLICATION_MIGRATE"]},
+        "stageLabels": {"2":{"CHECK":"履历核验"}, "3":{"INTERVIEW":"研究案例讨论"}},
         "rows": [{"applicationId": 5, "version": 2, "visitId": 51, "sourceFlow": 1, "sourceStage": "SCREENING",
                   "targetFlow": 2, "targetStage": "CHECK", "compensates": 18 if undo else None},
                  {"applicationId": 6, "version": 2, "visitId": 61, "sourceFlow": 1, "sourceStage": "SCREENING",
-                  "blocker": "PAUSED"}],
+                  "blocker": "PAUSED"},
+                 {"applicationId": 7, "version": 4, "sourceFlow": 1, "sourceStage": "INTERVIEW",
+                  "targetFlow": 1, "targetStage": "INTERVIEW", "blocker": "INTERVIEW"},
+                 {"applicationId": 8, "version": 4, "sourceFlow": 2, "sourceStage": "WITHDRAWN", "blocker": "TERMINAL"},
+                 {"applicationId": 9, "version": 4, "sourceFlow": 3, "sourceStage": "WAIT_RESPONSE", "blocker": "COMMITMENT"},
+                 {"applicationId": 10, "version": 4, "sourceFlow": 3, "sourceStage": "INTERVIEW",
+                  "targetFlow": 3, "targetStage": "LONG_CUSTOM_STAGE_123456", "blocker": "GATE"}],
     }
     page.evaluate("data => window.sample=data",fixture)
     page.add_style_tag(path=PANEL / "panel.css")
@@ -32,6 +39,31 @@ def run(page, width, language, view, confirm, undo):
     page.get_by_role("button").click()
     dialog = page.get_by_role("dialog")
     assert dialog.get_by_role("checkbox",name="#6").is_disabled()
+    expected = {
+        "zh_CN": ("初筛","面试","本人已撤回","待回应"),
+        "zh_TW": ("初篩","面試","本人已撤回","待回應"),
+        "en_US": ("Initial screening","Interview","Withdrawn by candidate","Awaiting response"),
+    }
+    def rows():
+        return dialog.locator("tbody tr[data-row-key]").evaluate_all(
+            "rs => rs.map(row => [...row.cells].map(cell => cell.innerText.trim()))")
+    def check_labels(locale):
+        screening, interview, withdrawn, wait = expected[locale]
+        items = rows()
+        assert items[0][1].startswith("v1 · " + screening) and "#51" in items[0][1]
+        assert items[0][2] == "v2 · 履历核验"
+        assert items[2][1:3] == ["v1 · " + interview, "v1 · " + interview]
+        assert items[3][1] == "v2 · " + withdrawn and items[3][2] == "—"
+        assert items[4][1] == "v3 · " + wait
+        assert items[5][1:3] == ["v3 · 研究案例讨论", "v3 · LONG_CUSTOM_STAGE_123456"]
+    check_labels(language)
+    alternate = "zh_CN" if language == "en_US" else "en_US"
+    page.evaluate("lang => window.switchPanelLanguage(lang)", alternate)
+    check_labels(alternate)
+    page.evaluate("lang => window.switchPanelLanguage(lang)", language)
+    check_labels(language)
+    assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().right <= innerWidth + 1")
+    assert dialog.locator(".ant-table-body").evaluate("body => body.scrollWidth <= body.clientWidth + 1 || ['scroll','auto'].includes(getComputedStyle(body).overflowX)")
     preview = dialog.get_by_role("button",name=view)
     assert preview.is_disabled()
     dialog.get_by_role("checkbox",name="#5").check()
@@ -46,6 +78,9 @@ def run(page, width, language, view, confirm, undo):
     sent = page.evaluate("window.submitted")
     assert [item["applicationId"] for item in sent["mappings"]] == [5]
     assert sent["mappings"][0]["visitId"] == 51 and sent["mappings"][0]["targetStage"] == "CHECK"
+    assert sent["mappings"][0]["sourceFlow"] == 1 and sent["mappings"][0]["sourceStage"] == "SCREENING"
+    assert sent["mappings"][0]["targetFlow"] == 2
+    assert "stageLabels" not in sent and "stageLabels" not in sent["mappings"][0]
     assert sent["previewDigest"] == 'b' * 64 and sent["reason"] == "核实编号 A"
     assert sent["openingId"] == 12 and len(sent["requestId"]) == 32
     page.get_by_role("dialog").wait_for(state="detached")

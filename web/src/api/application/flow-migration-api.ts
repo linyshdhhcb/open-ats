@@ -14,6 +14,7 @@ export interface MigrationRow {
 
 export interface MigrationPreview {
   rows: MigrationRow[];
+  stageLabels?: Record<number, Record<string, string>>;
   eligible: number;
   allowed: boolean;
   next?: number;

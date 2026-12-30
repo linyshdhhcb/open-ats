@@ -94,20 +94,20 @@
       <PublicationPanel v-if="writable && hasWebPermission('opening:stopIntake') && data.allowedActions.includes('OPENING_STOP_INTAKE')"
         :key="data.openingId + ':' + data.version" :opening="data" @saved="saved" />
       <h3>{{ $ui('招聘流程') }}</h3>
-      <a-space wrap>
+      <div class="detail-actions">
         <span>{{ data.flowName === '默认招聘流程' ? $ui('默认招聘流程') : data.flowName }} · v{{ data.flowVersion }}</span>
         <a-button v-if="bindable" @click="binding = capture()">{{ $ui('切换流程') }}</a-button>
         <FlowMigration :opening="data" :capture="capture" @saved="saved" @denied="emit('denied')" />
-      </a-space>
+      </div>
       <a-alert v-if="data.flowVersion !== 1" type="warning" :message="flowWarning" />
       <FlowBinding v-if="bindingCurrent()" :opening="data" :current="bindingCurrent" @close="binding = undefined"
         @saved="saved" @denied="emit('denied')" />
       <h3>{{ $ui('职位说明 ·') }} {{ current ? 'v' + current.revisionNo : $ui('未维护') }}</h3>
-      <a-space wrap>
+      <div class="detail-actions">
         <a-button v-if="writable" @click="editing = capture()">{{ current ? $ui('修订 JD') : $ui('填写 JD') }}</a-button>
         <a-select v-if="history?.length" v-model:value="comparing" :options="history" :aria-label="$ui('历史版本')"
           allow-clear :placeholder="$ui('选择历史版本对比')" style="width: 225px" />
-      </a-space>
+      </div>
       <a-row v-if="current" :gutter="16">
         <a-col :xs="24" :sm="older ? 12 : 24">
           <h4>{{ $ui('当前 v') }}{{ current.revisionNo }} · {{ uiDateTime(current.effectiveAt) }}</h4>
@@ -141,6 +141,13 @@
 </template>
 
 <style scoped lang="less">
+  .detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
   h3 { margin: 24px 0 12px; color: inherit; font-weight: 600; }
   :deep(.ant-descriptions-item-content), :deep(.ant-descriptions-title) { overflow-wrap: anywhere; }
 </style>

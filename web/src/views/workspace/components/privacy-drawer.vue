@@ -175,14 +175,14 @@
 
 <template>
   <a-drawer open :title="$ui('隐私请求')" width="min(900px, 100vw)" :mask-closable="!busy" @close="emit('close')">
-    <a-space wrap class="toolbar">
+    <div class="toolbar">
       <a-select v-model:value="companyId" :options="companies" :disabled="busy" :aria-label="$ui('公司')" />
       <a-button v-if="allowed('register', 'PRIVACY_REGISTER')" type="primary" :disabled="busy" @click="choose(); start('register')">
         {{ title('REGISTER') }}
       </a-button>
       <a-button v-if="allowed('policy', 'PRIVACY_POLICY')" :disabled="busy" @click="choose(); start('policy')">{{ title('POLICY') }}</a-button>
       <a-button :loading="loading" :disabled="busy" @click="choose(); refresh()">{{ $ui('刷新') }}</a-button>
-    </a-space>
+    </div>
     <a-list v-if="data?.due?.length" :header="$ui('到期复核')" size="small" :data-source="data.due"
       :pagination="{ pageSize: 5 }">
       <template #renderItem="{ item }: { item: RetentionReview }">
@@ -284,6 +284,7 @@
 </template>
 
 <style scoped lang="less">
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .toolbar, section { margin-bottom: 18px; }
   .toolbar :deep(.ant-select) { min-width: 180px; }
   .ant-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0 16px; }
