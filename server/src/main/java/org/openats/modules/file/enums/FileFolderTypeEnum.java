@@ -18,27 +18,7 @@ public enum FileFolderTypeEnum implements BaseEnum {
     /**
      * 通用
      */
-    COMMON(1, FileFolderTypeEnum.FOLDER_PRIVATE + "/common/", "通用"),
-
-    /**
-     * 公告
-     */
-    @Deprecated // 仅兼容旧记录，新功能不再使用
-    NOTICE(2, FileFolderTypeEnum.FOLDER_PRIVATE + "/notice/", "公告"),
-
-    /**
-     * 帮助中心
-     */
-    @Deprecated // 仅兼容旧记录，新功能不再使用
-    HELP_DOC(3, FileFolderTypeEnum.FOLDER_PRIVATE + "/help-doc/", "帮助中心"),
-
-    /**
-     * 意见反馈
-     */
-    @Deprecated // 仅兼容旧记录，新功能不再使用
-    FEEDBACK(4, FileFolderTypeEnum.FOLDER_PRIVATE + "/feedback/", "意见反馈"),
-
-    ;
+    COMMON(1, FileFolderTypeEnum.FOLDER_PRIVATE + "/common/", "通用");
 
     /**
      * 公用读取文件夹 public

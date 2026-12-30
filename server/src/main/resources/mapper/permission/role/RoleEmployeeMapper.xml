@@ -64,12 +64,6 @@
         ORDER BY employee_id
     </select>
 
-    <select id="selectEmployeeByRoleId" resultMap="RoleMemberResponse">
-        SELECT <include refid="memberColumns"/>
-        <include refid="visibleMembers"/>
-        ORDER BY employee_id
-    </select>
-
     <select id="selectVisibleEmployeeIds" resultType="java.lang.Long">
         SELECT employee_id
         <include refid="visibleMembers"/>

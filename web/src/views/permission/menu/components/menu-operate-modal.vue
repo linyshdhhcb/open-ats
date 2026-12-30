@@ -43,8 +43,8 @@
           <a-input v-model:value="form.path" :placeholder="$ui('请输入路由地址')" />
         </a-form-item>
         <template v-if="form.menuType === MENU_TYPE_ENUM.MENU.value">
-          <a-form-item :label="$ui('组件地址')" name="component" :help="$ui('比如 部门管理：/organization/department/department-list.vue')">
-            <a-input v-model:value="form.component" :placeholder="$ui('请输入组件地址 默认带有开头/@/views')" />
+          <a-form-item :label="$ui('组件地址')" name="component" required :extra="$ui('比如 部门管理：/organization/department/department-list.vue')">
+            <a-input v-model:value="form.component" :placeholder="$ui('请输入以 / 开头的完整组件路径')" />
           </a-form-item>
         </template>
         <a-form-item v-if="form.menuType === MENU_TYPE_ENUM.MENU.value" :label="$ui('是否缓存')" name="cacheFlag">
@@ -122,6 +122,7 @@
   import IconSelect from '/@/components/common/icon-select.vue';
   import { MENU_DEFAULT_PARENT_ID, MENU_PERMS_TYPE_ENUM, MENU_TYPE_ENUM } from '/@/constants/permission/menu-constants';
   import { errorReporter } from '/@/utils/error-reporting-utils';
+  import { menuView } from '/@/router/menu-views';
   import { useLoading } from '/@/composables/use-loading';
 
   const pageLoading = useLoading();
@@ -239,6 +240,10 @@
     if (!current() || saving.value) return;
     if (!validateFormRes) {
       message.error(ui('参数验证错误，请仔细填写表单数据!'));
+      return;
+    }
+    if (form.menuType === MENU_TYPE_ENUM.MENU.value && !form.frameFlag && !menuView(form.component)) {
+      message.error(ui('组件路径不存在，请核对当前版本的页面路径'));
       return;
     }
     saving.value = true;

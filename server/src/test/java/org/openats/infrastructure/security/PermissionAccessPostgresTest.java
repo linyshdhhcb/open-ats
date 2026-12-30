@@ -193,10 +193,30 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
         }
     }
 
-    @Test void memberListIsRoleSpecific() throws Exception {
-        String route = "/role/employee/getAllEmployeeByRoleId/{id}";
-        assertEquals(List.of(31003L, 31004L, 31005L), ids(read(274, get(route, TARGET)), "employeeId"));
-        assertEquals(List.of(31003L, 31006L), ids(read(274, get(route, OTHER)), "employeeId"));
+    private static MockHttpServletRequestBuilder members(long roleId, boolean residual) {
+        return post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content("""
+                {"roleId":%d,"pageNum":1,"pageSize":10,"residual":%s}
+                """.formatted(roleId,residual));
+    }
+
+    @Test void memberPageIsRoleSpecific() throws Exception {
+        var target = read(274, members(TARGET,false));
+        var other = read(274, members(OTHER,false));
+        assertEquals(3, target.required("total").asLong());
+        assertEquals(2, other.required("total").asLong());
+        assertEquals(List.of(31003L, 31004L, 31005L), ids(target.required("list"), "employeeId"));
+        assertEquals(List.of(31003L, 31006L), ids(other.required("list"), "employeeId"));
+    }
+
+    @Test void retiredMemberListDoesNotDispatchEvenForAuthorizedReader() throws Exception {
+        var before = assignments();
+        read(274, members(TARGET,false));
+        var result = mvc.perform(get("/role/employee/getAllEmployeeByRoleId/{id}", TARGET)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound()).andReturn();
+        assertNull(result.getHandler());
+        assertFalse(result.getResponse().getContentAsString().contains("employeeId"));
+        assertEquals(before, assignments());
     }
 
     @Test void membershipSeparatesDisabledAndResidualAccounts() throws Exception {
@@ -204,21 +224,15 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
         db.update("UPDATE t_employee SET deleted_flag=true WHERE employee_id=31005");
         db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES (32002,31999)");
         var before = assignments();
-        var page = read(274, post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content("""
-                {"roleId":32002,"pageNum":1,"pageSize":10}
-                """));
-        var list = read(274, get("/role/employee/getAllEmployeeByRoleId/{id}", TARGET));
-        for (var rows : List.of(page.required("list"), list)) {
-            assertEquals(List.of(31003L, 31004L), ids(rows, "employeeId"));
-            assertTrue(rows.findParents("employeeId").stream().anyMatch(row ->
-                    row.get("employeeId").asLong() == 31004 && row.required("disabledFlag").asBoolean()));
-            assertTrue(rows.findValues("loginPwd").isEmpty());
-            assertTrue(rows.findValues("employeeUid").isEmpty());
-        }
+        var page = read(274, members(TARGET,false));
+        var rows = page.required("list");
+        assertEquals(List.of(31003L, 31004L), ids(rows, "employeeId"));
+        assertTrue(rows.findParents("employeeId").stream().anyMatch(row ->
+                row.get("employeeId").asLong() == 31004 && row.required("disabledFlag").asBoolean()));
+        assertTrue(rows.findValues("loginPwd").isEmpty());
+        assertTrue(rows.findValues("employeeUid").isEmpty());
         assertEquals(2, page.required("total").asLong());
-        var residual = read(274, post("/role/employee/queryEmployee").contentType(MediaType.APPLICATION_JSON).content("""
-                {"roleId":32002,"pageNum":1,"pageSize":10,"residual":true}
-                """));
+        var residual = read(274, members(TARGET,true));
         assertEquals(2, residual.required("total").asLong());
         assertEquals(List.of(31005L, 31999L), ids(residual.required("list"), "employeeId"));
         for (var row : residual.required("list")) assertEquals(1, row.size());
@@ -231,8 +245,13 @@ class PermissionAccessPostgresTest extends ManagementPostgresFixture {
         var ids = read(103, get("/role/employee/selectedIds/{id}", TARGET));
         assertEquals(2, ids.size());
         assertEquals(Set.of(31003L, 31004L), Set.of(ids.get(0).asLong(), ids.get(1).asLong()));
-        mvc.perform(get("/role/employee/getAllEmployeeByRoleId/{id}", TARGET).header("Authorization", "Bearer " + token))
-                .andExpect(jsonPath("$.code").value(30005)).andExpect(jsonPath("$.data").doesNotExist());
+        var before = assignments();
+        for (boolean residual : List.of(false,true)) {
+            mvc.perform(members(TARGET,residual).header("Authorization","Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(30005))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+        assertEquals(before, assignments());
     }
 
     @Test void assignableRolesRespectBothDelegationLimits() throws Exception {

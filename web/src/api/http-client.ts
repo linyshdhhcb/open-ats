@@ -133,7 +133,7 @@ httpClient.interceptors.response.use(
     }
 
     const res = response.data;
-    if (res.code && res.code !== 1) {
+    if (res.code !== 0) {
       // 等保安全的登录提醒
       if (res.code === 30010 || res.code === 30011) {
         Modal.error({

@@ -14,11 +14,7 @@ import org.openats.common.enums.BaseEnum;
 @AllArgsConstructor
 public enum MessageTypeEnum implements BaseEnum {
 
-    MAIL(1, "站内信"),
-
-    @Deprecated // 仅兼容旧记录，新功能不再使用
-    ORDER(2, "订单"),
-    ;
+    MAIL(1, "站内信");
 
     private final Integer value;
 

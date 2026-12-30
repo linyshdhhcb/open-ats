@@ -9,6 +9,7 @@ import org.openats.common.enums.UserErrorCodeEnum;
 import org.openats.common.response.ApiResponse;
 import org.openats.infrastructure.security.handler.StaffSecurityErrors;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -16,6 +17,8 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常拦截
@@ -58,6 +61,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({AuthenticationException.class, AccessDeniedException.class})
     public void securityException(RuntimeException failure, HttpServletResponse response) {
         StaffSecurityErrors.write(response, failure);
+    }
+
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    public ResponseEntity<Void> notFound() {
+        return ResponseEntity.notFound().build();
     }
 
     @ResponseBody

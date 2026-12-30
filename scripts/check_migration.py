@@ -1,13 +1,16 @@
-"""Read-only checks for the migrated scaffold. Run with Python 3.10+."""
+"""Verify current SQL seeds, authorization matrix and source ownership."""
+import argparse
 import csv
 import hashlib
-import json
 import posixpath
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--write-views", action="store_true", help="refresh the server menu component manifest")
+args = parser.parse_args()
 SOURCE = ROOT.parent / "smart-admin"
 server = ROOT / "server"
 web = ROOT / "web" / "src"
@@ -22,12 +25,6 @@ def read(file):
     return file.read_text(encoding="utf-8-sig")
 
 
-def unique_aliases(pairs):
-    aliases = dict(pairs)
-    check(len(aliases) == len(pairs), "Duplicate historical view path")
-    return aliases
-
-
 if SOURCE.is_dir():
     snapshot = dict(line.split("  ", 1)[::-1] for line in read(ROOT / "docs/archive/foundation/upstream.sha256").splitlines())
     for name, expected in snapshot.items():
@@ -37,88 +34,53 @@ if SOURCE.is_dir():
 
 check(list(server.rglob("pom.xml")) == [server / "pom.xml"], "Expected one server POM")
 sql = read(ROOT / "database/baseline.sql")
-# A cyclic FK can only be added once both the opening and its immutable revisions exist.
-current_jd_fk = ("ALTER TABLE t_opening ADD CONSTRAINT fk_opening_current_jd FOREIGN KEY(company_id,opening_id,jd_revision_no)\n"
-                 "    REFERENCES t_opening_jd_revision(company_id,opening_id,revision_no);")
-check(sql.count(current_jd_fk) == 1, "Missing or duplicate current JD foreign key")
-original, marker, versioned = sql.partition("-- v0.6 verified upgrade sections\n")
-check(marker, "Missing v0.6 schema additions")
-# Only the reviewed 050–056 scripts may change the historical constraints. Verify exact
-# correspondence and keep the destructive-operation guard over the pre-upgrade baseline.
-sections = []
-for number in range(50, 57):
-    migration, = (ROOT / "database/migrations").glob(f"{number:03}_*.sql")
-    sections.append(f"-- {migration.name}\n{read(migration).strip()}\n")
-check(versioned == "".join(sections), "Upgrade and fresh installation differ")
-check(not re.search(r"(?im)^\s*(?:DROP\s+(?:TABLE|SCHEMA|DATABASE)|TRUNCATE)\b", versioned),
-      "Destructive operation in v0.6 migrations")
-ddl = original.replace(current_jd_fk, "")
-# t_message predates recruiting. Allow only this additive FK column after its parent exists.
-work_column = "ALTER TABLE t_message\n    ADD COLUMN work_company_id bigint REFERENCES t_recruiting_company,"
-check(ddl.count(work_column) == 1, "Missing or duplicate work message owner column")
-ddl = ddl.replace(work_column, "")
-for table in ("offer_response", "candidate", "resume", "application", "stage_visit", "resume_asset"):
-    target = "t_portal_access(company_id,access_id) ON DELETE CASCADE" if table == "resume_asset" else ("t_portal_access(company_id,access_id)" if table in ("resume", "offer_response") else "t_portal_intake(company_id,access_id)")
-    fk = f"ALTER TABLE t_{table} ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES {target};"
-    check(ddl.count(fk) == 1, f"Missing or duplicate portal foreign key for {table}")
-    ddl = ddl.replace(fk, "")
-check(not re.search(r"(?im)^\s*(DROP|TRUNCATE|DELETE|ALTER|UPDATE)\b", ddl),
-      "Destructive SQL in baseline")
+# Only the reviewed cyclic references and next menu ID are added after CREATE.
+ddl = sql
+for definition in (
+    "ALTER TABLE t_opening ADD CONSTRAINT fk_opening_current_jd FOREIGN KEY(company_id,opening_id,jd_revision_no)\n"
+    "    REFERENCES t_opening_jd_revision(company_id,opening_id,revision_no);",
+    "ALTER TABLE t_message ADD FOREIGN KEY(work_company_id) REFERENCES t_recruiting_company;",
+    "ALTER TABLE t_menu ALTER COLUMN menu_id RESTART WITH 431;",
+):
+    check(ddl.count(definition)==1,"Missing or repeated baseline constraint: "+definition)
+    ddl=ddl.replace(definition,"")
+for table in ("offer_response","candidate","resume","application","stage_visit","resume_asset"):
+    parent = "access" if table in ("offer_response","resume","resume_asset") else "intake"
+    cascade = " ON DELETE CASCADE" if table=="resume_asset" else ""
+    fk=f"ALTER TABLE t_{table} ADD FOREIGN KEY(company_id,portal_access_id) REFERENCES t_portal_{parent}(company_id,access_id){cascade};"
+    check(ddl.count(fk)==1,"Missing or repeated portal FK: "+table)
+    ddl=ddl.replace(fk,"")
+# Updates inside stored functions are exercised and fingerprinted by the DB contract tests.
+for tag in ("erase","fact"):
+    pattern=rf"(?s)\${tag}\$.*?\${tag}\$;"
+    ddl, count=re.subn(pattern,"",ddl)
+    check(count==1, "Expected one function body for "+tag)
+check(not re.search(r"(?im)^\s*(DROP|TRUNCATE|DELETE|ALTER|UPDATE)\b",ddl),
+      "Unexpected destructive SQL or migration logic in empty-store baseline")
 check(not re.search(r"(?i)INSERT INTO \x60?t_(employee|role_employee|role_menu)\b", sql), "Account or grant in baseline")
 check(not re.search(r"(?i)\x60|AUTO_INCREMENT|ENGINE\s*=|utf8mb4", sql), "MySQL syntax in PostgreSQL baseline")
 check("org.postgresql.Driver" in read(server / "src/main/resources/application.yaml"), "Expected PostgreSQL JDBC driver")
 menus = {}
-for line in re.findall(r"INSERT INTO t_menu VALUES \((.*?)\)(?: ON CONFLICT \(menu_id\) DO NOTHING)?;", sql):
+for line in re.findall(r"INSERT INTO t_menu VALUES \((.*?)\);", sql):
     r = next(csv.reader([line], quotechar="'", skipinitialspace=True))
     check(len(r) == 22 and r[0] not in menus, "Bad or duplicate menu")
     menus[r[0]] = r
 
-# The router resolves aliases only once. Pin each historical component to its
-# intended page, so even swapping two otherwise valid targets fails this check.
-# Baseline component -> (original component, current component or None if unchanged).
-page_history = {
-    "/authorization/menu/menu-list.vue": ("/system/menu/menu-list.vue", "/permission/menu/menu-list.vue"),
-    "/organization/employee/employee-list.vue": ("/system/employee/index.vue", None),
-    "/authorization/role/role-list.vue": ("/system/role/index.vue", "/permission/role/role-list.vue"),
-    "/audit/operate-log/operate-log-list.vue": (
-        "/support/operate-log/operate-log-list.vue", "/audit/operation/operation-list.vue"
-    ),
-    "/settings/config/config-list.vue": ("/support/config/config-list.vue", "/system/config/config-list.vue"),
-    "/settings/dict/dict-list.vue": ("/support/dict/index.vue", "/system/dictionary/dictionary-list.vue"),
-    "/identity/login-log/login-log-list.vue": ("/support/login-log/login-log-list.vue", "/auth/history/history-list.vue"),
-    "/file/file-list.vue": ("/support/file/file-list.vue", None),
-    "/operations/heartbeat/heartbeat-list.vue": (
-        "/support/heart-beat/heart-beat-list.vue", "/system/health/health-list.vue"
-    ),
-    "/identity/login-fail/login-fail-list.vue": (
-        "/support/login-fail/login-fail-list.vue", "/auth/login-fail/login-fail-list.vue"
-    ),
-    "/organization/department/department-list.vue": ("/system/department/department-list.vue", None),
-    "/settings/security-policy/security-policy.vue": (
-        "/support/level3protect/level3-protect-config-index.vue", "/system/security-policy/security-policy.vue"
-    ),
-    "/notification/message/message-list.vue": ("/support/message/message-list.vue", None),
-}
 views = {"/" + p.relative_to(web / "views").as_posix() for p in (web / "views").rglob("*.vue")}
-aliases = json.loads(read(web / "router/legacy-views.json"), object_pairs_hook=unique_aliases)
-check(isinstance(aliases, dict), "Expected a JSON object of historical view paths")
-seeded_views = {r[6] for r in menus.values() if r[2] == "2"}
-expected_aliases = {}
-for seed, (original, moved) in page_history.items():
-    check(seed in seeded_views, f"Missing baseline menu: {seed}")
-    expected_aliases[original] = moved or seed
-    if moved:
-        expected_aliases[seed] = moved
-check(aliases.keys() == expected_aliases.keys(),
-      f"Missing or unexpected view aliases: {sorted(aliases.keys() ^ expected_aliases.keys())}")
-for old, target in aliases.items():
-    check(old not in views and target == expected_aliases[old], f"Incorrect alias: {old} -> {target}")
-    check(target in views and target not in aliases, f"Missing or indirect alias target: {target}")
+pages = [r for r in menus.values() if r[2]=="2"]
+check(len(set(r[5] for r in pages))==len(pages),"Duplicate menu route")
+check(not (web / "router/legacy-views.json").exists(),"Use canonical component paths only")
+
+manifest = server / "src/main/resources/menu-views.txt"
+if args.write_views:
+    manifest.write_text("".join(view+"\n" for view in sorted(views)), encoding="utf8", newline="\n")
+check(manifest.is_file() and read(manifest).splitlines() == sorted(views),
+      "Menu components changed. Run scripts/check_migration.py --write-views and review the manifest")
 
 for r in menus.values():
     check(r[3] == "0" or r[3] in menus, "Missing parent for " + r[0])
     if r[2] == "2":
-        check(r[12].upper() == "FALSE" and aliases.get(r[6], r[6]) in views, "Broken menu " + r[0])
+        check(r[12].upper() == "FALSE" and r[6] in views, "Broken menu " + r[0])
 # Pin each action to its reviewed button ID, including actions shared by multiple routes.
 # check-regression.ps1 also runs ManagementAccessTest against the actual MVC declarations.
 matrix = read(server / "src/test/resources/security/api-authorization.md")
@@ -139,7 +101,10 @@ for row in matrix.splitlines():
         continue
     check(button.isdecimal() and rule and expected_buttons.setdefault(button, rule) == rule,
           f"Missing or conflicting button for {method} {path}")
-check(len(routes) == 270, f"Expected 270 API routes, found {len(routes)}")
+size = dict(line.split("=", 1) for line in read(server/"src/test/resources/security/contract.properties").splitlines()
+            if line.strip() and not line.startswith("#"))
+check(len(routes)==int(size["routes"]), f"Unreviewed change in API count: {len(routes)}")
+check(len(expected_buttons)==int(size["actions"]),f"Unreviewed change in action count: {len(expected_buttons)}")
 check(len(set(expected_buttons.values())) == len(expected_buttons), "One action must use a single button ID")
 seed_buttons = {r[0]: r for r in menus.values() if r[2] == "3"}
 check(seed_buttons.keys() == expected_buttons.keys(),
@@ -203,5 +168,4 @@ for name in sorted(sources):
         target = posixpath.normpath(target.split("?")[0])
         check(any(target + suffix in sources for suffix in ("", ".ts", ".d.ts", ".vue", "/index.ts", "/index.vue")),
               f"Unresolved local import in {name}: {identifier}")
-print(f"Verified {len(page_history)} original pages, {len(aliases)} direct aliases, "
-      f"{len(sources)} web source files and local imports")
+print(f"Verified {len(pages)} canonical menu routes, {len(sources)} web source files and local imports")

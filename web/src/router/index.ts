@@ -7,10 +7,10 @@
  */
 import nProgress from 'nprogress';
 import 'nprogress/nprogress.css';
-import { nextTick, type Component } from 'vue';
+import { nextTick } from 'vue';
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router';
 import { routerArray } from './static-routes';
-import legacyViews from './legacy-views.json';
+import { menuView, type ViewModule } from './menu-views';
 import { PAGE_PATH_404, PAGE_PATH_LOGIN, HOME_PAGE_PATH } from '/@/constants/common-constants';
 import type { MenuEntry } from '/@/types/permission/menu-types';
 import { loadAppLayout } from './routes/home-routes';
@@ -93,25 +93,21 @@ router.afterEach(() => {
 });
 
 // ----------------------- 构建router对象 -----------------------
-type ViewModule = { default: Component & { name?: string } };
 const routerMap = new Map<string | symbol, {
   component: () => Promise<ViewModule>;
   meta: { componentName: string; renameComponentFlag: boolean };
 }>();
-const views = import.meta.glob<ViewModule>('../views/**/*.vue');
-const aliases: Readonly<Record<string, string>> = legacyViews;
+let removeMenuRoutes: (() => void) | undefined;
 
 export function buildRoutes(menuRouterList?: MenuEntry[]) {
   const menuList = menuRouterList ?? useUserStore().getMenuRouterList ?? [];
   const routerList: RouteRecordRaw[] = [];
+  removeMenuRoutes?.();
   routerMap.clear();
 
   for (const e of menuList) {
-    if (!e.menuId || !e.path || !e.component || e.deletedFlag || e.frameFlag) continue;
-
-    // 兼容旧版菜单，组件只从构建期收集的本地文件中选取。
-    const path = e.component.startsWith('/') ? e.component : '/' + e.component;
-    const component = views['../views' + (aliases[path] ?? path)];
+    if (!e.menuId || !e.path || e.deletedFlag || e.disabledFlag || e.frameFlag) continue;
+    const component = menuView(e.component);
     if (!component) continue;
 
     const route = {
@@ -134,7 +130,7 @@ export function buildRoutes(menuRouterList?: MenuEntry[]) {
     routerMap.set(route.name, route);
   }
 
-  router.addRoute({
+  removeMenuRoutes = router.addRoute({
     path: '/',
     component: loadAppLayout,
     children: routerList,

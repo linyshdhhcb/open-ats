@@ -1,6 +1,6 @@
 package org.openats.modules.organization.employee.dto;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -19,9 +19,12 @@ import org.openats.common.enums.GenderEnum;
  * @Email jingshuihuayue@qq.com
  */
 @Data
-// 兼容旧客户端回传的展示地址。头像仅通过专用接口绑定。
-@JsonIgnoreProperties("avatar")
 public class EmployeeProfileUpdateDTO {
+
+    @JsonAnySetter
+    public void rejectExtraField(String name, Object value) {
+        throw new IllegalArgumentException("请只提交可编辑的个人资料字段");
+    }
 
     @Schema(hidden = true)
     private Long employeeId;

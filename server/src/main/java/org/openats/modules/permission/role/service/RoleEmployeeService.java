@@ -63,10 +63,6 @@ public class RoleEmployeeService {
         return ApiResponse.ok(PageQueryUtils.convert2PageResult(page, employeeList));
     }
 
-    public List<RoleMemberVO> getAllEmployeeByRoleId(Long roleId) {
-        return roleEmployeeMapper.selectEmployeeByRoleId(roleId);
-    }
-
     public List<Long> selectedIds(Long roleId) {
         return roleEmployeeMapper.selectVisibleEmployeeIds(roleId);
     }

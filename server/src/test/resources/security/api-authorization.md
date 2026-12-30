@@ -94,8 +94,7 @@
 | GET | /dataScope/list | system:role:dataScope:query | 273 | DataScopeController.dataScopeList | 数据范围选项 | 流程 | PermissionAccessPostgresTest#scopeOptionsAreOrdered |
 | GET | /role/dataScope/getRoleDataScopeList/{roleId} | system:role:dataScope:query | 273 | RoleDataScopeController.dataScopeListByRole | 指定角色的数据范围 | 数据库 | PermissionAccessPostgresTest#scopesBelongToRequestedRole |
 | POST | /role/dataScope/updateRoleDataScopeList | system:role:dataScope:update | 100 | RoleDataScopeController.updateRoleDataScopeList | 锁内复核范围提升，禁止扩大本人角色范围，非管理员受可委派范围限制 | 对象 | RoleGrantTest#dataScopeChangesCheckSelfAndDelegationBeforeWrite |
-| POST | /role/employee/queryEmployee | system:role:employee:query | 274 | RoleEmployeeController.queryEmployee | 指定角色的日常成员含停用账号，残留分页只返回待清理员工 ID | 数据库 | PermissionAccessPostgresTest#memberPageCombinesRoleAndKeyword, PermissionAccessPostgresTest#membershipSeparatesDisabledAndResidualAccounts |
-| GET | /role/employee/getAllEmployeeByRoleId/{roleId} | system:role:employee:query | 274 | RoleEmployeeController.listAllEmployeeRoleId | 指定角色未删除成员，含停用账号 | 数据库 | PermissionAccessPostgresTest#memberListIsRoleSpecific, PermissionAccessPostgresTest#membershipSeparatesDisabledAndResidualAccounts |
+| POST | /role/employee/queryEmployee | system:role:employee:query | 274 | RoleEmployeeController.queryEmployee | 指定角色的日常成员含停用账号，残留分页只返回待清理员工 ID | 数据库 | PermissionAccessPostgresTest#memberPageCombinesRoleAndKeyword, PermissionAccessPostgresTest#memberPageIsRoleSpecific, PermissionAccessPostgresTest#membershipSeparatesDisabledAndResidualAccounts |
 | GET | /role/employee/selectedIds/{roleId} | system:role:employee:add | 103 | RoleEmployeeController.selectedIds | 仅返回目标角色中未删除员工的 ID，用于新增成员时排除原有关联 | 数据库 | PermissionAccessPostgresTest#selectedIdsExcludeDeletedAndCarryNoProfiles |
 | GET | /role/employee/getRoles/{employeeId} | ADMIN | - | RoleEmployeeController.getRoleByEmployeeId | 指定员工的角色勾选情况 | 数据库 | PermissionAccessPostgresTest#selectedRolesBelongToRequestedEmployee |
 | POST | /role/employee/batchAddRoleEmployee | system:role:employee:add | 103 | RoleEmployeeController.addEmployeeList | 锁内复核动作，新增成员不得包含本人，非管理员受菜单和范围上限约束，仅可新分配给有效员工 | 数据库 | PermissionAccessPostgresTest#addMembersChecksDelegationAndRejectsSelf, RoleGrantTest#administratorCannotAddSelfInMixedBatch, RoleGrantTest#delegatedRoleCannotExceedActorMenuOrScope, PermissionAccessPostgresTest#newAssignmentsRequireActiveTargets |
@@ -107,10 +106,9 @@
 | 方法 | 路径模板 | 入口要求 | 菜单 ID | 处理方法 | 资源边界与操作 | 回归层次 | 关联用例或说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | POST | /support/file/queryPage | support:file:query | 200 | FileAdminController.queryPage | 文件管理分页，可跨所有者查询 | 数据库 | SupportAccessPostgresTest#fileSearchCrossesOwnersWithoutIssuingUrls |
-| POST | /support/file/upload | STAFF | - | FileController.upload | 当前员工为所有者，校验目录，按安全策略检查类型与大小 | 身份 | PrivateFileControllerTest#uploadPassesOnlyTheAuthenticatedActorToTheService |
+| POST | /support/file/upload | STAFF | - | FileController.upload | 当前员工为所有者，校验目录，按安全策略检查类型与大小 | 身份 | FileControllerTest#uploadPassesOnlyTheAuthenticatedActorToTheService |
 | GET | /support/file/getFileUrl | STAFF | - | FileController.getUrl | 所有者 ID 和类型匹配或具备文件查询权限，整批检查后签发 | 对象 | FileAccessTest#mixedBatchDeniesEverythingBeforeIssuingAnyUrl, FileAccessTest#ownerUrlsPreserveOrderAndDuplicates |
-| GET | /support/file/downLoad | STAFF | - | FileController.downLoad | 所有者 ID 和类型匹配或具备文件查询权限 | 对象 | PrivateFileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
-| GET | /upload/{*path} | STAFF | - | PrivateFileController.download | 旧路径下载，沿用文件归属或文件查询权限检查 | 对象 | PrivateFileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
+| GET | /support/file/downLoad | STAFF | - | FileController.downLoad | 所有者 ID 和类型匹配或具备文件查询权限 | 对象 | FileControllerTest#downloadsUseSessionAndReturnUncachedAttachments, FileAccessTest#downloadAccess |
 | GET | /support/file/avatar | STAFF | - | FileController.avatar | 仅当前员工本人拥有的合规头像，管理员也受此限制 | 对象 | FileAccessTest#evenAdministratorsCanOnlyBindAndLoadOwnAvatar |
 | POST | /message/query | system:message:query | 301 | MessageAdminController.query | 消息管理查询，排除招聘提醒 | 数据库 | SupportAccessPostgresTest#messageSearchFiltersRecipientsWithoutMarkingRead, WorkbenchPostgresTest#dailyAndManualMessagesFollowTheActiveOwner |
 | POST | /message/sendMessages | system:message:send | 302 | MessageAdminController.sendMessages | 向指定员工发送消息 | 对象 | ManagementWritesTest#sendOnlyToSelectedRecipients |

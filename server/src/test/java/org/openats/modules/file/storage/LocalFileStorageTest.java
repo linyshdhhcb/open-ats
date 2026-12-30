@@ -22,7 +22,6 @@ class LocalFileStorageTest {
     private LocalFileStorage storage(Path root, boolean trailingSlash) {
         var storage = new LocalFileStorage();
         ReflectionTestUtils.setField(storage, "uploadPath", root + (trailingSlash ? "/" : ""));
-        ReflectionTestUtils.setField(storage, "urlPrefix", "/upload/");
         return storage;
     }
 
@@ -39,6 +38,8 @@ class LocalFileStorageTest {
                     var upload = response.getData();
                     String key = folder + upload.getFileName();
                     assertEquals(key, upload.getFileKey());
+                    assertEquals("/support/file/downLoad?fileKey=private%2Fcommon%2F" + upload.getFileName(),
+                            upload.getFileUrl());
                     assertTrue(upload.getFileName().matches("[a-f0-9]{32}_[0-9]{14}\\.pdf"));
                     assertArrayEquals(CONTENT, Files.readAllBytes(root.resolve(key)));
                     var download = storage.download(key);

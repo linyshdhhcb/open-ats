@@ -134,10 +134,14 @@ class ManagementAccessTest {
     }
 
     @Test
-    void matrixCoversAllAndOnlyApplicationMappings() {
+    void matrixCoversAllAndOnlyApplicationMappings() throws java.io.IOException {
         assertThat(handlers.keySet()).containsExactlyInAnyOrderElementsOf(matrix.keySet());
-        assertEquals(270, matrix.size());
-        assertEquals(123, actions.size());
+        var expected = new java.util.Properties();
+        try (var input = new org.springframework.core.io.ClassPathResource("security/contract.properties").getInputStream()) {
+            expected.load(input);
+        }
+        assertEquals(Integer.parseInt(expected.getProperty("routes")), matrix.size());
+        assertEquals(Integer.parseInt(expected.getProperty("actions")), actions.size());
     }
 
     @Test

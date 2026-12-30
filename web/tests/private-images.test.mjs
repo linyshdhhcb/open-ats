@@ -176,6 +176,21 @@ async function expectRejection(body) {
   }
 }
 
+test('staff JSON succeeds only for numeric code 0 and never accepts code 1 or missing codes', async (t) => {
+  startSession(t);
+  const { getRequest } = await import('../src/api/http-client.ts');
+  const accepted = { code: 0, msg: 'ok', data: { id: 7 } };
+  respond = () => accepted;
+  assert.equal(await getRequest('/login/getLoginInfo'), accepted);
+  for (const code of [1, undefined, null, '0']) {
+    const body = { code, msg: 'unexpected response', data: { id: 8 } };
+    respond = () => body;
+    await expectRejection(body);
+  }
+  assert.deepEqual(messages, Array(4).fill('unexpected response'));
+  assert.deepEqual(logouts, []);
+});
+
 for (const binary of [false, true]) {
   const kind = binary ? 'Blob' : 'JSON';
   for (const [code, delay] of [[10001, 0], [30005, 0], [30007, 300], [30008, 300], [30012, 3000]]) {

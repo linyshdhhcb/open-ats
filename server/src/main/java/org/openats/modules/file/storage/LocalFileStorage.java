@@ -2,8 +2,6 @@ package org.openats.modules.file.storage;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.net.NetUtil;
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -38,34 +36,8 @@ public class LocalFileStorage implements FileStorage {
 
     private static final Pattern KEY_SEGMENT = Pattern.compile("[\\p{L}\\p{N}_-]+(?:\\.[\\p{L}\\p{N}_-]+)*");
 
-    public static final String UPLOAD_MAPPING = "/upload";
-
     @Value("${file.storage.local.upload-path}")
     private String uploadPath;
-
-    @Value("${file.storage.local.url-prefix}")
-    private String urlPrefix;
-
-    @Value("${server.servlet.context-path}")
-    private String contextPath;
-
-    @Value("${server.port}")
-    private String port;
-
-    @PostConstruct
-    public void initUrlPrefix() {
-        if (TextUtils.isNotEmpty(urlPrefix)) {
-            return;
-        }
-
-        String localhostIp = NetUtil.getLocalhostStr();
-        String finalContextPath = contextPath.startsWith("/") ? contextPath : "/" + contextPath;
-        if (finalContextPath.endsWith("/")) {
-            finalContextPath = finalContextPath.substring(0, finalContextPath.length() - 1);
-        }
-        urlPrefix = "http://" + localhostIp + ":" + port + finalContextPath + UPLOAD_MAPPING;
-        urlPrefix = urlPrefix.endsWith("/") ? urlPrefix : urlPrefix + "/";
-    }
 
     @Override
     public ApiResponse<FileUploadVO> upload(MultipartFile multipartFile, String path) {
@@ -86,7 +58,7 @@ public class LocalFileStorage implements FileStorage {
             writeNewFile(multipartFile, target);
 
             FileUploadVO upload = new FileUploadVO();
-            upload.setFileUrl(this.generateFileUrl(key));
+            upload.setFileUrl(FileStorage.privateUrl(key));
             upload.setFileName(name);
             upload.setFileKey(key);
             upload.setFileSize(multipartFile.getSize());
@@ -153,16 +125,6 @@ public class LocalFileStorage implements FileStorage {
     }
 
     /**
-     * 生成fileUrl地址
-     *
-     * @param filePath
-     * @return
-     */
-    public String generateFileUrl(String filePath) {
-        return urlPrefix + filePath;
-    }
-
-    /**
      * 获取文件Url
      *
      * @param fileKey
@@ -174,8 +136,7 @@ public class LocalFileStorage implements FileStorage {
             return ApiResponse.userErrorParam("文件不存在，key为空");
         }
 
-        String fileUrl = this.generateFileUrl(fileKey);
-        return ApiResponse.ok(fileUrl);
+        return ApiResponse.ok(FileStorage.privateUrl(fileKey));
     }
 
     /**

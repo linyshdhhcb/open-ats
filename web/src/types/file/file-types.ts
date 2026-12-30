@@ -2,7 +2,6 @@ export interface UploadedFile {
   fileId: number;
   fileName: string;
   fileKey: string;
-  fileUrl: string;
   fileSize: number;
   fileType: string;
 }

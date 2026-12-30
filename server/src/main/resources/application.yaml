@@ -83,7 +83,6 @@ file:
   storage:
     mode: local
     local:
-      url-prefix: ${OPENATS_FILE_URL_PREFIX:http://127.0.0.1:${server.port}/upload/}
       upload-path: ${OPENATS_STORAGE:./.runtime/uploads/}
     cloud:
       region: ''

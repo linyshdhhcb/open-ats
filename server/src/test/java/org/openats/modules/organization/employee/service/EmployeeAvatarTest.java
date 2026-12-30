@@ -36,9 +36,11 @@ class EmployeeAvatarTest {
 
     @Test
     void ordinaryProfileUpdatesDoNotWriteAvatarUrlsOrKeys() throws Exception {
-        var form = new ObjectMapper().readValue("""
+        var json = new ObjectMapper();
+        assertThrows(com.fasterxml.jackson.databind.JsonMappingException.class, () -> json.readValue("""
                 {"actualName":"Test","avatar":"/support/file/avatar"}
-                """, EmployeeProfileUpdateDTO.class);
+                """, EmployeeProfileUpdateDTO.class));
+        var form = json.readValue("{\"actualName\":\"Test\"}", EmployeeProfileUpdateDTO.class);
         form.setEmployeeId(42L);
         when(mapper.selectById(42L)).thenReturn(new EmployeeEntity());
         assertTrue(service.updateCenter(form).getOk());

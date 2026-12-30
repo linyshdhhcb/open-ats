@@ -3,10 +3,13 @@ package org.openats.modules.permission.menu.service;
 import cn.hutool.core.collection.CollectionUtil;
 import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.openats.common.enums.SystemErrorCodeEnum;
@@ -24,6 +27,7 @@ import org.openats.modules.permission.menu.mapper.MenuMapper;
 import org.openats.modules.permission.menu.vo.MenuTreeVO;
 import org.openats.modules.permission.menu.vo.MenuVO;
 import org.openats.modules.permission.role.service.RoleGrantGuard;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +43,25 @@ import org.springframework.util.CollectionUtils;
 @Service
 public class MenuService {
 
+    private static final Set<String> VIEWS = loadViews();
+
+    private static Set<String> loadViews() {
+        try {
+            return new ClassPathResource("menu-views.txt").getContentAsString(StandardCharsets.UTF_8)
+                    .lines().collect(Collectors.toUnmodifiableSet());
+        } catch (IOException e) {
+            throw new IllegalStateException("缺少当前菜单组件清单", e);
+        }
+    }
+
+    private static boolean missingView(MenuDTO menu, String stored) {
+        if (!MenuTypeEnum.MENU.getValue().equals(menu.getMenuType()) || Boolean.TRUE.equals(menu.getFrameFlag())) {
+            return false;
+        }
+        String view = menu.getComponent() == null ? stored : menu.getComponent();
+        return view == null || !VIEWS.contains(view);
+    }
+
     @Resource
     private MenuMapper menuMapper;
 
@@ -53,6 +76,9 @@ public class MenuService {
      *
      */
     public synchronized ApiResponse<String> addMenu(MenuCreateDTO menuAddForm) {
+        if (missingView(menuAddForm, null)) {
+            return ApiResponse.userErrorParam("组件路径不存在");
+        }
         // 校验菜单名称
         if (this.validateMenuName(menuAddForm)) {
             return ApiResponse.userErrorParam("菜单名称已存在");
@@ -82,6 +108,9 @@ public class MenuService {
             return ApiResponse.userErrorParam("菜单已被删除");
         }
         checkAddedActions(selectMenu, menuUpdateForm);
+        if (missingView(menuUpdateForm, selectMenu.getComponent())) {
+            return ApiResponse.userErrorParam("组件路径不存在");
+        }
         //校验菜单名称
         if (this.validateMenuName(menuUpdateForm)) {
             return ApiResponse.userErrorParam("菜单名称已存在");

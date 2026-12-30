@@ -124,7 +124,7 @@ public class CloudFileStorage implements FileStorage {
         if (getACL(fileKey) == ObjectCannedACL.PUBLIC_READ) {
             return ApiResponse.ok(cloudConfig.getCloudPublicUrlPrefix() + fileKey);
         }
-        return ApiResponse.ok("/upload/" + fileKey);
+        return ApiResponse.ok(FileStorage.privateUrl(fileKey));
     }
 
     /**

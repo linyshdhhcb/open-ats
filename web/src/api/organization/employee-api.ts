@@ -40,7 +40,8 @@ export const employeeApi = {
    * 更新员工个人中心信息
    */
   updateProfile: (params: Draft<Pick<Employee, 'actualName' | 'phone' | 'gender' | 'email' | 'positionId' | 'remark'>>) => {
-    return postRequest('/employee/update/center', params);
+    const { actualName, phone, gender, email, positionId, remark } = params;
+    return postRequest('/employee/update/center', { actualName, phone, gender, email, positionId, remark });
   },
   /**
    * 更新登录人头像

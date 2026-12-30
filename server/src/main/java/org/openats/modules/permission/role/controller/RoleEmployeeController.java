@@ -38,13 +38,6 @@ public class RoleEmployeeController {
         return roleEmployeeService.queryEmployee(roleEmployeeQueryForm);
     }
 
-    @Operation(summary = "查询角色的未删除成员（含停用账号）")
-    @GetMapping("/role/employee/getAllEmployeeByRoleId/{roleId}")
-    @PreAuthorize("@permission.has('system:role:employee:query')")
-    public ApiResponse<List<RoleMemberVO>> listAllEmployeeRoleId(@PathVariable Long roleId) {
-        return ApiResponse.ok(roleEmployeeService.getAllEmployeeByRoleId(roleId));
-    }
-
     @Operation(summary = "添加角色成员时回显已选员工 ID")
     @GetMapping("/role/employee/selectedIds/{roleId}")
     @PreAuthorize("@permission.has('system:role:employee:add')")

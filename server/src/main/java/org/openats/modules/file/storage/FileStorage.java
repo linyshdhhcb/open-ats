@@ -13,6 +13,11 @@ import org.springframework.web.multipart.MultipartFile;
  * @Email jingshuihuayue@qq.com
  */
 public interface FileStorage {
+    /** Relative to the same API base as the authenticated download controller. */
+    static String privateUrl(String key) {
+        return "/support/file/downLoad?fileKey=" + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
 
     /**
      * 文件上传

@@ -1,5 +1,7 @@
 """Refresh the inventory from the reviewed authorization matrix."""
+import argparse
 import csv
+import io
 import re
 from pathlib import Path
 
@@ -15,7 +17,7 @@ FIRST_WAVE = {
 PLANS = {"/careers/jobs":"careers-jobs.jmx", "/offer/issue":"offer-last-seat.jmx",
          "/portal/account/mine":"candidate-reads.jmx", "/portal/profile":"candidate-reads.jmx"}
 
-def export():
+def export(check=False):
     routes = {}
     for line in MATRIX.read_text(encoding="utf8").splitlines():
         if not re.match(r"^\| (GET|POST|PUT|PATCH|DELETE) ",line):
@@ -28,11 +30,20 @@ def export():
         routes[method,path] = [method,path,access,menu,handler,scope,status,plan,evidence]
     if FIRST_WAVE - {path for _,path in routes}:
         raise ValueError("Planned endpoint missing from authorization matrix")
-    with (HERE/"endpoints.csv").open("w",encoding="utf-8-sig",newline="") as f:
-        writer=csv.writer(f,lineterminator="\n")
-        writer.writerow(["方法","路径","入口权限","菜单编号","处理方法","对象范围","压测状态","JMeter计划","授权回归用例"])
-        writer.writerows(routes[k] for k in sorted(routes,key=lambda k:(k[1],k[0])))
-    print(len(routes),"endpoints")
+    destination = HERE / "endpoints.csv"
+    f = io.StringIO(newline="")
+    writer=csv.writer(f,lineterminator="\n")
+    writer.writerow(["方法","路径","入口权限","菜单编号","处理方法","对象范围","压测状态","JMeter计划","授权回归用例"])
+    writer.writerows(routes[k] for k in sorted(routes,key=lambda k:(k[1],k[0])))
+    if check:
+        if destination.read_text(encoding="utf-8-sig") != f.getvalue():
+            raise SystemExit("Stale API inventory. Run tests/performance/catalog/export.py")
+    else:
+        destination.write_text(f.getvalue(), encoding="utf-8-sig", newline="\n")
+    print(len(routes), "endpoints")
+
 
 if __name__=="__main__":
-    export()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    export(parser.parse_args().check)

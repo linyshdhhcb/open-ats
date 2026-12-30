@@ -98,10 +98,6 @@
   const formRef = ref<FormInstance>();
 
   const formDefault = {
-    // 员工ID
-    employeeId: undefined,
-    // 头像
-    avatar: undefined,
     // 登录账号
     loginName: '',
     // 员工名称
@@ -116,12 +112,10 @@
     email: undefined,
     // 职务级别
     positionId: undefined,
-    // 是否禁用
-    disabledFlag: undefined,
     // 备注
     remark: '',
   };
-  const form = reactive<Partial<SessionInfo>>({ ...formDefault });
+  const form = reactive<Partial<Pick<SessionInfo, keyof typeof formDefault>>>({ ...formDefault });
   const rules = {
     actualName: [
       { required: true, get message() { return ui('姓名不能为空'); } },
@@ -146,7 +140,6 @@
       //更新用户信息到pinia
       if (!useUserStore().setUserLoginInfo(data)) return;
       // 当前form展示
-      form.employeeId = data.employeeId;
       form.loginName = data.loginName;
       form.actualName = data.actualName;
       form.gender = data.gender;
@@ -155,7 +148,6 @@
       form.email = data.email;
       form.positionId = data.positionId;
       form.remark = data.remark;
-      form.disabledFlag = data.disabledFlag;
     } catch (e) {
       errorReporter.captureError(e);
     }

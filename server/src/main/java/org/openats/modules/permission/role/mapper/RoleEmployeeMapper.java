@@ -56,11 +56,6 @@ public interface RoleEmployeeMapper extends BaseMapper<RoleEmployeeEntity> {
      */
     List<RoleMemberVO> selectRoleEmployeeByName(Page page, @Param("queryForm") RoleEmployeeQueryDTO roleEmployeeQueryForm);
 
-    /**
-     *
-     */
-    List<RoleMemberVO> selectEmployeeByRoleId(@Param("roleId") Long roleId);
-
     /** 仅用于添加成员的已选 ID 回显。写入去重仍须核对全部关联。 */
     List<Long> selectVisibleEmployeeIds(@Param("roleId") Long roleId);
 

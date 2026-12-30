@@ -36,12 +36,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-@SpringJUnitWebConfig(PrivateFileControllerTest.Setup.class)
+@SpringJUnitWebConfig(FileControllerTest.Setup.class)
 @TestPropertySource(properties = {"spring.profiles.active=test", "access-control-allow-origin=http://localhost:8081"})
-class PrivateFileControllerTest {
+class FileControllerTest {
     @EnableWebMvc
     @Import({StaffAuthenticationConfiguration.class, CorsFilterConfig.class,
-            FileController.class, PrivateFileController.class})
+            FileController.class})
     static class Setup {}
 
     @Autowired WebApplicationContext context;
@@ -89,7 +89,7 @@ class PrivateFileControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/upload/" + KEY, "/support/file/downLoad", "/support/file/avatar"})
+    @ValueSource(strings = {"/support/file/downLoad", "/support/file/avatar"})
     void downloadsUseSessionAndReturnUncachedAttachments(String route) throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
@@ -117,6 +117,16 @@ class PrivateFileControllerTest {
 
     @Test
     void privateCloudLinksStayBehindApplicationAuthorization() {
-        assertEquals("/upload/" + KEY, new CloudFileStorage().getFileUrl(KEY).getData());
+        String url = new CloudFileStorage().getFileUrl(KEY).getData();
+        assertEquals("/support/file/downLoad?fileKey=private%2Fcommon%2Fphoto.png",url);
+    }
+
+    @Test
+    void retiredPathNeverDispatchesToStorage() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        var result = mvc.perform(get("/upload/" + KEY).header("Authorization","Bearer "+staffToken())).andReturn();
+        assertEquals(404,result.getResponse().getStatus());
+        verifyNoInteractions(files);
     }
 }
