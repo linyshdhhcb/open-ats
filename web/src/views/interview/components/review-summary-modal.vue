@@ -28,7 +28,7 @@
               <strong>{{ item.interviewerName || ($ui('员工编号') + ' ' + item.interviewerEmployeeId) }}</strong>
               <a-tag v-if="!item.submitted && item.waived" color="warning">{{ $ui('缺评已豁免') }}</a-tag>
               <a-tag v-else-if="!item.submitted">{{ $ui('未评价') }}</a-tag>
-              <a-tag v-else-if="item.legacy">{{ $ui('历史评价') }}</a-tag>
+              <a-tag v-else-if="item.score == null">{{ $ui('暂无评分') }}</a-tag>
               <a-tag v-else>{{ item.score }} / 5</a-tag>
               <a-descriptions v-if="item.waived && !item.submitted && (item.waiverReason || item.waivedBy || item.waivedAt)"
                 :column="1" size="small">

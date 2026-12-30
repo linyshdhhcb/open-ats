@@ -55,12 +55,15 @@ def competing_applications(conn, opening):
         FROM t_application a JOIN versions v USING(candidate_id) WHERE a.application_id IN (1,2)
         RETURNING application_id
     """, (opening,opening)).fetchall()
+    visits = []
     for (app,) in apps:
-        conn.execute("""
+        visit = conn.execute("""
             INSERT INTO t_stage_visit(company_id,application_id,stage,entered_at,entered_by,previous_stage)
             VALUES(1,%s,'INTERVIEW',now(),3,'SCREENING')
-        """, (app,))
-    return seat, [app for (app,) in apps]
+            RETURNING application_id,flow_version,visit_id
+        """, (app,)).fetchone()
+        visits.append(visit)
+    return seat, visits
 
 
 def verify_race(conn, seat, offers):

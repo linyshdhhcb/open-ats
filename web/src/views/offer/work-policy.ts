@@ -22,7 +22,8 @@ export interface WorkForm {
 
 export function permitted(action: WorkAction, access: OfferAccess, row: Offer) {
   if (!access[action] || !row.occupationId) return false;
-  if (action === 'respondOffline') return row.status === 'ISSUED' && !row.responseId && row.canRespond === true;
+  if (action === 'respondOffline') return row.status === 'ISSUED' && !row.responseId && row.canRespond === true &&
+    row.issueSeq != null && Number.isSafeInteger(row.issueSeq) && row.issueSeq > 0;
   if (action === 'confirmArrival') return !row.withdrawalPending && row.status === 'ACCEPTED' && row.workStatus === 'PENDING_ARRIVAL' &&
     !!row.onboardingId && row.canConfirmArrival === true;
   if (row.status !== 'REJECTED' || row.workStatus !== 'PENDING_RELEASE' || !row.responseId) return false;
@@ -41,6 +42,7 @@ export function workCommand(action: WorkAction, access: OfferAccess, row: Offer,
   const common = { offerId: row.offerId, contentVersion: row.contentVersion, expectedVersion: row.version,
     occupationId: row.occupationId, requestId, evidence };
   if (action === 'respondOffline') {
+    if (row.issueSeq == null) return '无权办理或状态已变化，请刷新详情';
     const decision = form.decision;
     if (row.withdrawalPending && decision !== 'REJECT') return '撤回待核实期间只能据实登记拒绝';
     if (decision !== 'ACCEPT' && decision !== 'REJECT') return '请选择本人答复';
@@ -49,7 +51,7 @@ export function workCommand(action: WorkAction, access: OfferAccess, row: Offer,
     if (!Number.isFinite(stamp) || beijing(stamp) !== time) return '请填写有效的北京时间，例如 2026-03-20 09:30:00';
     if (!row.issuedAt || !Number.isFinite(Date.parse(row.issuedAt)) || stamp < Date.parse(row.issuedAt) || stamp > now)
       return '请核对答复时间，须在发放后且不晚于当前时间';
-    return { action, body: { ...common, ...(row.issueSeq ? { issueSeq: row.issueSeq } : {}), decision, respondedAt: new Date(stamp).toISOString() } };
+    return { action, body: { ...common, issueSeq: row.issueSeq, decision, respondedAt: new Date(stamp).toISOString() } };
   }
   if (action === 'confirmArrival' && row.onboardingId) {
     const actualDate = form.actualDate;

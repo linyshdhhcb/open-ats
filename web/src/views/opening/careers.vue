@@ -22,7 +22,7 @@
   const lang = computed(() => locale.value === 'en_US' ? 1 : 0);
   const en = computed(() => !!lang.value);
   const id = ref(query().get('id'));
-  const mode = ref(query().has('portal') || query().has('draft') ? 'legacy' : query().has('login') ? 'account' : 'jobs');
+  const mode = ref(query().has('portal') || query().has('draft') ? 'application' : query().has('login') ? 'account' : 'jobs');
   const token = ref('');
   const keyword = ref('');
   const category = ref('');
@@ -81,7 +81,7 @@
     const params = query();
     const target = params.get('page');
     id.value = params.get('id');
-    mode.value = params.has('login') ? 'account' : params.has('portal') || params.has('draft') ? 'legacy' : 'jobs';
+    mode.value = params.has('login') ? 'account' : params.has('portal') || params.has('draft') ? 'application' : 'jobs';
     page.value = target === 'campus' ? 'campus' : id.value || target === 'jobs' ? 'jobs' : target === 'about' ? 'about' : 'home';
     const requested = params.get('lang');
     if (requested === 'en' || requested === 'zh-TW' || requested === 'zh-CN') {
@@ -179,7 +179,7 @@
       </div>
     </header>
     <div v-if="mode !== 'jobs'" :key="accessGeneration" class="access-bg">
-      <CandidatePortal v-if="mode === 'legacy'" />
+      <CandidatePortal v-if="mode === 'application'" />
       <CandidateAccount
         v-else
         :key="id || 'home'"

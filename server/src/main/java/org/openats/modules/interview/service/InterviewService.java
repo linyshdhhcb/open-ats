@@ -153,9 +153,6 @@ public class InterviewService implements org.openats.modules.application.api.Boo
     public ApiResponse<InterviewReceiptVO> schedule(ScheduleDTO input) {
         var subject = applications.lockForSchedule(input.getApplicationId());
         if (subject == null) return denied();
-        boolean legacy = input.getFlowVersion() == null && input.getVisitId() == null;
-        if (!legacy && (input.getFlowVersion() == null || input.getVisitId() == null))
-            return invalid("请同时提交访问号与流程版本");
         Long company = subject.companyId();
         Long actor = subject.actorId();
         Long interviewer = input.getInterviewerEmployeeId();
@@ -165,7 +162,6 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         if (!addMembers(members, input.getAdditionalScorers(), "SCORER")
                 || !addMembers(members, input.getObservers(), "OBSERVER")) return invalid("参与人重复");
         boolean extended = round != 1 || members.size() > 1;
-        if (extended && legacy) return invalid("请指定当前流程版本和面试访问");
         if (!recruiting.lockForWrite(company, List.of(subject.departmentId()), List.copyOf(members.keySet()))) return denied();
         var assignments = new HashMap<Long, Long>();
         for (Long employee : members.keySet()) {
@@ -207,16 +203,13 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         }
         if (extended) key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
                 key.getContentDigest(), round, new TreeMap<>(members));
-        var prior = mapper.receipt(key);
-        if (prior != null && prior.getDigestVersion() == 1)
-            return legacy && !extended ? replay(key, prior) : invalid("请求编号已用于其他内容");
         key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
                 2, key.getContentDigest(), input.getFlowVersion(), input.getVisitId());
         key.setDigestVersion(2);
+        var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
         if (!input.getExpectedVersion().equals(subject.version()) || subject.visitId() == null
-                || (legacy ? subject.flowVersion() != 1 || subject.version() != 2L
-                        : !input.getFlowVersion().equals(subject.flowVersion()) || !input.getVisitId().equals(subject.visitId())))
+                || !input.getFlowVersion().equals(subject.flowVersion()) || !input.getVisitId().equals(subject.visitId()))
             return invalid("请刷新应聘并确认当前面试访问");
         if (mapper.paused(subject.visitId())) return invalid("当前阶段不可排期");
         if (options.isEmpty() && row.getStartsAt().isAfter(Instant.now()) && mapper.overlaps(company,
@@ -342,7 +335,8 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                     || !permitted(grants, assignment, row.getDepartmentId(), "INTERVIEW_RESULT")) return denied();
             if (input.getAttendance() != null || input.getActualAt() != null || input.getConclusion() == null
                     || input.getConclusion().isBlank()) return invalid("请仅提交本人评价");
-            if (input.getPrivateNote() != null && (input.getScore() == null || input.getPrivateNote().isBlank()))
+            if (input.getScore() == null) return invalid("请选择 1 至 5 分");
+            if (input.getPrivateNote() != null && input.getPrivateNote().isBlank())
                 return invalid("私密备注须与评分一起提交");
             var id = row.getFormRevisionId();
             var form = id==null ? null : forms.snapshots(company,"INTERVIEW",List.of(id)).get(id);
@@ -355,8 +349,7 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         var key = command(company, actor, assignment, input.getOperation(), input.getRequestId(),
                 input.getParticipationId(), input.getExpectedVersion(), input.getAttendance(),
                 input.getActualAt(), input.getConclusion());
-        if (input.getScore() != null) {
-            // Legacy receipts keep their existing digest. New receipts bind all review fields.
+        if (!attendance) {
             key = command(company, actor, assignment, input.getOperation(), input.getRequestId(),
                     key.getContentDigest(), input.getScore(), input.getPrivateNote());
         }
@@ -412,7 +405,8 @@ public class InterviewService implements org.openats.modules.application.api.Boo
 
     private static ApiResponse<InterviewReceiptVO> replay(InterviewReceiptEntity key, InterviewReceiptEntity prior) {
         if (!key.getAssignmentId().equals(prior.getAssignmentId())) return denied();
-        if (!key.getContentDigest().equals(prior.getContentDigest())) return invalid("请求编号已用于其他内容");
+        if (!key.getDigestVersion().equals(prior.getDigestVersion())
+                || !key.getContentDigest().equals(prior.getContentDigest())) return invalid("请求编号已用于其他内容");
         return ApiResponse.ok(new InterviewReceiptVO(prior.getInterviewId(), prior.getParticipationId(), prior.getVersion()));
     }
 

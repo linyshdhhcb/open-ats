@@ -59,7 +59,7 @@
   async function respond(decision: 'ACCEPT' | 'REJECT') {
     const offer = profile.value?.offer;
     const prompt = decision === 'ACCEPT' ? '确认接受此录用？提交后如需变更，请联系招聘负责人。' : '确认拒绝此录用？提交后如需变更，请联系招聘负责人。';
-    if (!offer || !window.confirm(offer.title + '\n' + ui(prompt))) return;
+    if (!offer || !Number.isSafeInteger(offer.issueSeq) || offer.issueSeq < 1 || !window.confirm(offer.title + '\n' + ui(prompt))) return;
     profile.value = await portalApi.respond(session.value, offer, decision);
     notice.value = decision === 'ACCEPT' ? '已接受录用，待到岗' : '已拒绝录用';
   }
@@ -256,8 +256,11 @@
             <ResumeMarkdown v-if="profile.offer.body" :text="profile.offer.body" />
             <p v-for="(item, index) in profile.offer.items" :key="index">{{ item.label }} · {{ formatSalary(item.amount, profile.offer.currency, profile.offer.period, $ui) }}</p>
             <p>{{ $ui('薪资') }} {{ formatSalary(profile.offer.amount, profile.offer.currency, profile.offer.period, $ui) }}</p>
-            <button @click="run(() => respond('ACCEPT'))">{{ $ui('接受录用') }}</button>
-            <button class="secondary" @click="run(() => respond('REJECT'))">{{ $ui('拒绝录用') }}</button>
+            <template v-if="Number.isSafeInteger(profile.offer.issueSeq) && profile.offer.issueSeq > 0">
+              <button @click="run(() => respond('ACCEPT'))">{{ $ui('接受录用') }}</button>
+              <button class="secondary" @click="run(() => respond('REJECT'))">{{ $ui('拒绝录用') }}</button>
+            </template>
+            <p v-else role="alert">{{ $ui('发放轮次缺失，请刷新后核实录用通知') }}</p>
           </section>
           <button v-if="!profile.joining" class="secondary" @click="run(withdraw)">{{ $ui('撤回本次应聘') }}</button>
           <h2>{{ $ui('补充本次应聘材料') }}</h2>

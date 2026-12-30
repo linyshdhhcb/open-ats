@@ -99,7 +99,7 @@ public class OfferActionService implements org.openats.modules.application.api.O
     }
 
     private static boolean sequence(OfferEntity row,Integer seq) {
-        return seq==null ? row.getDeadline()==null && Integer.valueOf(1).equals(row.getIssueSeq()) : seq.equals(row.getIssueSeq());
+        return seq != null && seq.equals(row.getIssueSeq());
     }
     static boolean live(OfferEntity row,Instant now) {
         return "LIVE".equals(row.getDispatchState()) && (row.getDeadline()==null || now.isBefore(row.getDeadline()));

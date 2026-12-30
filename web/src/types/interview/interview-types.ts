@@ -47,12 +47,11 @@ export interface ReviewSummary {
     interviewerEmployeeId: number;
     interviewerName?: string;
     submitted: boolean;
-    legacy: boolean;
     waived: boolean;
     waiverReason?: string;
     waivedBy?: number;
     waivedAt?: string;
-    score?: number;
+    score?: number | null;
     conclusion?: string;
     privateNote?: string;
     submittedAt?: string;

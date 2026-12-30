@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { workCommand, permitted, beijing } from '../src/views/offer/work-policy.ts';
 import test from 'node:test';
-import { termPayload, offerAccess, formatSalary, quote, draftBody, issueBody, canIssue } from '../src/views/offer/offer-policy.ts';
+import { termPayload, offerAccess, formatSalary, quote, draftBody, issueBody, canIssue, canReviseTerms } from '../src/views/offer/offer-policy.ts';
 
 test('员工和候选人共用计薪周期展示', () => {
   assert.equal(formatSalary('12000.00', 'CNY', 'MONTH'), '12000.00 CNY / 月');
@@ -81,6 +81,17 @@ test('issued or unavailable drafts and stale previews cannot be submitted', () =
   }
 });
 
+test('revising terms binds the current visit and the application and draft versions', () => {
+  const target = { ...draft, applicationId: 21 };
+  assert.equal(canReviseTerms(target, 4), true);
+  for (const key of ['applicationId', 'visitId', 'flowVersion', 'version', 'contentVersion']) {
+    for (const invalid of [undefined, 0, 1.5, -2]) assert.equal(canReviseTerms({ ...target, [key]: invalid }, 4), false);
+  }
+  assert.equal(canReviseTerms(target, undefined), false);
+  assert.equal(canReviseTerms({ ...target, status: 'ISSUED' }, 4), false);
+  assert.equal(canReviseTerms({ ...target, currentVisit: false }, 4), false);
+});
+
 test('issue does not require salary access and only sends confirmed versions and request identity', () => {
   assert.equal(quote(access(issuer), draft), '金额不可见');
   const payload = issueBody(access(issuer), { ...draft, occupationId: 99, approved: true }, 'req');
@@ -112,7 +123,7 @@ test('offer routes use detail GET and list, create and issue POST', async t => {
 
 const hr = access({ ...owner, actions: ['OFFER_READ', 'OFFER_RESPOND', 'OFFER_RELEASE', 'OFFER_ARRIVAL'], fields: [] });
 const manager = access({ ...owner, roleCode: 'R03', actions: ['OFFER_REASSIGN'] });
-const issued = { offerId: 4, version: 2, contentVersion: 1, occupationId: 35, status: 'ISSUED', canRespond: true,
+const issued = { offerId: 4, issueSeq: 3, version: 2, contentVersion: 1, occupationId: 35, status: 'ISSUED', canRespond: true,
   issuedAt: '2026-06-01T15:00:00Z', amount: '3500.00' };
 const rejected = { ...issued, status: 'REJECTED', workStatus: 'PENDING_RELEASE', version: 3, responseId: 12,
   canReassign: true, canRelease: true, handlerEmployeeId: 112, handlerAssignmentId: 29 };
@@ -140,7 +151,11 @@ test('offline response binds the issued round and local wall time and discards u
   assert.equal(beijing(now), '2026-06-02 01:00:00');
   for (const decision of ['ACCEPT', 'REJECT']) {
     assert.deepEqual(command('respondOffline', issued, { decision }).body,
-      { ...base, expectedVersion: 2, respondedAt: '2026-06-01T16:30:00.000Z', decision });
+      { ...base, expectedVersion: 2, issueSeq: 3, respondedAt: '2026-06-01T16:30:00.000Z', decision });
+  }
+  for (const issueSeq of [undefined, null, 0, -1, 1.5, '3']) {
+    assert.equal(permitted('respondOffline', hr, { ...issued, issueSeq }), false);
+    assert.equal(typeof command('respondOffline', { ...issued, issueSeq }), 'string');
   }
   for (const respondedAt of ['2026-06-01 22:59:59', '2026-06-02 01:00:01', '2026-02-30 00:00:00', '']) {
     assert.equal(typeof command('respondOffline', issued, { respondedAt }), 'string');

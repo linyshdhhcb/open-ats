@@ -78,7 +78,6 @@
     <select id="reviewEntries" resultType="org.openats.modules.interview.vo.ReviewSummaryVO$Entry">
         SELECT p.participation_id,p.interviewer_employee_id,emp.actual_name AS interviewer_name,
                e.participation_id IS NOT NULL AS submitted,
-               e.participation_id IS NOT NULL AND e.score IS NULL AS legacy,
                w.participation_id IS NOT NULL AS waived,
                e.score, CASE WHEN e.score IS NOT NULL OR e.submitted_by=#{actor} THEN e.conclusion END AS conclusion,
                CASE WHEN e.submitted_by=#{actor} THEN e.private_note END AS private_note,e.submitted_at,

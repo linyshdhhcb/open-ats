@@ -7,7 +7,7 @@ export interface PortalProfile extends ConsentProfile {
   offerNotice?: string;
   joining?: { offerId: number; version: number; plannedDate?: string; requestedDate?: string;
     planConfirmed: boolean; materialRevision: number; materialVerified: boolean };
-  offer?: { offerId: number; version: number; contentVersion: number; occupationId: number; deadline?: string; issueSeq?: number; title: string;
+  offer?: { offerId: number; version: number; contentVersion: number; occupationId: number; deadline?: string; issueSeq: number; title: string;
     location: string; amount: number; currency: string; period: string; agreedDate?: string | null; body?: string; items?: { label: string; amount: string }[] };
   supplementRequest?: string;
   activeVersion?: number;

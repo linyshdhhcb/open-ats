@@ -56,7 +56,8 @@ export function scheduleBody(draft: ScheduleDraft, row: BoardCard, openingId: nu
   interviewerEmployeeId: number, requestId: string): ScheduleInterview | string {
   const eligible = !row.closedPeriod && !row.paused && row.eligibleFor === 'SCHEDULE' && Number.isSafeInteger(row.flowVersion) && row.flowVersion > 0 &&
     (row.flowVersion !== 1 || row.stage === 'INTERVIEW');
-  if (!eligible || row.openingId !== openingId || !row.visitId || !Number.isSafeInteger(row.visitId) || row.visitId < 1) return '请选择本职位可约面的应聘';
+  if (!eligible || row.openingId !== openingId || !row.visitId ||
+    ![row.applicationId, row.version, row.visitId].every(n => Number.isSafeInteger(n) && n > 0)) return '请选择本职位可约面的应聘';
   const location = draft.location.trim();
   if (!location || location.length > 120) return '请填写面试地点，最多 120 字';
   const zoneId = draft.zoneId.trim();

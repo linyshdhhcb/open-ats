@@ -12,8 +12,8 @@ public class ScheduleDTO extends InterviewInput {
     @Size(max=16) private java.util.List<@NotNull @Positive Long> additionalScorers;
     @Size(max=16) private java.util.List<@NotNull @Positive Long> observers;
     @NotNull @Positive private Long applicationId;
-    @Positive private Long visitId;
-    @Positive private Integer flowVersion;
+    @NotNull @Positive private Long visitId;
+    @NotNull @Positive private Integer flowVersion;
     @NotNull @Positive private Long expectedVersion;
     @NotNull @Positive private Long interviewerEmployeeId;
     @NotBlank @Size(max = 19) private String startLocal;

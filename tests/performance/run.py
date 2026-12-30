@@ -122,9 +122,10 @@ def main():
                 fixtures.publish(conn, 30)
             for number in range(1,4):
                 with conn.transaction():
-                    seat, apps = fixtures.competing_applications(conn, 3+number)
-                offers = [call("/offer/create", dict(applicationId=a, expectedVersion=2, seatId=seat, amount="12000",
-                          currency="CNY", period="MONTH", requestId=f"draft-{a}"))["offerId"] for a in apps]
+                    seat, visits = fixtures.competing_applications(conn, 3+number)
+                offers = [call("/offer/create", dict(applicationId=a, expectedVersion=2, flowVersion=flow, visitId=visit,
+                          seatId=seat, amount="12000",
+                          currency="CNY", period="MONTH", requestId=f"draft-{a}"))["offerId"] for a,flow,visit in visits]
                 for oid in offers:
                     if not call(f"/offer/detail/{oid}")["canIssue"]:
                         raise RuntimeError("A competing draft is not eligible")

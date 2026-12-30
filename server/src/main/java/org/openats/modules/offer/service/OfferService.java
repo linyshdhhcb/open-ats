@@ -60,8 +60,6 @@ public class OfferService {
         } catch (DateTimeException | IllegalArgumentException ex) {
             return invalid();
         }
-        boolean legacy = input.getVisitId() == null && input.getFlowVersion() == null;
-        if (!legacy && (input.getVisitId() == null || input.getFlowVersion() == null)) return invalid();
         boolean revision = input.getReviseOfferId()!=null;
         if (revision != (input.getDraftVersion()!=null) || revision != (input.getContentVersion()!=null)) return invalid();
         if (revision && recruiting.grants(subject.companyId(),subject.actorId()).stream().noneMatch(g ->
@@ -76,8 +74,7 @@ public class OfferService {
                     .findFirst();
             if (replay.isPresent()) {
                 var prior = replay.get();
-                if (legacy ? subject.flowVersion()==null || subject.flowVersion()!=1 || prior.getApplicationVersion()!=2L
-                        : !input.getVisitId().equals(prior.getVisitId()) || !input.getFlowVersion().equals(subject.flowVersion()))
+                if (!input.getVisitId().equals(prior.getVisitId()) || !input.getFlowVersion().equals(subject.flowVersion()))
                     return invalid();
                 if (!prior.getDraftVersion().equals(input.getDraftVersion()+1)
                         || prior.getContentVersion()!=input.getContentVersion()+1
@@ -100,14 +97,13 @@ public class OfferService {
                     || !old.getCurrency().equals(input.getCurrency()) || !old.getPeriod().equals(input.getPeriod())
                     || !catalog.same(old,input) || !Objects.equals(old.getAgreedDate(), date)) return invalid();
             var visit = applications.visits(subject.companyId(), List.of(old.getVisitId())).get(old.getVisitId());
-            if (visit == null || (legacy ? visit.flowVersion() != 1 || old.getApplicationVersion() != 2L
-                    : !input.getVisitId().equals(old.getVisitId()) || !input.getFlowVersion().equals(visit.flowVersion())))
+            if (visit == null || !input.getVisitId().equals(old.getVisitId())
+                    || !input.getFlowVersion().equals(visit.flowVersion()))
                 return invalid();
             return receipt(old);
         }
         if (!input.getExpectedVersion().equals(subject.version()) || subject.visitId() == null
-                || (legacy ? subject.flowVersion() != 1 || subject.version() != 2L
-                        : !input.getVisitId().equals(subject.visitId()) || !input.getFlowVersion().equals(subject.flowVersion())))
+                || !input.getVisitId().equals(subject.visitId()) || !input.getFlowVersion().equals(subject.flowVersion()))
             return invalid();
         var locked = terms.terms(List.of(input.getSeatId()), false);
         if (locked.isEmpty()) return invalid();

@@ -175,7 +175,8 @@ def exercise(browser, web, sample):
         call("interview/result", review, reject=True)
         call("interview/result", review, "interviewer")
     screen("interview", "Offline Analyst")
-    draft = call("offer/create", dict(applicationId=app, expectedVersion=2, seatId=job["seatIds"][0],
+    draft = call("offer/create", dict(applicationId=app, expectedVersion=visit["version"], seatId=job["seatIds"][0],
+                                      flowVersion=visit["flowVersion"], visitId=visit["visitId"],
                  amount="17000.00", currency="CNY", period="MONTH", agreedDate="2035-03-12", requestId="draft"))
     offer = draft["offerId"]
     issue = dict(offerId=offer, expectedVersion=1, contentVersion=1, ruleVersion="f1", requestId="issue")

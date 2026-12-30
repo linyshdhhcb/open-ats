@@ -51,6 +51,12 @@ export function canIssue(access: OfferAccess, offer: Offer) {
     offer.ruleMatched && !!offer.ruleVersion?.trim();
 }
 
+export function canReviseTerms(offer: Offer, applicationVersion?: number) {
+  return offer.status === 'DRAFT' && offer.currentVisit === true &&
+    [offer.applicationId, offer.visitId, offer.flowVersion, offer.version, offer.contentVersion, applicationVersion]
+      .every(n => n != null && Number.isSafeInteger(n) && n > 0);
+}
+
 export function issueBody(access: OfferAccess, offer: Offer, requestId: string): OfferIssue | undefined {
   if (!canIssue(access, offer) || !offer.ruleVersion) return;
   return { offerId: offer.offerId, expectedVersion: offer.version, contentVersion: offer.contentVersion,
@@ -62,7 +68,7 @@ export function draftBody(access: OfferAccess, job: OpeningDetail | undefined, c
   const eligible = !card?.closedPeriod && !card?.paused && card?.eligibleFor === 'DRAFT' && Number.isSafeInteger(card.flowVersion) && card.flowVersion > 0 &&
     (card.flowVersion !== 1 || card.stage === 'INTERVIEW');
   if (!job || !access.owns(job) || !card || !eligible || card.openingId !== job.openingId ||
-    !card.visitId || !Number.isSafeInteger(card.visitId) || card.visitId < 1)
+    !card.visitId || ![card.applicationId, card.version, card.visitId].every(n => Number.isSafeInteger(n) && n > 0))
     return '请选择本人负责职位下可拟稿的应聘';
   if (!seatId || !job.seats.some(s => s.seatId === seatId && availableSeat(s))) return '请选择本职位的空闲名额';
   const amount = terms.amount.trim();

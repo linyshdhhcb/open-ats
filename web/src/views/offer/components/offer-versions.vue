@@ -5,6 +5,7 @@
   import { requestId } from '/@/utils/recruiting-id-utils';
   import { ui } from '/@/i18n/ui';
   import type { Offer, OfferCreate, OfferVersion } from '/@/types/offer/offer-types';
+  import { canReviseTerms } from '../offer-policy';
   import BasePay from './base-pay.vue';
   import TermsFields from './terms-fields.vue';
   import ResumeMarkdown from '../../candidate/components/resume-markdown.vue';
@@ -38,6 +39,7 @@
   async function save() {
     const row = props.row;
     if (busy.value || !current.value || !props.writable) return;
+    if (!canReviseTerms(row, current.value.applicationVersion)) return emit('reload');
     const values = extras.value?.values();
     if (!values || !amount.value) { problem.value = '请核对模板和必填薪资项'; return; }
     const body = retry.value ?? { ...values, amount: String(amount.value), period: period.value, currency: currency.value.trim().toUpperCase(),
@@ -69,7 +71,7 @@
       <a-select v-if="older" :value="older.contentVersion" style="min-width:100px"
         :options="data?.slice(1).map(v => ({ value: v.contentVersion, label: 'v' + v.contentVersion }))"
         @change="(n: number) => previous = n" />
-      <a-button v-if="writable && current.amount && row.status === 'DRAFT' && row.currentVisit" @click="editing = true">{{ $ui('修改条款') }}</a-button>
+      <a-button v-if="writable && current.amount && canReviseTerms(row, current.applicationVersion)" @click="editing = true">{{ $ui('修改条款') }}</a-button>
     </a-space>
     <div class="versions">
       <details v-for="v in versions" :key="v.contentVersion" open>

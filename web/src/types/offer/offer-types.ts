@@ -98,7 +98,7 @@ interface WorkRequest {
 }
 
 export interface WorkCommands {
-  respondOffline: WorkRequest & { issueSeq?: number; decision: 'ACCEPT' | 'REJECT'; respondedAt: string };
+  respondOffline: WorkRequest & { issueSeq: number; decision: 'ACCEPT' | 'REJECT'; respondedAt: string };
   reassign: WorkRequest & { responseId: number; previousAssignmentId: number; newEmployeeId: number };
   confirmRelease: WorkRequest & { responseId: number; revoked: true };
   confirmArrival: WorkRequest & { onboardingId: number; actualDate: string };
