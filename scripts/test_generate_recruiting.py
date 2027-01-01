@@ -15,9 +15,9 @@ class CatalogTest(unittest.TestCase):
 
     def test_current_grant_boundary(self):
         data = generator.catalog(self.source)
-        self.assertEqual(53, len(data["actions"]))
+        self.assertEqual(56, len(data["actions"]))
         self.assertEqual(52, data["maximumActionsPerGrant"])
-        self.assertEqual({"R03": 24, "R04": 43, "R09": 2, "R11": 1},
+        self.assertEqual({"R03": 25, "R04": 44, "R06": 1, "R07": 2, "R08": 1, "R09": 2, "R11": 1},
                          {key: len(item["actions"]) for key, item in data["roles"].items()})
         self.assertIn("APPLICATION_MIGRATE", data["roles"]["R04"]["actions"])
         self.assertNotIn("PRIVACY_EXECUTE", data["roles"]["R04"]["actions"])

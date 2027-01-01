@@ -1,6 +1,9 @@
 {
   "maximumActionsPerGrant": 52,
   "roles": {
+    "R06": {"label": "部门负责人", "fields": []},
+    "R07": {"label": "用人经理", "fields": []},
+    "R08": {"label": "简历评估人", "fields": []},
     "R04": {
       "label": "招聘 HR",
       "fields": [
@@ -88,6 +91,14 @@
     ]
   },
   "groups": [
+    {
+      "title": "招聘协作",
+      "actions": [
+        {"code": "DEPARTMENT_TOTALS", "label": "查看部门汇总", "roles": ["R06"]},
+        {"code": "TEAM_COLLABORATE", "label": "参与招聘协作", "roles": ["R03","R04","R07"]},
+        {"code": "SCREEN_EVALUATE", "label": "办理匿名评估", "roles": ["R07","R08"]}
+      ]
+    },
     {
       "title": "数据管理",
       "actions": [

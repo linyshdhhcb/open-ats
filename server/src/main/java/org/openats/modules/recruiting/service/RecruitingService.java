@@ -96,7 +96,7 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
                             "R04".equals(row.getRoleCode()) && actions.containsAll(List.of("APPLICATION_READ","RESUME_READ"))
                             && values(row.getFields()).contains("CONTACT");
                     if ("screen".equals(purpose)) return !actor.equals(row.getEmployeeId()) &&
-                            ("R03".equals(row.getRoleCode()) || "R04".equals(row.getRoleCode()) && actions.contains("APPLICATION_READ"));
+                            (actions.contains("SCREEN_EVALUATE") || "R03".equals(row.getRoleCode()) || "R04".equals(row.getRoleCode()) && actions.contains("APPLICATION_READ"));
                     if ("schedule".equals(purpose)) return "R09".equals(row.getRoleCode()) && actions.contains("INTERVIEW_RESULT");
                     if (!"R04".equals(row.getRoleCode())) return false;
                     return "release".equals(purpose) ? actions.containsAll(List.of("OFFER_READ", "OFFER_RELEASE"))
@@ -221,7 +221,7 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
     public ApiResponse<RecruitingReceiptVO> grant(RecruitingGrantDTO input) {
         Long actor = identity.currentStaffId();
         Long target = input.getEmployeeId();
-        if (actor == null || actor.equals(target)) return denied();
+        if (actor == null || actor.equals(target) || ("R06".equals(input.getRoleCode()) && input.getDepartmentId()==null)) return denied();
         Long company = input.getCompanyId();
         // All changes to a company's grants acquire the same row before re-checking delegation.
         Approval approved = policyFor(mapper.company(company, true));
@@ -326,11 +326,12 @@ public class RecruitingService implements OpeningAccess, ConfigurationAccess {
         if (approved == null || !active(employee) || !row.getMemberDepartment().equals(employee.getDepartmentId())
                 || !approved.getDepartmentIds().contains(row.getMemberDepartment())
                 || !approved.getMemberEmployeeIds().contains(row.getEmployeeId())) return "INACTIVE";
+        if ("R06".equals(row.getRoleCode()) && row.getDepartmentId()==null) return "INACTIVE";
         boolean valid = switch (row.getRoleCode()) {
             case "R02" -> row.getEmployeeId().equals(approved.getAdminEmployeeId())
                     && row.getDepartmentId() == null && "MANAGE_ASSIGNMENTS".equals(row.getActions())
                     && row.getFields().isEmpty();
-            case "R03", "R04", "R09", "R11" -> RecruitingRolePolicy.allowed(row.getRoleCode(), row.getEmployeeId(),
+            case "R03", "R04", "R06", "R07", "R08", "R09", "R11" -> RecruitingRolePolicy.allowed(row.getRoleCode(), row.getEmployeeId(),
                     values(row.getActions()), values(row.getFields()), approved);
             default -> false;
         };

@@ -5,6 +5,28 @@
     "SALARY": "薪资"
   },
   "roles": {
+    "R06": {
+      "label": "部门负责人",
+      "actions": [
+        "DEPARTMENT_TOTALS"
+      ],
+      "fields": []
+    },
+    "R07": {
+      "label": "用人经理",
+      "actions": [
+        "SCREEN_EVALUATE",
+        "TEAM_COLLABORATE"
+      ],
+      "fields": []
+    },
+    "R08": {
+      "label": "简历评估人",
+      "actions": [
+        "SCREEN_EVALUATE"
+      ],
+      "fields": []
+    },
     "R04": {
       "label": "招聘 HR",
       "actions": [
@@ -50,6 +72,7 @@
         "RESUME_READ",
         "RESUME_REUSE",
         "SALARY_WRITE",
+        "TEAM_COLLABORATE",
         "TRANSFER_EXPORT"
       ],
       "fields": [
@@ -100,6 +123,7 @@
         "PRIVACY_POLICY",
         "PRIVACY_REGISTER",
         "PRIVACY_REVIEW",
+        "TEAM_COLLABORATE",
         "TRANSFER_EXPORT"
       ],
       "fields": [
@@ -109,6 +133,9 @@
     }
   },
   "actions": {
+    "DEPARTMENT_TOTALS": "查看部门汇总",
+    "TEAM_COLLABORATE": "参与招聘协作",
+    "SCREEN_EVALUATE": "办理匿名评估",
     "PRIVACY_REGISTER": "登记隐私请求",
     "PRIVACY_ASSIGN": "分派隐私请求",
     "PRIVACY_REVIEW": "审核隐私请求",
@@ -167,6 +194,14 @@
     "MANAGE_ASSIGNMENTS": "管理分工"
   },
   "groups": [
+    {
+      "title": "招聘协作",
+      "codes": [
+        "DEPARTMENT_TOTALS",
+        "TEAM_COLLABORATE",
+        "SCREEN_EVALUATE"
+      ]
+    },
     {
       "title": "数据管理",
       "codes": [

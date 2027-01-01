@@ -41,7 +41,7 @@ final class RecruitingRolePolicy {
             case "R03" -> approved.getManagerEmployeeIds().contains(target)
                     && (actions.stream().noneMatch(a -> a.startsWith("PRIVACY_") && !"PRIVACY_REGISTER".equals(a))
                     || approved.getPrivacyEmployeeIds().contains(target));
-            case "R04" -> true;
+            case "R04", "R06", "R07", "R08" -> true;
             case "R11" -> approved.getApproverEmployeeIds().contains(target) && fields.equals(List.of("SALARY"));
             case "R09" -> approved.getInterviewerEmployeeIds().contains(target)
                     && actions.contains("INTERVIEW_RESULT") && fields.isEmpty();

@@ -40,7 +40,7 @@
       <template v-if="mode === 'grant'">
         <a-form-item :label="$ui('授权范围')" required>
           <a-select v-model:value="department" :placeholder="$ui('选择全公司或指定部门')">
-            <a-select-option value="all">{{ $ui('全公司') }}</a-select-option>
+            <a-select-option v-if="roleCode !== 'R06'" value="all">{{ $ui('全公司') }}</a-select-option>
             <a-select-option v-for="id in company?.departmentIds" :key="id" :value="id">{{ company?.departmentNames?.[id] || $ui("部门 ") + id }}</a-select-option>
           </a-select>
         </a-form-item>

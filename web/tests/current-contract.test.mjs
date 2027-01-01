@@ -11,7 +11,7 @@ test('the grant limit is distinct from the combined role vocabulary and labels e
   assert.equal(catalog.maximumActionsPerGrant, 52);
   const scope = { grantableActions: Object.keys(actionLabels), grantableFields: ['CONTACT', 'SALARY'] };
   const union = new Set(grantRoles.flatMap(role => grantOptions(role, scope).actions));
-  assert.equal(union.size, 53);
+  assert.equal(union.size, 56);
   assert.equal(union.has('MANAGE_ASSIGNMENTS'), false);
   assert.equal(union.has('BRAND_CONFIG'), false);
   assert.deepEqual([...union].sort(), Object.keys(catalog.actions).sort());
@@ -66,4 +66,16 @@ test('profile writes project editable fields and only the explicit avatar operat
   assert.equal(FILE_FOLDER_TYPE_ENUM.COMMON.value, 1);
   assert.deepEqual(Object.keys(MESSAGE_TYPE_ENUM), ['MAIL']);
   assert.equal(MESSAGE_TYPE_ENUM.MAIL.value, 1);
+});
+
+test('dedicated collaboration roles never imply access to the resume or compensation', () => {
+  const all = { grantableActions: Object.keys(actionLabels), grantableFields: ['CONTACT', 'SALARY'] };
+  for (const [role, expected] of Object.entries({
+    R06: ['DEPARTMENT_TOTALS'], R07: ['SCREEN_EVALUATE', 'TEAM_COLLABORATE'], R08: ['SCREEN_EVALUATE'],
+  })) {
+    const options = grantOptions(role, all);
+    assert.deepEqual(options.actions, expected);
+    assert.deepEqual(options.fields, []);
+    assert.deepEqual(grantOptions(role, {}).actions, []);
+  }
 });

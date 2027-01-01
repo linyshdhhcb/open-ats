@@ -9,7 +9,7 @@ public final class RecruitingCatalog {
 
     public static final int MAX_ACTIONS = 52;
     public static final int MAX_FIELDS = 2;
-    public static final String ROLE_PATTERN = "R04|R11|R09|R03";
+    public static final String ROLE_PATTERN = "R06|R07|R08|R04|R11|R09|R03";
     public static final Map<String, String> CONFIG_PERMISSIONS = Map.ofEntries(
             Map.entry("BRAND_CONFIG", "application:brand"),
             Map.entry("FORM_READ", "application:formRead"),
@@ -22,6 +22,9 @@ public final class RecruitingCatalog {
             Map.entry("TEMPLATE_QUERY", "opening:templateQuery"),
             Map.entry("TEMPLATE_SAVE", "opening:templateSave"));
     public static final Map<String, Set<String>> ACTIONS = Map.of(
+            "R06", Set.of("DEPARTMENT_TOTALS"),
+            "R07", Set.of("SCREEN_EVALUATE", "TEAM_COLLABORATE"),
+            "R08", Set.of("SCREEN_EVALUATE"),
             "R04", Set.of(
                     "APPLICATION_ADVANCE", "APPLICATION_CASE_CREATE", "APPLICATION_CASE_DECISION",
                     "APPLICATION_CASE_READ", "APPLICATION_CORRECT", "APPLICATION_ELIMINATE",
@@ -37,7 +40,7 @@ public final class RecruitingCatalog {
                     "OPENING_RESOLVE_DISPOSITION", "OPENING_RESUME_INTAKE", "OPENING_REVISE_JD",
                     "OPENING_STOP_INTAKE", "OPENING_UNFREEZE_SEAT", "PRIVACY_REGISTER",
                     "RESUME_READ", "RESUME_REUSE", "SALARY_WRITE",
-                    "TRANSFER_EXPORT"),
+                    "TEAM_COLLABORATE", "TRANSFER_EXPORT"),
             "R11", Set.of("OFFER_APPROVE"),
             "R09", Set.of("INTERVIEW_ATTENDANCE", "INTERVIEW_RESULT"),
             "R03", Set.of(
@@ -48,8 +51,12 @@ public final class RecruitingCatalog {
                     "OPENING_RESOLVE_DISPOSITION", "OPENING_RESUME_INTAKE", "OPENING_REVISE_JD",
                     "OPENING_STOP_INTAKE", "OPENING_UNFREEZE_SEAT", "PRIVACY_ASSIGN",
                     "PRIVACY_DOWNLOAD", "PRIVACY_EXECUTE", "PRIVACY_POLICY",
-                    "PRIVACY_REGISTER", "PRIVACY_REVIEW", "TRANSFER_EXPORT"));
+                    "PRIVACY_REGISTER", "PRIVACY_REVIEW", "TEAM_COLLABORATE",
+                    "TRANSFER_EXPORT"));
     public static final Map<String, Set<String>> FIELDS = Map.of(
+            "R06", Set.of(),
+            "R07", Set.of(),
+            "R08", Set.of(),
             "R04", Set.of("CONTACT", "SALARY"),
             "R11", Set.of("SALARY"),
             "R09", Set.of(),

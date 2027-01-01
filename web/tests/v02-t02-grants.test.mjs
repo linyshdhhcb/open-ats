@@ -25,7 +25,7 @@ test('A32 configuration is personal, company-bound, explicit and never offered f
 });
 
 test('A33 full role catalogs are grouped once and the approved transfer and privacy actions fit', () => {
-  const sizes = { R03: 24, R04: 43, R09: 2 };
+  const sizes = { R03: 25, R04: 44, R09: 2 };
   for (const [role, size] of Object.entries(sizes)) {
     const { actions, sections, fields } = grantOptions(role, all);
     assert.equal(actions.length, size);
