@@ -63,7 +63,16 @@ class InterviewAccessPostgresTest extends InterviewPostgresFixture {
             assertFalse(booking.choose(loser,options.get(0).optionId(),options.get(1).optionId()));
             assertTrue(booking.options(loser).get(1).selected());
             assertTrue(booking.choose(loser,options.get(2).optionId(),options.get(1).optionId()));
-            assertTrue(booking.options(loser).get(2).selected());
+            var selected = booking.options(loser).get(2);
+            assertTrue(selected.selected());
+            assertFalse(booking.cancelSelected(won ? application : another, selected.optionId(), selected.arrangementVersion()));
+            assertFalse(booking.cancelSelected(loser, selected.optionId(), selected.arrangementVersion()-1));
+            assertFalse(booking.cancelSelected(loser, options.get(1).optionId(), selected.arrangementVersion()));
+            assertTrue(booking.cancelSelected(loser, selected.optionId(), selected.arrangementVersion()));
+            assertTrue(booking.options(loser).isEmpty());
+            assertTrue(booking.cancelledRounds(loser).contains(selected.roundNo()));
+            assertFalse(booking.cancelSelected(loser, selected.optionId(), selected.arrangementVersion()));
+            assertFalse(booking.options(won ? application : another).isEmpty());
         } finally {
             pool.shutdownNow();
         }

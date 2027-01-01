@@ -6,7 +6,7 @@ import org.apache.ibatis.annotations.*;
 @Mapper
 public interface AccountMapper {
     record Account(Long id, String email) {}
-    record Item(Long accessId, Long applicationId, String title, String stage) {}
+    record Item(Long accessId, Long applicationId, String title, String stage, Long publicationId) {}
 
     @Delete("DELETE FROM t_portal_account WHERE verified_at IS NULL AND proof_until < now()-interval '1 day'")
     void clean();
@@ -17,12 +17,17 @@ public interface AccountMapper {
         """)
     void challenge(String email,String hash);
 
+    @Update("UPDATE t_portal_account SET proof_hash=NULL,proof_until=NULL WHERE email=#{email} AND proof_hash=#{hash}")
+    void invalidate(String email, String hash);
+
     @Update("""
         UPDATE t_portal_account SET proof_hash=NULL,proof_until=NULL,verified_at=clock_timestamp(),
+            personal_hash=#{personal},credential_version=credential_version+CASE WHEN #{enroll} THEN 1 ELSE 0 END,
             session_hash=#{session},session_until=clock_timestamp()+interval '30 minutes'
         WHERE email=#{email} AND proof_hash=#{hash} AND proof_until>clock_timestamp()
+          AND ((personal_hash IS NULL AND #{enroll}) OR (personal_hash=#{personal} AND NOT #{enroll}))
         """)
-    int verify(String email,String hash,String session);
+    int verify(String email,String hash,String session,String personal,boolean enroll);
 
     @Select("""
         SELECT account_id AS id,email FROM t_portal_account
@@ -36,7 +41,7 @@ public interface AccountMapper {
     @Select("""
         SELECT a.access_id,a.application_id,coalesce(p.content->>'title','应聘') title,
             CASE WHEN a.application_id IS NULL THEN '草稿' WHEN t.stage='ARRIVED' THEN '已到岗'
-                 WHEN t.terminal_at IS NOT NULL THEN '已结束' ELSE '进行中' END stage
+                 WHEN t.terminal_at IS NOT NULL THEN '已结束' ELSE '进行中' END stage, p.publication_id
         FROM t_portal_access a LEFT JOIN t_application t USING(company_id,application_id)
         LEFT JOIN t_portal_intake i ON i.access_id=a.access_id AND i.company_id=a.company_id
         LEFT JOIN t_opening_publication p ON p.publication_id=coalesce(a.publication_id,i.publication_id) AND p.company_id=a.company_id

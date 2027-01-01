@@ -160,6 +160,10 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
             var unpublished=new HashMap<>(content);
             unpublished.remove("minimum"); unpublished.remove("maximum"); unpublished.put("disclosePay",false);
             replacement.put("content",unpublished);
+            policy.setEnabled(false);
+            assertTrue(publicJobs().isEmpty());
+            assertNull(bean(org.openats.modules.opening.service.PublicationService.class).acceptingCompany(publication.asLong()));
+            policy.setEnabled(true);
             policy.setPayRequiredOpenings(java.util.Set.of(id));
             assertNotEquals(0,write(HR,"publish",replacement).get("code").asInt());
             policy.setPayRequiredOpenings(java.util.Set.of());
@@ -167,6 +171,7 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
             assertNotEquals(0,write(HR,"publish",replacement).get("code").asInt());
             assertEquals(publication.asLong(),publicJobs().get(0).get("publicationId").asLong());
         } finally {
+            policy.setEnabled(true);
             policy.setPayRequired(false);
             policy.setPayRequiredOpenings(java.util.Set.of());
             policy.setEmbedOrigins(List.of());

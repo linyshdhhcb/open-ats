@@ -364,5 +364,16 @@ class InvitationAccessPostgresTest extends InterviewPostgresFixture {
         verify(bean(JavaMailSender.class),times(1)).send(any(SimpleMailMessage.class));
         assertTrue(queue.receipt(lease.itemId(),1,Receipt.ACCEPTED));
         assertFalse(queue.receipt(lease.itemId(),1,Receipt.UNKNOWN));
+        var bounce=Map.of("companyId",company,"batchId",batch.required("batchId").asLong(),
+                "itemId",lease.itemId(),"attempt",1,"reason","ADDRESS");
+        denied(submit(BACKUP,INVITATION+"bounce",bounce));
+        success(submit(HR,INVITATION+"bounce",bounce));
+        success(submit(HR,INVITATION+"bounce",bounce));
+        assertEquals("BOUNCED",mapper.item(company,lease.itemId()).status());
+        rejected(submit(HR,INVITATION+"bounce",Map.of("companyId",company,"batchId",batch.required("batchId").asLong(),
+                "itemId",lease.itemId(),"attempt",1,"reason","POLICY")));
+        assertNull(bean(org.openats.modules.interview.mapper.InterviewMapper.class)
+                .verifiedContact(company,mapper.item(company,lease.itemId()).applicationId()));
+        assertFalse(queue.receipt(lease.itemId(),1,Receipt.DELIVERED));
     }
 }

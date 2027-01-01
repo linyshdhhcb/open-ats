@@ -23,6 +23,12 @@ public interface InvitationMapper {
     Item find(Key key);
     Long enqueue(@Param("key") Key key, @Param("consent") Long consent, @Param("actor") Long actor);
     Item item(@Param("company") Long company, @Param("id") Long id);
+    @org.apache.ibatis.annotations.Select("""
+        SELECT EXISTS(SELECT FROM t_interview_invite_item WHERE company_id=#{company} AND item_id=#{item}
+          AND actor_id=#{actor} AND attempt=#{attempt} AND bounce_reason=#{reason})
+        """)
+    boolean sameBounce(Long company, Long item, Long actor, Integer attempt, String reason);
+    int bounce(Long company, Long item, Long actor, Integer attempt, String reason);
     int retry(@Param("item") Item item, @Param("actor") Long actor);
 
     int recover();

@@ -209,6 +209,10 @@
 | POST | /portal/profile | PUBLIC | - | PortalController.profile | 查看单份本人记录，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/change | PUBLIC | - | PortalController.change | 请求变更联系邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/confirm | PUBLIC | - | PortalController.confirm | 确认新旧邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| POST | /portal/recover | PUBLIC | - | ContactReviewController.claim | 复核凭据和新邮箱独立验证 | 数据库 | PrivacyAccessPostgresTest#contactReview |
+| POST | /application/contact/start | application:register | 332 | ContactReviewController.start | 本人负责且有联系权限的应聘 | 数据库 | PrivacyAccessPostgresTest#contactReview |
+| POST | /privacy/contact/queue | privacy:review | 413 | ContactReviewController.queue | 仅本公司获准的独立复核范围 | 数据库 | PrivacyAccessPostgresTest#contactReview |
+| POST | /privacy/contact/decide | privacy:review | 413 | ContactReviewController.decide | 有效分工，禁止自审或旧版审核 | 数据库 | PrivacyAccessPostgresTest#contactReview |
 | POST | /portal/consent | PUBLIC | - | PortalController.consent | 储备和面试联系分用途独立授权、撤销、版本校验，换邮箱终止旧联系授权 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/logout | PUBLIC | - | PortalController.logout | 退出本人访问，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | GET | /careers/embed | PUBLIC | - | PublicationController.embed | 仅启用后返回核准站点可嵌入的公开列表 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
@@ -338,6 +342,7 @@
 | POST | /interview/invitation/detail | interview:invite | 319 | InvitationController.detail | 仅本人批次，明细按当前可见范围返回 | 数据库 | InvitationAccessPostgresTest#invitationBatchesAndRecovery, InvitationAccessPostgresTest#invitationChangesBeforeDelivery, InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries |
 | POST | /interview/invitation/queryPage | interview:invite | 319 | InvitationController.queryPage | 仅本人批次，无权对象不暴露详情 | 数据库 | InvitationAccessPostgresTest#invitationBatchesAndRecovery, InvitationAccessPostgresTest#invitationChangesBeforeDelivery, InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries |
 | POST | /interview/invitation/retry | interview:invite | 319 | InvitationController.retry | 仅明确失败且仍可发项，按尝试号防并发重试 | 数据库 | InvitationAccessPostgresTest#invitationBatchesAndRecovery, InvitationAccessPostgresTest#invitationChangesBeforeDelivery, InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries |
+| POST | /interview/invitation/bounce | interview:invite | 319 | InvitationController.bounce | 本人批次当前有效投递尝试，退信不自动重发 | 数据库 | InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries |
 | POST | /application/forms/history | application:formRead | 401 | FormController.history | R02 查看本公司同类表单历史，不读取申请内容 | 数据库 | ApplicationAccessPostgresTest#versionedForms |
 | POST | /application/forms/save | application:formEdit | 402 | FormController.save | R02 按上次修订号保存新草稿 | 数据库 | ApplicationAccessPostgresTest#versionedForms |
 | POST | /application/forms/publish | application:formPublish | 403 | FormController.publish | R02 核对草稿及版本后发布，只更新同类别当前发布 | 数据库 | ApplicationAccessPostgresTest#versionedForms |

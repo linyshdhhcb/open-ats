@@ -23,6 +23,13 @@ class InvitationMailTest {
         assertEquals(Outcome.FAILED,mail.sendInvitation(recipient,2,42,1));
         verifyNoInteractions(transport);
         ReflectionTestUtils.setField(mail,"clientMail","staff@example.invalid");
+        for (String field : java.util.List.of("portalMail","portalEnabled")) {
+            ReflectionTestUtils.setField(mail,field,false);
+            assertEquals(Outcome.FAILED,mail.sendInvitation(recipient,2,42,1));
+            assertEquals(false,mail.deliver(recipient,"本人访问","fixture"));
+            verifyNoInteractions(transport);
+            ReflectionTestUtils.setField(mail,field,true);
+        }
         ReflectionTestUtils.setField(mail,"portalUrl","https://example.invalid/portal");
         assertEquals(Outcome.ACCEPTED,mail.sendInvitation(recipient,2,42,2));
         var sent = ArgumentCaptor.forClass(SimpleMailMessage.class);

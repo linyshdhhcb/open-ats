@@ -182,7 +182,7 @@ public class PortalController {
     @NoNeedLogin
     @Operation(summary = "确认新旧邮箱")
     @PostMapping("/portal/confirm")
-    public ApiResponse<Void> confirm(@RequestHeader(value = "X-Portal-Session", defaultValue = "") String session,
+    public ApiResponse<String> confirm(@RequestHeader(value = "X-Portal-Session", defaultValue = "") String session,
             @Valid @RequestBody PortalDTO.Confirmation input) {
         return service.confirm(session, input);
     }

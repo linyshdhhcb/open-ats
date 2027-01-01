@@ -96,7 +96,10 @@ public class PortalService {
     public ApiResponse<PortalVO> book(String session, org.openats.modules.application.dto.PortalDTO.Book input) {
         var user = portal.bySession(digest(session));
         if (user == null || user.getApplicationId() == null) return invalid();
-        if (!booking.choose(user.getApplicationId(), input.optionId(), input.previous(), input.arrangementVersion()))
+        if (input.cancel()) {
+            if (input.previous()!=null || !booking.cancelSelected(user.getApplicationId(), input.optionId(), input.arrangementVersion()))
+                return ApiResponse.userErrorParam("面试安排已变化，请刷新");
+        } else if (!booking.choose(user.getApplicationId(), input.optionId(), input.previous(), input.arrangementVersion()))
             return ApiResponse.userErrorParam("时段已变化或已被预约，请刷新后重选");
         return profile(user);
     }
@@ -262,18 +265,28 @@ public class PortalService {
     }
 
     @Transactional
-    public ApiResponse<Void> confirm(String session, PortalDTO.Confirmation input) {
+    public ApiResponse<String> confirm(String session, PortalDTO.Confirmation input) {
         var row = portal.bySession(digest(session));
         if (row == null || !row.isProofLive() || row.getPendingEmail() == null
                 || !digest(input.oldProof()).equals(row.getProofHash())
                 || !digest(input.newProof()).equals(row.getNewProofHash())) return invalid();
-        if (portal.changeEmail(row) != 1) return invalid();
+        return rotateContact(row);
+    }
+
+    ApiResponse<String> rotateContact(PortalAccessEntity row) {
+        String reference = token();
+        row.setReferenceHash(digest(reference));
+        if (portal.changeEmail(row) != 1) {
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return invalid();
+        }
+        portal.revokeGuest(row.getAccessId());
         var history = portal.history(row.getAccessId(),CONTACT);
         if (!history.isEmpty() && "GRANT".equals(history.get(0).action()))
             portal.event(row.getAccessId(),"REVOKE",CONTACT,CONTACT_NOTICE);
         if (row.getApplicationId()!=null) portal.stopContact(row.getApplicationId());
         record(row, "CHANGE_EMAIL");
-        return ApiResponse.ok();
+        return ApiResponse.ok(reference);
     }
 
     @Transactional

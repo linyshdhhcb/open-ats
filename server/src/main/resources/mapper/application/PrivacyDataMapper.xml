@@ -176,7 +176,9 @@
                 (SELECT resume_id FROM changed UNION ALL SELECT resume_id FROM t_application_supplement
                     WHERE application_id IN (SELECT application_id FROM changed))
         )
-        UPDATE t_portal_access SET privacy_state=#{state},reference_hash=#{reference},account_id=NULL,verified_at=NULL,
+        UPDATE t_portal_access SET review_email=NULL,review_ticket_hash=NULL,review_proof_hash=NULL,
+            review_state=CASE WHEN review_state IN ('PENDING','APPROVED') THEN 'INVALID' ELSE review_state END,
+            privacy_state=#{state},reference_hash=#{reference},account_id=NULL,verified_at=NULL,
             session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL,pending_email=NULL,new_proof_hash=NULL
         WHERE company_id=#{row.companyId} AND (application_id=#{row.applicationId} OR access_id=#{row.accessId})
             AND privacy_state!='ERASED'

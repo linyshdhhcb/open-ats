@@ -21,7 +21,8 @@
         ORDER BY batch_id DESC LIMIT #{size} OFFSET #{offset}
     </select>
     <sql id="itemColumns">
-        item_id,company_id,application_id,interview_id,schedule_version,access_id,consent_id,actor_id,status,attempt,lease_until
+        item_id,company_id,application_id,interview_id,schedule_version,access_id,consent_id,actor_id,
+        CASE WHEN bounced_at IS NOT NULL THEN 'BOUNCED' ELSE status END AS status,attempt,lease_until
     </sql>
     <select id="find" resultType="org.openats.modules.interview.mapper.InvitationMapper$Item">
         SELECT <include refid="itemColumns"/> FROM t_interview_invite_item
@@ -61,7 +62,7 @@
         UPDATE t_interview_invite_item SET status='CLAIMED',updated_at=statement_timestamp(),
             lease_until=statement_timestamp()+INTERVAL '2 minutes'
         WHERE item_id=#{itemId} AND attempt=#{attempt} AND <include refid="available"/>
-        RETURNING <include refid="itemColumns"/>
+        RETURNING item_id,company_id,application_id,interview_id,schedule_version,access_id,consent_id,actor_id,status,attempt,lease_until
     </select>
     <select id="lockContact" resultType="long" flushCache="true" useCache="false">
         SELECT access_id FROM t_portal_access
@@ -88,9 +89,17 @@
         UPDATE t_interview_invite_item SET status='INVALID',updated_at=statement_timestamp(),lease_until=NULL
         <include refid="ownLease"/>
     </update>
+    <update id="bounce">
+        UPDATE t_interview_invite_item SET bounced_at=statement_timestamp(),bounce_reason=#{reason},
+            updated_at=statement_timestamp(),attempt_history=attempt_history || jsonb_build_array(
+                jsonb_build_object('attempt',CAST(#{attempt} AS integer),'actor',CAST(#{actor} AS bigint),
+                    'result','BOUNCED','reason',CAST(#{reason} AS text),'at',statement_timestamp()))
+        WHERE company_id=#{company} AND item_id=#{item} AND actor_id=#{actor} AND attempt=#{attempt}
+            AND bounced_at IS NULL AND status IN ('ACCEPTED','DELIVERED','UNKNOWN')
+    </update>
     <update id="receipt">
         UPDATE t_interview_invite_item SET status=#{outcome},updated_at=statement_timestamp(),lease_until=NULL
-        WHERE item_id=#{itemId} AND attempt=#{attempt} AND
+        WHERE item_id=#{itemId} AND attempt=#{attempt} AND bounced_at IS NULL AND
             (status='SENDING' OR (status='UNKNOWN' AND #{outcome} IN ('DELIVERED','ACCEPTED','FAILED'))
              OR (status='ACCEPTED' AND #{outcome}='DELIVERED'))
     </update>

@@ -46,10 +46,14 @@ public class MailService implements LoginCodeSender, org.openats.modules.notific
         org.openats.modules.notification.api.InterviewMail {
     @Value("${openats.portal.url:}")
     private String portalUrl;
+    @Value("${openats.portal.mail-enabled:true}")
+    private boolean portalMail = true;
+    @Value("${openats.portal.enabled:true}")
+    private boolean portalEnabled = true;
 
     @Override
     public Outcome sendInvitation(String address, int roundNo, long itemId, int attempt) {
-        if (StringUtils.isBlank(clientMail) || StringUtils.isBlank(address)) return Outcome.FAILED;
+        if (!portalEnabled || !portalMail || StringUtils.isBlank(clientMail) || StringUtils.isBlank(address)) return Outcome.FAILED;
         var message = new org.springframework.mail.SimpleMailMessage();
         message.setFrom(clientMail);
         message.setTo(address);
@@ -69,7 +73,7 @@ public class MailService implements LoginCodeSender, org.openats.modules.notific
 
     @Override
     public boolean deliver(String address, String action, String proof) {
-        if (StringUtils.isBlank(clientMail)) return false;
+        if (!portalEnabled || !portalMail || StringUtils.isBlank(clientMail)) return false;
         var message = new org.springframework.mail.SimpleMailMessage();
         message.setFrom(clientMail);
         message.setTo(address);

@@ -61,6 +61,7 @@ public class StaffAuthenticationConfiguration {
                 path.matcher(HttpMethod.POST, "/portal/upload"),
                 path.matcher(HttpMethod.POST, "/portal/profile"),
                 path.matcher(HttpMethod.POST, "/portal/change"),
+                path.matcher(HttpMethod.POST, "/portal/recover"),
                 path.matcher(HttpMethod.POST, "/portal/confirm"),
                 path.matcher(HttpMethod.POST, "/portal/consent"),
                 path.matcher(HttpMethod.POST, "/portal/logout"),

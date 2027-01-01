@@ -28,4 +28,9 @@ public interface InvitationDTO {
 
     record Retry(@NotNull @Positive Long companyId, @NotNull @Positive Long batchId,
                  @NotNull @Positive Long itemId, @NotNull @Positive Integer attempt) implements InvitationDTO {}
+
+    record Bounce(@NotNull @Positive Long companyId, @NotNull @Positive Long batchId,
+                  @NotNull @Positive Long itemId, @NotNull @Positive Integer attempt,
+                  @NotNull @jakarta.validation.constraints.Pattern(regexp="ADDRESS|MAILBOX|POLICY|OTHER") String reason)
+            implements InvitationDTO {}
 }

@@ -31,7 +31,7 @@ def prepare(url, conn):
         conn.execute("""INSERT INTO t_portal_account(email,proof_hash,proof_until)
                         VALUES(%s,%s,now()+interval '5 minutes')""",
                      (email,hashlib.sha256(proof.encode()).hexdigest()))
-        account = post("account/login",dict(email=email,proof=proof))
+        account = post("account/login",dict(email=email,proof=proof,personal=secrets.token_hex(32),enroll=True))
         session = post("account/draft",dict(id=1),account)
         post("submit",dict(publicationId=1,revision=0,intentConfirmed=True,
                            answers=dict(name=f"Fixture {n}",EDUCATION="Demo",resumeText="Example CV")),session)

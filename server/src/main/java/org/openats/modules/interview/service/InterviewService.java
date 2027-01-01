@@ -67,6 +67,20 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         return true;
     }
 
+    @Override
+    @Transactional
+    public boolean cancelSelected(Long application, Long option, long version) {
+        if (mapper.lockBookingCompany(application, option) == null) return false;
+        Long interview = mapper.lockBooking(application, option);
+        if (interview == null || !option.equals(mapper.selected(interview))) return false;
+        var slot = mapper.slot(option);
+        if (slot == null || slot.arrangementVersion() != version) return false;
+        requireOne(mapper.cancel(interview));
+        mapper.retireOptions(interview);
+        mapper.invalidateParticipationVersions(interview);
+        return true;
+    }
+
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
             .withResolverStyle(ResolverStyle.STRICT);
     static final List<String> SCHEDULER = List.of("OPENING_READ", "APPLICATION_READ", "INTERVIEW_SCHEDULE");

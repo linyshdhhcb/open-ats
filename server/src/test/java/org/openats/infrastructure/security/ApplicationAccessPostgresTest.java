@@ -683,7 +683,9 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertFalse(brand.has("loginFailMaxTimes"));
         assertTrue(brand.has("headline"));
         success(portal("account/send",null,address));
-        var login = Map.of("email",email,"proof",proofs.get(proofs.size()-1));
+        var mailProof = proofs.get(proofs.size()-1);
+        assertNotEquals(0,portal("account/login",null,Map.of("email",email,"proof",mailProof)).required("code").asInt());
+        var login = Map.of("email",email,"proof",mailProof,"personal","a".repeat(64),"enroll",true);
         String session = success(portal("account/login",null,login)).asText();
         assertNotEquals(0,portal("account/login",null,login).required("code").asInt());
         assertEquals(0,success(portal("account/mine",session,Map.of())).size());
@@ -697,7 +699,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertNotEquals(0,portal("account/open",null,item).required("code").asInt());
         String other="another@example.invalid";
         success(portal("account/send",null,Map.of("email",other)));
-        String second=success(portal("account/login",null,Map.of("email",other,"proof",proofs.get(proofs.size()-1)))).asText();
+        String second=success(portal("account/login",null,Map.of("email",other,"proof",proofs.get(proofs.size()-1),"personal","b".repeat(64),"enroll",true))).asText();
         assertNotEquals(0,portal("account/open",second,item).required("code").asInt());
         success(portal("request",null,Map.of("reference",old)));
         var bind=Map.of("reference",old,"proof",proofs.get(proofs.size()-1));
@@ -705,7 +707,17 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         success(portal("account/bind",session,bind));
         assertNotEquals(0,portal("account/bind",session,bind).required("code").asInt());
         assertEquals(2,success(portal("account/mine",session,Map.of())).size());
+        success(portal("account/send",null,address));
+        String sharedProof = proofs.get(proofs.size()-1);
+        for (boolean enroll : List.of(true,false)) {
+            assertNotEquals(0,portal("account/login",null,Map.of("email",email,"proof",sharedProof,
+                    "personal","c".repeat(64),"enroll",enroll)).required("code").asInt());
+        }
+        assertEquals(2,success(portal("account/mine",session,Map.of())).size());
         success(portal("account/logout",session,Map.of()));
+        var fresh = success(portal("account/login",null,Map.of("email",email,"proof",sharedProof,
+                "personal","a".repeat(64)))).asText();
+        assertEquals(2,success(portal("account/mine",fresh,Map.of())).size());
         assertNotEquals(0,portal("account/mine",session,Map.of()).required("code").asInt());
     }
 
@@ -784,7 +796,9 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertNotEquals(0, portal("consent", session, grant).required("code").asInt());
         assertEquals(0, portal("change", session, Map.of("email", "new@example.invalid")).required("code").asInt());
         assertNotEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(4), "newProof", proofs.get(4))).required("code").asInt());
-        assertEquals(0, portal("confirm", session, Map.of("oldProof", proofs.get(3), "newProof", proofs.get(4))).required("code").asInt());
+        String rotated = success(portal("confirm", session, Map.of("oldProof", proofs.get(3), "newProof", proofs.get(4)))).asText();
+        assertNotEquals(a, rotated);
+        assertNotEquals(0, portal("request", null, Map.of("reference", a)).required("code").asInt());
         assertEquals("REVOKE",db.queryForObject("""
                 SELECT action FROM t_portal_event e JOIN t_portal_access p USING(company_id,access_id,application_id) WHERE e.application_id=?
                   AND purpose='INTERVIEW_CONTACT' ORDER BY event_id DESC LIMIT 1
@@ -803,7 +817,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertNotEquals(0, portal("profile", other, Map.of()).required("code").asInt());
         org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("fixture"))
                 .when(sender).send(org.mockito.Mockito.any(org.springframework.mail.SimpleMailMessage.class));
-        assertNotEquals(0, portal("request", null, Map.of("reference", a)).required("code").asInt());
+        assertNotEquals(0, portal("request", null, Map.of("reference", rotated)).required("code").asInt());
         assertEquals(1, db.queryForObject("SELECT count(*) FROM t_portal_event WHERE action='DELIVERY_FAILED'", Integer.class));
         org.mockito.Mockito.reset(sender);
     }

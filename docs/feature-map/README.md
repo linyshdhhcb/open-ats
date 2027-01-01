@@ -19,7 +19,7 @@
 | brand | 310 | application/brand portal/account/site | 公司管理员发布三语品牌，官网切换语言 | 展示当前品牌及缺译回落 | 无品牌授权不能发布 | careers recruiting |
 | guest | - | portal/guest | 从职位详情免注册建稿、保存本人续填码、跨设备核验、退出、弃稿及核对回执 | 仅限当前稿，受理只发生一次 | 共用邮箱不共享答案、附件或应聘后权限 | careers forms candidate privacy |
 | careers | - | careers portal | 候选人从官网选岗、验证邮件、保存草稿并投递 | 换版后重新确认，提交只生成一次应聘 | 不提交隐藏答案，退出后不能继续取本人资料 | candidate forms board privacy |
-| candidate | 330 | application/resumes application/upload application/download application/preview application/register application/portal application/intakeQueue application/resolveIntake | 招聘员登记简历、查看原件并处理待受理申请 | 简历与应聘归属一致 | 无权查看时不泄露原件或联系方式 | board file privacy |
+| candidate | 330 | application/resumes application/upload application/download application/preview application/register application/portal application/contact application/intakeQueue application/resolveIntake | 招聘员登记简历、查看原件并处理待受理申请 | 简历与应聘归属一致 | 无权查看时不泄露原件或联系方式 | board file privacy |
 | talent | 330 | application/talent | 人才库经办人分类、分享、发出邀请并转投 | 转投有独立应聘记录 | 撤回分享后无法再下载 | candidate privacy |
 | referral | 304 | application/referral | 员工提交内推，招聘员核验、处理与核对奖励 | 来源与处理结论对应 | 非本人或未授权员工不可查看详情 | candidate offer |
 | forms | 340 | application/forms | 表单管理员保存并发布申请表或面评表 | 新发布引用当前版，已锁定场次保留原表 | 缺分工不写入，过期版本不覆盖 | careers interview |

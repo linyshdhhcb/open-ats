@@ -27,11 +27,12 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
 
     @Override
     public Long acceptingCompany(long publicationId) {
-        return publications.acceptingCompany(publicationId);
+        return policy.isEnabled() ? publications.acceptingCompany(publicationId) : null;
     }
 
     @Override
     public Intake intake(long company, long publicationId, boolean lock) {
+        if (!policy.isEnabled()) return null;
         var id = publications.openingFor(company, publicationId);
         if (id == null) return null;
         var row = openings.find(id, false);
@@ -66,6 +67,7 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public List<PublicationVO> visible(Long id) {
+        if (!policy.isEnabled()) return List.of();
         return publications.visible(id).stream().filter(this::publicSnapshot).toList();
     }
 
@@ -97,7 +99,7 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
 
     public org.springframework.http.ResponseEntity<String> embed(boolean english) {
         var origins = policy.getEmbedOrigins();
-        if (origins.isEmpty()) return org.springframework.http.ResponseEntity.notFound().build();
+        if (!policy.isEnabled() || origins.isEmpty()) return org.springframework.http.ResponseEntity.notFound().build();
         String language = english ? "en" : "zh-CN";
         var html = new StringBuilder("<!doctype html><html lang=\"" + language
                 + "\"><meta charset=utf-8><meta name=viewport content=\"width=device-width, initial-scale=1\"><title>"

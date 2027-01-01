@@ -24,6 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvitationService {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String TEMPLATE = "INTERVIEW_V1";
+    @org.springframework.beans.factory.annotation.Value("${openats.portal.mail-enabled:true}")
+    private boolean mailEnabled = true;
+    @org.springframework.beans.factory.annotation.Value("${openats.portal.enabled:true}")
+    private boolean portalEnabled = true;
     private final CurrentStaff staff;
     private final InvitationEligibility access;
     private final InvitationMapper mapper;
@@ -53,6 +57,7 @@ public class InvitationService {
 
     @Transactional
     public ApiResponse<InvitationVO.Batch> submit(InvitationDTO.Submit input) {
+        if (!mailEnabled || !portalEnabled) return ApiResponse.userErrorParam("邮件已停用，请联系招聘人员");
         var actor = staff.currentStaffId();
         var company = input.companyId();
         if (actor==null || !access.lock(company) || !access.allowedCompany(company,actor)) return denied();
@@ -100,6 +105,7 @@ public class InvitationService {
 
     @Transactional
     public ApiResponse<InvitationVO.Batch> retry(InvitationDTO.Retry input) {
+        if (!mailEnabled || !portalEnabled) return ApiResponse.userErrorParam("邮件已停用，请联系招聘人员");
         var actor = staff.currentStaffId();
         var company = input.companyId();
         if (actor==null || !access.lock(company) || !access.allowedCompany(company,actor)) return denied();
@@ -109,6 +115,29 @@ public class InvitationService {
         if (item==null || !valid(item,access.lookup(company,actor,item.interviewId()))) return denied();
         if (item.attempt()!=input.attempt() || !"FAILED".equals(item.status()) || mapper.retry(item,actor)!=1)
             return ApiResponse.userErrorParam("仅当前明确失败的尝试可重试");
+        return ApiResponse.ok(display(batch));
+    }
+
+    @Transactional
+    public ApiResponse<InvitationVO.Batch> bounce(InvitationDTO.Bounce input) {
+        var actor=staff.currentStaffId();
+        var company=input.companyId();
+        if (actor==null || !access.lock(company) || !access.allowedCompany(company,actor)) return denied();
+        var batch=mapper.detail(company,actor,input.batchId());
+        if (batch==null || Arrays.stream(references(batch)).noneMatch(r -> input.itemId().equals(r.itemId()))) return denied();
+        var item=mapper.item(company,input.itemId());
+        if (item==null || !actor.equals(item.actorId())) return denied();
+        var recipient=access.lookup(company,actor,item.interviewId());
+        if (recipient==null) return denied();
+        if (item.attempt()!=input.attempt()) return ApiResponse.userErrorParam("投递记录已变化，请刷新");
+        if ("BOUNCED".equals(item.status())) {
+            if (!mapper.sameBounce(company,input.itemId(),actor,input.attempt(),input.reason()))
+                return ApiResponse.userErrorParam("投递记录已变化，请刷新");
+        } else {
+            if (!valid(item,recipient)) return denied();
+            if (mapper.bounce(company,input.itemId(),actor,input.attempt(),input.reason())!=1)
+                return ApiResponse.userErrorParam("投递记录已变化，请刷新");
+        }
         return ApiResponse.ok(display(batch));
     }
 

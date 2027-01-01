@@ -675,4 +675,53 @@ class PrivacyAccessPostgresTest extends PrivacyPostgresFixture {
         assertEquals(0,count("SELECT count(*) FROM t_resume WHERE privacy_state='ACTIVE'"));
         denied(perform(HR,org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/application/detail/"+application)));
     }
+
+    @Test
+    void contactReview() throws Exception {
+        var service=bean(org.openats.modules.application.service.ContactReviewService.class);
+        var sender=bean(org.springframework.mail.javamail.JavaMailSender.class);
+        var start=Map.of("applicationId",application,"email","changed@example.invalid","basis","IN_PERSON");
+        success(call(HR,"/application/portal/"+application,Map.of()));
+        denied(call(HR,"/application/contact/start",start));
+        var proofs=new java.util.ArrayList<String>();
+        try {
+            org.springframework.test.util.ReflectionTestUtils.setField(service,"enabled",true);
+            org.mockito.Mockito.doAnswer(invocation -> {
+                org.springframework.mail.SimpleMailMessage mail=invocation.getArgument(0);
+                proofs.add(mail.getText().lines().skip(1).findFirst().orElseThrow());
+                return null;
+            }).when(sender).send(org.mockito.Mockito.any(org.springframework.mail.SimpleMailMessage.class));
+            denied(call(OTHER,"/application/contact/start",start));
+            String ticket=success(call(HR,"/application/contact/start",start)).asText();
+            var list=success(call(BACKUP,"/privacy/contact/queue",Map.of("companyId",company)));
+            assertEquals(1,list.size());
+            assertFalse(list.toString().contains("@"));
+            var approve=Map.of("applicationId",application,"companyId",company,"version",1,"approve",true);
+            denied(call(HR,"/privacy/contact/decide",approve));
+            denied(call(BACKUP,"/privacy/contact/decide",Map.of("applicationId",application,
+                    "companyId",company,"version",2,"approve",true)));
+            assertNotEquals(0,call(HR,"/portal/recover",Map.of("ticket",ticket)).path("code").asInt());
+            success(call(BACKUP,"/privacy/contact/decide",approve));
+            denied(call(BACKUP,"/privacy/contact/decide",approve));
+            success(call(HR,"/portal/recover",Map.of("ticket",ticket)));
+            assertEquals(1,proofs.size());
+            assertNotEquals(0,call(HR,"/portal/recover",Map.of("ticket",ticket,"proof","bad")).path("code").asInt());
+            var claim=Map.of("ticket",ticket,"proof",proofs.get(0));
+            assertFalse(success(call(HR,"/portal/recover",claim)).asText().isBlank());
+            assertNotEquals(0,call(HR,"/portal/recover",claim).path("code").asInt());
+            assertEquals(1,count("SELECT count(*) FROM t_portal_access WHERE email='changed@example.invalid' AND review_state='COMPLETED' AND review_email IS NULL AND review_ticket_hash IS NULL AND account_id IS NULL"));
+            var second=Map.of("applicationId",application,"email","alternate@example.invalid","basis","KNOWN_CHANNEL");
+            String other=success(call(HR,"/application/contact/start",second)).asText();
+            success(call(BACKUP,"/privacy/contact/decide",Map.of("applicationId",application,
+                    "companyId",company,"version",3,"approve",false)));
+            assertNotEquals(0,call(HR,"/portal/recover",Map.of("ticket",other)).path("code").asInt());
+            success(call(HR,"/application/contact/start",second));
+            db.update("UPDATE t_portal_access SET review_until=now()-interval '1 second' WHERE application_id=?",application);
+            assertEquals(0,success(call(BACKUP,"/privacy/contact/queue",Map.of("companyId",company))).size());
+            assertEquals(1,count("SELECT count(*) FROM t_portal_access WHERE review_state='INVALID' AND review_email IS NULL"));
+        } finally {
+            org.mockito.Mockito.reset(sender);
+            org.springframework.test.util.ReflectionTestUtils.setField(service,"enabled",false);
+        }
+    }
 }

@@ -53,4 +53,11 @@ public class InvitationController {
     public ApiResponse<InvitationVO.Batch> retry(@Valid @RequestBody InvitationDTO.Retry input) {
         return service.retry(input);
     }
+
+    @PostMapping("/interview/invitation/bounce")
+    @PreAuthorize("@permission.has('interview:invite')")
+    @Operation(summary = "按尝试号登记已核实的退信")
+    public ApiResponse<InvitationVO.Batch> bounce(@Valid @RequestBody InvitationDTO.Bounce input) {
+        return service.bounce(input);
+    }
 }

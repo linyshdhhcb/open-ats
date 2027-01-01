@@ -19,6 +19,9 @@ public interface PortalMapper {
             ORDER BY e.event_id DESC LIMIT 1),'ACTIVE')
         """)
     String purposeState(Long application, String purpose);
+    int clearProofs(boolean sessions);
+    int clearAccountProofs(boolean sessions);
+    int stopInvitations();
     int stopContact(Long application);
     int issue(PortalAccessEntity row);
     int draft(PortalAccessEntity row);
@@ -44,6 +47,7 @@ public interface PortalMapper {
     int challenge(PortalAccessEntity row);
     int authenticate(PortalAccessEntity row);
     int changeEmail(PortalAccessEntity row);
+    int revokeGuest(Long access);
     int clearChallenge(@Param("id") long id);
     int signOut(@Param("id") long id);
     void event(@Param("id") long id, @Param("action") String action,

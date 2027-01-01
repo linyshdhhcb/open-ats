@@ -9,6 +9,7 @@ POST,/application/caseDecision,application:caseDecision,392,ApplicationCaseContr
 POST,/application/caseDetail,application:caseRead,390,ApplicationCaseController.caseDetail,当前分工复核，目标侧仅获准材料及受限摘要,已登记,,ApplicationCasePostgresTest#transferAcrossOwners
 POST,/application/casePage,application:caseRead,390,ApplicationCaseController.casePage,按授权办理侧分页，不泄露另一侧应聘或附件,已登记,,ApplicationCasePostgresTest#transferAcrossOwners
 POST,/application/caseTargets,application:caseCreate,391,ApplicationCaseController.caseTargets,仅授权同公司异岗，隐藏目标经办人与人员匹配信息,已登记,,ApplicationCasePostgresTest#transferAcrossOwners
+POST,/application/contact/start,application:register,332,ContactReviewController.start,本人负责且有联系权限的应聘,已登记,,PrivacyAccessPostgresTest#contactReview
 POST,/application/correct,application:correct,393,ApplicationCaseController.correct,锁内复核处置和摘要，禁止循环和重复更正,已登记,,"ApplicationCasePostgresTest#correctionChainAndReplay, ApplicationCasePostgresTest#correctionRaceAndDenial"
 POST,/application/correctionMetrics,application:metricAdjust,394,ApplicationCaseController.correctionMetrics,获双岗及改计权限后按登记时点核对历史,已登记,,ApplicationCasePostgresTest#correctionPreviewAndMetrics
 POST,/application/correctionPreview,application:correct,393,ApplicationCaseController.correctionPreview,核对双岗办理及改计权限，发起员工不可自批,已登记,,"ApplicationCasePostgresTest#correctionPreviewAndMetrics, ApplicationCasePostgresTest#correctionRaceAndDenial"
@@ -88,6 +89,7 @@ GET,/employee/update/disabled/{employeeId},system:employee:disabled,93,EmployeeC
 POST,/employee/update/password,STAFF,-,EmployeeController.updatePassword,当前员工，核对原密码，成功后撤销会话,已登记,,"PersonalAccessTest#personalChangesOverrideTheSubmittedEmployeeId, EmployeePasswordChangeTest#selfChangeRejectsAnotherTargetAndWrongOldPasswordWithoutWrites, EmployeePasswordChangeTest#successfulSelfChangeSavesHistoryAndRevokesOwnSessions"
 GET,/employee/update/password/reset/{employeeId},system:employee:password:reset,95,EmployeeController.resetPassword,非管理员不得重置管理员密码，成功后撤销目标会话,已登记,,"EmployeePasswordChangeTest#delegatedResetRejectsPrivilegedAndUnclassifiedTargetsBeforeGeneratingACredential, EmployeePasswordChangeTest#delegatedResetOfEmployeeAndAdministratorResetOfAdministratorRevokeOnlyTheTarget"
 POST,/interview/arrangement,interview:schedule,352,InterviewController.arrangement,当前获权职位负责人按场次版本改期或取消；候选人只通过本人预约入口选择有效时段,已登记,,"InterviewAccessPostgresTest#crossZoneAndCancellationKeepOtherRoundAndApplication, InterviewAccessPostgresTest#concurrentMovesLeaveLosingBookingIntact"
+POST,/interview/invitation/bounce,interview:invite,319,InvitationController.bounce,本人批次当前有效投递尝试，退信不自动重发,已登记,,InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries
 POST,/interview/invitation/detail,interview:invite,319,InvitationController.detail,仅本人批次，明细按当前可见范围返回,已登记,,"InvitationAccessPostgresTest#invitationBatchesAndRecovery, InvitationAccessPostgresTest#invitationChangesBeforeDelivery, InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries"
 POST,/interview/invitation/preview,interview:invite,319,InvitationController.preview,按场次校验当前分工、预约版本及本人联系授权,已登记,,"InvitationAccessPostgresTest#invitationBatchesAndRecovery, InvitationAccessPostgresTest#invitationChangesBeforeDelivery, InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries"
 POST,/interview/invitation/queryPage,interview:invite,319,InvitationController.queryPage,仅本人批次，无权对象不暴露详情,已登记,,"InvitationAccessPostgresTest#invitationBatchesAndRecovery, InvitationAccessPostgresTest#invitationChangesBeforeDelivery, InvitationAccessPostgresTest#invitationUnknownNeverAutoRetries"
@@ -185,6 +187,7 @@ POST,/portal/intake,PUBLIC,-,PortalController.intake,读取已核验申请，限
 POST,/portal/joining,PUBLIC,-,PortalController.joining,本人待入职单,已登记,,"OnboardingAccessPostgresTest#joiningPlan, OnboardingAccessPostgresTest#joiningJourney"
 POST,/portal/logout,PUBLIC,-,PortalController.logout,退出本人访问，本人凭据独立核验,已登记,,ApplicationAccessPostgresTest#portalIsolation
 POST,/portal/profile,PUBLIC,-,PortalController.profile,查看单份本人记录，本人凭据独立核验,已编排,candidate-reads.jmx,ApplicationAccessPostgresTest#portalIsolation
+POST,/portal/recover,PUBLIC,-,ContactReviewController.claim,复核凭据和新邮箱独立验证,已登记,,PrivacyAccessPostgresTest#contactReview
 POST,/portal/request,PUBLIC,-,PortalController.request,发送本人核验邮件，本人凭据独立核验,已登记,,ApplicationAccessPostgresTest#portalIsolation
 POST,/portal/respond,PUBLIC,-,PortalController.respond,本人有效录用版,首轮待编排,,OfferResponseAccessPostgresTest#onlineResponse
 POST,/portal/review,PUBLIC,-,PortalController.review,按访问码登记人工核实请求，不授予访问权,已登记,,ApplicationAccessPostgresTest#portalIsolation
@@ -201,6 +204,8 @@ GET,/position/queryList,STAFF,-,PositionController.queryList,员工选用的内�
 POST,/position/queryPage,ADMIN,-,PositionController.queryPage,内部职务管理分页,已登记,,OrganizationAccessPostgresTest#positionPageRequiresAdministrator
 POST,/position/update,ADMIN,-,PositionController.update,修改指定内部职务,已登记,,OrganizationWriteTest#positionUpdateUsesRequestedId
 POST,/privacy/assign,privacy:assign,412,PrivacyController.assign,专项主管分配给仍有核准范围的经办人,已登记,,PrivacyAccessPostgresTest#authorityAndHandoff
+POST,/privacy/contact/decide,privacy:review,413,ContactReviewController.decide,有效分工，禁止自审或旧版审核,已登记,,PrivacyAccessPostgresTest#contactReview
+POST,/privacy/contact/queue,privacy:review,413,ContactReviewController.queue,仅本公司获准的独立复核范围,已登记,,PrivacyAccessPostgresTest#contactReview
 POST,/privacy/download,privacy:download,415,PrivacyController.download,专人核对接收人、授权、期限和材料版本再交付,已登记,,PrivacyAccessPostgresTest#copyDelivery
 POST,/privacy/execute,privacy:execute,414,PrivacyController.execute,受派人执行已批准的单个对象命令,已登记,,PrivacyAccessPostgresTest#authorityAndHandoff
 POST,/privacy/policy,privacy:policy,416,PrivacyController.policy,全公司专项分工按用途与结果维护留存规则,已登记,,PrivacyAccessPostgresTest#retentionAndRestore

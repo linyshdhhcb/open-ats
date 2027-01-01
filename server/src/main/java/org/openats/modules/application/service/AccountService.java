@@ -19,9 +19,16 @@ public class AccountService {
     private final PortalService portal;
     private final PortalMail mail;
     private final BrandService brand;
+    @org.springframework.beans.factory.annotation.Value("${openats.portal.enabled:true}") private boolean enabled=true;
+    @org.springframework.beans.factory.annotation.Value("${openats.portal.mail-enabled:true}") private boolean mailEnabled=true;
+    @org.springframework.beans.factory.annotation.Value("${openats.portal.manual-review:false}") private boolean manualReview;
 
     public Map<String,String> site() {
-        return brand.publicSite();
+        var site = brand.publicSite();
+        if (!enabled) site.put("portalDisabled","true");
+        if (!mailEnabled) site.put("mailDisabled","true");
+        if (manualReview && enabled && mailEnabled) site.put("manualReview","true");
+        return site;
     }
 
     @Transactional
@@ -33,18 +40,18 @@ public class AccountService {
         String code=token();
         accounts.challenge(email,digest(code));
         if (!mail.deliver(email,"候选人账号登录",code)) {
-            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            accounts.invalidate(email,digest(code));
             return ApiResponse.userErrorParam("邮件发送失败，请稍后重试");
         }
         return ApiResponse.ok();
     }
 
     @Transactional
-    public ApiResponse<String> login(String address,String proof,String ip) {
+    public ApiResponse<String> login(String address,String proof,String personal,boolean enroll,String ip) {
         String email=address.trim().toLowerCase(Locale.ROOT);
         if (portal.limited("accountVerify",ip,40) || portal.limited("accountProof",email,12)) return invalid();
         String session=token();
-        if (accounts.verify(email,digest(proof),digest(session))!=1) return invalid();
+        if (accounts.verify(email,digest(proof),digest(session),digest("personal:"+personal),enroll)!=1) return invalid();
         accounts.closeAll(accounts.current(digest(session)).id());
         return ApiResponse.ok(session);
     }

@@ -224,6 +224,7 @@ def seed(db, secret, env, check=False, single_approval=False, *, governance_demo
 
 def serve(port, names, check, demo_data, db=None, candidate_password=None, on_ready=None):
     candidate_email = "candidate@example.invalid"
+    preview_personal = secrets.token_hex(32)
     class Handler(SimpleHTTPRequestHandler):
         extensions_map = {".js": "application/javascript", ".css": "text/css", ".mjs": "application/javascript"}
 
@@ -278,8 +279,9 @@ def serve(port, names, check, demo_data, db=None, candidate_password=None, on_re
                             VALUES (%s,%s,now()+interval '1 minute') ON CONFLICT(email) DO UPDATE
                             SET proof_hash=excluded.proof_hash,proof_until=excluded.proof_until""",
                             (candidate_email, hashlib.sha256(proof.encode()).hexdigest()))
+                        enroll = not conn.execute("select personal_hash is not null from t_portal_account where email=%s",(candidate_email,)).fetchone()[0]
                     path = "/portal/account/login"
-                    payload = json.dumps({"email": candidate_email, "proof": proof}).encode()
+                    payload = json.dumps({"email": candidate_email, "proof": proof, "personal":preview_personal, "enroll":enroll}).encode()
                     headers = {"Content-Type": "application/json"}
                 else:
                     payload = self.rfile.read(int(size))

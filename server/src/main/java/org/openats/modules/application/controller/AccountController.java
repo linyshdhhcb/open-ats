@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AccountController {
     private final AccountService service;
-    public record Login(@Email @NotBlank @Size(max=120) String email,@NotBlank @Size(max=64) String proof) {}
+    public record Login(@Email @NotBlank @Size(max=120) String email,@NotBlank @Size(max=64) String proof,
+                        @NotNull @Pattern(regexp="[0-9a-f]{64}") String personal, boolean enroll) {}
     public record Target(@Positive @NotNull Long id) {}
 
     @NoNeedLogin
@@ -39,7 +40,7 @@ public class AccountController {
     @Operation(summary="核验账号邮箱")
     @PostMapping("/portal/account/login")
     public ApiResponse<String> login(@Valid @RequestBody Login body,HttpServletRequest request) {
-        return service.login(body.email(),body.proof(),request.getRemoteAddr());
+        return service.login(body.email(),body.proof(),body.personal(),body.enroll(),request.getRemoteAddr());
     }
 
     @NoNeedLogin

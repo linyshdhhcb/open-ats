@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 @Getter
 @Setter
 public class CareersPolicy {
+    private boolean enabled = true;
     private boolean payRequired;
     private Set<Long> payRequiredOpenings = Set.of();
     private List<String> embedOrigins = List.of();
