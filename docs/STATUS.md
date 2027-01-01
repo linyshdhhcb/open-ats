@@ -2,7 +2,9 @@
 
 **公开预览版为 `v0.3.0-preview.1`**，对应 main 的 `b33f0a6`，面向自行部署的单家企业。范围见 [v0.3 交付核对](versions/v0.3/delivery.md)。
 
-**v0.6.3 持续开发与质量闭环** 在 feat/v063-verification 实施。覆盖[行为地图](feature-map/README.md)、[任务恢复与审查](versions/v0.6.3/usage.md)、[错误防复发](engineering-lessons/README.md)。[本地验证范围](versions/v0.6.3/acceptance.md)。应用版本 0.6.1、结构 056 不变。
+**v0.7 团队协作** 已起草[需求与开发计划](versions/v0.7/tasks.md)。[六项决策](versions/v0.7/review.md)待确认，尚未实现或验收。
+
+**v0.6.3 持续开发与质量闭环** 已合入 main，提交 9fd83b2。覆盖[行为地图](feature-map/README.md)、[任务恢复与审查](versions/v0.6.3/usage.md)、[错误防复发](engineering-lessons/README.md)。[本地验证范围](versions/v0.6.3/acceptance.md)。应用版本 0.6.1、结构 056 不变。
 
 **v0.6.2 项目级 Agent 工作流** 已合入本地 main，覆盖分流、设计、开发、审查、验证与交付。见[使用说明](versions/v0.6.2/usage.md)和[验证记录](versions/v0.6.2/acceptance.md)。本次不变更应用版本和数据库结构。
 
