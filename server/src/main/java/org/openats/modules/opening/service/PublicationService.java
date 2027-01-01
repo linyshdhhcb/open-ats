@@ -59,13 +59,66 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
     }
 
     private final OpeningMapper openings;
+    private final org.openats.modules.opening.config.CareersPolicy policy;
     private final PublicationMapper publications;
     private final OpeningAccess access;
     private final CurrentStaff identity;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public List<PublicationVO> visible(Long id) {
-        return publications.visible(id);
+        return publications.visible(id).stream().filter(this::publicSnapshot).toList();
+    }
+
+    // Do not forward unreviewed keys from the persisted JSON or unpublished amounts.
+    private boolean publicSnapshot(PublicationVO row) {
+        try {
+            var source = JSON.readTree(row.getContent());
+            var display = JSON.createObjectNode();
+            for (String key : List.of("title","englishTitle","location","description","englishDescription","category"))
+                display.put(key,source.required(key).asText());
+            var fields = display.putArray("requiredFields");
+            for (var field : source.path("requiredFields")) fields.add(field.asText());
+            display.put("resumeOptional",source.path("resumeOptional").asBoolean());
+            boolean pay = source.path("disclosePay").asBoolean();
+            display.put("disclosePay",pay);
+            if (pay) {
+                int min = source.path("minimum").asInt(), max = source.path("maximum").asInt();
+                if (min<=0 || max<min) return false;
+                display.put("minimum",min).put("maximum",max)
+                        .put("currency",source.required("currency").asText())
+                        .put("payPeriod",source.required("payPeriod").asText());
+            }
+            row.setContent(display.toString());
+            return true;
+        } catch (JsonProcessingException | IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    public org.springframework.http.ResponseEntity<String> embed(boolean english) {
+        var origins = policy.getEmbedOrigins();
+        if (origins.isEmpty()) return org.springframework.http.ResponseEntity.notFound().build();
+        String language = english ? "en" : "zh-CN";
+        var html = new StringBuilder("<!doctype html><html lang=\"" + language
+                + "\"><meta charset=utf-8><meta name=viewport content=\"width=device-width, initial-scale=1\"><title>"
+                + (english ? "Open positions" : "在招职位") + "</title><body><main><ul>");
+        for (var row : visible(null)) {
+            try {
+                var job = JSON.readTree(row.getContent());
+                String text = job.path(english ? "englishTitle" : "title").asText()+" · "+job.path("location").asText();
+                html.append("<li><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/careers.html?lang=")
+                        .append(language).append("&amp;id=").append(row.getPublicationId()).append("\">")
+                        .append(org.springframework.web.util.HtmlUtils.htmlEscape(text)).append("</a></li>");
+            } catch (JsonProcessingException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
+        if (html.indexOf("<li>")<0) html.append(english ? "<li>No open positions</li>" : "<li>暂无在招职位</li>");
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/html;charset=UTF-8"))
+                .header("Cache-Control","no-store").header("Referrer-Policy","no-referrer")
+                .header("Content-Security-Policy","default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "
+                        + String.join(" ",origins)).body(html.append("</ul></main></body></html>").toString());
     }
 
     private OpeningVO authorized(Long id, boolean lock) {
@@ -80,8 +133,9 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
             if (row == null || !company.equals(row.getCompanyId()) || !department.equals(row.getDepartmentId())) return null;
         }
         var grants = access.grants(company, actor);
-        if (OpeningService.authorized(row, grants, "OPENING_REVISE_JD") == null
-                || OpeningService.authorized(row, grants, "OPENING_STOP_INTAKE") == null) return null;
+        var selected = row;
+        if (grants.stream().noneMatch(g -> g.actions().contains("OPENING_STOP_INTAKE")
+                && OpeningService.authorized(selected, List.of(g), "OPENING_REVISE_JD") != null)) return null;
         return row;
     }
 
@@ -99,6 +153,8 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
                 || opening.getJdRevisionNo() == null || opening.getPeriodId() == null
                 || !"ACCEPTING".equals(opening.getIntakeStatus()))
             return ApiResponse.userErrorParam("请确认职位已开放收件、非保密且已有 JD，刷新后重试");
+        if (policy.requiresPay(input.openingId()) && !input.content().disclosePay())
+            return ApiResponse.userErrorParam("该职位必须公开薪资范围");
         if (!input.endsAt().isAfter(input.startsAt()) || !input.endsAt().isAfter(Instant.now())
                 || !input.content().validPay()) return ApiResponse.userErrorParam("请核对发布期限和薪资范围");
         var row = new PublicationVO();

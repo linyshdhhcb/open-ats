@@ -443,6 +443,157 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1,count("SELECT count(*) FROM t_form_revision WHERE revision=3 AND source_revision_id="+first));
     }
 
+    private Map<String,Object> guestStart(long publication,String email) {
+        return new HashMap<>(Map.of("publicationId",publication,"email",email,
+                "requestId",java.util.UUID.randomUUID().toString(),
+                "credential",java.util.UUID.randomUUID().toString().replace("-","").repeat(2)));
+    }
+
+    private String openGuest(Map<String,Object> command) throws Exception {
+        return success(portal("guest/start",null,command)).required("session").asText();
+    }
+
+    @Test
+    void guestDraftIsolation() throws Exception {
+        long pub=publishFixture();
+        var first=guestStart(pub,"shared-guest@example.invalid");
+        var second=guestStart(pub,"shared-guest@example.invalid");
+        int accountsBefore=count("SELECT count(*) FROM t_portal_account");
+        String old=openGuest(first), a=openGuest(first), b=openGuest(second);
+        assertEquals(2,count("SELECT count(*) FROM t_guest_access"));
+        assertEquals(accountsBefore,count("SELECT count(*) FROM t_portal_account"));
+        assertEquals(0,count("SELECT count(*) FROM t_portal_account WHERE email='shared-guest@example.invalid'"));
+        assertEquals(0,count("SELECT count(*) FROM t_portal_access WHERE verified_at IS NOT NULL OR session_hash IS NOT NULL"));
+        assertNotEquals(0,portal("intake",old,Map.of()).get("code").asInt());
+        var credential=Map.of("credential",first.get("credential"));
+        var data=new HashMap<String,Object>(Map.of("name","First","EDUCATION","School"));
+        var form=new HashMap<String,Object>(Map.of("requestId","save-1","publicationId",pub,"revision",0,"answers",data));
+        var asset=success(portal("upload",a,Map.of("name","guest.pdf","pdf",syntheticPdf()))).get("assetId").asText();
+        data.put("assetId",asset);
+        assertNotEquals(0,portal("save",b,form).get("code").asInt());
+        success(portal("save",a,form));
+        success(portal("save",a,form));
+        var noChange=new HashMap<>(form);
+        noChange.put("requestId","unchanged");
+        noChange.put("revision",1);
+        assertEquals(1,success(portal("save",a,noChange)).get("revision").asLong());
+        assertEquals(0,success(portal("intake",b,Map.of())).get("revision").asLong());
+        success(portal("guest/exit",a,Map.of()));
+        assertNotEquals(0,portal("intake",a,Map.of()).get("code").asInt());
+        String fresh=success(portal("guest/resume",null,credential)).get("session").asText();
+        assertEquals("First",success(portal("intake",fresh,Map.of())).get("answers").get("name").asText());
+        db.update("UPDATE t_resume_asset SET expires_at=now()-interval '1 day' WHERE asset_id=?",asset);
+        var expired=success(portal("intake",fresh,Map.of()));
+        assertFalse(expired.hasNonNull("filename"));
+        form.put("revision",1);
+        form.put("intentConfirmed",true);
+        form.put("requestId","send-1");
+        assertNotEquals(0,portal("submit",fresh,form).get("code").asInt());
+        data.remove("assetId");
+        var pair=concurrently(()->portal("submit",fresh,form),()->portal("submit",fresh,form));
+        var receipt=success(pair.get(0));
+        assertEquals(receipt,success(pair.get(1)));
+        assertEquals("ACCEPTED",receipt.get("status").asText());
+        assertEquals(1,count("SELECT count(*) FROM t_application"));
+        assertEquals(1,count("SELECT count(*) FROM t_resume WHERE resume_text IS NULL AND asset_id IS NULL"));
+        assertEquals(1,count("SELECT count(*) FROM t_stage_visit"));
+        assertFalse(receipt.toString().contains("First"));
+        assertEquals(receipt,success(portal("guest/receipt",fresh,Map.of())));
+        for (String path:List.of("guest/discard","profile","save","supplement","upload")) {
+            Map<String,?> body=switch (path) {
+                case "save" -> form;
+                case "upload" -> Map.of("name","other.pdf","pdf",syntheticPdf());
+                case "supplement" -> Map.of("requestId",java.util.UUID.randomUUID(),"resumeText","another");
+                default -> Map.of();
+            };
+            assertNotEquals(0,portal(path,fresh,body).get("code").asInt(),path);
+        }
+        String after=success(portal("guest/resume",null,credential)).get("session").asText();
+        assertEquals(receipt,success(portal("intake",after,Map.of())));
+        data.put("name","different");
+        assertNotEquals(0,portal("submit",after,form).get("code").asInt());
+        success(portal("guest/discard",b,Map.of()));
+        assertNotEquals(0,portal("guest/resume",null,Map.of("credential",second.get("credential"))).get("code").asInt());
+    }
+
+    @Test
+    void guestDuplicateAndExpiryDoNotDiscloseOtherApplications() throws Exception {
+        long pub=publishFixture();
+        db.update("UPDATE t_opening_publication SET content=jsonb_set(content,'{category}','\"HOURLY\"')");
+        var first=guestStart(pub,"hourly@example.invalid");
+        var second=guestStart(pub,"hourly@example.invalid");
+        String session=openGuest(first);
+        var answers=Map.of("name","Sample","EDUCATION","Skills");
+        var payload=Map.of("publicationId",pub,"revision",0,"requestId","first","answers",answers,"intentConfirmed",true);
+        var saved=success(portal("submit",session,payload));
+        String fresh=openGuest(second);
+        var next=success(portal("submit",fresh,payload));
+        assertNotEquals(saved.get("receipt"),next.get("receipt"));
+        assertEquals("RECEIVED",next.get("status").asText());
+        assertFalse(next.toString().contains("REVIEW"));
+        assertEquals(1,count("SELECT count(*) FROM t_application"));
+        assertEquals(1,count("SELECT count(*) FROM t_portal_intake WHERE status='REVIEW'"));
+        db.execute("UPDATE t_guest_access SET session_until=now()-interval '1 minute'");
+        assertNotEquals(0,portal("guest/receipt",fresh,Map.of()).get("code").asInt());
+        var access=success(portal("guest/resume",null,Map.of("credential",second.get("credential"))));
+        assertEquals(next,success(portal("guest/receipt",access.get("session").asText(),Map.of())));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"STOP,true","STOP,false","WITHDRAW,true","WITHDRAW,false","FORM,true","FORM,false"})
+    void guestPublicationRace(String change, boolean submitFirst) throws Exception {
+        long pub=publishFixture();
+        var session=openGuest(guestStart(pub,"race-"+change+"-"+submitFirst+"@example.invalid"));
+        var jdbc=new org.springframework.jdbc.core.JdbcTemplate(bean(javax.sql.DataSource.class));
+        java.util.concurrent.Callable<JsonNode> mutate=()->{
+            if ("STOP".equals(change)) {
+                assertEquals(1,jdbc.update("UPDATE t_opening SET intake_status='STOPPED' WHERE opening_id=?",opening));
+            } else if ("WITHDRAW".equals(change)) {
+                assertEquals(1,jdbc.update("UPDATE t_opening_publication SET withdrawn_at=now(),withdrawn_by=? WHERE publication_id=?",HR,pub));
+            } else {
+                long revision=jdbc.queryForObject("""
+                    INSERT INTO t_form_revision(company_id,kind,code,revision,version,status,definition,created_by,
+                      created_assignment_id,save_request,save_digest,published_by,published_assignment_id,published_at,
+                      publish_request,publish_digest)
+                    SELECT company_id,'APPLICATION','SOCIAL',1,2,'PUBLISHED','{"fields":[]}',employee_id,
+                      assignment_id,'race-save',repeat('a',64),employee_id,assignment_id,now(),'race-publish',repeat('b',64)
+                    FROM t_recruiting_assignment WHERE company_id=? AND role_code='R02' LIMIT 1 RETURNING form_revision_id
+                    """,Long.class,company);
+                assertEquals(1,jdbc.update("UPDATE t_opening_publication SET form_revision_id=? WHERE publication_id=?",revision,pub));
+            }
+            return json.createObjectNode().put("code",0).put("ok",true).put("data",true);
+        };
+        java.util.concurrent.Callable<JsonNode> send=()->portal("submit",session,Map.of("publicationId",pub,
+            "revision",0,"requestId","guest-race","intentConfirmed",true,"answers",Map.of("name","Demo","EDUCATION","Skills")));
+        var results=submitFirst ? orderedWrites(send,mutate) : orderedWrites(mutate,send);
+        if (submitFirst) {
+            success(results.get(1));
+            assertEquals(success(results.get(0)),success(portal("guest/receipt",session,Map.of())));
+        } else assertNotEquals(0,results.get(1).path("code").asInt());
+        assertEquals(submitFirst ? 1 : 0,count("SELECT count(*) FROM t_application"));
+        assertEquals(submitFirst ? 1 : 0,count("SELECT count(*) FROM t_portal_intake WHERE submitted_at IS NOT NULL AND form_revision_id IS NULL"));
+    }
+
+    @Test
+    void guestExpiryClosedAndConflict() throws Exception {
+        long pub=publishFixture();
+        var start=guestStart(pub,"inactive@example.invalid");
+        var session=openGuest(start);
+        var form=Map.of("requestId","a","publicationId",pub,"revision",0,"answers",Map.of("name","Stored"));
+        success(portal("save",session,form));
+        assertNotEquals(0,portal("save",session,Map.of("requestId","b","publicationId",pub,
+                "revision",0,"answers",Map.of("name","Conflict"))).get("code").asInt());
+        db.update("UPDATE t_opening SET intake_status='STOPPED' WHERE opening_id=?",opening);
+        var state=success(portal("intake",session,Map.of()));
+        assertEquals("CLOSED",state.get("status").asText());
+        assertEquals("Stored",state.get("answers").get("name").asText());
+        assertNotEquals(0,portal("save",session,form).get("code").asInt());
+        db.execute("UPDATE t_guest_access SET valid_until=now()-interval '1 minute'");
+        assertNotEquals(0,portal("intake",session,Map.of()).get("code").asInt());
+        assertNotEquals(0,portal("guest/resume",null,Map.of("credential",start.get("credential"))).get("code").asInt());
+        assertEquals(0,count("SELECT count(*) FROM t_application"));
+    }
+
     @Test
     void portalIntake() throws Exception {
         long pub = publishFixture();

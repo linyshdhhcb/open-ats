@@ -89,7 +89,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         org.openats.modules.application.service.ApplicationBoardService.class,
         org.openats.modules.application.service.ApplicationMoveService.class,
         org.openats.modules.opening.service.PublicationService.class, ApplicationService.class, org.openats.modules.application.service.PortalService.class,
-        org.openats.modules.application.service.AccountService.class, org.openats.modules.application.service.IntakeService.class, org.openats.modules.application.service.ScreenService.class,
+        org.openats.modules.application.service.AccountService.class, org.openats.modules.application.service.IntakeService.class, org.openats.modules.application.service.GuestService.class, org.openats.modules.application.service.ScreenService.class,
         org.openats.modules.application.service.TalentService.class, org.openats.modules.application.service.ReferralService.class,
         org.openats.modules.application.service.ReportService.class,
         ApplicationActionService.class, ApplicationCaseService.class, FlowService.class, org.openats.modules.application.service.BrandService.class,

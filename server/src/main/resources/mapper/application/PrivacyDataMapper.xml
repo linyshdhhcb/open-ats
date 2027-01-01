@@ -167,6 +167,10 @@
                 AND application_id=#{row.applicationId} AND privacy_state!='ERASED' RETURNING application_id,resume_id
         ), closed AS (
             DELETE FROM t_application_reader WHERE application_id IN (SELECT application_id FROM changed)
+        ), revoke_guest AS (
+            UPDATE t_guest_access SET session_hash=NULL,session_until=NULL,revoked_at=coalesce(revoked_at,clock_timestamp())
+            WHERE company_id=#{row.companyId} AND (access_id=#{row.accessId} OR access_id IN
+              (SELECT access_id FROM t_portal_access WHERE application_id=#{row.applicationId}))
         ), material AS (
             UPDATE t_resume SET privacy_state=#{state} WHERE privacy_state!='ERASED' AND resume_id IN
                 (SELECT resume_id FROM changed UNION ALL SELECT resume_id FROM t_application_supplement

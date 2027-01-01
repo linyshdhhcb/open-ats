@@ -32,6 +32,7 @@ public class StaffAuthenticationConfiguration {
         var path = PathPatternRequestMatcher.withDefaults();
         return new OrRequestMatcher(
                 path.matcher(HttpMethod.GET, "/careers/jobs"),
+                path.matcher(HttpMethod.GET, "/careers/embed"),
                 path.matcher(HttpMethod.POST, "/portal/account/site"),
                 path.matcher(HttpMethod.POST, "/portal/account/send"),
                 path.matcher(HttpMethod.POST, "/portal/account/login"),
@@ -40,6 +41,11 @@ public class StaffAuthenticationConfiguration {
                 path.matcher(HttpMethod.POST, "/portal/account/open"),
                 path.matcher(HttpMethod.POST, "/portal/account/bind"),
                 path.matcher(HttpMethod.POST, "/portal/account/logout"),
+                path.matcher(HttpMethod.POST, "/portal/guest/start"),
+                path.matcher(HttpMethod.POST, "/portal/guest/resume"),
+                path.matcher(HttpMethod.POST, "/portal/guest/receipt"),
+                path.matcher(HttpMethod.POST, "/portal/guest/exit"),
+                path.matcher(HttpMethod.POST, "/portal/guest/discard"),
                 path.matcher(HttpMethod.POST, "/portal/draft"),
                 path.matcher(HttpMethod.POST, "/portal/request"),
                 path.matcher(HttpMethod.POST, "/portal/review"),

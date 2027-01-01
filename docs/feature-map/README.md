@@ -17,6 +17,7 @@
 | team | 310 320 340 | opening/team | 员工从工作台打开招聘协作，授权成员、评论、关注、派单及委托，R03 预览并交接 | 只见有效任期内的协作和提醒，汇总人员只见部门数字 | 原人失权、过期代理、旧任期和异岗访问拒绝 | recruiting opening board screen workbench |
 | opening | 320 | opening | 招聘员创建职位、绑定流程、发布并调整名额 | 官网页面与有效发布一致，核对空缺及占用 | 保密岗不可见，冻结名额不可发放 | careers board offer |
 | brand | 310 | application/brand portal/account/site | 公司管理员发布三语品牌，官网切换语言 | 展示当前品牌及缺译回落 | 无品牌授权不能发布 | careers recruiting |
+| guest | - | portal/guest | 从职位详情免注册建稿、保存本人续填码、跨设备核验、退出、弃稿及核对回执 | 仅限当前稿，受理只发生一次 | 共用邮箱不共享答案、附件或应聘后权限 | careers forms candidate privacy |
 | careers | - | careers portal | 候选人从官网选岗、验证邮件、保存草稿并投递 | 换版后重新确认，提交只生成一次应聘 | 不提交隐藏答案，退出后不能继续取本人资料 | candidate forms board privacy |
 | candidate | 330 | application/resumes application/upload application/download application/preview application/register application/portal application/intakeQueue application/resolveIntake | 招聘员登记简历、查看原件并处理待受理申请 | 简历与应聘归属一致 | 无权查看时不泄露原件或联系方式 | board file privacy |
 | talent | 330 | application/talent | 人才库经办人分类、分享、发出邀请并转投 | 转投有独立应聘记录 | 撤回分享后无法再下载 | candidate privacy |

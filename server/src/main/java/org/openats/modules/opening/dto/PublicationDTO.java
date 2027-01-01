@@ -9,7 +9,7 @@ public record PublicationDTO(@NotNull Long openingId, @NotNull Long expectedVers
                              @NotNull Instant startsAt, @NotNull Instant endsAt,
                              @Valid @NotNull Content content) {
     public enum Field { EDUCATION, EXPERIENCE, PORTFOLIO }
-    public enum Category { SOCIAL, CAMPUS, INTERN }
+    public enum Category { SOCIAL, CAMPUS, INTERN, HOURLY }
     public enum PayPeriod { MONTH, YEAR, HOUR }
 
     public record Content(@NotBlank @Size(max = 120) String title,

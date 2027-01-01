@@ -16,6 +16,7 @@
 /application/components/stage-action-dialog.vue
 /application/components/stage-board.vue
 /application/components/stage-column.vue
+/application/guest-application.vue
 /application/portal-intake.vue
 /application/referral.vue
 /application/report.vue

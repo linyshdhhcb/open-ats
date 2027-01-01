@@ -211,6 +211,12 @@
 | POST | /portal/confirm | PUBLIC | - | PortalController.confirm | 确认新旧邮箱，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/consent | PUBLIC | - | PortalController.consent | 储备和面试联系分用途独立授权、撤销、版本校验，换邮箱终止旧联系授权 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
 | POST | /portal/logout | PUBLIC | - | PortalController.logout | 退出本人访问，本人凭据独立核验 | 数据库 | ApplicationAccessPostgresTest#portalIsolation |
+| GET | /careers/embed | PUBLIC | - | PublicationController.embed | 仅启用后返回核准站点可嵌入的公开列表 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
+| POST | /portal/guest/start | PUBLIC | - | PortalController.start | 按有效发布独立建稿 | 数据库 | ApplicationAccessPostgresTest#guestDraftIsolation |
+| POST | /portal/guest/resume | PUBLIC | - | PortalController.resume | 限本稿轮换编辑会话 | 数据库 | ApplicationAccessPostgresTest#guestDraftIsolation |
+| POST | /portal/guest/receipt | PUBLIC | - | PortalController.receipt | 只读本人本次最小回执 | 数据库 | ApplicationAccessPostgresTest#guestDraftIsolation |
+| POST | /portal/guest/exit | PUBLIC | - | PortalController.exit | 结束当前访客会话 | 数据库 | ApplicationAccessPostgresTest#guestDraftIsolation |
+| POST | /portal/guest/discard | PUBLIC | - | PortalController.discard | 未提交草稿撤销凭据 | 数据库 | ApplicationAccessPostgresTest#guestDraftIsolation |
 | GET | /careers/jobs | PUBLIC | - | PublicationController.jobs | 仅有效公开快照 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
 | GET | /opening/publication/{id} | opening:reviseJD | 375 | PublicationController.current | 额外核对停收权限与职位分工 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |
 | POST | /opening/publish | opening:reviseJD | 375 | PublicationController.publish | 额外核对停收权限、职位范围和版本 | 数据库 | OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields |

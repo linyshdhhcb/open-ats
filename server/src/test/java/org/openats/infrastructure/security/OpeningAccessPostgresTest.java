@@ -130,6 +130,34 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(publication.asLong(), jobs.get(0).required("publicationId").asLong());
         assertFalse(jobs.toString().contains("ownerEmployeeId"));
         assertTrue(jobs.toString().contains("EDUCATION"));
+        db.update("UPDATE t_opening_publication SET content=content||jsonb_build_object('budget',997733,'disclosePay',false) WHERE publication_id=?",publication.asLong());
+        String hidden = publicJobs().get(0).required("content").asText();
+        assertFalse(hidden.contains("997733") || hidden.contains("8000") || hidden.contains("12000"));
+        db.update("UPDATE t_opening_publication SET content=(content-'budget')||jsonb_build_object('disclosePay',true) WHERE publication_id=?",publication.asLong());
+        var policy=bean(org.openats.modules.opening.config.CareersPolicy.class);
+        assertEquals(404,mvc.perform(get("/careers/embed")).andReturn().getResponse().getStatus());
+        try {
+            policy.setEmbedOrigins(List.of("https://jobs.example.invalid"));
+            var embed=mvc.perform(get("/careers/embed").param("lang","en")).andReturn().getResponse();
+            assertTrue(embed.getHeader("Content-Security-Policy").contains("frame-ancestors https://jobs.example.invalid"));
+            assertTrue(embed.getContentAsString().contains("Analyst"));
+            assertFalse(embed.getContentAsString().contains("<form"));
+            var replacement=new HashMap<String,Object>(body);
+            replacement.put("expectedVersion",3);
+            var unpublished=new HashMap<>(content);
+            unpublished.remove("minimum"); unpublished.remove("maximum"); unpublished.put("disclosePay",false);
+            replacement.put("content",unpublished);
+            policy.setPayRequiredOpenings(java.util.Set.of(id));
+            assertNotEquals(0,write(HR,"publish",replacement).get("code").asInt());
+            policy.setPayRequiredOpenings(java.util.Set.of());
+            policy.setPayRequired(true);
+            assertNotEquals(0,write(HR,"publish",replacement).get("code").asInt());
+            assertEquals(publication.asLong(),publicJobs().get(0).get("publicationId").asLong());
+        } finally {
+            policy.setPayRequired(false);
+            policy.setPayRequiredOpenings(java.util.Set.of());
+            policy.setEmbedOrigins(List.of());
+        }
         db.update("UPDATE t_opening_period SET closed_at=statement_timestamp(), closed_by=?, "
                 + "closed_assignment_id=?,close_reason='closed' WHERE opening_id=?", HR, originalAssignment, id);
         assertTrue(publicJobs().isEmpty());

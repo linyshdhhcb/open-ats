@@ -22,6 +22,13 @@ public class PublicationController {
     private final PublicationService service;
 
     @org.openats.common.annotation.NoNeedLogin
+    @GetMapping("/careers/embed")
+    @Operation(summary = "企业站只读职位列表")
+    public org.springframework.http.ResponseEntity<String> embed(@RequestParam(defaultValue="zh-CN") String lang) {
+        return service.embed("en".equals(lang));
+    }
+
+    @org.openats.common.annotation.NoNeedLogin
     @GetMapping("/careers/jobs")
     @Operation(summary = "浏览公开职位")
     public ApiResponse<List<PublicationVO>> jobs(@RequestParam(value = "id", required = false) Long id) {

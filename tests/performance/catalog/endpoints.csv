@@ -66,6 +66,7 @@ POST,/application/talent/unshare,application:register,332,TalentController.unsha
 POST,/application/talent/verify,application:register,332,TalentController.verify,核实当次岗位意向,已登记,,ApplicationAccessPostgresTest#talent
 POST,/application/upload,application:register,332,ApplicationController.upload,本岗代录及联系方式权限，仅暂存合法 PDF,已登记,,ApplicationAccessPostgresTest#privateOriginal
 POST,/application/withdraw,application:withdraw,384,ApplicationController.withdraw,限获派经办人核实本人意愿，承诺中保留占席并阻断接受和到岗,已登记,,"FlowAccessPostgresTest#withdrawAndVerify, FlowAccessPostgresTest#customVisitOfferLifecycle"
+GET,/careers/embed,PUBLIC,-,PublicationController.embed,仅启用后返回核准站点可嵌入的公开列表,已登记,,OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields
 GET,/careers/jobs,PUBLIC,-,PublicationController.jobs,仅有效公开快照,已编排,careers-jobs.jmx,OpeningAccessPostgresTest#publicationRequiresGrantsAndTracksIntakeWithoutLeakingInternalFields
 GET,/dataScope/list,system:role:dataScope:query,273,DataScopeController.dataScopeList,数据范围选项,已登记,,PermissionAccessPostgresTest#scopeOptionsAreOrdered
 POST,/department/add,system:department:add,86,DepartmentController.addDepartment,在指定层级新增部门,已登记,,OrganizationWriteTest#departmentCreationUsesRequestedParent
@@ -175,6 +176,11 @@ POST,/portal/change,PUBLIC,-,PortalController.change,请求变更联系邮箱，
 POST,/portal/confirm,PUBLIC,-,PortalController.confirm,确认新旧邮箱，本人凭据独立核验,已登记,,ApplicationAccessPostgresTest#portalIsolation
 POST,/portal/consent,PUBLIC,-,PortalController.consent,储备和面试联系分用途独立授权、撤销、版本校验，换邮箱终止旧联系授权,已登记,,ApplicationAccessPostgresTest#portalIsolation
 POST,/portal/draft,PUBLIC,-,PortalController.draft,创建独立草稿核验范围，本人凭据独立核验,已登记,,ApplicationAccessPostgresTest#portalIsolation
+POST,/portal/guest/discard,PUBLIC,-,PortalController.discard,未提交草稿撤销凭据,已登记,,ApplicationAccessPostgresTest#guestDraftIsolation
+POST,/portal/guest/exit,PUBLIC,-,PortalController.exit,结束当前访客会话,已登记,,ApplicationAccessPostgresTest#guestDraftIsolation
+POST,/portal/guest/receipt,PUBLIC,-,PortalController.receipt,只读本人本次最小回执,已登记,,ApplicationAccessPostgresTest#guestDraftIsolation
+POST,/portal/guest/resume,PUBLIC,-,PortalController.resume,限本稿轮换编辑会话,已登记,,ApplicationAccessPostgresTest#guestDraftIsolation
+POST,/portal/guest/start,PUBLIC,-,PortalController.start,按有效发布独立建稿,已登记,,ApplicationAccessPostgresTest#guestDraftIsolation
 POST,/portal/intake,PUBLIC,-,PortalController.intake,读取已核验申请，限定本人核验范围,已登记,,ApplicationAccessPostgresTest#portalIntake
 POST,/portal/joining,PUBLIC,-,PortalController.joining,本人待入职单,已登记,,"OnboardingAccessPostgresTest#joiningPlan, OnboardingAccessPostgresTest#joiningJourney"
 POST,/portal/logout,PUBLIC,-,PortalController.logout,退出本人访问，本人凭据独立核验,已登记,,ApplicationAccessPostgresTest#portalIsolation

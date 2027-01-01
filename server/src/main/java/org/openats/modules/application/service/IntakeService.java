@@ -40,6 +40,7 @@ public class IntakeService {
     private final CurrentStaff staff;
     private final ApplicationAccess access;
     private final FormService forms;
+    private final GuestService guests;
 
     public record State(Long revision, Long publicationId, PublicOpenings.Form form, Answers answers,
                         String filename, String status, String receipt, Snapshot questionnaire,
@@ -66,14 +67,32 @@ public class IntakeService {
         return session.isBlank() ? null : portal.bySession(PortalService.digest(session));
     }
 
+    private PortalAccessEntity intakeAccess(String session) {
+        return GuestService.guest(session) ? guests.access(session) : verified(session);
+    }
+
+    public ApiResponse<State> guestReceipt(String session) {
+        var user=guests.access(session);
+        if (user==null) return denied();
+        var row=mapper.find(user.getAccessId());
+        return row!=null && row.getSubmittedAt()!=null ? receipt(row,true) : denied();
+    }
+
     public ApiResponse<State> state(String session) {
-        var user = verified(session);
+        var user = intakeAccess(session);
         if (user == null) return denied();
         var row = mapper.find(user.getAccessId());
-        if (row != null && row.getSubmittedAt() != null) return receipt(row);
+        if (row != null && row.getSubmittedAt() != null) return receipt(row,GuestService.guest(session));
         if (user.getPublicationId() == null) return ApiResponse.ok(null);
         var job = publications.intake(user.getCompanyId(), user.getPublicationId(), false);
-        if (job == null) return error("职位当前未开放收件");
+        if (job == null) {
+            if (GuestService.guest(session) && row!=null) {
+                var original = forms.application(user.getCompanyId(),row.getFormRevisionId());
+                return ApiResponse.ok(new State(row.getRevision(),row.getPublicationId(),null,read(row),null,
+                        "CLOSED",null,original,forms.read(row.getFormAnswers()),false,null,null));
+            }
+            return error("职位当前未开放收件");
+        }
         return draft(user, job, row);
     }
 
@@ -90,9 +109,9 @@ public class IntakeService {
                 row == null ? null : read(row), file, "DRAFT", null,form,current,changed,previous,changed ? answers : null));
     }
 
-    private ApiResponse<State> receipt(IntakeEntity row) {
+    private ApiResponse<State> receipt(IntakeEntity row, boolean guest) {
         return ApiResponse.ok(new State(row.getRevision(), row.getPublicationId(), null, null, null,
-                row.getStatus(), "WEB-" + row.getAccessId(),null,null,false,null,null));
+                guest ? ("ACCEPTED".equals(row.getStatus()) ? "ACCEPTED" : "RECEIVED") : row.getStatus(), "WEB-" + row.getAccessId(),null,null,false,null,null));
     }
 
     public ApiResponse<Void> supplement(String session, Supplement input) {
@@ -119,7 +138,8 @@ public class IntakeService {
     }
 
     public ApiResponse<Map<String,String>> upload(String session, File file) {
-        var user = verified(session);
+        var user = intakeAccess(session);
+        if (GuestService.guest(session) && user!=null && user.getApplicationId()!=null) return denied();
         if (user == null) return denied();
         if (user.getApplicationId() != null) {
             var subject = mapper.activeSubject(user.getCompanyId(), user.getApplicationId());
@@ -127,9 +147,11 @@ public class IntakeService {
         }
         var row = mapper.find(user.getAccessId());
         if (row != null && row.getSubmittedAt() != null) return denied();
-        var job = publications.intake(user.getCompanyId(), user.getPublicationId(), false);
+        var job = publications.intake(user.getCompanyId(), user.getPublicationId(), true);
         if (job == null) return error("职位当前未开放收件");
-        return uploadPdf(user, file, job.openingId());
+        var result = uploadPdf(user, file, job.openingId());
+        if (GuestService.guest(session) && result.getOk()) guests.asset(user.getAccessId(), result.getData().get("assetId"));
+        return result;
     }
 
     private ApiResponse<Map<String,String>> uploadPdf(PortalAccessEntity user, File file, Long opening) {
@@ -142,7 +164,9 @@ public class IntakeService {
 
     // Serialize retries on the verified access row. Recheck opening and publication before accepting any edit.
     public ApiResponse<State> write(String session, Save input, boolean submit) {
-        var user = verified(session);
+        boolean guest=GuestService.guest(session);
+        if (guest && input.requestId()==null) return error("请核对申请资料");
+        var user = intakeAccess(session);
         if (user == null) return denied();
         var row = mapper.find(user.getAccessId());
         String json;
@@ -162,7 +186,7 @@ public class IntakeService {
                     input.formAnswers()==null ? null : FormRules.canonical(input.formAnswers()).toString());
         }
         if (row != null && row.getSubmittedAt() != null)
-            return submit && digest.equals(row.getDigest()) ? receipt(row) : error("申请已提交，请刷新查看回执");
+            return submit && digest.equals(row.getDigest()) ? receipt(row,guest) : error("申请已提交，请刷新查看回执");
         ObjectNode requests = (ObjectNode) forms.read(row==null ? null : row.getFormRequests());
         boolean replay = input.requestId()!=null && requests.has(input.requestId());
         if (replay && !digest.equals(requests.path(input.requestId()).asText())) return error("请求内容已变化");
@@ -200,6 +224,8 @@ public class IntakeService {
         if (submit && flow == null) return error("职位当前未开放收件");
         if (data.assetId() != null && materials.portalFile(user.getAccessId(), data.assetId(), submit) == null)
             return error("原件已过期或不可用，请重新上传");
+        if (guest && !submit && row!=null && !changed && read(row).equals(data)
+                && forms.read(extras).equals(forms.read(row.getFormAnswers()))) return draft(user,job,row);
         var previous = row;
         row = new IntakeEntity();
         row.setOriginalFormRevisionId(previous==null ? input.formRevisionId() : previous.getOriginalFormRevisionId());
@@ -236,11 +262,12 @@ public class IntakeService {
             row.setStatus(duplicate(row) ? "REVIEW" : job.assignmentId() == null ? "UNASSIGNED" : "ACCEPTED");
         }
         if (mapper.save(row)!=1) throw new IllegalStateException("草稿已变化");
-        if (mapper.renew(row) != 1) throw new IllegalStateException("草稿已变化");
+        if (guest && !submit) guests.renew(row.getAccessId());
+        else if (mapper.renew(row) != 1) throw new IllegalStateException("草稿已变化");
         user.setPublicationId(form.publicationId());
         if (!submit) return draft(user, job, row);
         if ("ACCEPTED".equals(row.getStatus())) accept(row, job, flow);
-        return receipt(row);
+        return receipt(row,guest);
     }
 
     private static boolean blank(String value) {

@@ -298,7 +298,7 @@ def serve(port, names, check, demo_data, db=None, candidate_password=None, on_re
             try:
                 self.send_response(response.status)
                 self.send_header("Cache-Control", "no-store")
-                for key in ("Content-Type", "X-Audit-Id"):
+                for key in ("Content-Type", "X-Audit-Id", "Content-Security-Policy", "Referrer-Policy"):
                     if response.getheader(key):
                         self.send_header(key, response.getheader(key))
                 self.end_headers()

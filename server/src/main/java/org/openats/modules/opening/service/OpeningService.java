@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class OpeningService implements ApplicationAccess, FlowUsage, org.openats.modules.opening.api.OfferTerms {
+    private final org.openats.modules.opening.config.CareersPolicy careersPolicy;
     private final OpeningMapper mapper;
     private final org.openats.modules.opening.mapper.PublicationMapper publications;
     private final SeatService capacity;
@@ -232,7 +233,8 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
                 && grant.actions().containsAll(List.of("APPLICATION_READ", "APPLICATION_ADVANCE", action));
     }
 
-    private static void describe(OpeningVO row, List<Grant> grants, FlowCatalog.Revision flow) {
+    private void describe(OpeningVO row, List<Grant> grants, FlowCatalog.Revision flow) {
+        row.setPayRequired(careersPolicy.requiresPay(row.getOpeningId()));
         if (flow != null) {
             row.setFlowName(flow.name());
             row.setFlowVersion(flow.number());

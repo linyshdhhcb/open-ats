@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.openats.modules.application.mapper.GuestMapper">
+    <select id="started" resultType="long">
+        SELECT access_id FROM t_guest_access WHERE start_id=CAST(#{request} AS uuid)
+    </select>
+    <insert id="create">
+        INSERT INTO t_guest_access(access_id,company_id,publication_id,start_id,credential_hash,valid_until)
+        VALUES(#{access},#{company},#{publication},CAST(#{request} AS uuid),#{credential},
+               clock_timestamp()+#{days} * interval '1 day')
+        ON CONFLICT DO NOTHING
+    </insert>
+    <select id="lock" resultType="org.openats.modules.application.entity.PortalAccessEntity" flushCache="true" useCache="false">
+        SELECT p.* FROM t_portal_access p JOIN t_guest_access g USING(company_id,access_id)
+        WHERE p.privacy_state='ACTIVE' AND g.revoked_at IS NULL AND g.valid_until>clock_timestamp()
+          AND (p.expires_at IS NULL OR p.expires_at>clock_timestamp())
+          AND (p.publication_id IS NULL OR p.publication_id=g.publication_id)
+          <choose>
+              <when test="credential!=null">AND g.credential_hash=#{credential}</when>
+              <otherwise>AND g.session_hash=#{session} AND g.session_until>clock_timestamp()</otherwise>
+          </choose>
+        FOR UPDATE
+    </select>
+    <update id="rotate">
+        UPDATE t_guest_access SET session_hash=#{session},
+          session_until=least(valid_until,clock_timestamp()+#{minutes} * interval '1 minute')
+        WHERE access_id=#{access} AND revoked_at IS NULL AND valid_until>clock_timestamp()
+    </update>
+    <select id="expires" resultType="string">
+        SELECT valid_until::text FROM t_guest_access WHERE access_id=#{access}
+    </select>
+    <update id="renew">
+        WITH live AS (
+          UPDATE t_guest_access SET valid_until=clock_timestamp()+#{days} * interval '1 day'
+          WHERE access_id=#{access} AND revoked_at IS NULL RETURNING valid_until
+        )
+        UPDATE t_portal_access SET expires_at=live.valid_until FROM live
+        WHERE access_id=#{access} AND publication_id IS NOT NULL
+    </update>
+    <update id="expireAsset">
+        UPDATE t_resume_asset SET expires_at=clock_timestamp()+#{hours} * interval '1 hour'
+        WHERE asset_id=#{asset} AND portal_access_id=#{access} AND NOT EXISTS
+          (SELECT FROM t_resume WHERE asset_id=#{asset})
+    </update>
+    <update id="exit">
+        UPDATE t_guest_access SET session_hash=NULL, session_until=NULL
+        <if test="discard">,revoked_at=clock_timestamp()</if>
+        WHERE access_id=#{access}
+    </update>
+</mapper>

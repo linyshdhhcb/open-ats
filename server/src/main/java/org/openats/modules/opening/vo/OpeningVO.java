@@ -20,6 +20,7 @@ public class OpeningVO {
     private String flowName;
     private Integer jdRevisionNo;
     private List<JdRevisionVO> jdHistory;
+    private boolean payRequired;
     private boolean confidential;
     private boolean needsReassignment;
     private String intakeStatus;

@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import org.openats.common.annotation.NoNeedLogin;
 import org.openats.common.response.ApiResponse;
 import org.openats.modules.application.dto.PortalDTO;
+import org.openats.modules.application.dto.GuestDTO;
+import org.openats.modules.application.service.GuestService;
 import org.openats.modules.application.service.PortalService;
 import org.openats.modules.application.vo.PortalVO;
 import org.springframework.web.bind.annotation.*;
@@ -50,6 +52,42 @@ public class PortalController {
         return service.book(session, input);
     }
     private final IntakeService intake;
+    private final GuestService guest;
+
+    @NoNeedLogin
+    @Operation(summary = "开始免注册投递")
+    @PostMapping("/portal/guest/start")
+    public ApiResponse<GuestService.Access> start(HttpServletRequest request, @Valid @RequestBody GuestDTO.Start input) {
+        return guest.start(input,request.getRemoteAddr());
+    }
+
+    @NoNeedLogin
+    @Operation(summary = "核对单份续填凭据")
+    @PostMapping("/portal/guest/resume")
+    public ApiResponse<GuestService.Access> resume(HttpServletRequest request, @Valid @RequestBody GuestDTO.Resume input) {
+        return guest.resume(input,request.getRemoteAddr());
+    }
+
+    @NoNeedLogin
+    @Operation(summary = "核对单次投递回执")
+    @PostMapping("/portal/guest/receipt")
+    public ApiResponse<IntakeService.State> receipt(@RequestHeader(value="X-Portal-Session",defaultValue="") String session) {
+        return intake.guestReceipt(session);
+    }
+
+    @NoNeedLogin
+    @Operation(summary = "退出单稿编辑")
+    @PostMapping("/portal/guest/exit")
+    public ApiResponse<Void> exit(@RequestHeader(value="X-Portal-Session",defaultValue="") String session) {
+        return guest.exit(session,false);
+    }
+
+    @NoNeedLogin
+    @Operation(summary = "放弃未提交的免注册草稿")
+    @PostMapping("/portal/guest/discard")
+    public ApiResponse<Void> discard(@RequestHeader(value="X-Portal-Session",defaultValue="") String session) {
+        return guest.exit(session,true);
+    }
 
     @NoNeedLogin
     @Operation(summary = "本人提交补充材料")

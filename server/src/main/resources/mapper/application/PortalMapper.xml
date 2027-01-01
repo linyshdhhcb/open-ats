@@ -17,6 +17,8 @@
         DELETE FROM t_portal_access WHERE access_id IN (
             SELECT access_id FROM t_portal_access p WHERE expires_at &lt;= statement_timestamp()
               AND p.privacy_state='ACTIVE' AND NOT EXISTS (SELECT FROM t_privacy_request r WHERE r.access_id=p.access_id)
+              AND NOT EXISTS (SELECT FROM t_portal_intake i WHERE i.access_id=p.access_id AND i.submitted_at IS NOT NULL)
+              AND NOT EXISTS (SELECT FROM t_resume r JOIN t_resume_asset a USING(asset_id) WHERE a.portal_access_id=p.access_id)
             ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
         )
     </delete>

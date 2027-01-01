@@ -37,6 +37,8 @@
         DELETE FROM t_resume_asset WHERE asset_id IN (
             SELECT a.asset_id FROM t_resume_asset a WHERE expires_at &lt;= statement_timestamp()
               AND NOT EXISTS (SELECT FROM t_resume r WHERE r.asset_id=a.asset_id)
+              AND NOT EXISTS (SELECT FROM t_privacy_request q WHERE q.access_id=a.portal_access_id)
+              AND NOT EXISTS (SELECT FROM t_portal_intake i WHERE i.asset_id=a.asset_id AND i.submitted_at IS NOT NULL)
             LIMIT 100 FOR UPDATE SKIP LOCKED)
     </delete>
     <insert id="insertCandidate" useGeneratedKeys="true" keyProperty="row.candidateId" keyColumn="candidate_id">
