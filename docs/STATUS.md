@@ -2,6 +2,8 @@
 
 **公开预览版为 `v0.3.0-preview.1`**，对应 main 的 `b33f0a6`，面向自行部署的单家企业。范围见 [v0.3 交付核对](versions/v0.3/delivery.md)。
 
+**v0.9 候选人自助** 已起草[需求与计划](versions/v0.9/tasks.md)，[六项决策](versions/v0.9/review.md)待确认。[验收矩阵](versions/v0.9/acceptance.md)尚未执行，当前运行版本仍为 v0.8。
+
 **v0.8 招聘官网** 已合入 main，应用 0.8.0、结构 058。本机 5308 已完成升级和四类岗位浏览器验证。[六项决策](versions/v0.8/review.md)与隔离结构验证已获批准。[使用说明](versions/v0.8/operations.md) · [验收范围](versions/v0.8/acceptance.md)。
 
 **v0.7 团队协作** 已合入 main，应用 0.7.0、结构 057。[六项决策](versions/v0.7/review.md)已获批准。[分工与协作](versions/v0.7/operations.md) · [升级与维护](versions/v0.7/database.md) · [验收记录](versions/v0.7/acceptance.md)。本机 5308 已完成升级、分工更新和浏览器实测。
