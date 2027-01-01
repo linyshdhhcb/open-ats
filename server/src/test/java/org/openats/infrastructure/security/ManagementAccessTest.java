@@ -85,7 +85,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         EmployeeService.class, PositionService.class, MenuService.class, RoleDataScopeService.class,
         RoleEmployeeService.class, RoleMenuService.class, RoleService.class, DataScopeService.class,
         SecurityPolicy.class, ConfigService.class, DictionaryService.class, HeartbeatService.class,
-        TableColumnService.class, RecruitingService.class, org.openats.modules.recruiting.service.TransferService.class, OpeningService.class, SeatService.class, ClosureService.class, JdService.class,
+        TableColumnService.class, RecruitingService.class, org.openats.modules.recruiting.service.TransferService.class, OpeningService.class, org.openats.modules.opening.service.TeamService.class, SeatService.class, ClosureService.class, JdService.class,
         org.openats.modules.application.service.ApplicationBoardService.class,
         org.openats.modules.application.service.ApplicationMoveService.class,
         org.openats.modules.opening.service.PublicationService.class, ApplicationService.class, org.openats.modules.application.service.PortalService.class,

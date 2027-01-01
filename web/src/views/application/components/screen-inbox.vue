@@ -25,6 +25,9 @@
       await screenApi.rate(item, submit);
       message.success(ui(submit ? '评分已提交' : '草稿已暂存'));
       refresh();
+    } catch {
+      selected.value = undefined;
+      refresh();
     } finally {
       busy.value = false;
     }
@@ -38,7 +41,7 @@
     <a-alert v-if="initialTaskId && !loading && !selected" type="warning" :message="$ui('事项已更新或已无权查看')" />
     <p v-for="task in initialTaskId ? [] : data" :key="task.taskId">
       <a-button :disabled="busy" @click="selected = { ...task }">
-        {{ $ui('任务 #') }}{{ task.taskId }} {{ $ui('· 第') }} {{ task.roundNo }} {{ $ui('轮 ·') }} {{ task.submitted ? $ui('已提交') : $ui('待评分') }}
+        {{ $ui('任务 #') }}{{ task.taskId }} {{ $ui('· 第') }} {{ task.roundNo }} {{ $ui('轮 ·') }} {{ task.submitted ? $ui('已提交') : task.version > 1 ? $ui('草稿未交') : $ui('未起草') }}
       </a-button>
     </p>
     <section v-if="selected">
@@ -49,7 +52,7 @@
         <a-radio v-for="n in 5" :key="n" :value="n">{{ n }} {{ $ui('分') }}</a-radio>
       </a-radio-group>
       <p>{{ $ui('1 分为不匹配，5 分为高度匹配') }}</p>
-      <a-textarea v-model:value="selected.comment" :disabled="selected.submitted || busy" :rows="4" :maxlength="500" :placeholder="$ui('填写与岗位要求相关的评语')" />
+      <a-textarea :aria-label="$ui('填写与岗位要求相关的评语')" v-model:value="selected.comment" :disabled="selected.submitted || busy" :rows="4" :maxlength="500" :placeholder="$ui('填写与岗位要求相关的评语')" />
       <p v-if="!selected.submitted">
         <a-space>
           <a-button :disabled="busy" @click="save(false)">{{ $ui('暂存') }}</a-button>

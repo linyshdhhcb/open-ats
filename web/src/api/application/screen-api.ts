@@ -17,7 +17,7 @@ export interface Panel {
   fields: string[];
   history: {
     round: { roundId: number; resumeId: number; roundNo: number; approvedSummary: string; decision?: string; basis?: string; reviewedBy?: number };
-    evaluations: { taskId: number; employeeId: number; replaced: boolean; submitted: boolean; score?: number; comment?: string }[];
+    evaluations: { taskId: number; employeeId: number; replaced: boolean; submitted: boolean; drafted: boolean; score?: number; comment?: string }[];
   }[];
 }
 const root = '/application/screen/';

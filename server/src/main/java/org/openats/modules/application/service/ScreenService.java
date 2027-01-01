@@ -26,7 +26,7 @@ public class ScreenService {
     private final ApplicationAccess openings;
     private final OpeningAccess recruiting;
 
-    public record Evaluation(Long taskId, Long employeeId, boolean replaced, boolean submitted, Integer score, String comment) {}
+    public record Evaluation(Long taskId, Long employeeId, boolean replaced, boolean submitted, boolean drafted, Integer score, String comment) {}
     public record History(Round round, List<Evaluation> evaluations) {}
     public record Panel(Long companyId, Long departmentId, Long visitId, Long resumeId, List<String> fields, List<History> history) {}
     public record Work(Long taskId, Long version, int roundNo, String summary, Integer score, String comment, boolean submitted) {}
@@ -48,10 +48,12 @@ public class ScreenService {
         var ctx = owner(id);
         if (ctx == null) return denied();
         var history = mapper.rounds(ctx.visitId()).stream().map(r -> {
-            var evaluations = mapper.tasks(r.roundId()).stream().map(t -> {
+            var tasks = mapper.tasks(r.roundId());
+            boolean ready = tasks.stream().filter(t -> t.replacedAt()==null).allMatch(t -> t.submittedAt()!=null);
+            var evaluations = tasks.stream().map(t -> {
                 boolean done = t.submittedAt()!=null;
-                return new Evaluation(t.taskId(),t.employeeId(),t.replacedAt()!=null,done,
-                        done ? t.score() : null,done ? t.commentText() : null);
+                return new Evaluation(t.taskId(),t.employeeId(),t.replacedAt()!=null,done,!done && t.version()>1,
+                        ready && done ? t.score() : null,ready && done ? t.commentText() : null);
             }).toList();
             return new History(r,evaluations);
         }).toList();
@@ -66,7 +68,7 @@ public class ScreenService {
 
     private boolean eligible(Context ctx, OpeningAccess.Grant g) {
         return (g.department()==null || g.department().equals(ctx.departmentId()))
-                && (g.manager() || g.actions().contains("APPLICATION_READ"))
+                && (g.manager() || g.actions().contains("APPLICATION_READ") || g.actions().contains("SCREEN_EVALUATE"))
                 && (!ctx.confidential() || g.actions().contains("OPENING_CONFIDENTIAL_READ"));
     }
 

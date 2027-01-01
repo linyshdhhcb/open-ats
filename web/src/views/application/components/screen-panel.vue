@@ -62,7 +62,7 @@
         <h3>{{ $ui('第') }} {{ item.round.roundNo }} {{ $ui('轮 · 材料 #') }}{{ item.round.resumeId }}</h3>
         <p>{{ item.round.approvedSummary }}</p>
         <p v-for="task in item.evaluations" :key="task.taskId">
-          {{ $ui('员工 #') }}{{ task.employeeId }} · {{ task.replaced ? $ui('已改派') : task.submitted ? task.score + $ui(' 分 · ') + task.comment : $ui('待提交') }}
+          {{ $ui('员工 #') }}{{ task.employeeId }} · {{ task.replaced ? $ui('已改派') : task.submitted ? task.score == null ? $ui('已提交') : task.score + $ui(' 分 · ') + task.comment : task.drafted ? $ui('草稿未交') : $ui('未起草') }}
           <a-button v-if="!changed && item.round === current && !current.decision && !task.replaced && !task.submitted"
             type="link" @click="reset(task.taskId)">{{ $ui('改派') }}</a-button>
         </p>

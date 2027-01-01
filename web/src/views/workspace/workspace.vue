@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import TeamHub from '/@/views/opening/components/team-hub.vue';
   import { computed, onActivated, onDeactivated, onMounted, onScopeDispose, shallowRef, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
@@ -102,6 +103,7 @@
     <header>
       <h2>{{ $ui('招聘工作台') }}</h2>
       <a-space wrap>
+        <TeamHub />
         <a-button v-if="privacyCompanies.length" @click="privacy = {}">{{ $ui('隐私请求') }}</a-button>
         <a-radio-group v-if="data?.canViewTeam || filters.scope === 'TEAM'" :value="filters.scope" button-style="solid"
           :aria-label="$ui('查看范围')" @change="reset($event.target.value)">

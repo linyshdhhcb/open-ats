@@ -14,6 +14,7 @@
 | workbench | - | workbench | 招聘员进入工作台筛选个人任务及日历 | 改派后接替人看到对应事项 | 原经办人失权后不得继续办理 | board interview |
 | recruiting | 310 | recruiting | 公司管理员初始化企业、授予及撤销分工 | 可选动作受核准范围限制，撤销后入口更新 | 禁止拼接不同分工扩大权限 | opening board privacy |
 | transfer | 310 | recruiting/transfer | 限时核准的经办人指定接收方，申请并签收企业包 | 批次与接收方一致并保留领取结果 | 授权过期不允许领取 | privacy recruiting |
+| team | 310 320 340 | opening/team | 员工从工作台打开招聘协作，授权成员、评论、关注、派单及委托，R03 预览并交接 | 只见有效任期内的协作和提醒，汇总人员只见部门数字 | 原人失权、过期代理、旧任期和异岗访问拒绝 | recruiting opening board screen workbench |
 | opening | 320 | opening | 招聘员创建职位、绑定流程、发布并调整名额 | 官网页面与有效发布一致，核对空缺及占用 | 保密岗不可见，冻结名额不可发放 | careers board offer |
 | brand | 310 | application/brand portal/account/site | 公司管理员发布三语品牌，官网切换语言 | 展示当前品牌及缺译回落 | 无品牌授权不能发布 | careers recruiting |
 | careers | - | careers portal | 候选人从官网选岗、验证邮件、保存草稿并投递 | 换版后重新确认，提交只生成一次应聘 | 不提交隐藏答案，退出后不能继续取本人资料 | candidate forms board privacy |

@@ -44,6 +44,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         approved.setManagerEmployeeIds(List.of(BACKUP));
         var actions = new java.util.ArrayList<>(FULL);
         actions.add("OPENING_REASSIGN");
+        actions.addAll(List.of("TEAM_COLLABORATE","SCREEN_EVALUATE","DEPARTMENT_TOTALS"));
         approved.setActions(actions);
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(approved));
         company = initialize().required("companyId").asLong();
@@ -59,6 +60,165 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         input.put("fields", contact ? List.of("CONTACT") : List.of());
         if (actor == BACKUP) input.put("roleCode", "R03");
         return success(send(MANAGER, "grant", input));
+    }
+
+    @Test
+    void teamBoundaries() throws Exception {
+        var root="/opening/team/";
+        var query=Map.of("companyId",company,"openingId",opening);
+        var cmd=new HashMap<String,Object>(Map.of("openingId",opening,"expectedVersion",1,"kind","COMMENT",
+                "target",OTHER,"body","team-only","requestId","mention"));
+        denied(submit(HR,root+"write",cmd));
+        db.update("UPDATE t_recruiting_assignment SET actions=actions||',TEAM_COLLABORATE' WHERE assignment_id=?",
+                firstAssignment.required("assignmentId").asLong());
+        var colleague=grant(company,"reviewer");
+        colleague.put("employeeId",OTHER);
+        colleague.put("fields",List.of());
+        colleague.put("actions",List.of("TEAM_COLLABORATE"));
+        colleague.put("roleCode","R07");
+        success(send(MANAGER,"grant",colleague));
+        denied(submit(OTHER,root+"thread",query));
+        denied(submit(HR,root+"write",cmd));
+        var member=Map.of("openingId",opening,"expectedVersion",1,"kind","MEMBER","target",OTHER,
+                "requestId","join","endsAt","2099-01-01T00:00:00Z");
+        db.update("DELETE FROM t_role_employee WHERE role_id=43004 AND employee_id=?",OTHER);
+        denied(submit(HR,root+"write",member));
+        db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES(43004,?)",OTHER);
+        var membership=success(submit(HR,root+"write",member)).asLong();
+        assertEquals(membership,success(submit(HR,root+"write",member)).asLong());
+        success(submit(HR,root+"write",cmd));
+        assertTrue(success(submit(OTHER,root+"thread",query)).toString().contains("team-only"));
+        assertEquals(1,success(submit(OTHER,root+"overview",query)).path("jobs").size());
+        var cancel=Map.of("openingId",opening,"itemId",membership,"version",1);
+        denied(submit(OTHER,root+"close",cancel));
+        success(submit(HR,root+"close",cancel));
+        denied(submit(OTHER,root+"thread",query));
+        assertEquals(2,count("SELECT count(*) FROM t_team_item"));
+        var batch=Map.of("batchId","shift","preview",true,"items",List.of(Map.of("openingId",opening,
+                "ownerEmployeeId",OTHER,"previousAssignmentId",firstAssignment.get("assignmentId").asLong(),
+                "expectedVersion",1,"requestId","handoff","reason","shift")));
+        assertFalse(success(submit(HR,root+"handoff",batch)).get(0).path("allowed").asBoolean());
+    }
+
+    @Test
+    void delegationAndHandoffRequireLiveAuthority() throws Exception {
+        var root="/opening/team/";
+        var scope=new java.util.ArrayList<>(FULL);
+        scope.add("TEAM_COLLABORATE");
+        var second=assign(OTHER,scope,true);
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN","TEAM_COLLABORATE"),false);
+        long original=firstAssignment.get("assignmentId").asLong();
+        db.update("UPDATE t_recruiting_assignment SET actions=actions||',TEAM_COLLABORATE' WHERE assignment_id=?",original);
+        long app=add("single");
+        var query=Map.of("companyId",company,"openingId",opening,"applicationId",app);
+        var share=new HashMap<String,Object>(Map.of("openingId",opening,"applicationId",app,"kind","READER",
+                "expectedVersion",1,"requestId","limited","target",OTHER,"endsAt","2099-01-01T00:00:00Z"));
+        success(submit(HR,root+"write",share));
+        success(submit(OTHER,root+"thread",query));
+        denied(submit(OTHER,root+"thread",Map.of("companyId",company,"openingId",opening)));
+        share.put("kind","TASK");
+        share.put("requestId","task");
+        share.put("body","check");
+        share.put("endsAt","2098-01-01T00:00:00Z");
+        long task=success(submit(HR,root+"write",share)).asLong();
+        var close=Map.of("openingId",opening,"applicationId",app,"itemId",task,"version",1);
+        denied(submit(BACKUP,root+"close",close));
+        share.put("target",BACKUP);
+        share.put("requestId","delegate");
+        share.put("kind","DELEGATE");
+        share.put("body",Long.toString(task));
+        share.put("endsAt","2097-01-01T00:00:00Z");
+        share.put("startsAt","2096-01-01T00:00:00Z");
+        success(submit(OTHER,root+"write",share));
+        denied(submit(BACKUP,root+"close",close));
+        db.update("UPDATE t_team_item SET starts_at=clock_timestamp()-interval '1 hour' WHERE kind='DELEGATE'");
+        success(submit(BACKUP,root+"close",close));
+        var handoff=new HashMap<String,Object>(Map.of("batchId","team","preview",true,"items",List.of(Map.of(
+                "openingId",opening,"ownerEmployeeId",OTHER,"previousAssignmentId",original,
+                "expectedVersion",1,"requestId","handover","reason","transfer"))));
+        var preview=success(submit(BACKUP,root+"handoff",handoff));
+        assertTrue(preview.get(0).path("allowed").asBoolean(),preview.toString());
+        assertEquals(0,count("SELECT count(*) FROM t_opening_handoff"));
+        handoff.put("preview",false);
+        var outcome=success(submit(BACKUP,root+"handoff",handoff));
+        assertTrue(outcome.get(0).path("allowed").asBoolean(),outcome.toString());
+        assertEquals(outcome,success(submit(BACKUP,root+"handoff",handoff)));
+        assertEquals(1,count("SELECT count(*) FROM t_opening_handoff"));
+        denied(submit(HR,root+"thread",query));
+        assertEquals(0,count("SELECT count(*) FROM t_team_item WHERE kind='READER' AND closed_at IS NULL"));
+        assertEquals(1,success(submit(BACKUP,root+"overview",query)).get("receipts").size());
+        var back=Map.of("batchId","return","preview",false,"items",List.of(Map.of(
+                "openingId",opening,"ownerEmployeeId",HR,"previousAssignmentId",second.get("assignmentId").asLong(),
+                "expectedVersion",2,"requestId","back","reason","return")));
+        var returned=success(submit(BACKUP,root+"handoff",back));
+        assertTrue(returned.get(0).path("allowed").asBoolean(),returned.toString());
+        denied(submit(OTHER,root+"thread",query));
+    }
+
+    @Test
+    void teamFollowAndReplacement() throws Exception {
+        var root="/opening/team/";
+        db.update("UPDATE t_recruiting_assignment SET actions=actions||',TEAM_COLLABORATE' WHERE assignment_id=?",
+                firstAssignment.required("assignmentId").asLong());
+        assign(OTHER,List.of("OPENING_READ","TEAM_COLLABORATE"),false);
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN","TEAM_COLLABORATE"),false);
+        var query=Map.of("companyId",company,"openingId",opening);
+        var item=new HashMap<String,Object>(Map.of("openingId",opening,"kind","MEMBER","expectedVersion",1,
+                "target",OTHER,"endsAt","2099-01-01T00:00:00Z","requestId","member"));
+        var membership=success(submit(HR,root+"write",item)).asLong();
+        var follow=Map.of("openingId",opening,"kind","FOLLOW","expectedVersion",1,"requestId","subscribe");
+        var subscription=success(submit(OTHER,root+"write",follow)).asLong();
+        success(submit(HR,root+"write",Map.of("openingId",opening,"kind","COMMENT","expectedVersion",1,
+                "requestId","note","body","internal")));
+        assertEquals(1,success(submit(OTHER,root+"overview",query)).get("jobs").get(0).get("pending").asInt());
+        success(submit(OTHER,root+"close",Map.of("openingId",opening,"itemId",subscription,"version",1)));
+        assertEquals(0,success(submit(OTHER,root+"overview",query)).get("jobs").get(0).get("pending").asInt());
+        item.put("kind","TASK");
+        item.put("requestId","first");
+        item.put("body","check");
+        var previous=success(submit(HR,root+"write",item)).asLong();
+        success(submit(HR,root+"close",Map.of("openingId",opening,"itemId",membership,"version",1)));
+        denied(submit(OTHER,root+"thread",query));
+        assertTrue(success(submit(HR,root+"thread",query)).findValue("unassigned").asBoolean());
+        item.put("replaceTask",previous);
+        item.put("target",BACKUP);
+        item.put("requestId","replacement");
+        item.put("taskVersion",2);
+        assertNotEquals(0,submit(HR,root+"write",item).get("code").asInt());
+        item.put("taskVersion",1);
+        var next=success(submit(HR,root+"write",item));
+        assertEquals(next,success(submit(HR,root+"write",item)));
+        assertEquals(1,count("SELECT count(*) FROM t_team_item WHERE kind='TASK' AND closed_at IS NULL"));
+        success(submit(BACKUP,root+"close",Map.of("openingId",opening,"itemId",next,"version",1)));
+    }
+
+    @Test
+    void dedicatedSummaryAndScreenRoles() throws Exception {
+        var form=grant(company,"summary");
+        form.put("employeeId",OTHER);
+        form.put("fields",List.of());
+        form.put("actions",List.of("DEPARTMENT_TOTALS"));
+        form.put("roleCode","R06");
+        success(send(MANAGER,"grant",form));
+        long app=add("review");
+        var query=Map.of("companyId",company,"openingId",opening);
+        var overview=success(submit(OTHER,"/opening/team/overview",query));
+        assertEquals(1,overview.path("totals").get(0).path("applications").asInt());
+        assertEquals(0,overview.path("jobs").size());
+        assertFalse(overview.toString().contains("applicationId"));
+        denied(submit(OTHER,"/opening/team/thread",query));
+        form.put("roleCode","R08");
+        form.put("actions",List.of("SCREEN_EVALUATE"));
+        form.put("requestId","screen-grant");
+        success(send(MANAGER,"grant",form));
+        var panel=success(submit(HR,"/application/screen/panel/"+app,Map.of()));
+        success(submit(HR,"/application/screen/dispatch",Map.of("applicationId",app,"visitId",panel.get("visitId"),
+                "resumeId",panel.get("resumeId"),"roundId",0,"employees",List.of(OTHER),"summary",List.of("数据分析"),"approved",true)));
+        var task=success(submit(OTHER,"/application/screen/mine",Map.of())).get(0);
+        assertFalse(task.has("applicationId") || task.has("name") || task.toString().contains(CONTACT));
+        denied(submit(OTHER,"/application/screen/panel/"+app,Map.of()));
+        success(submit(OTHER,"/application/screen/rate",Map.of("taskId",task.get("taskId"),"version",1,
+                "score",5,"comment","reviewed","submit",true)));
     }
 
     @AfterEach
@@ -1087,6 +1247,7 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
             lastTask = one.required("taskId").asLong();
             success(submit(OTHER,root+"rate",Map.of("taskId",lastTask,"version",1,"score",1,"comment","private-score","submit",true)));
             var two = success(submit(BACKUP,root+"mine",Map.of())).get(0);
+            assertFalse(success(submit(HR,panel,Map.of())).get("history").get(0).toString().contains("private-score"));
             assertFalse(two.toString().contains("private-score"));
             assertFalse(two.toString().contains(".pdf"));
             success(submit(BACKUP,root+"rate",Map.of("taskId",two.get("taskId").asLong(),"version",1,

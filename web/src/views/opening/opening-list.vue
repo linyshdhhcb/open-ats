@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import TeamHub from '/@/views/opening/components/team-hub.vue';
   import { computed, onActivated, onDeactivated, shallowRef, watch } from 'vue';
   import { useUserStore } from '/@/store/auth/user-store';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
@@ -54,6 +55,7 @@
         <span class="hint">{{ $ui('按部门查看招聘名额、负责人和目标到岗日。') }}</span>
       </div>
       <a-space wrap>
+        <TeamHub />
         <a-select v-if="selected" :aria-label="$ui('选择公司')" class="company" :options="choices" :value="selected.companyId"
           @change="(id: number) => companyId = id" />
         <a-button v-if="selected && flowAccess(selected)" @click="flowLibrary = true">{{ $ui('招聘流程') }}</a-button>

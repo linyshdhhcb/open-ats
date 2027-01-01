@@ -219,7 +219,9 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
     }
 
     static Grant authorized(OpeningVO row, List<Grant> grants, String action) {
-        return grants.stream().filter(g -> visible(row, g) && g.actions().contains(action))
+        return grants.stream().filter(g -> (visible(row, g) || (REASSIGN.equals(action) && row.isConfidential()
+                && g.manager() && g.permits(row.getDepartmentId(),"OPENING_READ") && g.actions().contains(PRIVATE_READ)))
+                && g.actions().contains(action))
                 .filter(g -> !REASSIGN.equals(action) || g.manager())
                 .filter(g -> !PRIVACY.equals(action) || g.actions().contains(PRIVATE_READ))
                 .findFirst().orElse(null);
@@ -368,7 +370,7 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
         key.setReason(input.getReason());
         key.setPeriodId(row.getPeriodId());
         requireCount(mapper.handoff(input, next, actor), 1);
-        requireCount(mapper.changeOwner(input, next), 1);
+        requireCount(mapper.changeOwner(input, next, actor), 1);
         var change = new OpeningDuty.Change(company, row.getOpeningId(), next, successor.manager(),
                 successor.actions(), row.isConfidential());
         duties.forEach(duty -> duty.handoff(change));

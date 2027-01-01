@@ -194,7 +194,7 @@ public class WorkbenchService {
         }
         if (row.confidential() && !rights.contains("OPENING_CONFIDENTIAL_READ")) return false;
         if ("ASSESS".equals(row.source()))
-            return menu.test("application:board") && (grant.manager() || rights.contains("APPLICATION_READ"));
+            return menu.test("application:board") && (grant.manager() || rights.contains("APPLICATION_READ") || rights.contains("SCREEN_EVALUATE"));
         if (grant.manager()) return false;
         if (row.offerId()!=null) {
             if (!menu.test("offer:query") || !menu.test("offer:detail") || !rights.contains("OFFER_READ")) return false;

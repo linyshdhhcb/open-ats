@@ -87,6 +87,8 @@
 /opening/components/opening-workspace.vue
 /opening/components/public-job.vue
 /opening/components/publication-panel.vue
+/opening/components/team-hub.vue
+/opening/components/team-thread.vue
 /opening/opening-list.vue
 /organization/department/components/department-form-modal.vue
 /organization/department/department-list.vue

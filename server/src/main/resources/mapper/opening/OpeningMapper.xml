@@ -108,6 +108,16 @@
                #{next},#{input.reason},#{actor},version+1 FROM t_opening WHERE opening_id=#{input.openingId}
     </insert>
     <update id="changeOwner">
+        WITH expired AS (
+            UPDATE t_team_item SET closed_at=statement_timestamp(),closed_by=#{actor},version=version+1
+            WHERE opening_id=#{input.openingId} AND closed_at IS NULL AND kind IN ('MEMBER','READER','DELEGATE','FOLLOW')
+        ), moved AS (
+            UPDATE t_team_item SET owner_assignment_id=#{next},version=version+1
+            WHERE opening_id=#{input.openingId} AND closed_at IS NULL AND kind='TASK'
+        ), removed AS (
+            DELETE FROM t_application_reader WHERE owner_assignment_id=#{input.previousAssignmentId}
+              AND application_id IN (SELECT application_id FROM t_application WHERE opening_id=#{input.openingId})
+        )
         UPDATE t_opening SET owner_employee_id=#{input.ownerEmployeeId},owner_assignment_id=#{next},version=version+1
         WHERE opening_id=#{input.openingId} AND version=#{input.expectedVersion}
             AND owner_assignment_id=#{input.previousAssignmentId}

@@ -44,7 +44,7 @@ public interface OpeningMapper {
     List<Long> confidentialOpenings(@Param("company") Long company);
     int addSeats(@Param("id") Long id);
     int handoff(@Param("input") OpeningReassignDTO input, @Param("next") Long next, @Param("actor") Long actor);
-    int changeOwner(@Param("input") OpeningReassignDTO input, @Param("next") Long next);
+    int changeOwner(@Param("input") OpeningReassignDTO input, @Param("next") Long next, @Param("actor") Long actor);
     int changeSeats(@Param("id") Long id);
     OpeningReceiptEntity receipt(OpeningReceiptEntity key);
     int remember(OpeningReceiptEntity key);

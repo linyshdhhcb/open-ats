@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import TeamHub from '/@/views/opening/components/team-hub.vue';
   import { computed, onActivated, onDeactivated, shallowRef, watch } from 'vue';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -121,6 +122,7 @@
     <header>
       <h2>{{ $ui('招聘看板') }}</h2>
       <a-space wrap>
+        <TeamHub />
         <ScreenInbox v-if="board" />
         <a-radio-group v-if="browse && companies.length" v-model:value="mode" button-style="solid">
           <a-radio-button value="owned">{{ $ui('我负责的职位') }}</a-radio-button>

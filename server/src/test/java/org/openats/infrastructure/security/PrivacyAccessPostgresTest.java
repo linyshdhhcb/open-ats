@@ -149,6 +149,11 @@ class PrivacyAccessPostgresTest extends PrivacyPostgresFixture {
                 SELECT 'asset-1',company_id,opening_id,assignment_id,created_by,'proof.pdf',decode('0102','hex'),'synthetic'
                 FROM t_application;
             UPDATE t_resume SET asset_id='asset-1';
+            INSERT INTO t_team_item(company_id,opening_id,application_id,owner_assignment_id,actor_id,
+                assignment_id,target_id,target_assignment_id,kind,body,request_id,digest)
+            SELECT a.company_id,a.opening_id,a.application_id,o.owner_assignment_id,o.owner_employee_id,
+                o.owner_assignment_id,o.owner_employee_id,o.owner_assignment_id,'COMMENT','limited','fixture','proof'
+            FROM t_application a JOIN t_opening o USING(company_id,opening_id);
             INSERT INTO t_resume_asset(asset_id,company_id,opening_id,assignment_id,uploader_id,original_name,pdf,extracted_text)
                 SELECT 'asset-2',company_id,opening_id,assignment_id,created_by,'proof.pdf',decode('0102','hex'),'other'
                 FROM t_application;
@@ -180,6 +185,7 @@ class PrivacyAccessPostgresTest extends PrivacyPostgresFixture {
             assertEquals("RECHECK",row.required("status").asText());
             assertEquals(1,count("SELECT count(*) FROM t_privacy_event WHERE result='FAILED'"));
             assertEquals(2,count("SELECT count(*) FROM t_resume_asset"));
+            assertEquals(1,count("SELECT count(*) FROM t_team_item WHERE body='limited'"));
             db.execute("DROP TRIGGER hold_original ON t_resume_asset");
             execute = next(approve(row));
             execute.put("permanent",true);
@@ -187,6 +193,7 @@ class PrivacyAccessPostgresTest extends PrivacyPostgresFixture {
             assertEquals("DONE",row.required("status").asText());
             assertEquals(1,count("SELECT count(*) FROM t_resume WHERE name IS NULL AND email IS NULL AND privacy_state='ERASED'"));
             assertEquals(1,count("SELECT count(*) FROM t_application WHERE stage='WITHDRAWN' AND privacy_state='ERASED'"));
+            assertEquals(0,count("SELECT count(*) FROM t_team_item"));
             assertEquals(1,count("SELECT count(*) FROM t_resume_asset WHERE asset_id='asset-2' AND pdf=decode('0102','hex')"));
             assertEquals(1,count("SELECT count(*) FROM t_privacy_event WHERE operation='PERMANENT'"));
             db.update("INSERT INTO t_role_menu(role_id,menu_id) SELECT 43701,n FROM generate_series(315,317) n");

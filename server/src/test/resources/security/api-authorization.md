@@ -162,6 +162,11 @@
 | POST | /opening/queryPage | opening:query | 321 | OpeningController.queryPage | R03 限获权部门，R04 仅本人负责职位，分页和计数使用相同范围 | 数据库 | OpeningAccessPostgresTest#visibleRowsAndTotals |
 | GET | /opening/detail/{id} | opening:query | 321 | OpeningController.detail | 仅返回有权读取的职位与名额，改派后原负责人失权 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats, OpeningAccessPostgresTest#visibleRowsAndTotals |
 | POST | /opening/create | opening:create | 322 | OpeningController.create | 校验公司、部门、创建权和负责人 R04 读取分工，按席原子创建 | 数据库 | OpeningAccessPostgresTest#ownerUsesRecruiterEvenWhenManagerGrantIsNewer, OpeningAccessPostgresTest#creationChecksScope, OpeningAccessPostgresTest#secondSeatFailureRollsBack, OpeningAccessPostgresTest#repeatedCreationIsAtomic |
+| POST | /opening/team/overview | STAFF | - | TeamController.overview | 只返回本人部门汇总或有效团队入口 | 数据库 | ApplicationAccessPostgresTest#teamBoundaries, ApplicationAccessPostgresTest#dedicatedSummaryAndScreenRoles |
+| POST | /opening/team/thread | application:board | 341 | TeamController.thread | 仅当前负责人和时效内参与方可读 | 数据库 | ApplicationAccessPostgresTest#teamBoundaries |
+| POST | /opening/team/write | application:board | 341 | TeamController.write | 限定当前任期及已核准接收人 | 数据库 | ApplicationAccessPostgresTest#teamBoundaries |
+| POST | /opening/team/close | application:board | 341 | TeamController.close | 按本人任务和当前版本关闭 | 数据库 | ApplicationAccessPostgresTest#teamBoundaries, ApplicationAccessPostgresTest#delegationAndHandoffRequireLiveAuthority |
+| POST | /opening/team/handoff | opening:reassign | 323 | TeamController.handoff | R03 逐项锁内复核职位原任期和新负责人 | 数据库 | ApplicationAccessPostgresTest#delegationAndHandoffRequireLiveAuthority |
 | POST | /opening/reassign | opening:reassign | 323 | OpeningController.reassign | 仅同范围有读取和改派权的 R03，校验原分工和职位版本，禁止改派给自己 | 数据库 | OpeningAccessPostgresTest#handoffChangesBothOpeningAndSeats |
 | POST | /opening/freezeSeat | opening:freezeSeat | 387 | OpeningController.freezeSeat | 校验获派公司、职位、轮次与席位版本，冻结不撤销在途承诺 | 数据库 | OfferIssueAccessPostgresTest#freezeAndIssueRace |
 | POST | /opening/unfreezeSeat | opening:unfreezeSeat | 388 | OpeningController.unfreezeSeat | 仅本次冻结可解除，历史请求不得解冻新一轮 | 数据库 | OfferIssueAccessPostgresTest#freezeAndIssueRace |
