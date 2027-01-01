@@ -2,7 +2,7 @@
 
 [任务总览](tasks.md) · [技术设计](technical-design.md) · [验收用例](acceptance.md) · [决策与自审](review.md)
 
-基于 [产品定义](../../product/definition.md)、[路线图](../../product/roadmap.md) 和 [生命周期规划](../../architecture/lifecycle/06-roadmap.md)。本版回到招聘业务。主线是一个职位从多人协作、匿名评估到人员离职交接，所有在办事项仍可追踪，同时每个人只能看和办获派事项。下文标 D 的内容是待确认建议。
+基于 [产品定义](../../product/definition.md)、[路线图](../../product/roadmap.md) 和 [生命周期规划](../../architecture/lifecycle/06-roadmap.md)。本版回到招聘业务。主线是一个职位从多人协作、匿名评估到人员离职交接，所有在办事项仍可追踪，同时每个人只能看和办获派事项。D01–D06 已批准。
 
 ## 1. 用一个场景验收整版
 
