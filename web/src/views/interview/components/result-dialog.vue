@@ -1,5 +1,6 @@
 <script setup lang="ts">
-  import { ref, shallowRef } from 'vue';
+  import { computed, ref, shallowRef, watch } from 'vue';
+  import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import FormFields from '/@/components/application/form-fields.vue';
   import type { FormAnswers } from '/@/types/application/form-types';
   import { currentAnswers } from '/@/utils/form-answer-utils';
@@ -19,6 +20,19 @@
   const input = shallowRef(props.row.draft?.conclusion ?? props.row.conclusion ?? '');
   const score = shallowRef<number | undefined>(props.row.draft?.score ?? undefined);
   const privateNote = shallowRef(props.row.draft?.privateNote ?? '');
+  const { data: original, loading, refresh } = useAuthorizedQuery(
+    () => correcting ? props.row.interviewId : null,
+    async id => (await interviewApi.reviewSummary(id)).data.entries.find(entry =>
+      entry.participationId === props.row.participationId && entry.interviewerEmployeeId === props.access.employeeId),
+    () => emit('denied')
+  );
+  const ready = computed(() => !correcting || !!original.value);
+  watch(original, value => {
+    if (!correcting) return;
+    score.value = value?.score ?? undefined;
+    input.value = value?.conclusion ?? '';
+    privateNote.value = value?.privateNote ?? '';
+  }, { flush: 'sync' });
   const answers = ref<FormAnswers>({ ...(props.row.draft?.formAnswers ?? props.row.formAnswers ?? {}) });
   const fields = ref<InstanceType<typeof FormFields>>();
   const { locked, sending, retry, problem, save } = useInterviewSubmit(() => {
@@ -32,12 +46,12 @@
       body.formAnswers = currentAnswers(form.definition, answers.value);
     }
     return () => interviewApi.result(body);
-  }, () => evaluation ? canEvaluate(props.access, props.row) || canCorrect(props.access, props.row) : canAttend(props.access, props.row), emit);
+  }, () => ready.value && (evaluation ? canEvaluate(props.access, props.row) || canCorrect(props.access, props.row) : canAttend(props.access, props.row)), emit);
 </script>
 
 <template>
   <a-modal open :title="evaluation ? $ui('填写评价') : $ui('登记出席')" :mask-closable="false" :closable="!sending" :keyboard="!sending"
-    :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
+    :ok-button-props="{ disabled: !ready }" :confirm-loading="sending" :cancel-button-props="{ disabled: sending }"
     :ok-text="retry ? $ui('按原请求重试') : draft ? $ui('保存草稿') : correcting ? $ui('更正评价') : evaluation ? $ui('提交评价') : $ui('确认登记')" @cancel="emit('close')" @ok="save">
     <p style="overflow-wrap: anywhere">
       <strong>{{ row.candidateName || $ui('候选人') }} · {{ row.openingTitle || $ui('职位') }}</strong>
@@ -46,7 +60,9 @@
     <p>{{ $ui('面试 #') }}{{ row.interviewId }} {{ $ui('· 应聘 #') }}{{ row.applicationId }} · {{ row.localDate }}</p>
     <p v-if="row.issuedVisit">{{ $ui('本次补录仅归属发放前的原场次。') }}</p>
     <p>{{ $ui('流程 v') }}{{ row.flowVersion }} {{ $ui('· 本场访问 #') }}{{ row.visitId }}</p>
-    <a-form layout="vertical" :disabled="locked" @submit.prevent>
+    <a-spin v-if="loading" />
+    <a-button v-else-if="!ready" @click="refresh">{{ $ui('重新加载') }}</a-button>
+    <a-form v-else layout="vertical" :disabled="locked" @submit.prevent>
       <template v-if="evaluation">
         <a-form-item v-if="correcting" :label="$ui('更正原因')" required>
           <a-input v-model:value="reason" :maxlength="500" :aria-label="$ui('更正原因')" />

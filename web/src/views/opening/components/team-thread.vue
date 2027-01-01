@@ -146,5 +146,6 @@
   h3 { margin: 0 0 12px; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
   form { margin-top: 16px; }
   article { margin-top: 20px; border-top: 1px solid var(--ant-color-border, #8884); padding-top: 14px; overflow-wrap: anywhere; }
+  article small { display: block; margin-top: 6px; line-height: 1.6; }
   article p { margin: 8px 0; white-space: pre-wrap; }
 </style>

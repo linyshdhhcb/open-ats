@@ -1,6 +1,6 @@
 # OpenATS 0.7.0 本机预览
 
-此页适用于 0.7.0 开发源码或用它在本机生成的预览包。该版本尚未合入 main 或对外发布，本轮没有切换日常 5308 环境。已公开的 `v0.3.0-preview.1` 仍按[当时的交付记录](../versions/v0.3/delivery.md)查阅。
+此页适用于 0.7.0 开发源码或用它在本机生成的预览包。该版本已合入 main，尚未对外发布。已公开的 `v0.3.0-preview.1` 仍按[当时的交付记录](../versions/v0.3/delivery.md)查阅。
 
 [工程计划](../versions/v0.7/tasks.md) · [实际验收与限制](../versions/v0.7/acceptance.md) · [演示步骤](preview-demo.md)
 

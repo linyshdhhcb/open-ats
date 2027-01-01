@@ -59,6 +59,9 @@ def exercise(browser, dist, width, role, locale):
             return {}
         if path=="/interview/queryPage":
             return dict(list=[interview],total=1)
+        if path=="/interview/reviewSummary":
+            return dict(entries=[dict(participationId=3,interviewerEmployeeId=33,score=1,conclusion="Other"),
+                                 dict(participationId=2,interviewerEmployeeId=12,score=4,conclusion="Evidence",privateNote="Personal")])
         if path=="/interview/result":
             writes.append(body)
             if body.get("draft"):
@@ -97,6 +100,11 @@ def exercise(browser, dist, width, role, locale):
         expect(page.get_by_role("button",name=tr("更正评价"),exact=True)).to_be_visible()
         assert len(writes)==2 and writes[0]["draft"] and writes[0]["expectedVersion"]==4
         assert writes[1]["expectedVersion"]==5 and writes[1]["score"]==4
+        click("更正评价")
+        expect(modal.locator("textarea").first).to_have_value("Evidence")
+        expect(modal.locator("textarea").last).to_have_value("Personal")
+        expect(modal.locator(".ant-radio-button-wrapper-checked")).to_have_text("4")
+        assert len(writes)==2
     else:
         click("详情")
         click("通过审批")

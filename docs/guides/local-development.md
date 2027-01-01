@@ -1,6 +1,6 @@
 # 持久化开发环境
 
-0.7.0 开发版使用 Java 17 兼容源码和 PostgreSQL 结构 057。本轮团队协作版本尚未合入 main 或发布，也未变更日常 5308 实例。下列命令只用于新的本地开发目录及隔离虚构数据。
+0.7.0 开发版使用 Java 17 兼容源码和 PostgreSQL 结构 057。团队协作版本已合入 main，本机 5308 已升级。下列命令只用于新的本地开发目录及隔离虚构数据。
 
 [工程计划](../versions/v0.7/tasks.md) · [数据库维护](../versions/v0.7/database.md) · [验收记录](../versions/v0.7/acceptance.md) · [离线新安装](../versions/v0.7/offline.md)
 

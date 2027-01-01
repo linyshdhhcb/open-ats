@@ -2,7 +2,7 @@
 
 **公开预览版为 `v0.3.0-preview.1`**，对应 main 的 `b33f0a6`，面向自行部署的单家企业。范围见 [v0.3 交付核对](versions/v0.3/delivery.md)。
 
-**v0.7 团队协作** 在 feat/v070-team 开发，应用 0.7.0、结构 057。[六项决策](versions/v0.7/review.md)已获批准。[分工与协作](versions/v0.7/operations.md) · [升级与维护](versions/v0.7/database.md) · [验收记录](versions/v0.7/acceptance.md)。尚未切换 5308。
+**v0.7 团队协作** 已合入 main，应用 0.7.0、结构 057。[六项决策](versions/v0.7/review.md)已获批准。[分工与协作](versions/v0.7/operations.md) · [升级与维护](versions/v0.7/database.md) · [验收记录](versions/v0.7/acceptance.md)。本机 5308 已完成升级、分工更新和浏览器实测。
 
 **v0.6.3 持续开发与质量闭环** 已合入 main，提交 9fd83b2。覆盖[行为地图](feature-map/README.md)、[任务恢复与审查](versions/v0.6.3/usage.md)、[错误防复发](engineering-lessons/README.md)。[本地验证范围](versions/v0.6.3/acceptance.md)。应用版本 0.6.1、结构 056 不变。
 
