@@ -75,6 +75,8 @@ export const portalApi = {
     post<PortalProfile>('respond', { offerId: offer.offerId, version: offer.version, contentVersion: offer.contentVersion,
       occupationId: offer.occupationId, issueSeq: offer.issueSeq, decision }, session),
   withdraw: (session: string, version: number) => post<PortalProfile>('withdraw/' + version, {}, session),
+  cancelBooking: (session: string, optionId: number, arrangementVersion: number) =>
+    post<PortalProfile>('book', { optionId, arrangementVersion, cancel: true }, session),
   book: (session: string, optionId: number, previous?: number, arrangementVersion?: number) => post<PortalProfile>('book', { optionId, previous, arrangementVersion }, session),
   supplement: (session: string, data: { requestId: string; resumeText: string; assetId?: string }) =>
     post<void>('supplement', data, session),
@@ -90,7 +92,8 @@ export const portalApi = {
   verify: (reference: string, proof: string) => post<string>('verify', { reference, proof }),
   profile: (session: string) => post<PortalProfile>('profile', {}, session),
   change: (session: string, email: string) => post<void>('change', { email }, session),
-  confirm: (session: string, oldProof: string, newProof: string) => post<void>('confirm', { oldProof, newProof }, session),
+  recover: (ticket: string, proof?: string) => post<string | null>('recover', { ticket, proof }),
+  confirm: (session: string, oldProof: string, newProof: string) => post<string>('confirm', { oldProof, newProof }, session),
   consent: (session: string, profile: PortalProfile, purpose: ConsentPurpose) =>
     post<PortalProfile>('consent', consentChange(profile, purpose), session),
   logout: (session: string) => post<void>('logout', {}, session),

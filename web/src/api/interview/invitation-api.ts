@@ -10,6 +10,8 @@ export const invitationApi = {
   detail: (body: BatchKey) => postRequest<InvitationBatch>('/interview/invitation/detail', body),
   queryPage: (body: PageQuery & { companyId: number }) =>
     postRequest<Page<InvitationBatch>>('/interview/invitation/queryPage', body),
+  bounce: (body: BatchKey & { itemId: number; attempt: number; reason: string }) =>
+    postRequest<InvitationBatch>('/interview/invitation/bounce', body),
   retry: (body: BatchKey & { itemId: number; attempt: number }) =>
     postRequest<InvitationBatch>('/interview/invitation/retry', body),
 };

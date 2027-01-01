@@ -1,5 +1,15 @@
 import { postRequest } from '/@/api/http-client';
 
+export interface ContactCase { applicationId: number; version: number; basis: string }
+export const contactReviewApi = {
+  start: (applicationId: number, email: string, basis: string) =>
+    postRequest<string>('/application/contact/start', { applicationId, email, basis }),
+  queue: (companyId: number) => postRequest<ContactCase[]>('/privacy/contact/queue', { companyId }),
+  decide: (companyId: number, row: ContactCase, approve: boolean) => postRequest<void>('/privacy/contact/decide', {
+    companyId, applicationId: row.applicationId, version: row.version, approve,
+  }),
+};
+
 export interface PrivacyItem {
   receipt: { id: number; status: string; dueAt: string; version: number };
   type?: string;

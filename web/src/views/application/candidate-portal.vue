@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { ui, uiDateTime } from '/@/i18n/ui';
   import { useI18n } from 'vue-i18n';
-  import { ref, onMounted, onScopeDispose } from 'vue';
+  import { ref, nextTick, onMounted, onScopeDispose } from 'vue';
   import { readPortalPdf, uploadPortalPdf, portalApi, type PortalProfile } from '/@/api/application/portal-api';
 
   import { displaySlotTime } from '../interview/schedule-policy';
@@ -13,6 +13,18 @@
   const intake = ref<InstanceType<typeof PortalIntake>>();
   const publication = Number(new URLSearchParams(location.search).get('draft'));
   const reference = ref('');
+  const newReference = ref('');
+  const ticket = ref('');
+  const recoveryProof = ref('');
+  async function recover(sendOnly: boolean) {
+    const code = await portalApi.recover(ticket.value, sendOnly ? undefined : recoveryProof.value);
+    recoveryProof.value = '';
+    if (code) {
+      clearPrivateState();
+      newReference.value = code;
+      notice.value = '邮箱已更换，原访问码已失效。请单独保存新访问码。';
+    } else notice.value = '请在十分钟内输入新邮箱收到的核验码。';
+  }
   const proof = ref(new URLSearchParams(location.hash.slice(1)).get('proof') || '');
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const email = ref('');
@@ -22,13 +34,16 @@
   const profile = ref<PortalProfile>();
   const { locale } = useI18n();
   const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const props = defineProps<{ access?: string }>();
+  const props = defineProps<{ access?: string; manualReview?: boolean }>();
   const emit = defineEmits(['close']);
   const session = ref(props.access || '');
   onMounted(() => { if (session.value) void run(refresh); });
   const busy = ref(false);
   const notice = ref('');
   const failure = ref('');
+  const entryHeading = ref<HTMLElement>();
+  const feedback = ref<HTMLElement>();
+  const outcome = ref<HTMLElement>();
   const changing = ref(false);
 
   const supplementText = ref('');
@@ -90,6 +105,12 @@
     profile.value = await portalApi.withdraw(session.value, profile.value.activeVersion);
   }
   const choice = ref<number>();
+  async function cancelBooking(id: number, version: number) {
+    if (!window.confirm(ui('只取消本场面试，应聘继续有效。确认取消？'))) return;
+    profile.value = await portalApi.cancelBooking(session.value, id, version);
+    choice.value = undefined;
+    notice.value = '已取消本场面试，应聘继续有效。';
+  }
   async function book() {
     if (!choice.value || !profile.value) return;
     const slots = profile.value.options;
@@ -110,7 +131,7 @@
   }
   function clearPrivateState() {
     clear();
-    reference.value = email.value = '';
+    ticket.value = recoveryProof.value = newReference.value = reference.value = email.value = '';
   }
   window.addEventListener('pagehide', clearPrivateState);
   onScopeDispose(() => {
@@ -128,6 +149,10 @@
       failure.value = error instanceof Error ? error.message : '操作失败，请重试';
     } finally {
       busy.value = false;
+      await nextTick();
+      if (failure.value) feedback.value?.focus();
+      else if (notice.value && profile.value) outcome.value?.focus();
+      else if (action === verify && profile.value) entryHeading.value?.focus();
     }
   }
   async function draft() {
@@ -173,9 +198,10 @@
     notice.value = '核验码已分别发送至原邮箱和新邮箱，10 分钟内有效。';
   }
   async function confirm() {
-    await portalApi.confirm(session.value, oldProof.value, newProof.value);
-    clear();
-    notice.value = '邮箱已更换。请使用原访问码和新邮箱重新核验。';
+    const next = await portalApi.confirm(session.value, oldProof.value, newProof.value);
+    clearPrivateState();
+    newReference.value = next;
+    notice.value = '邮箱已更换，原访问码已失效。请单独保存新访问码。';
   }
   async function logout() {
     await portalApi.logout(session.value);
@@ -191,14 +217,28 @@
     <a v-if="!access" href="/careers.html">{{ $ui('← 招聘职位') }}</a>
     <h1>{{ $ui('候选人自助') }}</h1>
     <fieldset :disabled="busy">
-      <template v-if="!profile && !access">
+      <section v-if="newReference">
+        <label>{{ $ui('新访问码') }}<textarea readonly autocomplete="off" :value="newReference" /></label>
+        <button type="button" @click="newReference = ''; emit('close')">{{ $ui('已保存并退出') }}</button>
+      </section>
+      <template v-else-if="!profile && !access">
         <form v-if="publication && !reference" @submit.prevent="run(draft)">
           <label>{{ $ui('草稿联系邮箱') }}<input v-model.trim="email" required type="email" maxlength="120" /></label>
           <p>{{ $ui('已有同一职位的申请？请先使用原访问码核验，继续办理原申请。') }}</p>
           <button>{{ $ui('创建草稿访问码') }}</button>
         </form>
         <p>{{ $ui('每个访问码仅对应一份草稿或应聘。请单独保管，避免与核验邮件一起转发。') }}</p>
+        <details v-if="!publication && manualReview">
+          <summary>{{ $ui('已取得人工复核码') }}</summary>
+          <form autocomplete="off" @submit.prevent="run(() => recover(false))">
+            <label>{{ $ui('复核码') }}<input v-model.trim="ticket" type="password" required maxlength="64" /></label>
+            <button type="button" class="secondary" :disabled="!ticket" @click="run(() => recover(true))">{{ $ui('验证新邮箱') }}</button>
+            <label>{{ $ui('新邮箱核验码') }}<input v-model.trim="recoveryProof" required maxlength="64" /></label>
+            <button>{{ $ui('确认改绑') }}</button>
+          </form>
+        </details>
         <form autocomplete="off" @submit.prevent="run(verify)">
+          <p v-if="proof">{{ $ui('已填写核验码，请输入独立访问码。重新发送会使当前核验码失效。') }}</p>
           <label>{{ $ui('访问码') }}<input v-model.trim="reference" required maxlength="64" /></label>
           <button type="button" class="secondary" :disabled="!reference" @click="run(send)">{{ $ui('发送核验邮件') }}</button>
           <button v-if="!publication" type="button" class="secondary" :disabled="!reference" @click="run(review)">{{ $ui('申请人工核实') }}</button>
@@ -207,7 +247,7 @@
         </form>
       </template>
       <template v-else-if="profile">
-        <h2>{{ profile.applicationId ? $ui('应聘 #') + profile.applicationId : $ui('申请 · 发布 #') + profile.publicationId }}</h2>
+        <h2 ref="entryHeading" tabindex="-1">{{ profile.applicationId ? $ui('应聘 #') + profile.applicationId : $ui('申请 · 发布 #') + profile.publicationId }}</h2>
         <p>{{ $ui('已核验邮箱 ·') }} {{ profile.email }}</p>
         <button class="secondary" @click="run(refresh)">{{ $ui('刷新') }}</button>
         <button class="secondary" @click="run(logout)">{{ access ? $ui('返回我的申请') : $ui('退出') }}</button>
@@ -226,6 +266,8 @@
                 {{ displaySlotTime(slot.startsAt, slot.zoneId, locale) }} –
                 {{ displaySlotTime(slot.endsAt, slot.zoneId, locale) }} · {{ slot.zoneId }} · {{ slot.location }}
                 <small v-if="viewerZone && viewerZone !== slot.zoneId">({{ viewerZone }} · {{ displaySlotTime(slot.startsAt, viewerZone, locale) }} – {{ displaySlotTime(slot.endsAt, viewerZone, locale) }})</small></label>
+              <button v-if="slot.selected" type="button" class="secondary"
+                @click="run(() => cancelBooking(slot.optionId, slot.arrangementVersion))">{{ $ui('取消本场面试') }}</button>
             </p>
             <button :disabled="!choice">{{ $ui('确认预约') }}</button>
           </form>
@@ -251,6 +293,7 @@
             : profile.offerNotice === 'WITHDRAWN' ? '录用已撤回' : '录用已过期') }}</p>
           <section v-if="profile.offer">
             <h2>{{ $ui('录用通知 ·') }} {{ profile.offer.title }}</h2>
+            <p>{{ $ui('录用版本') }} {{ profile.offer.contentVersion }} · {{ $ui('发放轮次') }} {{ profile.offer.issueSeq || '—' }}</p>
             <p v-if="profile.offer.deadline">{{ $ui('答复截止时间') }} {{ uiDateTime(profile.offer.deadline) }}</p>
             <p>{{ profile.offer.location }} {{ $ui('· 约定到岗日') }} {{ profile.offer.agreedDate || $ui('未约定') }}</p>
             <ResumeMarkdown v-if="profile.offer.body" :text="profile.offer.body" />
@@ -288,8 +331,9 @@
         </section>
       </template>
     </fieldset>
-    <p v-if="failure" role="alert">{{ $ui(failure) }}</p>
-    <p v-if="notice" role="status">{{ $ui(notice) }}</p>
+    <p v-if="failure" role="alert" ref="feedback" tabindex="-1">{{ $ui(failure) }}</p>
+    <h2 v-if="notice && profile" ref="outcome" tabindex="-1" class="outcome">{{ $ui(notice) }}</h2>
+    <p v-else-if="notice" role="status">{{ $ui(notice) }}</p>
     <p>{{ $ui('原邮箱无法使用或访问码遗失时，请联系本次招聘负责人进行人工身份核对。') }}</p>
   </main>
 </template>
@@ -299,6 +343,8 @@
   fieldset { padding: 0; margin: 0; border: none; min-width: 0; }
   section { margin-top: 24px; border-top: 1px solid #dae2ed; }
   label { display: grid; gap: 5px; margin: 14px 0; }
+  .outcome { font-size: 1rem; scroll-margin: 1rem; }
+  textarea { width: 100%; box-sizing: border-box; }
   input, button { border: 1px solid #bbc8d8; border-radius: 8px; padding: 10px; font: inherit; min-width: 0; }
   button { background: #154d98; color: white; border: 0; padding: 9px 18px; margin-right: 10px; cursor: pointer; }
   a, .secondary { color: #154d98; }

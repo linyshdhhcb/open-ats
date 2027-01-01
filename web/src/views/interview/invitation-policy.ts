@@ -3,7 +3,7 @@ import type { InvitationPreview, InvitationRow, InvitationState, InvitationSubmi
 
 export const invitationStatus: Record<InvitationState, string> = {
   READY: '可发送', EXCLUDED: '已排除', QUEUED: '待发送', CLAIMED: '准备发送', SENDING: '发送中',
-  ACCEPTED: '邮件服务已受理', DELIVERED: '已送达', FAILED: '明确未受理', UNKNOWN: '结果未知，需人工核对', INVALID: '已失效',
+  BOUNCED: '已退信，请线下核实联系渠道', ACCEPTED: '邮件服务已受理', DELIVERED: '已送达', FAILED: '明确未受理', UNKNOWN: '结果未知，需人工核对', INVALID: '已失效',
 };
 export const exclusionReason: Record<Exclusion, string> = {
   UNAVAILABLE: '对象不可用', CHANGED: '安排或授权已变更',

@@ -24,6 +24,24 @@
       a.actions.includes(action) && (menu !== 'policy' || a.departmentId === null));
   }
 
+  import { contactReviewApi, type ContactCase } from '/@/api/application/privacy-api';
+  const reviews = ref<ContactCase[]>([]);
+  const reviewing = ref(false);
+  watch(companyId, () => { reviews.value = []; });
+  async function loadReviews(row?: ContactCase, approve = false) {
+    const id = companyId.value;
+    if (!id || reviewing.value || !allowed('review', 'PRIVACY_REVIEW')) return;
+    reviewing.value = true;
+    reviews.value = [];
+    try {
+      if (row) await contactReviewApi.decide(id, row, approve);
+      const result = await contactReviewApi.queue(id);
+      if (companyId.value === id) {
+        reviews.value = result.data;
+        if (!reviews.value.length) message.info(ui('暂无待复核改绑'));
+      }
+    } finally { reviewing.value = false; }
+  }
   const selected = ref<number>();
   const operation = ref<PrivacyCommand>();
   const busy = ref(false);
@@ -183,6 +201,16 @@
       <a-button v-if="allowed('policy', 'PRIVACY_POLICY')" :disabled="busy" @click="choose(); start('policy')">{{ title('POLICY') }}</a-button>
       <a-button :loading="loading" :disabled="busy" @click="choose(); refresh()">{{ $ui('刷新') }}</a-button>
     </div>
+    <section v-if="allowed('review', 'PRIVACY_REVIEW')">
+      <a-button :loading="reviewing" @click="loadReviews()">{{ $ui('人工改绑复核') }}</a-button>
+      <p v-for="row in reviews" :key="row.applicationId">
+        {{ $ui('应聘编号') }} #{{ row.applicationId }} · {{ $ui(row.basis === 'IN_PERSON' ? '当面核实' : '原有可信渠道') }}
+        <a-popconfirm :title="$ui('已独立核实本人身份和申请编号？')" @confirm="loadReviews(row, true)">
+          <a-button>{{ $ui('同意改绑') }}</a-button>
+        </a-popconfirm>
+        <a-button @click="loadReviews(row, false)">{{ $ui('驳回') }}</a-button>
+      </p>
+    </section>
     <a-list v-if="data?.due?.length" :header="$ui('到期复核')" size="small" :data-source="data.due"
       :pagination="{ pageSize: 5 }">
       <template #renderItem="{ item }: { item: RetentionReview }">

@@ -196,6 +196,9 @@
       {{ $ui('· 回执') }} {{ state.receipt }}
       </h2>
       <p id="receipt-help">{{ $ui(guest ? '请保留续填码，回执编号不能用于登录。' : '。保留原访问码可再次查看。') }}</p>
+      <p v-if="guest">{{ $ui('如需办理后续事项，请联系招聘人员核实身份，单独领取本人访问码。') }}
+        <a href="/careers.html?portal">{{ $ui('使用原访问码办理单份申请') }}</a>
+      </p>
     </section>
     <form v-else-if="form" @submit.prevent="check">
       <h2>{{ form.title }} · {{ $ui(categories[form.category][0]) }}</h2>

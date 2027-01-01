@@ -26,6 +26,7 @@ import preview
 import verify_postgres
 
 EMAIL = "paper-applicant@example.invalid"
+NEW_EMAIL = "paper-next@example.invalid"
 MAILBOX = queue.Queue()
 
 
@@ -41,7 +42,7 @@ class Receiver(socketserver.StreamRequestHandler):
                 valid = False
                 self.wfile.write(b"250 fixture.invalid\r\n")
             elif command == b"RCPT":
-                valid = b"<" + EMAIL.encode() + b">" in line.lower()
+                valid = any(b"<" + address.encode() + b">" in line.lower() for address in (EMAIL,NEW_EMAIL))
                 self.wfile.write(b"250 OK\r\n" if valid else b"550 Local fixture only\r\n")
             elif command == b"DATA" and valid:
                 self.wfile.write(b"354 Send message\r\n")
@@ -53,7 +54,8 @@ class Receiver(socketserver.StreamRequestHandler):
                     if len(raw)>65536:
                         return
                 message = BytesParser(policy=policy.default).parsebytes(raw)
-                if message["To"] != EMAIL or "候选人账号登录" not in str(message["Subject"]):
+                if (message["To"] not in (EMAIL,NEW_EMAIL) or not any(label in str(message["Subject"])
+                        for label in ("候选人账号登录","确认更换联系邮箱","确认新联系邮箱","本人访问"))):
                     self.wfile.write(b"550 Unexpected notification\r\n")
                     return
                 rows = message.get_content().splitlines()
@@ -150,6 +152,10 @@ def exercise(url, _port, _names, db):
             assert result.value.json()["code"]==0, "Local SMTP delivery failed"
             event("Login e-mail received by local SMTP")
             page.get_by_label("邮件核验码",exact=True).fill(MAILBOX.get(timeout=5))
+            click("首次使用，生成个人码")
+            key=page.locator(".identity textarea[readonly]").input_value()
+            assert len(key)==64 and key not in page.url
+            page.get_by_label("我已保存个人码").check()
             with page.expect_response("**/api/portal/account/login") as result:
                 page.locator(".identity form button[type=submit]").click()
             assert result.value.json()["code"]==0
@@ -197,13 +203,66 @@ def exercise(url, _port, _names, db):
                 click("退出登录")
             assert result.value.json()["code"]==0
             page.locator("header .sign").filter(has_text="登录").wait_for()
+            page.locator("header .sign").click()
+            page.get_by_label("电子邮箱").fill(EMAIL)
+            with page.expect_response("**/api/portal/account/send") as resent:
+                click("发送核验码")
+            assert resent.value.json()["code"]==0
+            page.get_by_text("请查收登录核验码",exact=False).wait_for()
+            page.get_by_label("邮件核验码",exact=True).fill(MAILBOX.get(timeout=10))
+            page.get_by_label("个人码",exact=True).fill(key)
+            with page.expect_response("**/api/portal/account/login") as again:
+                page.locator(".identity form button[type=submit]").click()
+            assert again.value.json()["code"]==0, "Returning account login failed"
+            event("Returning account verified")
+            page.locator(".entry").first.click()
+            page.get_by_text("应聘进度",exact=True).wait_for()
+            page.get_by_label("新邮箱",exact=True).fill(NEW_EMAIL)
+            click("核验两个邮箱")
+            page.get_by_label("原邮箱核验码",exact=True).fill(MAILBOX.get(timeout=10))
+            page.get_by_label("新邮箱核验码",exact=True).fill(MAILBOX.get(timeout=10))
+            click("确认更换并退出")
+            rotated=page.get_by_label("新访问码",exact=True).input_value()
+            assert rotated and rotated not in page.url
+            click("已保存并退出")
+            page.get_by_text("暂无已关联的草稿或应聘。",exact=True).wait_for()
+            click("退出登录")
+            page.locator("header .sign").filter(has_text="登录").wait_for()
+            page.goto(url+"/careers.html?portal")
+            page.get_by_label("访问码",exact=True).fill(rotated)
+            with page.expect_response("**/api/portal/request") as sent:
+                click("发送核验邮件")
+            assert sent.value.json()["code"]==0
+            verification=MAILBOX.get(timeout=10)
+            page.goto(url+"/careers.html?portal&lang=zh-CN#proof="+verification)
+            page.get_by_label("访问码",exact=True).fill(rotated)
+            assert verification not in page.url
+            click("核验并进入")
+            page.get_by_text("应聘进度",exact=True).wait_for()
+            event("Personal code, independent login, double verification, detachment and new reference confirmed")
+            for label in ("同意接收面试预约邮件","撤销面试邮件授权","同意人才储备联系","撤销授权"):
+                with page.expect_response("**/api/portal/consent") as consent:
+                    click(label)
+                assert consent.value.json()["code"]==0
+            page.get_by_label("新版简历正文",exact=False).fill("Synthetic supplemental experience")
+            with page.expect_response("**/api/portal/supplement") as saved:
+                click("提交补件")
+            assert saved.value.json()["code"]==0
+            page.get_by_text("本次应聘已保存新材料版本").wait_for()
+            page.once("dialog",lambda dialog:dialog.accept())
+            with page.expect_response("**/api/portal/withdraw/*") as removed:
+                click("撤回本次应聘")
+            assert removed.value.json()["code"]==0
+            page.get_by_text("已撤回应聘",exact=True).first.wait_for()
+            event("Independent consent grants and revocations, supplement and withdrawal confirmed")
             with psycopg.connect(**db) as independent:
+                assert independent.execute("SELECT count(*) FROM t_portal_access WHERE email=%s AND account_id IS NULL AND contact_version=2",(NEW_EMAIL,)).fetchone()==(1,)
                 row=independent.execute("""
                     SELECT i.original_form_revision_id,i.form_revision_id,i.notice_version,i.form_answers,
                            i.prior_form_answers::text LIKE '%%synthetic project%%',i.status,a.stage
                     FROM t_portal_intake i JOIN t_application a ON a.portal_access_id=i.access_id
                 """).fetchall()
-                assert row==[(old,new,2,{"TRACK":"B","CITY":"上海"},True,"ACCEPTED","SCREENING")]
+                assert row==[(old,new,2,{"TRACK":"B","CITY":"上海"},True,"ACCEPTED","WITHDRAWN")]
                 assert independent.execute("SELECT count(*) FROM t_application WHERE entry_mode='CAREERS'").fetchone()[0]==1
                 assert independent.execute("SELECT count(*) FROM t_interview_invite_item").fetchone()[0]==0
                 assert independent.execute("SELECT count(*) FROM t_portal_account WHERE session_hash IS NOT NULL").fetchone()[0]==0

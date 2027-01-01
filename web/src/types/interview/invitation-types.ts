@@ -1,5 +1,5 @@
 export type InvitationState = 'READY' | 'EXCLUDED' | 'QUEUED' | 'CLAIMED' | 'SENDING' |
-  'ACCEPTED' | 'DELIVERED' | 'FAILED' | 'UNKNOWN' | 'INVALID';
+  'BOUNCED' | 'ACCEPTED' | 'DELIVERED' | 'FAILED' | 'UNKNOWN' | 'INVALID';
 export type Exclusion = 'UNAVAILABLE' | 'CHANGED' | 'NOT_BOOKABLE' | 'NO_CONTACT';
 export interface InvitationRow {
   interviewId?: number;

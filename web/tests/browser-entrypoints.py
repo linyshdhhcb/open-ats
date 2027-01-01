@@ -218,6 +218,104 @@ def offer_round(browser, dist, screenshot=None):
     finish(page, screenshot)
 
 
+def self_service(browser, dist, reader=False):
+    """Synthetic single-application journey. Optional pauses for supervised screen reader checks."""
+    page = browser.new_page(viewport={"width": 390, "height": 880}, service_workers="block")
+    profile = dict(applicationId=77, activeVersion=4, email="test@example.invalid", progress=[], options=[], history=[])
+    claims = []
+    def option(number):
+        return dict(arrangementVersion=2, roundNo=1, optionId=number, startsAt=f"2031-02-0{number}T02:00:00Z",
+                    endsAt=f"2031-02-0{number}T03:00:00Z", zoneId="Asia/Shanghai", location="演示会议室", selected=False)
+
+    def reply(path, body):
+        if path == "/portal/supplement":
+            claims.append("supplement")
+            profile["options"] = [option(1), option(2)]
+            return {}
+        if path == "/portal/book":
+            claims.append(body.copy())
+            if body.get("cancel"):
+                profile.update(options=[], cancelledRounds=[1], offer=dict(offerId=27, contentVersion=3, occupationId=71,
+                    version=4, issueSeq=2, title="数据分析师", currency="CNY", period="MONTH", amount=1000, location="上海"))
+            else:
+                for item in profile["options"]:
+                    item.update(selected=item["optionId"] == body["optionId"], arrangementVersion=item["arrangementVersion"]+1)
+            return profile
+        if path == "/portal/respond":
+            claims.append(body["decision"])
+            profile.pop("offer")
+            profile.update(joining=dict(offerId=27,version=5,plannedDate="2031-04-08",materialRevision=0,
+                                         planConfirmed=False,materialVerified=False))
+            return profile
+        if path == "/portal/joining":
+            claims.append(body["operation"])
+            profile["joining"]["planConfirmed"] = True
+            return profile
+        return {"/careers/jobs": [], "/portal/account/site": {}, "/portal/verify": "sample",
+                "/portal/profile": profile, "/portal/intake": {}}.get(path)
+
+    failures = install_routes(page, dist, reply)
+    def listen(ms=3000):
+        if reader:
+            page.wait_for_timeout(ms)
+    def press(label, duration=2000):
+        button=page.get_by_role("button", name=label, exact=True)
+        expect(button).to_be_enabled()
+        button.focus()
+        listen(duration)
+        button.press("Enter")
+    if reader:
+        page.set_content("<title>OpenATS A34</title><button onclick='this.remove()'>开始自助读屏</button>")
+        print("A34 ready",flush=True)
+        page.locator("button").wait_for(state="detached",timeout=240000)
+    page.goto(ORIGIN + "/careers.html?portal=1", wait_until="networkidle")
+    page.get_by_label("访问码",exact=True).fill("fixture")
+    page.get_by_label("邮件核验码",exact=True).fill("sample")
+    press("核验并进入")
+    expect(page.get_by_text("应聘进度",exact=True)).to_be_visible()
+    listen()
+    field=page.get_by_label("新版简历正文",exact=False)
+    field.focus()
+    listen()
+    field.fill("演示材料")
+    page.route("**/api/portal/supplement",lambda route:route.fulfill(status=503),times=1)
+    press("提交补件")
+    expect(page.get_by_role("alert")).to_contain_text("服务暂不可用")
+    listen(4200)
+    expect(field).to_have_value("演示材料")
+    press("提交补件")
+    for n in (1,2):
+        slot=page.locator(f"#slot-{n}")
+        slot.press("Space")
+        listen(4500)
+        press("确认预约")
+        expect(page.get_by_text("已约",exact=False).first).to_be_visible()
+        expect(page.get_by_text("面试预约已更新",exact=True)).to_be_focused()
+        listen()
+    page.once("dialog",lambda dialog:dialog.accept())
+    press("取消本场面试")
+    expect(page.get_by_text("已取消本场面试，应聘继续有效。",exact=True)).to_be_focused()
+    listen(4300)
+    page.once("dialog",lambda dialog:dialog.accept())
+    press("接受录用")
+    expect(page.get_by_text("入职计划",exact=True)).to_be_visible()
+    expect(page.get_by_text("已接受录用，待到岗",exact=True)).to_be_focused()
+    listen(4000)
+    press("确认计划日")
+    expect(page.get_by_text("2031-04-08",exact=False)).to_contain_text("已确认")
+    assert not page.get_by_role("button",name="确认到岗").count()
+    assert claims==["supplement",dict(optionId=1,arrangementVersion=2),
+        dict(optionId=2,previous=1,arrangementVersion=3),dict(optionId=2,arrangementVersion=4,cancel=True),
+        "ACCEPT","CONFIRM"], claims
+    assert not failures,failures
+    listen(3500)
+    if reader:
+        print("A34 done",flush=True)
+        page.set_content("<title>OpenATS A34</title><p>读屏结束</p>")
+        listen(30000)
+    page.close()
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions must be enabled")
@@ -237,6 +335,7 @@ if __name__ == "__main__":
             for width in (1360, 390):
                 applicant(browser, dist, width)
             offer_round(browser, dist)
-            print("Compiled entry points: 3 employee and 3 candidate cases passed (synthetic HTTP fixtures).")
+            self_service(browser, dist)
+            print("Compiled entry points: 3 employee and 4 candidate cases passed (synthetic HTTP fixtures).")
         finally:
             browser.close()

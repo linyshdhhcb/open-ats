@@ -20,15 +20,16 @@
     async body => (await invitationApi.queryPage(body)).data, () => emit('denied'));
   const { data: batch, loading, refresh, capture } = useAuthorizedQuery(() => detailKey.value,
     async body => (await invitationApi.detail(body)).data, () => emit('denied'));
-  async function retry(row: InvitationRow) {
-    const key = retryKey(row);
+  async function retry(row: InvitationRow, reason?: string) {
+    const key = reason && row.itemId && row.attempt ? { itemId: row.itemId, attempt: row.attempt } : retryKey(row);
     const selected = detailKey.value;
     if (!key || !selected || sending.value || !batch.value?.items.includes(row)) return;
     const current = capture();
     sending.value = key.itemId;
     try {
-      await invitationApi.retry({ ...selected, ...key });
-      if (current()) message.success(ui('重试已提交'));
+      if (reason) await invitationApi.bounce({ ...selected, ...key, reason });
+      else await invitationApi.retry({ ...selected, ...key });
+      if (current()) message.success(ui(reason ? '已退信，请线下核实联系渠道' : '重试已提交'));
     } catch {
       if (current()) message.warning(ui('请核对最新发送状态，避免重复提交。'));
     } finally {
@@ -52,7 +53,7 @@
         {{ $ui('批次 #') }}{{ batch.batchId }} · {{ batch.templateVersion }} · {{ displayTime(batch.createdAt) }} {{ $ui('（北京）') }}
       </a-typography-paragraph>
       <a-alert type="info" show-icon :message="$ui('邮件服务受理后仍可能未送达。结果未知时请人工核对，仅明确未受理的有效邀约可重试。')" />
-      <InvitationItems :items="batch.items" retryable :sending="sending" @retry="retry" />
+      <InvitationItems :items="batch.items" retryable :sending="sending" @retry="retry" @bounce="retry" />
     </template>
     <template v-else-if="history">
       <a-list :data-source="history.list" :locale="{ emptyText: $ui('暂无邀约批次') }">

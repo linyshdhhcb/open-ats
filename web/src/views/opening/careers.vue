@@ -28,7 +28,7 @@
   const keyword = ref('');
   const category = ref('');
   const city = ref('');
-  const site = ref<Site & { testCandidateEmail?: string }>({});
+  const site = ref<Site & { testCandidateEmail?: string; portalDisabled?: string; mailDisabled?: string; manualReview?: string }>({});
   const defaultLogo = '/brand/openats.svg';
   const failedLogo = ref('');
   const logo = computed(() => {
@@ -215,7 +215,9 @@
       <GuestApplication ref="guestView" v-if="mode === 'guest'" :key="id || 'resume'" :publication="current?.publicationId"
         :title="(en && current?.job.englishTitle) || current?.job.title" :loading="loading"
         :unavailable="!!id && !current" @leave="navigate()" />
-      <CandidatePortal v-else-if="mode === 'application'" />
+      <main v-else-if="site.portalDisabled" role="status">{{ $ui('自助已停用，请联系招聘人员') }}</main>
+      <CandidatePortal v-else-if="mode === 'application'" :manual-review="!!site.manualReview" />
+      <main v-else-if="site.mailDisabled && !token" role="status">{{ $ui('邮件已停用，请联系招聘人员') }}</main>
       <CandidateAccount
         v-else
         :key="id || 'home'"

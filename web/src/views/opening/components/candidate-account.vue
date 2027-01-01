@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { onMounted, onUnmounted, ref } from 'vue';
+  import { requestId } from '/@/utils/recruiting-id-utils';
   import { post, portalApi } from '/@/api/application/portal-api';
   import CareerAction from '/@/components/opening/career-action.vue';
   import CandidatePortal from '../../application/candidate-portal.vue';
@@ -11,11 +12,21 @@
     title: string;
     stage: string;
     applicationId?: number;
+    publicationId?: number;
   }
   const email = ref('');
   const testing = ref(false);
   const password = ref('');
+  const personal = ref('');
+  const enrolling = ref(false);
+  const saved = ref(false);
+  function setEnrollment(value: boolean) {
+    enrolling.value = value;
+    saved.value = false;
+    personal.value = value ? requestId() + requestId() : '';
+  }
   function toggleTestLogin() {
+    setEnrollment(false);
     testing.value = !testing.value;
     email.value = testing.value ? props.testEmail || '' : '';
     password.value = proof.value = error.value = info.value = '';
@@ -53,7 +64,8 @@
   async function login() {
     const key = testing.value && props.testEmail
       ? await account('test-login', { email: email.value, password: password.value })
-      : await account('login', { email: email.value, proof: proof.value });
+      : await account('login', { email: email.value, proof: proof.value, personal: personal.value, enroll: enrolling.value });
+    setEnrollment(false);
     password.value = '';
     proof.value = email.value = '';
     emit('login', key);
@@ -85,6 +97,7 @@
     }
   }
   function clear() {
+    setEnrollment(false);
     child.value = proof.value = confirmation.value = reference.value = email.value = '';
   }
   onMounted(() => {
@@ -110,13 +123,27 @@
         <input v-model.trim="proof" :aria-label="$ui('邮件核验码')" :placeholder="$ui('粘贴邮件中的核验码')" maxlength="64" autocomplete="one-time-code" required />
         <button type="button" :disabled="busy || !email" @click="run(send)">{{ $ui('发送核验码') }}</button>
       </div>
-      <CareerAction class="primary" type="submit" :disabled="busy">{{ $ui('登录') }}</CareerAction>
+      <template v-if="!testing">
+        <button type="button" :disabled="busy" @click="setEnrollment(!enrolling)">
+          {{ $ui(enrolling ? '使用已有个人码' : '首次使用，生成个人码') }}
+        </button>
+        <template v-if="enrolling">
+          <p>{{ $ui('请单独保存个人码。它只用于登录个人中心，不能找回未关联的申请。') }}</p>
+          <label>{{ $ui('个人码') }}<textarea :value="personal" rows="3" readonly autocomplete="off" /></label>
+          <label><input v-model="saved" type="checkbox" required /> {{ $ui('我已保存个人码') }}</label>
+        </template>
+        <label v-else>{{ $ui('个人码') }}<input v-model.trim="personal" type="password" required pattern="[0-9a-f]{64}" maxlength="64" autocomplete="off" /></label>
+      </template>
+      <CareerAction class="primary" type="submit" :disabled="busy || (enrolling && !saved)">{{ $ui('登录') }}</CareerAction>
       <button v-if="testEmail" type="button" :disabled="busy" @click="toggleTestLogin">{{ testing ? $ui('使用邮箱验证码') : $ui('使用测试账号密码') }}</button>
-      <p v-if="!testing">{{ $ui('首次验证邮箱后自动创建账号。历史申请需逐份核验关联。') }}</p>
+      <p v-if="!testing">{{ $ui('共用邮箱或遗失个人码时，请使用单份访问码，或联系招聘人员逐份核实。') }}</p>
       <a href="?portal">{{ $ui('使用原访问码办理单份申请') }}</a>
     </form>
     <section v-else>
       <h1>{{ $ui('我的申请') }}</h1>
+      <p v-if="publication && entries.some(row => row.applicationId && row.publicationId === publication && row.stage === '进行中')">
+        {{ $ui('此发布已有在办申请。可打开原申请查看补件要求，或新建独立申请。') }}
+      </p>
       <CareerAction v-if="publication" class="primary" :disabled="busy" @click="run(() => open())">{{ $ui('新建申请 ·') }} {{ title }}</CareerAction>
       <p v-if="!entries.length && !busy">{{ $ui('暂无已关联的草稿或应聘。') }}</p>
       <button v-for="row in entries" :key="row.accessId" class="entry" :disabled="busy" @click="run(() => open(row.accessId))">
@@ -132,7 +159,18 @@
             <input v-model.trim="confirmation" :aria-label="$ui('历史申请核验码')" :placeholder="$ui('历史申请核验码')" required maxlength="64" />
             <button type="button" :disabled="!reference || busy" @click="run(requestBinding)">{{ $ui('发送核验邮件') }}</button>
           </div>
-          <CareerAction class="primary" type="submit" :disabled="busy">{{ $ui('确认关联') }}</CareerAction>
+          <template v-if="!testing">
+        <button type="button" :disabled="busy" @click="setEnrollment(!enrolling)">
+          {{ $ui(enrolling ? '使用已有个人码' : '首次使用，生成个人码') }}
+        </button>
+        <template v-if="enrolling">
+          <p>{{ $ui('请单独保存个人码。它只用于登录个人中心，不能找回未关联的申请。') }}</p>
+          <label>{{ $ui('个人码') }}<textarea :value="personal" rows="3" readonly autocomplete="off" /></label>
+          <label><input v-model="saved" type="checkbox" required /> {{ $ui('我已保存个人码') }}</label>
+        </template>
+        <label v-else>{{ $ui('个人码') }}<input v-model.trim="personal" type="password" required pattern="[0-9a-f]{64}" maxlength="64" autocomplete="off" /></label>
+      </template>
+      <CareerAction class="primary" type="submit" :disabled="busy || (enrolling && !saved)">{{ $ui('确认关联') }}</CareerAction>
         </form>
       </details>
     </section>
@@ -152,6 +190,8 @@
   }
   .account-actions,
   .entry,
+  textarea { width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  input[type=checkbox] { width: auto; }
   .proof {
     display: flex;
     align-items: center;

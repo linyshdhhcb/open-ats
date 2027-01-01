@@ -27,8 +27,24 @@
     return { ...item, answers: item.formSnapshot ? JSON.parse(item.formSnapshot) as Submission : undefined };
   }, () => emit('denied'));
   const reference = shallowRef('');
+  import { contactReviewApi } from '/@/api/application/privacy-api';
+  const newAddress = shallowRef('');
+  const basis = shallowRef('IN_PERSON');
+  const ticket = shallowRef('');
   const issuing = shallowRef(false);
-  watch(data, () => { reference.value = ''; });
+  async function startReview() {
+    const current = data.value;
+    if (!current || issuing.value) return;
+    issuing.value = true;
+    try {
+      const result = await contactReviewApi.start(current.applicationId, newAddress.value.trim(), basis.value);
+      if (current === data.value) {
+        ticket.value = result.data;
+        newAddress.value = reference.value = '';
+      }
+    } finally { issuing.value = false; }
+  }
+  watch(data, () => { newAddress.value = ticket.value = reference.value = ''; });
   async function issuePortal() {
     const current = data.value;
     if (issuing.value || !current) return;
@@ -102,6 +118,21 @@
         <Popconfirm :title="$ui('请先核实本人意向。重新签发将使该应聘的旧访问码和会话失效。')" @confirm="issuePortal">
           <a-button :loading="issuing">{{ $ui('签发本人访问码') }}</a-button>
         </Popconfirm>
+        <details v-if="data.portalReview && !data.terminalAt">
+          <summary>{{ $ui('人工改绑复核') }}</summary>
+          <p>{{ $ui('须先独立核实身份。复核码仅通过已核实的独立渠道交付，24 小时内有效。') }}</p>
+          <template v-if="!ticket">
+            <label>{{ $ui('新邮箱') }}<input type="email" v-model.trim="newAddress" maxlength="120" autocomplete="off" /></label>
+            <label>{{ $ui('核实方式') }}
+              <select v-model="basis"><option value="IN_PERSON">{{ $ui('当面核实') }}</option>
+                <option value="KNOWN_CHANNEL">{{ $ui('原有可信渠道') }}</option></select>
+            </label>
+            <Popconfirm :title="$ui('已核实本人身份和新邮箱？')" @confirm="startReview">
+              <a-button :disabled="!newAddress || issuing">{{ $ui('提交独立复核') }}</a-button>
+            </Popconfirm>
+          </template>
+          <code v-else style="overflow-wrap:anywhere">{{ ticket }}</code>
+        </details>
         <p v-if="reference">{{ $ui('请通过已核实的独立渠道交给本人，关闭后不再展示。') }}
           <a href="/careers.html?portal" target="_blank" rel="noopener">{{ $ui('候选人自助') }}</a>
           <code style="overflow-wrap:anywhere">{{ reference }}</code>
