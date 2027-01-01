@@ -139,7 +139,7 @@ def verify_restore(owner):
         with psycopg.connect(**dict(owner,dbname="isolated_restore")) as restored:
             actual=snapshot(restored)
             assert actual==before, sorted(k for k in set(before)|set(actual) if before.get(k)!=actual.get(k))
-    print("058 logical backup restored with matching facts, constraints, sequences and grants.")
+    print("059 logical backup restored with matching facts, constraints, sequences and grants.")
 
 
 def verify(params):
@@ -148,7 +148,7 @@ def verify(params):
             return db.execute(statement).fetchone()[0]
 
         assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 97
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 1158
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 1173
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'

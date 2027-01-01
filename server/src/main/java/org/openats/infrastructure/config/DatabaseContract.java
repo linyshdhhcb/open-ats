@@ -14,7 +14,7 @@ public final class DatabaseContract {
             SELECT current_schema()='public'
                AND current_setting('server_version_num')::integer / 10000 = 16
                AND current_setting('server_encoding')='UTF8'
-               AND (SELECT count(*)=1158 AND count(*) FILTER (WHERE is_identity='YES')=64
+               AND (SELECT count(*)=1173 AND count(*) FILTER (WHERE is_identity='YES')=64
                       FROM information_schema.columns WHERE table_schema='public')
                AND (SELECT count(*)=97 AND bool_and(has_table_privilege(oid,'SELECT')
                               AND has_table_privilege(oid,'INSERT') AND has_table_privilege(oid,'UPDATE')
@@ -46,7 +46,7 @@ public final class DatabaseContract {
             statement.setQueryTimeout(15);
             try (var result = statement.executeQuery(CHECK)) {
                 if (!result.next() || !result.getBoolean(1)) {
-                    throw new SQLException("OpenATS requires active PostgreSQL schema 058 and application grants");
+                    throw new SQLException("OpenATS requires active PostgreSQL schema 059 and application grants");
                 }
             }
         }

@@ -90,7 +90,7 @@ class RecoveryTest(unittest.TestCase):
         with sample(owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
             root=files.parent
             config=root/"program-version"
-            config.write_bytes(b"release=058")
+            config.write_bytes(b"release=059")
             key=secrets.token_bytes(32)
             witness=secrets.token_bytes(32)
             base=root/"B"
@@ -189,7 +189,7 @@ class RecoveryTest(unittest.TestCase):
                     "WHERE offer_id=2 AND deadline<now() ORDER BY issue_seq").fetchall(),expired)
                 self.assertEqual(target.execute("""SELECT reference_hash<>%s,session_hash,proof_hash,pending_email,
                     new_proof_hash,account_id FROM t_portal_access WHERE access_id=1""",(old_ref,)).fetchone(),
-                    (True,None,None,None,None,1))
+                    (True,None,None,None,None,None))
                 self.assertEqual(target.execute("select status from t_interview_invite_item order by schedule_version").fetchall(),
                     [(s,) for s in ("DELIVERED","UNKNOWN","UNKNOWN","INVALID","INVALID")])
                 self.assertEqual(target.execute("SELECT count(*) FROM t_opening_seat WHERE status='FILLED'").fetchone(),(2,))
@@ -244,7 +244,10 @@ class RecoveryTest(unittest.TestCase):
                 FROM t_opening WHERE opening_id=1""")
             db.execute("UPDATE t_employee SET login_pwd='NEVER_EXPORTED' WHERE employee_id=3")
             db.execute("UPDATE t_employee SET disabled_flag=true WHERE employee_id=5")
-            db.execute("UPDATE t_portal_account SET session_hash=repeat('a',64),session_until=now()+interval '1 hour' WHERE account_id=1")
+            db.execute("""UPDATE t_portal_access SET review_state='PENDING',review_version=1,review_actor=3,
+                          review_owner=3,review_until=now()+interval '1 hour',review_email='pending-review@example.invalid',
+                          review_ticket_hash=repeat('d',64) WHERE access_id=1""")
+            db.execute("UPDATE t_portal_account SET personal_hash=repeat('c',64),session_hash=repeat('a',64),session_until=now()+interval '1 hour' WHERE account_id=1")
             db.execute("""UPDATE t_recruiting_assignment SET actions='TRANSFER_EXPORT',department_id=NULL,
                     valid_until=now()+interval '1 hour' WHERE assignment_id=3""")
             def request(database=db,actor=3):
@@ -277,6 +280,10 @@ class RecoveryTest(unittest.TestCase):
             _,data=ops.unpack(path,key,info["source"])
             self.assertNotIn(b"NEVER_EXPORTED",data["tables/t_employee.copy"])
             self.assertNotIn(b"a"*64,data["tables/t_portal_account.copy"])
+            self.assertNotIn(b"c"*64,data["tables/t_portal_account.copy"])
+            self.assertNotIn(b"d"*64,data["tables/t_portal_access.copy"])
+            self.assertNotIn(b"pending-review",data["tables/t_portal_access.copy"])
+            self.assertIn(b"INVALID",data["tables/t_portal_access.copy"])
             self.assertNotIn("tables/t_password_log.copy",data)
             self.assertNotIn("tables/t_guest_access.copy",data)
             with self.assertRaises(ValueError):
@@ -389,7 +396,7 @@ class RecoveryTest(unittest.TestCase):
                 with self.subTest(path=name):
                     buf=io.BytesIO()
                     with ZipFile(buf,"w") as z:
-                        z.writestr("manifest.json",json.dumps(dict(source=source,schema=58,format=1,kind="enterprise")))
+                        z.writestr("manifest.json",json.dumps(dict(source=source,schema=59,format=1,kind="enterprise")))
                         z.writestr(name,b"fixture")
                     nonce=secrets.token_bytes(12)
                     path.write_bytes(ops.MAGIC+nonce+AESGCM(key).encrypt(nonce,buf.getvalue(),ops.MAGIC))

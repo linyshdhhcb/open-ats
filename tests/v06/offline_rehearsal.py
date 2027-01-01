@@ -37,7 +37,7 @@ def exercise(release, checksum):
     for metadata in json.loads((release/"manifest.json").read_text(encoding="utf8"))["images"].values():
         previous=install.docker("image","inspect","--format","{{.Id}}",metadata["name"],check=False)
         assert not previous or metadata["id"]==previous,"Refuse to change a different local tag"
-    with tempfile.TemporaryDirectory(prefix="openats-058-") as temp:
+    with tempfile.TemporaryDirectory(prefix="openats-059-") as temp:
         private=Path(temp)
         site=install.Installation(private/"instance",images,"oats-"+secrets.token_hex(8),port())
         try:
@@ -78,7 +78,7 @@ def exercise(release, checksum):
                 return result.stdout
             result=run("current","check",*common,"--app-role","openats_app","--files",site.root/"uploads",
                        "--web",release/"web","--admission",gate)
-            assert b"058" in result or b"58" in result
+            assert b"059" in result or b"59" in result
             key=private/"key"
             witness=private/"witness"
             cutoff=private/"cutoff"
@@ -98,7 +98,7 @@ def exercise(release, checksum):
             assert status["status"]=="ISOLATED" and status["unknown"]==0
             run("continuity","verify",*common,*ready,"--stage",stage)
             assert (stage/"ADMISSION").read_bytes().strip()==b"ISOLATED"
-            print("058 install, no implicit grants, restart, isolation, maintenance, backup, cutoff, preflight and recovery verified.")
+            print("059 install, no implicit grants, restart, isolation, maintenance, backup, cutoff, preflight and recovery verified.")
         finally:
             site.stop()
             for kind,name in (("volume",site.name("pgdata")),("network",site.name("entry")),("network",site.instance)):

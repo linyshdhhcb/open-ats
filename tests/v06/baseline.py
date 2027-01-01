@@ -1,4 +1,4 @@
-"""Validate current 058 A-D scenarios in an isolated PostgreSQL cluster and private file store."""
+"""Validate current 059 A-D scenarios in an isolated PostgreSQL cluster and private file store."""
 import hashlib
 import sys
 import tempfile
@@ -95,16 +95,17 @@ def check_files(c, directory):
     require(fingerprint(local.read_bytes()), fingerprint(LOCAL), "D independent bytes")
 
 
-def check(db, directory):
+def check(db, directory, *, detached=False):
     with psycopg.connect(**db) as c, c.transaction():
         c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
 
         def rows(label, sql, expected):
             require(c.execute(sql).fetchall(), expected, label)
 
+        account = None if detached else 1
         rows("A identity", """SELECT a.application_id,a.candidate_id,a.opening_id,p.account_id,p.access_id
             FROM t_application a LEFT JOIN t_portal_access p USING(company_id,application_id)
-            WHERE a.application_id<=4 ORDER BY 1""", [(1,1,1,1,1),(2,1,2,1,2),(3,3,1,None,3),(4,4,1,None,None)])
+            WHERE a.application_id<=4 ORDER BY 1""", [(1,1,1,account,1),(2,1,2,account,2),(3,3,1,None,3),(4,4,1,None,None)])
         rows("D1 old draft", """SELECT revision,answers->>'EDUCATION',application_id FROM t_portal_intake
             JOIN t_portal_access USING(company_id,access_id) WHERE status='DRAFT'""", [(7,"原答案",None)])
         rows("A3 accepted", """SELECT revision,answers->>'EDUCATION',application_id FROM t_portal_intake
@@ -214,10 +215,10 @@ def denied(db, directory):
 def main():
     with sample() as (db, files):
         before=check(db,files)
-        require(len(before),97,"current 058 coverage")
+        require(len(before),97,"current 059 coverage")
         denied(db,files)
         require(check(db,files),before,"unchanged after denied actions")
-    print(f"058 A-D data, authorization constraints and file checks passed on {len(before)} tables.")
+    print(f"059 A-D data, authorization constraints and file checks passed on {len(before)} tables.")
 
 
 if __name__ == "__main__":

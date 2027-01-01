@@ -1777,7 +1777,9 @@ CREATE TABLE t_portal_account (
     verified_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
     CHECK ((session_hash IS NULL) = (session_until IS NULL)),
-    CHECK ((proof_hash IS NULL) = (proof_until IS NULL))
+    CHECK ((proof_hash IS NULL) = (proof_until IS NULL)),
+    personal_hash char(64),
+    credential_version bigint NOT NULL DEFAULT 0 CHECK (credential_version>=0)
 );
 
 CREATE TABLE t_portal_access (
@@ -1805,7 +1807,22 @@ CREATE TABLE t_portal_access (
     CHECK ((proof_hash IS NULL) = (proof_until IS NULL)),
     CHECK ((pending_email IS NULL) = (new_proof_hash IS NULL)),
     privacy_state varchar(12) NOT NULL DEFAULT 'ACTIVE' CHECK (privacy_state IN ('ACTIVE','RESTRICTED','ERASED')),
-    CONSTRAINT ck_portal_identity CHECK ((privacy_state='ERASED')=(email IS NULL))
+    CONSTRAINT ck_portal_identity CHECK ((privacy_state='ERASED')=(email IS NULL)),
+    contact_version bigint NOT NULL DEFAULT 1 CHECK (contact_version>0),
+    review_version bigint NOT NULL DEFAULT 0 CHECK (review_version>=0),
+    review_state varchar(16) CHECK (review_state IN ('PENDING','APPROVED','REJECTED','COMPLETED','INVALID')),
+    review_email varchar(120),
+    review_actor bigint REFERENCES t_employee,
+    review_owner bigint REFERENCES t_recruiting_assignment,
+    review_reviewer bigint REFERENCES t_employee,
+    review_until timestamptz,
+    review_ticket_hash char(64),
+    review_proof_hash char(64),
+    review_history jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(review_history)='array'),
+    CONSTRAINT ck_review_distinct CHECK (review_actor IS NULL OR review_actor<>review_reviewer),
+    CONSTRAINT ck_review_live CHECK (review_state NOT IN ('PENDING','APPROVED') OR
+        (application_id IS NOT NULL AND review_email IS NOT NULL AND review_until IS NOT NULL
+         AND review_actor IS NOT NULL AND review_owner IS NOT NULL))
 );
 CREATE INDEX idx_portal_expiry ON t_portal_access(expires_at) WHERE expires_at IS NOT NULL;
 
@@ -2110,7 +2127,11 @@ CREATE TABLE t_interview_invite_item (
     updated_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     FOREIGN KEY (company_id,application_id) REFERENCES t_application(company_id,application_id),
     FOREIGN KEY (company_id,interview_id) REFERENCES t_interview(company_id,interview_id),
-    UNIQUE(company_id,application_id,interview_id,schedule_version,access_id,channel,purpose)
+    UNIQUE(company_id,application_id,interview_id,schedule_version,access_id,channel,purpose),
+    bounced_at timestamptz,
+    bounce_reason varchar(16),
+    CONSTRAINT ck_invite_bounce CHECK ((bounced_at IS NULL AND bounce_reason IS NULL)
+        OR (bounced_at IS NOT NULL AND bounce_reason IS NOT NULL AND bounce_reason IN ('ADDRESS','MAILBOX','POLICY','OTHER')))
 );
 CREATE INDEX idx_invitation_queue ON t_interview_invite_item(status,lease_until,item_id);
 
@@ -2590,4 +2611,5 @@ BEGIN
     END LOOP;
 END $triggers$;
 INSERT INTO t_menu VALUES (430, '企业迁出', 3, 310, NULL, NULL, NULL, 1, 'recruiting:transfer', 'recruiting:transfer', NULL, 310, FALSE, NULL, FALSE, TRUE, FALSE, FALSE, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX uq_portal_review_ticket ON t_portal_access(review_ticket_hash) WHERE review_ticket_hash IS NOT NULL;
 COMMIT;

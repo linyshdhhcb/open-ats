@@ -1,4 +1,4 @@
-"""Check current 058 service permissions on an isolated fixture. Add --browser for Vue projections."""
+"""Check current 059 service permissions on an isolated fixture. Add --browser for Vue projections."""
 import argparse
 import json
 from pathlib import Path
@@ -119,10 +119,10 @@ def browser_check(server):
                     page=render({**context,"operation":"flowMigration",
                                   "target":job,"undo":False,"rows":[]})
                     assert (page.locator("#app button").count()>0)==(actor==3),actor
-            print("17 staff role projections from 058 checked in Chromium.")
+            print("17 staff role projections from 059 checked in Chromium.")
         finally:
             browser.close()
-    print("12 synthetic detail projections from 058 passed in the current Vue component.")
+    print("12 synthetic detail projections from 059 passed in the current Vue component.")
 
 
 def run(browser):
@@ -133,7 +133,7 @@ def run(browser):
         report = server / "target/surefire-reports/org.openats.infrastructure.security.BaselineAccessTest.txt"
         if "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0" not in report.read_text("utf8"):
             raise RuntimeError("Expected completed access test")
-        print("A-D service and permission checks completed at 058.")
+        print("A-D service and permission checks completed at 059.")
         if browser:
             browser_check(server)
 
