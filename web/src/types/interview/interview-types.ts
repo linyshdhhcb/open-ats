@@ -37,11 +37,15 @@ export interface Interview extends InterviewReceipt {
   evaluatedAt?: string;
   canAttend: boolean;
   canEvaluate: boolean;
+  canCorrect?: boolean;
+  draft?: {score?: number; conclusion?: string; privateNote?: string; formAnswers?: FormAnswers};
 }
 
 export interface ReviewSummary {
   scorerCount: number;
   submittedCount: number;
+  corrections?: { participationId: number; revisionNo: number; previousScore?: number; previousConclusion: string;
+    reason: string; changedAt: string }[];
   entries: {
     participationId: number;
     interviewerEmployeeId: number;
@@ -60,6 +64,7 @@ export interface ReviewSummary {
 
 export interface ScheduleInterview {
   roundNo?: number;
+  peerSharing?: boolean;
   additionalScorers?: number[];
   observers?: number[];
   flowVersion: number;
@@ -84,5 +89,5 @@ export type InterviewResult = {
 } & (
   | { operation: 'ATTENDANCE'; attendance: 'PRESENT'; actualAt: string }
   | { operation: 'ATTENDANCE'; attendance: 'ABSENT' }
-  | { operation: 'EVALUATION'; conclusion: string; score: number; privateNote?: string; formRevisionId?: number; formAnswers?: FormAnswers }
+  | { operation: 'EVALUATION'; draft?: boolean; correctionReason?: string; conclusion?: string; score?: number; privateNote?: string; formRevisionId?: number; formAnswers?: FormAnswers }
 );

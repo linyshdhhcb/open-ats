@@ -10,6 +10,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class InterviewResultDTO extends InterviewInput {
+    private boolean draft;
+    @Size(max=500) private String correctionReason;
     @NotNull @Positive private Long participationId;
     @NotNull @Positive private Long expectedVersion;
     @NotBlank @Size(max = 64) private String requestId;

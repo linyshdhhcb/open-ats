@@ -26,6 +26,7 @@
   const additional = shallowRef<string[]>([]);
   const observers = shallowRef<string[]>([]);
   const interviewer = shallowRef('');
+  const peerSharing = shallowRef(false);
   const draft = reactive({ startLocal: '', endLocal: '', zoneId: 'Asia/Shanghai', startOffset: '', endOffset: '', location: '' });
   const { data: jobs, loading: jobLoading, ready: jobReady, refresh: reloadJobs } = useAuthorizedQuery(
     () => jobPage.value, async pageNum => {
@@ -66,7 +67,7 @@
     const slots = alternatives.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
     const people = [interviewer.value, ...additional.value, ...observers.value];
     if (new Set(people).size !== people.length) return '参与人重复';
-    const request = { ...body, roundNo: roundNo.value, additionalScorers: additional.value.map(Number),
+    const request = { ...body, peerSharing: peerSharing.value, roundNo: roundNo.value, additionalScorers: additional.value.map(Number),
       observers: observers.value.map(Number), alternatives: slots };
     return () => interviewApi.schedule(request);
   }, () => props.access.schedule, emit);
@@ -97,6 +98,7 @@
         <a-form-item :label="$ui('面试轮次')" required>
           <a-input-number v-model:value="roundNo" :min="1" :precision="0" />
         </a-form-item>
+        <a-checkbox v-model:checked="peerSharing">{{ $ui('必评齐备后允许同场评分人互看共享评语') }}</a-checkbox>
         <a-form-item :label="$ui('其他评分人')">
           <StaffPicker v-model:members="additional" purpose="schedule" :company-id="companyId" :department-id="job?.departmentId" />
         </a-form-item>

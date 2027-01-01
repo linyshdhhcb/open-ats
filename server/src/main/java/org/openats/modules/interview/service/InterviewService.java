@@ -121,7 +121,17 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         if (!owner && !"SCORER".equals(scope)) return denied();
         var entries = mapper.reviewEntries(company, interview, actor, owner);
         var submitted = entries.stream().filter(ReviewSummaryVO.Entry::submitted).toList();
-        return ApiResponse.ok(new ReviewSummaryVO(entries.size(), submitted.size(), owner ? entries : submitted));
+        boolean complete = entries.stream().allMatch(e -> e.submitted() || e.waived());
+        boolean unlocked = complete && (owner || mapper.peerSharing(interview));
+        var visible = owner ? entries : submitted;
+        if (!unlocked) {
+            if (!owner) visible = submitted.stream().filter(e -> e.interviewerEmployeeId() == actor.longValue()).toList();
+            else visible = entries.stream().map(e -> new ReviewSummaryVO.Entry(e.participationId(),
+                    e.interviewerEmployeeId(),e.interviewerName(),e.submitted(),e.waived(),null,null,null,null,
+                    e.waiverReason(),e.waivedBy(),e.waivedAt())).toList();
+        }
+        return ApiResponse.ok(new ReviewSummaryVO(entries.size(), submitted.size(), visible,
+                owner && !complete ? List.of() : mapper.corrections(company,interview,actor,owner)));
     }
 
     private InterviewVO view(InterviewEntity row, Long actor, List<Grant> grants, List<Long> owned,
@@ -146,7 +156,9 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                 row.getArrangementVersion(), current && owned.contains(row.getOpeningId())
                         && List.of("PENDING", "INVITED").contains(row.getAttendance()), canReadSummary,
                 row.isWaived() && (mine || owner),mine ? questionnaire : null,
-                mine && evaluated && questionnaire!=null ? forms.read(row.getFormAnswers()) : null);
+                mine && evaluated && questionnaire!=null ? forms.read(row.getFormAnswers()) : null,
+                mine && !evaluated && row.getDraft()!=null ? forms.read(row.getDraft()) : null,
+                recordable && mine && attended && evaluated && !row.isWaived());
     }
 
     @Transactional
@@ -205,6 +217,9 @@ public class InterviewService implements org.openats.modules.application.api.Boo
                 key.getContentDigest(), round, new TreeMap<>(members));
         key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
                 2, key.getContentDigest(), input.getFlowVersion(), input.getVisitId());
+        row.setPeerSharing(input.isPeerSharing());
+        if (input.isPeerSharing()) key = command(company, actor, subject.assignmentId(), "SCHEDULE", input.getRequestId(),
+                key.getContentDigest(), "SHARE_AFTER_ALL");
         key.setDigestVersion(2);
         var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
@@ -317,6 +332,9 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         boolean attendance = "ATTENDANCE".equals(input.getOperation());
         Long assignment;
         String answers = "{}";
+        boolean correcting = input.getCorrectionReason()!=null;
+        if ((correcting && (input.isDraft() || input.getCorrectionReason().isBlank()))
+                || (attendance && (input.isDraft() || correcting))) return invalid("请核对更正原因和办理类型");
         if (attendance) {
             if (input.getFormRevisionId()!=null || input.getFormAnswers()!=null) return invalid("请核对出席状态和实际面试时间");
             var owned = openings.scheduledOpenings(company, actor, List.of(row.getOwnerAssignmentId()));
@@ -333,15 +351,15 @@ public class InterviewService implements org.openats.modules.application.api.Boo
             assignment = row.getInterviewerAssignmentId();
             if (!actorIsScorer(row) || !actor.equals(row.getInterviewerEmployeeId())
                     || !permitted(grants, assignment, row.getDepartmentId(), "INTERVIEW_RESULT")) return denied();
-            if (input.getAttendance() != null || input.getActualAt() != null || input.getConclusion() == null
-                    || input.getConclusion().isBlank()) return invalid("请仅提交本人评价");
-            if (input.getScore() == null) return invalid("请选择 1 至 5 分");
+            if (input.getAttendance() != null || input.getActualAt() != null || (!input.isDraft() && (input.getConclusion() == null
+                    || input.getConclusion().isBlank()))) return invalid("请仅提交本人评价");
+            if (!input.isDraft() && input.getScore() == null) return invalid("请选择 1 至 5 分");
             if (input.getPrivateNote() != null && input.getPrivateNote().isBlank())
                 return invalid("私密备注须与评分一起提交");
             var id = row.getFormRevisionId();
             var form = id==null ? null : forms.snapshots(company,"INTERVIEW",List.of(id)).get(id);
             try {
-                answers = forms.answers("INTERVIEW",form,input.getFormRevisionId(),input.getFormAnswers(),true);
+                answers = forms.answers("INTERVIEW",form,input.getFormRevisionId(),input.getFormAnswers(),!input.isDraft());
             } catch (IllegalArgumentException invalid) {
                 return invalid(invalid.getMessage());
             }
@@ -356,10 +374,17 @@ public class InterviewService implements org.openats.modules.application.api.Boo
         if (input.getFormRevisionId()!=null)
             key = command(company,actor,assignment,input.getOperation(),input.getRequestId(),
                     key.getContentDigest(),input.getFormRevisionId(),answers);
+        if (input.isDraft() || correcting) key = command(company,actor,assignment,input.getOperation(),input.getRequestId(),
+                key.getContentDigest(),input.isDraft(),input.getCorrectionReason());
         var prior = mapper.receipt(key);
         if (prior != null) return replay(key, prior);
         var visit = applications.visits(company, List.of(row.getVisitId())).get(row.getVisitId());
         if (visit == null || !visit.canRecordInterview()) return invalid("原面试访问已结束");
+        if (correcting || input.isDraft()) {
+            int updated = correcting ? mapper.correct(input,actor,answers) : mapper.draft(input,actor,answers);
+            if (updated!=1) return invalid("参面状态或版本已变化，请刷新日程");
+            return remember(key,row,input.getExpectedVersion()+1);
+        }
         int changed = attendance ? mapper.attend(input, actor) : mapper.markEvaluated(input, actor);
         if (changed < 1) return invalid("参面状态或版本已变化，请刷新日程");
         if (!attendance) requireOne(mapper.evaluate(input, actor, answers));

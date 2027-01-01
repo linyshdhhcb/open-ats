@@ -38,6 +38,8 @@ public class InterviewEntity {
     private Instant evaluatedAt;
     private String conclusion;
     private String summaryScope;
+    private boolean peerSharing;
+    private String draft;
     private boolean waived;
     private Long version;
 }

@@ -120,3 +120,18 @@ test('interview API uses the authorized POST routes', async t => {
     result: resultBody(access(reviewer), present, 'EVALUATION', '通过', 'req', { score: 5, privateNote: '' }) };
   for (const [name, data] of Object.entries(payloads)) assert.deepEqual(interviewApi[name](data), ['/interview/' + name, data]);
 });
+
+test('draft and revision use the captured participation version and never bypass scorer eligibility', () => {
+  const subject = { ...present, participantRole: 'SCORER' };
+  assert.deepEqual(resultBody(access(reviewer), subject, 'EVALUATION', 'unfinished', 'save',
+    { draft: true, privateNote: '' }), {
+      operation: 'EVALUATION', participationId: 3, expectedVersion: 2, requestId: 'save', draft: true, conclusion: 'unfinished',
+  });
+  const submitted = { ...subject, evaluated: true, canEvaluate: false, canCorrect: true };
+  const revision = (actor, target, reason) => resultBody(actor, target, 'EVALUATION', 'edited', 'revision',
+    { correctionReason: reason, score: 4, privateNote: 'mine' });
+  assert.equal(revision(access(reviewer), submitted, 'typo').correctionReason, 'typo');
+  assert.equal(typeof revision(access(reviewer), submitted, '  '), 'string');
+  assert.equal(typeof revision(access(grant), submitted, 'typo'), 'string');
+  assert.equal(typeof revision(access(reviewer), { ...submitted, reviewWaived: true }, 'typo'), 'string');
+});

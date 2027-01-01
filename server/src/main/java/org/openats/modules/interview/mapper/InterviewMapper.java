@@ -68,6 +68,10 @@ public interface InterviewMapper {
     int schedule(InterviewEntity row);
     int participate(InterviewEntity row);
     int attend(@Param("input") InterviewResultDTO input, @Param("actor") Long actor);
+    List<ReviewSummaryVO.Correction> corrections(Long company, Long interview, Long actor, boolean owner);
+    boolean peerSharing(Long interview);
+    int draft(InterviewResultDTO input, Long actor, String answers);
+    int correct(InterviewResultDTO input, Long actor, String answers);
     int markEvaluated(@Param("input") InterviewResultDTO input, @Param("actor") Long actor);
     int evaluate(@Param("input") InterviewResultDTO input, @Param("actor") Long actor, @Param("answers") String answers);
     InterviewReceiptEntity receipt(InterviewReceiptEntity key);

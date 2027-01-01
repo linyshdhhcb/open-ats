@@ -184,8 +184,41 @@ class EvaluationAccessPostgresTest extends InterviewPostgresFixture {
     }
 
     @Test
+    void draftCorrectionAndDefaultBlindness() throws Exception {
+        var form=panel();
+        form.put("additionalScorers",List.of(BACKUP));
+        var scheduled=success(schedule(form));
+        success(result(HR,attendance(scheduled)));
+        var draft=review(row(OTHER),"temporary",3);
+        draft.put("draft",true);
+        draft.put("requestId","draft");
+        success(result(OTHER,draft));
+        assertTrue(row(OTHER).required("draft").toString().contains("temporary"));
+        assertFalse(page(HR,company).toString().contains("temporary"));
+        assertEquals(0,success(summary(HR,scheduled)).required("submittedCount").asInt());
+        success(result(OTHER,review(row(OTHER),"first",3)));
+        success(result(BACKUP,review(row(BACKUP),"second",5)));
+        assertFalse(success(summary(BACKUP,scheduled)).toString().contains("shared-first"));
+        var change=review(row(OTHER),"fixed",4);
+        change.put("requestId","amend");
+        change.put("correctionReason"," ");
+        rejected(result(OTHER,change));
+        change.put("correctionReason","reviewed");
+        denied(result(BACKUP,change));
+        success(result(OTHER,change));
+        success(result(OTHER,change));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_evaluation WHERE score=4 AND revisions->0->>'score'='3' AND jsonb_array_length(revisions)=1"));
+        var view=success(summary(HR,scheduled));
+        assertTrue(view.toString().contains("shared-fixed"));
+        assertEquals(3,view.required("corrections").get(0).required("previousScore").asInt());
+        assertFalse(success(summary(BACKUP,scheduled)).toString().contains("shared-first"));
+        assertFalse(view.toString().contains("private-"));
+    }
+
+    @Test
     void independentReviewVisibilityAndPrivacy() throws Exception {
         var form = panel();
+        form.put("peerSharing",true);
         form.put("additionalScorers", List.of(BACKUP));
         var scheduled = success(schedule(form));
         success(result(HR,attendance(scheduled)));
@@ -207,7 +240,8 @@ class EvaluationAccessPostgresTest extends InterviewPostgresFixture {
         var ownerView = success(summary(HR,scheduled));
         assertEquals(2,ownerView.required("scorerCount").asInt());
         assertEquals(1,ownerView.required("submittedCount").asInt());
-        assertTrue(ownerView.toString().contains("shared-alpha"));
+        assertFalse(ownerView.toString().contains("shared-alpha"));
+        assertTrue(ownerView.findValues("score").isEmpty());
         assertTrue(ownerView.findValues("privateNote").isEmpty());
         var ownView = success(summary(OTHER,scheduled));
         assertTrue(ownView.toString().contains("private-alpha"));

@@ -59,7 +59,7 @@
     <a-modal v-if="selected" open :title="$ui('我的录用审批')" :footer="null" :closable="!busy" :keyboard="!busy" :mask-closable="false" @cancel="close">
       <a-spin v-if="fetching" />
       <template v-else-if="task && task.offerId === selected">
-        <strong>{{ task.title }} · #{{ task.offerId }} · v{{ task.contentVersion }}</strong>
+        <strong style="overflow-wrap:anywhere">{{ task.title }} · #{{ task.offerId }} · v{{ task.contentVersion }}</strong>
         <p>{{ $ui('审批规则') }} {{ task.ruleVersion }} · {{ $ui('审批轮次') }} {{ task.roundNo }} · v{{ task.taskVersion }}</p>
         <p>{{ $ui('报价金额') }} {{ formatSalary(task.amount ?? '—', task.currency, task.period, $ui) }}</p>
         <p v-for="i in task.snapshot?.items" :key="i.code">{{ i.label }} · {{ formatSalary(i.amount, task.currency, task.period, $ui) }}
@@ -68,11 +68,11 @@
         <ResumeMarkdown v-if="task.snapshot?.body" :text="task.snapshot.body" />
         <a-form layout="vertical">
           <a-form-item :label="$ui('审批意见（退回必填）')">
-            <a-textarea v-model:value="reason" :maxlength="200" :disabled="busy || !!retry" />
+            <a-textarea :aria-label="$ui('审批意见（退回必填）')" v-model:value="reason" :maxlength="200" :disabled="busy || !!retry" />
           </a-form-item>
         </a-form>
         <a-button v-if="retry" :loading="busy" @click="decide(retry.decision)">{{ $ui('按原请求重试') }}</a-button>
-        <a-space v-else>
+        <a-space v-else wrap>
           <a-button type="primary" :loading="busy" @click="decide('APPROVED')">{{ $ui('通过审批') }}</a-button>
           <a-button danger :disabled="busy || !reason.trim()" @click="decide('RETURNED')">{{ $ui('退回修改') }}</a-button>
           <a-button :disabled="busy" @click="reload">{{ $ui('刷新') }}</a-button>

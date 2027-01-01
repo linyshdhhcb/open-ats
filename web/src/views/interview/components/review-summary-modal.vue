@@ -42,6 +42,11 @@
                   <time :datetime="item.waivedAt">{{ displaySlotTime(item.waivedAt, row.zoneId, locale) }}</time>
                 </a-descriptions-item>
               </a-descriptions>
+              <details v-for="change in data.corrections?.filter(c => c.participationId === item.participationId)" :key="change.revisionNo">
+                <summary>{{ $ui('更正记录') }} #{{ change.revisionNo }} · {{ displaySlotTime(change.changedAt, row.zoneId, locale) }}</summary>
+                <p class="review-text">{{ change.previousScore ?? '—' }} / 5 · {{ change.previousConclusion }}</p>
+                <p class="review-text">{{ $ui('更正原因') }} · {{ change.reason }}</p>
+              </details>
               <p v-if="item.conclusion" class="review-text">{{ item.conclusion }}</p>
               <template v-if="item.privateNote && item.interviewerEmployeeId === employeeId">
                 <small>{{ $ui('私密备注（仅本人可见）') }}</small>

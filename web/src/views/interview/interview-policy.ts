@@ -52,18 +52,28 @@ export function canEvaluate(access: InterviewAccess, row: Interview) {
   return activeVisit(row) && reviewer(access, row) && row.participantRole !== 'OBSERVER' && !row.reviewWaived && row.canEvaluate === true && row.attendance === 'PRESENT' && !row.evaluated;
 }
 
+export function canCorrect(access: InterviewAccess, row: Interview) {
+  return activeVisit(row) && reviewer(access, row) && row.participantRole === 'SCORER' &&
+    row.canCorrect === true && row.attendance === 'PRESENT' && row.evaluated && !row.reviewWaived;
+}
+
 export function resultBody(access: InterviewAccess, row: Interview, choice: 'PRESENT' | 'ABSENT' | 'EVALUATION',
-  input: string, requestId: string, review?: { score?: number; privateNote: string }, now = Date.now()): InterviewResult | string {
+  input: string, requestId: string, review?: { score?: number; privateNote: string; correctionReason?: string; draft?: boolean }, now = Date.now()): InterviewResult | string {
   const base = { participationId: row.participationId, expectedVersion: row.version, requestId };
   if (choice === 'EVALUATION') {
-    if (!canEvaluate(access, row)) return '当前无法提交评价，请刷新日程';
+    if (canCorrect(access, row) && !review?.correctionReason?.trim()) return '请填写更正原因';
+    if (!canEvaluate(access, row) && !canCorrect(access, row)) return '当前无法提交评价，请刷新日程';
     const conclusion = input.trim();
+    if (review?.draft && canEvaluate(access, row)) {
+      return { ...base, operation: 'EVALUATION', draft: true, ...(conclusion && { conclusion }),
+        ...(review.score && { score: review.score }), ...(review.privateNote.trim() && { privateNote: review.privateNote.trim() }) };
+    }
     if (!conclusion || conclusion.length > 1000) return '请填写 1 至 1000 字的评价';
     const score = review?.score;
     if (score == null || !Number.isInteger(score) || score < 1 || score > 5) return '请选择 1 至 5 分';
     const privateNote = review?.privateNote.trim() ?? '';
     if (privateNote.length > 1000) return '私密备注最多 1000 字';
-    return { ...base, operation: 'EVALUATION', conclusion, score, ...(privateNote && { privateNote }) };
+    return { ...base, operation: 'EVALUATION', conclusion, score, ...(canCorrect(access, row) && { correctionReason: review?.correctionReason?.trim() }), ...(privateNote && { privateNote }) };
   }
   if (!canAttend(access, row)) return '当前无法登记出席，请刷新日程';
   if (choice === 'ABSENT') return { ...base, operation: 'ATTENDANCE', attendance: 'ABSENT' };

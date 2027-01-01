@@ -15,4 +15,4 @@ public record InterviewVO(Long interviewId, Long participationId, Long applicati
         @JsonFormat(shape = JsonFormat.Shape.STRING) Instant evaluatedAt, Long version,
         boolean canAttend, boolean canEvaluate, Long visitId, Integer flowVersion, boolean currentVisit, boolean issuedVisit, int roundNo, String participantRole, Long arrangementVersion, boolean canManage, boolean canReadSummary,
         boolean reviewWaived, org.openats.modules.application.api.Questionnaires.Snapshot questionnaire,
-        com.fasterxml.jackson.databind.JsonNode formAnswers) {}
+        com.fasterxml.jackson.databind.JsonNode formAnswers, com.fasterxml.jackson.databind.JsonNode draft, boolean canCorrect) {}

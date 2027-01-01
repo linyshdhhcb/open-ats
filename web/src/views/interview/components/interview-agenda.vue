@@ -8,7 +8,7 @@
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { displayTime } from '/@/utils/application-stage-utils';
   import type { Interview, InterviewReceipt } from '/@/types/interview/interview-types';
-  import { canAttend, canEvaluate, reviewer, reviewStatusLabel, type InterviewAccess } from '../interview-policy';
+  import { canAttend, canCorrect, canEvaluate, reviewer, reviewStatusLabel, type InterviewAccess } from '../interview-policy';
   import { displaySlotTime } from '../schedule-policy';
   import ScheduleDialog from './schedule-dialog.vue';
   import ArrangementDialog from './arrangement-dialog.vue';
@@ -106,7 +106,7 @@
     <template #extra><a-button @click="refresh">{{ $ui('重试') }}</a-button></template>
   </a-result>
   <template v-else>
-    <a-table row-key="participationId" :pagination="false" :loading="loading" :data-source="data?.list ?? []"
+    <a-table class="agenda" row-key="participationId" :pagination="false" :loading="loading" :data-source="data?.list ?? []"
       :scroll="{ x: invite ? 1050 : 990 }" :locale="{ emptyText: $ui('当前范围内暂无面试日程') }">
       <a-table-column v-if="invite" key="invitation" :width="56">
         <template #title>
@@ -160,7 +160,8 @@
         <template #default="{ record }">
           <a-button v-if="schedule && record.canManage" type="link" @click="arrangement = record">{{ $ui('调整面试') }}</a-button>
           <a-button v-if="result && canAttend(access, record)" type="link" size="small" @click="target = record">{{ record.issuedVisit ? $ui('补录出席') : $ui('登记出席') }}</a-button>
-          <a-button v-else-if="result && canEvaluate(access, record)" type="link" size="small" @click="target = record">{{ record.issuedVisit ? $ui('补录评价') : $ui('填写评价') }}</a-button>
+          <a-button v-else-if="result && canCorrect(access, record)" type="link" size="small" @click="target = record">{{ $ui('更正评价') }}</a-button>
+          <a-button v-else-if="result && canEvaluate(access, record)" type="link" size="small" @click="target = record">{{ record.draft ? $ui('继续草稿') : record.issuedVisit ? $ui('补录评价') : $ui('填写评价') }}</a-button>
           <span v-else-if="!record.currentVisit && !record.issuedVisit">{{ $ui('原访问已结束') }}</span>
           <span v-else>—</span>
         </template>
@@ -185,6 +186,15 @@
 </template>
 
 <style scoped lang="less">
+  @media (max-width: 640px) {
+    .agenda :deep(.ant-table-content table) { width: 100% !important; min-width: 0 !important; table-layout: fixed; }
+    .agenda :deep(colgroup) { display: none; }
+    .agenda :deep(thead) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .agenda :deep(tr.ant-table-row) { display: grid; grid-template-columns: minmax(0, 1fr); padding-block: 12px; border-bottom: 1px solid #8884; }
+    .agenda :deep(tr.ant-table-row > td) { display: block; padding: 4px 0; border: 0; overflow-wrap: anywhere; }
+    .agenda :deep(.ant-btn) { min-height: 40px; padding-inline: 0; }
+    .ats-list-toolbar :deep(.ant-picker) { min-width: 0; max-width: 100%; }
+  }
   .pager { margin-top: 16px; text-align: right; }
   small { opacity: .75; font-size: 12px; }
   strong { overflow-wrap: anywhere; }
