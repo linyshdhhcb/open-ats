@@ -15,8 +15,8 @@ import time
 import urllib.request
 
 # Generated from release.json for standalone verification without importing unverified files.
-VERSION = "0.6.1"
-SCHEMA = 56
+VERSION = "0.7.0"
+SCHEMA = 57
 HERE = Path(__file__).resolve().parent
 LABEL = "org.openats.offline"
 ENDPOINT = "http://127.0.0.1:{}"

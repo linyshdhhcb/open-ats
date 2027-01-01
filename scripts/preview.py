@@ -145,7 +145,7 @@ def check_demo(c, env, menus_by_employee, *, governance_demo=False):
     assert policy["departmentIds"] == [1] and policy["fields"] == ["CONTACT", "SALARY"]
     expected_config=set(CONFIG) | (set(GOVERNANCE_CONFIG) if governance_demo else set())
     assert set(policy["configActions"]) == expected_config and len(policy["configActions"]) == len(expected_config)
-    assert len(set(policy["actions"])) == len(policy["actions"]) == 43 + int(7 in menus_by_employee) + 5*governance_demo
+    assert len(set(policy["actions"])) == len(policy["actions"]) == 43 + int(7 in menus_by_employee) + 8*governance_demo
     assert policy.get("privacyEmployeeIds",[]) == ([4] if governance_demo else [])
     assert not set(policy["actions"]).intersection({"TRANSFER_EXPORT","PRIVACY_POLICY","PRIVACY_EXECUTE","PRIVACY_DOWNLOAD"})
     assert not set(CONFIG).intersection(policy["actions"])
@@ -212,7 +212,7 @@ def seed(db, secret, env, check=False, single_approval=False, *, governance_demo
             approval.update(approverEmployeeIds=[7], actions=BUSINESS + ["OFFER_APPROVE"])
             rule.update(approvalMode="SINGLE", version="fixture-single-v1")
         if governance_demo:
-            additional=sorted(set().union(*GOVERNANCE_GRANTS.values()))
+            additional=sorted(set().union(*GOVERNANCE_GRANTS.values(),{"DEPARTMENT_TOTALS","SCREEN_EVALUATE"}))
             approval.update(privacyEmployeeIds=[4],actions=approval["actions"]+additional,
                             configActions=list(CONFIG)+list(GOVERNANCE_CONFIG))
         env["SPRING_APPLICATION_JSON"] = json.dumps({"openats": {

@@ -90,7 +90,7 @@ class RecoveryTest(unittest.TestCase):
         with sample(owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
             root=files.parent
             config=root/"program-version"
-            config.write_bytes(b"release=056")
+            config.write_bytes(b"release=057")
             key=secrets.token_bytes(32)
             witness=secrets.token_bytes(32)
             base=root/"B"
@@ -369,7 +369,7 @@ class RecoveryTest(unittest.TestCase):
                 with self.subTest(path=name):
                     buf=io.BytesIO()
                     with ZipFile(buf,"w") as z:
-                        z.writestr("manifest.json",json.dumps(dict(source=source,schema=56,format=1,kind="enterprise")))
+                        z.writestr("manifest.json",json.dumps(dict(source=source,schema=57,format=1,kind="enterprise")))
                         z.writestr(name,b"fixture")
                     nonce=secrets.token_bytes(12)
                     path.write_bytes(ops.MAGIC+nonce+AESGCM(key).encrypt(nonce,buf.getvalue(),ops.MAGIC))

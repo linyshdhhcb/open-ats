@@ -21,10 +21,10 @@ import psycopg
 from psycopg import sql
 from inventory import check_inventory, inventory, LOCAL_ONLY
 
-MAGIC = b"OpenATS-056-v1\0"
+MAGIC = b"OpenATS-057-v1\0"
 MAX_SIZE = 256 * 1024**2
 MAX_ITEMS = 10000
-SCHEMA = 56
+SCHEMA = 57
 PRIVATE = {
     "t_employee": {"login_pwd"},
     "t_portal_account": {"proof_hash", "proof_until", "session_hash", "session_until"},
@@ -494,6 +494,7 @@ def restore_data(db, manifest, data, app_role=None, delivery=None):
             login_pwd=CASE WHEN disabled_flag OR deleted_flag THEN '!inactive'
                            WHEN administrator_flag THEN '!local-admin' ELSE '' END""")
         db.execute("DELETE FROM t_application_reader")
+        db.execute("UPDATE t_team_item SET closed_at=clock_timestamp(),closed_by=actor_id WHERE closed_at IS NULL")
         db.execute("UPDATE t_talent_access SET until_at=least(until_at,clock_timestamp()),downloadable=false")
         if delivery:
             require(db.execute("""UPDATE t_transfer_batch SET status='DELIVERED',delivered_at=%s,digest=%s

@@ -63,6 +63,7 @@ class GovernanceDemoTest(unittest.TestCase):
                     self.assertTrue(actions<=set(approval["actions"]))
                     self.assertTrue(all(role in allowed[a] for a in actions))
                     self.assertTrue(set(filter(None,fields.split(",")))<=set(catalog["roles"][role]["fields"]))
+                    self.assertEqual("TEAM_COLLABORATE" in actions,governance and person in (3,4,5))
                     extras={a for a in actions if a.startswith(("PRIVACY_","APPLICATION_MIGRATE"))}
                     current={3:{"APPLICATION_MIGRATE","APPLICATION_MIGRATE_REVERT","PRIVACY_REGISTER"},
                              4:{"PRIVACY_REGISTER","PRIVACY_ASSIGN","PRIVACY_REVIEW"}}

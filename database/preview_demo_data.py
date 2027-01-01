@@ -9,8 +9,8 @@ import psycopg
 # Explicit upper bounds for the optional governance demo. Neither the policy nor
 # the staff assignments include export, permanent erasure or retention administration.
 GOVERNANCE_GRANTS = {
-    3: ("APPLICATION_MIGRATE","APPLICATION_MIGRATE_REVERT","PRIVACY_REGISTER"),
-    4: ("PRIVACY_REGISTER","PRIVACY_ASSIGN","PRIVACY_REVIEW"),
+    3: ("TEAM_COLLABORATE","APPLICATION_MIGRATE","APPLICATION_MIGRATE_REVERT","PRIVACY_REGISTER"),
+    4: ("TEAM_COLLABORATE","PRIVACY_REGISTER","PRIVACY_ASSIGN","PRIVACY_REVIEW"),
 }
 
 
@@ -73,6 +73,7 @@ def populate_demo(db, business_actions, single_approval=False, *, governance_dem
     if governance_demo:
         hr.update(GOVERNANCE_GRANTS[3])
         manager.extend(GOVERNANCE_GRANTS[4])
+        second.extend(["TEAM_COLLABORATE","APPLICATION_ADVANCE"])
     with psycopg.connect(**db) as c, c.transaction():
 
         def one(query, *args):

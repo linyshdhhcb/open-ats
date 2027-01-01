@@ -37,7 +37,7 @@ def exercise(release, checksum):
     for metadata in json.loads((release/"manifest.json").read_text(encoding="utf8"))["images"].values():
         previous=install.docker("image","inspect","--format","{{.Id}}",metadata["name"],check=False)
         assert not previous or metadata["id"]==previous,"Refuse to change a different local tag"
-    with tempfile.TemporaryDirectory(prefix="openats-056-") as temp:
+    with tempfile.TemporaryDirectory(prefix="openats-057-") as temp:
         private=Path(temp)
         site=install.Installation(private/"instance",images,"oats-"+secrets.token_hex(8),port())
         try:
@@ -49,11 +49,11 @@ def exercise(release, checksum):
                     return json.load(response)
             assert site_request()["code"]==0
             assert "testCandidateEmail" not in site_request()["data"]
-            site.sql("INSERT INTO t_dict(dict_name,dict_code) VALUES ('isolated','offline056')")
+            site.sql("INSERT INTO t_dict(dict_name,dict_code) VALUES ('isolated','offline057')")
             site.stop()
             site.start_db()
             site.start_services()
-            assert site.sql("SELECT count(*) FROM t_dict WHERE dict_code='offline056'")=="1"
+            assert site.sql("SELECT count(*) FROM t_dict WHERE dict_code='offline057'")=="1"
             check_db(site)
             site.stop()
             gate=site.root/"admission/ADMISSION"
@@ -78,7 +78,7 @@ def exercise(release, checksum):
                 return result.stdout
             result=run("current","check",*common,"--app-role","openats_app","--files",site.root/"uploads",
                        "--web",release/"web","--admission",gate)
-            assert b"056" in result or b"56" in result
+            assert b"057" in result or b"57" in result
             key=private/"key"
             witness=private/"witness"
             cutoff=private/"cutoff"
@@ -98,7 +98,7 @@ def exercise(release, checksum):
             assert status["status"]=="ISOLATED" and status["unknown"]==0
             run("continuity","verify",*common,*ready,"--stage",stage)
             assert (stage/"ADMISSION").read_bytes().strip()==b"ISOLATED"
-            print("056 install, no implicit grants, restart, isolation, maintenance, backup, cutoff, preflight and recovery verified.")
+            print("057 install, no implicit grants, restart, isolation, maintenance, backup, cutoff, preflight and recovery verified.")
         finally:
             site.stop()
             for kind,name in (("volume",site.name("pgdata")),("network",site.name("entry")),("network",site.instance)):

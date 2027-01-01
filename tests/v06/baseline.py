@@ -1,4 +1,4 @@
-"""Validate current 056 A-D scenarios in an isolated PostgreSQL cluster and private file store."""
+"""Validate current 057 A-D scenarios in an isolated PostgreSQL cluster and private file store."""
 import hashlib
 import sys
 import tempfile
@@ -214,10 +214,10 @@ def denied(db, directory):
 def main():
     with sample() as (db, files):
         before=check(db,files)
-        require(len(before),95,"current 056 coverage")
+        require(len(before),96,"current 057 coverage")
         denied(db,files)
         require(check(db,files),before,"unchanged after denied actions")
-    print(f"056 A-D data, authorization constraints and file checks passed on {len(before)} tables.")
+    print(f"057 A-D data, authorization constraints and file checks passed on {len(before)} tables.")
 
 
 if __name__ == "__main__":
