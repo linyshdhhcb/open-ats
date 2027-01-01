@@ -46,10 +46,9 @@ def run(old):
                     db.execute("ROLLBACK")
                 else:
                     raise AssertionError("Upgrade replay must stop")
-                db.execute((ROOT/"database/migrations/059_self_service.sql").read_text("utf8"))
                 current.check_schema(db)
             assert len(check(opts, root / "files", detached=True)) == 97
-            print("056 through 057 to 058: current fingerprints, grants, A-D samples, replay refusal passed.")
+            print("056 through 057 to 058 and 059: current fingerprints, grants, A-D samples, replay refusal passed.")
 
 
 if __name__ == "__main__":

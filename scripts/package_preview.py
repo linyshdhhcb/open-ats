@@ -22,13 +22,14 @@ def package():
     name = f"OpenATS-{release['version']}-preview.zip"
     files = [
         "release.json", "LICENSE", "README.md", "THIRD-PARTY-NOTICES.txt", "server/target/openats-server.jar",
-        "database/baseline.sql", "database/migrations/057_team.sql", "database/migrations/058_guest.sql", "database/create_local_admin.py", "database/verify_postgres.py",
+        "database/baseline.sql", "database/migrations/057_team.sql", "database/migrations/058_guest.sql", "database/migrations/059_self_service.sql", "database/create_local_admin.py", "database/verify_postgres.py",
         "database/current.py", "database/inventory.py", "database/inventory.csv", "database/continuity.py",
         "database/preview_demo_data.py", "database/README.md", "database/requirements.txt", "scripts/preview.py",
         "database/requirements-continuity.txt", "docs/guides/preview-demo.md", "docs/guides/preview-deployment.md",
         "docs/STATUS.md", "docs/guides/local-development.md",
         *[item.relative_to(ROOT).as_posix() for item in sorted(ROOT.glob("docs/versions/v0.7/*.md"))],
         *[item.relative_to(ROOT).as_posix() for item in sorted(ROOT.glob("docs/versions/v0.8/*.md"))],
+        *[item.relative_to(ROOT).as_posix() for item in sorted(ROOT.glob("docs/versions/v0.9/*.md"))],
     ]
     for path in sorted(ROOT.glob("web/dist/**/*")):
         if path.is_file():
