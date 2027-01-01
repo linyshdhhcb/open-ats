@@ -1,10 +1,10 @@
-# OpenATS 0.8.0 本机预览
+# OpenATS 0.9.0 本机预览
 
-此页适用于 0.8.0 开发源码或用它在本机生成的预览包。该版本已合入 main，尚未对外发布。已公开的 `v0.3.0-preview.1` 仍按[当时的交付记录](../versions/v0.3/delivery.md)查阅。
+此页适用于 0.9.0 开发源码或用它在本机生成的预览包。该版本已合入 main，尚未对外发布。已公开的 `v0.3.0-preview.1` 仍按[当时的交付记录](../versions/v0.3/delivery.md)查阅。
 
-[工程计划](../versions/v0.8/tasks.md) · [实际验收与限制](../versions/v0.8/acceptance.md) · [演示步骤](preview-demo.md)
+[工程计划](../versions/v0.9/tasks.md) · [实际验收与限制](../versions/v0.9/acceptance.md) · [演示步骤](preview-demo.md)
 
-预览仅供单人在本机使用虚构数据。启动器为每一轮创建独立 PostgreSQL、Redis 和随机回环端口，关闭时清理。若要保留数据，选择[持久化开发环境](local-development.md)或[离线新安装](../versions/v0.8/offline.md)。当前源码只支持配套客户端、服务端和 PostgreSQL 结构 058。已停止支持旧版混用、早期数据库的就地升级和降级。
+预览仅供单人在本机使用虚构数据。启动器为每一轮创建独立 PostgreSQL、Redis 和随机回环端口，关闭时清理。若要保留数据，选择[持久化开发环境](local-development.md)或[离线新安装](../versions/v0.9/offline.md)。当前源码只支持配套客户端、服务端和 PostgreSQL 结构 059。已停止支持旧版混用、早期数据库的就地升级和降级。
 
 ## 从源码启动预览
 
@@ -57,15 +57,15 @@ python -I -B -X utf8 scripts/preview.py --demo-data --governance-demo --single-a
 
 ~~~powershell
 python -I -B -X utf8 scripts/package_preview.py
-Get-FileHash -Algorithm SHA256 .runtime/OpenATS-0.8.0-preview.zip
+Get-FileHash -Algorithm SHA256 .runtime/OpenATS-0.9.0-preview.zip
 ~~~
 
-将结果与通过独立可信渠道取得的摘要核对。输出目录还包含 `OpenATS-0.8.0-preview.zip.sha256`。本机生成的 ZIP 不代表项目已发布该版本。解压到新的短路径可写目录。包内含 JAR 和编译后的 Web，仍需本机 Java、Python、PostgreSQL、Redis 工具与 `database/requirements.txt` 对应依赖。
+将结果与通过独立可信渠道取得的摘要核对。输出目录还包含 `OpenATS-0.9.0-preview.zip.sha256`。本机生成的 ZIP 不代表项目已发布该版本。解压到新的短路径可写目录。包内含 JAR 和编译后的 Web，仍需本机 Java、Python、PostgreSQL、Redis 工具与 `database/requirements.txt` 对应依赖。
 
 在解压目录运行 `python -I -B -X utf8 scripts/preview.py --demo-data --check`。自检通过后，去掉 `--check` 并按上表选用需要的参数。压缩包只附带部分资料，其他开发文档请查阅对应源码。
 
 ## 数据与恢复边界
 
 - 临时预览每次从空库初始化，结束后不保留。请勿把日常库、现有员工、真实简历、可用凭据或历史备份放入解压目录。
-- 现有 058 数据库按[结构核对及菜单校准](../versions/v0.8/database.md)维护。先核对数据库和同版组件路径，再决定是否需要执行已经批准的菜单校准。不得重复导入 `baseline.sql`。
+- 现有 059 数据库按[结构核对及菜单校准](../versions/v0.9/database.md)维护。先核对数据库和同版组件路径，再决定是否需要执行已经批准的菜单校准。不得重复导入 `baseline.sql`。
 - 真实的备份、隔离恢复与授权复核使用独立维护流程。过往升级脚本和历史版本说明最后可在 Git 提交 `6c39d43` 查阅，当前验证无需检出旧代码。

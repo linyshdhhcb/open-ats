@@ -2,7 +2,7 @@
 
 [需求](requirements.md) · [决策](review.md) · [技术设计](technical-design.md) · [任务](tasks.md)
 
-**以下 36 项均为待执行用例。** 不沿用 v0.8 的结果充作本版通过证据。期望按六项建议编写，确认方案后同步修订。
+**以下 36 项是验收目标。** 实际执行范围与限制见文末。按六项已批准方案编写，未直接沿用 v0.8 通过结论。
 
 ## 数据与证据
 
@@ -38,7 +38,7 @@
 | A17 | B05 同岗在办分别选择补原申请和独立再投，再换未绑定账号 | 前者只增材料版本，后者独立受理或进入核实，未绑定时不展示旧申请 |
 | A18 | B06 甲岗补资料，模拟上传失败、同号重试、同号改变内容 | 只产生一份有效新版本。失败不覆盖原件。乙岗、历史评价和已批准内容不变化 |
 | A19 | B06 补件期间推进、撤回或更换当前要求，试用别稿附件 | 失效要求拒绝写入，错误引用不显示文件名和内容。合法补件保留原应聘编号 |
-| A20 | B07 两人同时预约最后一个时段，再重复提交已成功的请求 | 不超订、不重复预约。未成功者得到可用替代方式，查看不占用时段 |
+| A20 | B07 两份应聘同时争用同一面试官的最后一个可约时段，再重复提交已成功的请求 | 不超订、不重复预约。未成功者得到可用替代方式，查看不占用时段 |
 | A21 | B07 改期与时段关闭同时发生，再用旧安排版本改期 | 失败保留原预约；成功只有一条当前安排，旧邀请失效，时区与确认信息一致 |
 | A22 | B07 本人取消单场，再读其他场次、应聘和材料 | 仅目标场次发生变化，未撤回应聘，未删除材料。无可约时段时可人工协调 |
 | A23 | B08 甲岗撤回，模拟旧版本、重复点击、已进入入职及需人工核实情况 | 告知当前是意向或已完成。不得绕过录用及入职处理，乙岗照常办理 |
@@ -64,3 +64,34 @@
 ## 执行入口
 
 复用 [ApplicationAccessPostgresTest](../../../server/src/test/java/org/openats/infrastructure/security/ApplicationAccessPostgresTest.java)、[InvitationAccessPostgresTest](../../../server/src/test/java/org/openats/infrastructure/security/InvitationAccessPostgresTest.java)、[OfferResponseAccessPostgresTest](../../../server/src/test/java/org/openats/infrastructure/security/OfferResponseAccessPostgresTest.java)、[OnboardingAccessPostgresTest](../../../server/src/test/java/org/openats/infrastructure/security/OnboardingAccessPostgresTest.java)、[访客 HTTP](../../../tests/v06/guest_http.py)及[候选人 HTTP](../../../tests/v06/candidate_http.py)。新增场景需另补用例。交付时执行[分层回归](../../ai-rules/verification.md)的 Full，逐项记录通过、失败、跳过及补测。
+
+## 2027-01-01 起的隔离执行记录
+
+基准 17f376b，分支 feat/v090-self-service。结构提交 edb6f0f，服务提交 b5d7574，前端和浏览器用例提交 9a58b13。所有样本均为虚构，邮件只进本机接收器。下列编号用于关联测试目标，不能按表格行数推定每个边界排列都已逐一执行。
+
+| 范围 | 实际证据 |
+|---|---|
+| A01–A06 | ApplicationAccessPostgresTest 的 accountIsolation、portalIsolation 及访客用例。仅凭邮件验证码拒绝，新个人码不能接管已登记账号，重放核验被拒，另一个账号不能打开该条。候选人 HTTP 演练完成新建、退出、原个人码重登和从链接片段核验，地址栏不保留证明 |
+| A07–A10 | InvitationMailTest 与 InvitationAccessPostgresTest 复用邀请授权、改派、未知、迟到回执和并发重试场景。补测退信跨人员拒绝、重复同因登记、改因拒绝、迟到送达不覆盖、旧授权停用。登记由人工核实，无外部退信回调 |
+| A11–A15 | 双向核验经真实服务、Chrome 和本机 SMTP 完成，SQL 核对原账号解绑及地址版本递增。PrivacyAccessPostgresTest.contactReview 用真实数据库和测试邮件对象验证默认关闭、不同角色、无权决定、过期、驳回、错误证明与成功后不可重用。人工复核未使用真实身份资料 |
+| A16–A19、A23–A24 | 候选人真实 HTTP 路径从已有申请查看进度，分别同意及撤销面试邮件与储备用途，提交新版材料后撤回。用独立连接核对应聘来源、阶段、表单换版、邀请数量和会话。原有补件、跨记录、材料隔离和撤回竞态另有数据库用例 |
+| A20–A22 | InterviewAccessPostgresTest.booking 在同面试官冲突和改期后，追加错应聘、旧安排、未选时段、取消、重复取消及其他场次仍可用的断言。Chrome 键盘演练确认预约、改期与单场取消发送各自的时段及版本 |
+| A25–A29 | OfferResponseAccessPostgresTest、OnboardingAccessPostgresTest 覆盖发放轮次、截止、改稿、线上线下答复、审批、延期与实际到岗。浏览器使用模拟响应验证缺发放轮次时不可接受，正确版本确认后显示入职计划，本人无到岗按钮 |
+| A30–A32 | [开关测试](../../../tests/v06/availability_http.py)分别以关闭公开招聘、关闭自助、关闭邮件启动真实服务和 Chrome。新装与升级后的指纹一致，97 表、1173 列、697 约束、262 索引、56 个非内部触发器。验证已升级库拒绝重放。企业迁出检查剔除个人凭据和未完成的复核资料。离线介质 4 个镜像及 31 层验证通过，完成安装、重启、权限、停写、备份和隔离恢复 |
+| A33–A34 | [双入口浏览器](../../../web/tests/browser-entrypoints.py)使用编译产物和模拟响应。Chrome 配合 Windows 讲述人听到核验、应聘编号、补件失败、重新提交、面试时段、确认预约、接受录用和确认计划日。改期及取消后的完整播报不稳定，已增加结果标题焦点。自动化复测预约、改期、取消、录用反馈焦点通过。最终听测窗口在启动动作前关闭，未核实修复后的全部语音结果。系统讲述人已退出。未用真机软键盘或其他读屏软件 |
+| A35–A36 | 通过独立用例组合对照访客、本人、招聘员、审核人、录用和入职。跨角色链路分别以独立样本验证，未将所有分支合成同一人在三个岗位上的单条真实 HTTP 录像 |
+
+### 修正与复测
+
+- 058 升级用例最初仍断言保留原账号关系，现分开核对历史申请不变及账号解除关联。新装基线首次检查发现包含 ALTER 迁移写法，调整为直接建表并重新比对结构指纹。
+- 第一轮并行构建共用输出目录，导致类加载失败。改用独立目录后取消、个人中心与改绑 15 项通过。退信更新的 RETURNING 列别名及人工复核锁语法引发统计解析器告警，已调整 SQL 并回归。
+- 本机邮件接收器先于发送响应返回验证码。真实浏览器测试现等待页面确认已发送，再填入证明。二次登录、解绑、改绑、补件和撤回通过。最新服务专项 307 项通过，无跳过。
+- 日志位于本机忽略目录 .runtime。主要记录为 v09-schema2、v09-restore、v09-final、v09-person3、v09-availability、v09-secondmedia、v09-finalui、v09-linux、v09-full 和 v09-rerun 对应的日志。读屏录音和候选人凭据均不随代码提交。
+
+### 整版回归及补测（2027-01-02）
+
+- 第一轮 Full 在基线写法修正前启动，Contracts 失败。第二轮从干净目录运行，Contracts 通过。第二轮有 33 个检查项通过，Maven 为 INCOMPLETE，Web 为 FAIL，退出码 1。保留原始结果，不将补测改写成 Full 全绿。
+- 后端 838 项，837 通过、0 失败、0 错误。Windows 跳过 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles，使用该轮构建产物在无网络 Linux 容器中补跑整个文件存储类，4 项全部通过。禁网引起日志组件主机名解析提示，不影响断言。授权矩阵 284/284，证据方法 246/246。
+- Web 唯一失败是退信原因“其他”漏译。修复提交 464f39f 后，翻译用例及 Quick 复测通过，前端 170/170。重新构建后双入口 3 个员工端和 4 个候选人端场景通过。未再执行第三次整套 Full。
+- 11 项数据连续性与治理测试、9 项员工端集成、登录、预览包、演示启动、候选人和访客真实 HTTP 均通过。056、057、058 三种经复核的空库起点均已演练到 059，仅直接支持 058 升级本版。两条旧脚本修正见 5d50293。
+- 最终离线包再次完成安装、权限、重启和恢复演练。补测日志包括 v09-chains、v09-linux-final、v09-lastquick 和 v09-verified。未合并 main，未推送，未更新 5308 或生产库。

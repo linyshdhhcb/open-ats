@@ -97,7 +97,7 @@ modules/organization/
 
 ## PostgreSQL、分页和查询次数
 
-- [基线](../../database/baseline.sql)只导入新建空库。已有 057 和 058 参照[结构与配置校验](../versions/v0.8/database.md)。[启动检查](../../server/src/main/java/org/openats/infrastructure/config/DatabaseContract.java)只核验运行必需的结构与权限，完整指纹由运维工具单独核对。后续结构变更先获授权，同步新装基线、递增脚本、库存清单和独立回归。脚本提交与实际环境操作分开记录。
+- [基线](../../database/baseline.sql)只导入新建空库。已有 058 和 059 参照[结构与配置校验](../versions/v0.9/database.md)。[启动检查](../../server/src/main/java/org/openats/infrastructure/config/DatabaseContract.java)只核验运行必需的结构与权限，完整指纹由运维工具单独核对。后续结构变更先获授权，同步新装基线、递增脚本、库存清单和独立回归。脚本提交与实际环境操作分开记录。
 - 用项目的 PostgreSQL 16 验证真实 SQL。核对布尔参数、显式插入 ID 后的序列起点、大小写查询与 `lower` 唯一索引、业务时区和日期结束日全天。保留值绑定，不能直接拼接客户端列名、方向或条件。
 - 分页复用 [PageQueryDTO](../../server/src/main/java/org/openats/common/model/PageQueryDTO.java) 和 [PageQueryUtils](../../server/src/main/java/org/openats/common/util/PageQueryUtils.java)。用 `sortableColumns()` 限定当前查询可排序的列。测空值、页数与偏移上限、非法排序、重复关联、跨页稳定性。记录与总数应用同一组授权和过滤条件。
 - 例如[角色成员查询](../../server/src/main/java/org/openats/modules/permission/role/dto/RoleEmployeeQueryDTO.java)必须给出正整数角色 ID。缺失或格式错误应拒绝，不能退化为全量查询。残留模式仅按员工 ID 排序，不能沿用普通成员的资料列。

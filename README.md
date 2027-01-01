@@ -6,7 +6,7 @@
 
 OpenATS 是供单个企业自行部署的招聘管理系统。候选人通过招聘官网投递，HR 也可以手录应聘或受理员工内推。招聘员、用人负责人、面试官和审批人围绕同一份应聘记录协作。
 
-**当前源码为 0.8.0 开发版，数据库结构为 058。** 招聘官网版本已合入 main，未对外发布。请仅使用隔离环境和虚构数据。[工程计划](docs/versions/v0.8/tasks.md) · [验收与限制](docs/versions/v0.8/acceptance.md) · [项目现状](docs/STATUS.md)
+**当前源码为 0.9.0 开发版，数据库结构为 059。** 候选人自助版本正在验证，未对外发布。请仅使用隔离环境和虚构数据。[工程计划](docs/versions/v0.9/tasks.md) · [验收与限制](docs/versions/v0.9/acceptance.md) · [项目现状](docs/STATUS.md)
 
 已发布的开源预览版仍是 `v0.3.0-preview.1`。[该版验收记录](docs/versions/v0.3/acceptance.md)中的流程和限制只对应当时的制品。当前源码已停止支持旧版客户端、旧版服务端以及从早期数据库结构就地升级或降级。
 
@@ -17,7 +17,7 @@ OpenATS 是供单个企业自行部署的招聘管理系统。候选人通过招
 | 临时体验 | 按[预览启动指南](docs/guides/preview-deployment.md)构建，使用 `--demo-data` 载入三岗、四份应聘和一场待评价面试。退出时清理本轮数据 |
 | 演示新版能力 | 在 `--demo-data` 后加 `--governance-demo`，按[演示步骤](docs/guides/preview-demo.md)核对三语品牌、表单修订、在途迁移和隐私审核。加 `--single-approval` 可另设独立录用审批人 |
 | 保留本地开发数据 | 按[持久化开发指南](docs/guides/local-development.md)配置专用数据库、缓存、管理员与招聘分工 |
-| 隔离安装与恢复 | 新安装看[离线手册](docs/versions/v0.8/offline.md)。已有 057 升级或 058 维护看[数据库核对及同版菜单校准](docs/versions/v0.8/database.md)，请勿重导基线 |
+| 隔离安装与恢复 | 新安装看[离线手册](docs/versions/v0.9/offline.md)。已有 058 升级或 059 维护看[数据库核对及同版菜单校准](docs/versions/v0.9/database.md)，请勿重导基线 |
 
 ## 招聘流程
 

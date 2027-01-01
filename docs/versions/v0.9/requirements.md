@@ -2,7 +2,7 @@
 
 [开发计划](tasks.md) · [设计](technical-design.md) · [决策与审查](review.md) · [验收](acceptance.md)
 
-依据[路线图](../../product/roadmap.md)与[产品定义](../../product/definition.md)中的 R16、F17，联动 F06、F14、F18、F21 及录用、入职和隐私流程。基线为 main 的 17f376b，应用 0.8.0、结构 058。以下为目标行为，六项建议待确认。
+依据[路线图](../../product/roadmap.md)与[产品定义](../../product/definition.md)中的 R16、F17，联动 F06、F14、F18、F21 及录用、入职和隐私流程。基线为 main 的 17f376b，应用 0.8.0、结构 058。维护者已批准六项首选方案。以下为目标行为，实际实现和验证范围见[验收记录](acceptance.md)。
 
 ## 1. 贯穿场景
 
