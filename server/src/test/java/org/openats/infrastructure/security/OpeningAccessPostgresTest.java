@@ -73,7 +73,7 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
 
     @AfterEach
     void clearOpenings() {
-        db.batchUpdate("DELETE FROM t_opening_publication", "UPDATE t_opening SET jd_revision_no=NULL", "DELETE FROM t_opening_jd_revision",
+        db.batchUpdate("DELETE FROM t_opening_publication", "DELETE FROM t_form_revision WHERE save_request='test-save'", "UPDATE t_opening SET jd_revision_no=NULL", "DELETE FROM t_opening_jd_revision",
                 "DELETE FROM t_opening_jd_template", "DELETE FROM t_opening_receipt", "DELETE FROM t_opening_handoff",
                 "DELETE FROM t_opening_seat", "DELETE FROM t_opening_period", "DELETE FROM t_opening",
                 "DELETE FROM t_role_employee WHERE role_id=43003", "DELETE FROM t_role_menu WHERE role_id=43003",
@@ -118,6 +118,19 @@ class OpeningAccessPostgresTest extends RecruitingPostgresFixture {
         var body = Map.of("openingId", id, "expectedVersion", 2, "startsAt", "2020-01-01T00:00:00Z",
                 "endsAt", "2099-01-01T00:00:00Z", "content", content);
         denied(write(EAST_HR, "publish", body));
+        denied(detail(EAST_HR, id));
+        db.update("""
+                INSERT INTO t_form_revision(company_id,kind,code,revision,version,status,definition,created_by,
+                    created_assignment_id,save_request,save_digest,published_by,published_assignment_id,published_at,
+                    publish_request,publish_digest)
+                SELECT company_id,'APPLICATION','HOURLY',1,2,'PUBLISHED','{"fields":[]}',owner_employee_id,
+                    owner_assignment_id,'test-save',repeat('a',64),owner_employee_id,owner_assignment_id,now(),
+                    'test-publish',repeat('b',64) FROM t_opening WHERE opening_id=?
+                """,id);
+        var forms = success(detail(HR, id)).required("publishedForms");
+        assertEquals(1, forms.size());
+        assertEquals("HOURLY", forms.get(0).required("code").asText());
+        assertEquals(3, forms.get(0).size());
         content.put("disclosePay", true);
         assertNotEquals(0, write(HR, "publish", body).required("code").asInt());
         content.put("minimum", 8000);

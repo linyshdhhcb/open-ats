@@ -12,6 +12,7 @@ import org.openats.modules.recruiting.api.OpeningAccess.Grant;
 
 @Mapper
 public interface OpeningMapper {
+    List<OpeningVO.PublishedForm> publishedForms(@Param("company") Long company);
     boolean frozenForOffer(@Param("seat") Long seat);
     java.util.List<org.openats.modules.opening.vo.OpeningVO> reportJobs(Long actor);
     List<OpeningVO> destinations(@Param("company") Long company, @Param("source") Long source,

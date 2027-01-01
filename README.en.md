@@ -6,7 +6,7 @@
 
 OpenATS is a self-hosted applicant tracking system for a single employer. Candidates can apply through the careers site. HR can also enter applications and process employee referrals. Recruiters, hiring managers, interviewers and approvers work on the same application record.
 
-**This checkout targets 0.8.0 and PostgreSQL schema 058.** The careers update is being tested and has not been published as a release. Use fictional records in an isolated environment. [Engineering plan](docs/versions/v0.8/tasks.md) · [Acceptance and limitations](docs/versions/v0.8/acceptance.md) · [Project status](docs/STATUS.md)
+**This checkout targets 0.8.0 and PostgreSQL schema 058.** The careers update is on main and has not been published as a release. Use fictional records in an isolated environment. [Engineering plan](docs/versions/v0.8/tasks.md) · [Acceptance and limitations](docs/versions/v0.8/acceptance.md) · [Project status](docs/STATUS.md)
 
 The published open-source preview remains `v0.3.0-preview.1`. Its [acceptance record](docs/versions/v0.3/acceptance.md) describes that release. Current source no longer supports older clients or servers, in-place upgrades from earlier schemas or downgrades.
 

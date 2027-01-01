@@ -77,8 +77,14 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
     public ApiResponse<OpeningVO> detail(Long id) {
         Long actor = identity.currentStaffId();
         var row = mapper.find(id, false);
-        if (actor == null || row == null || !canRead(row, access.grants(row.getCompanyId(), actor))) return denied();
-        describe(row, access.grants(row.getCompanyId(), actor), flows.revision(row.getCompanyId(), row.getFlowRevisionId()));
+        if (actor == null || row == null) return denied();
+        var grants = access.grants(row.getCompanyId(), actor);
+        if (!canRead(row, grants)) return denied();
+        describe(row, grants, flows.revision(row.getCompanyId(), row.getFlowRevisionId()));
+        if (!row.isConfidential() && identity.has("opening:reviseJD") && identity.has("opening:stopIntake")
+                && mayPublish(row, grants)) {
+            row.setPublishedForms(mapper.publishedForms(row.getCompanyId()));
+        }
         markReassignment(row.getCompanyId(), List.of(row));
         row.setTimeline(mapper.timeline(id));
         row.setPeriods(mapper.periods(row.getCompanyId(), id, row.getAllowedActions().contains("OPENING_CLOSE")
@@ -217,6 +223,11 @@ public class OpeningService implements ApplicationAccess, FlowUsage, org.openats
         boolean owner = g.id().equals(row.getOwnerAssignmentId());
         return g.permits(row.getDepartmentId(), "OPENING_READ")
                 && (row.isConfidential() ? owner && g.actions().contains(PRIVATE_READ) : owner || g.manager());
+    }
+
+    static boolean mayPublish(OpeningVO row, List<Grant> grants) {
+        return grants.stream().anyMatch(g -> g.actions().contains("OPENING_STOP_INTAKE")
+                && authorized(row, List.of(g), "OPENING_REVISE_JD") != null);
     }
 
     static Grant authorized(OpeningVO row, List<Grant> grants, String action) {

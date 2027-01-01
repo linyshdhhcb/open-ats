@@ -133,9 +133,7 @@ public class PublicationService implements org.openats.modules.opening.api.Publi
             if (row == null || !company.equals(row.getCompanyId()) || !department.equals(row.getDepartmentId())) return null;
         }
         var grants = access.grants(company, actor);
-        var selected = row;
-        if (grants.stream().noneMatch(g -> g.actions().contains("OPENING_STOP_INTAKE")
-                && OpeningService.authorized(selected, List.of(g), "OPENING_REVISE_JD") != null)) return null;
+        if (!OpeningService.mayPublish(row, grants)) return null;
         return row;
     }
 

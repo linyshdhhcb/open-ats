@@ -20,6 +20,8 @@ public class OpeningVO {
     private String flowName;
     private Integer jdRevisionNo;
     private List<JdRevisionVO> jdHistory;
+    public record PublishedForm(String code, int revision, String definition) {}
+    private List<PublishedForm> publishedForms;
     private boolean payRequired;
     private boolean confidential;
     private boolean needsReassignment;

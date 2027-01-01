@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.openats.modules.opening.mapper.OpeningMapper">
+    <select id="publishedForms" resultType="org.openats.modules.opening.vo.OpeningVO$PublishedForm">
+        SELECT code, revision, definition::text AS definition
+        FROM t_form_revision
+        WHERE company_id=#{company} AND kind='APPLICATION' AND status='PUBLISHED'
+        ORDER BY code
+    </select>
     <select id="scheduledOpenings" resultType="long">
         SELECT opening_id FROM t_opening
         WHERE company_id=#{company} AND owner_employee_id=#{actor} AND owner_assignment_id IN

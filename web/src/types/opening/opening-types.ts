@@ -4,6 +4,7 @@ export type IntakeStatus = 'ACCEPTING' | 'STOPPED' | 'CLOSED';
 export type OpeningCommand = 'reassign' | 'setConfidentiality' | 'stopIntake' | 'resumeIntake';
 
 export interface Opening {
+  publishedForms?: { code: string; revision: number; definition: string }[];
   payRequired?: boolean;
   needsReassignment?: boolean;
   flowRevisionId: number;

@@ -40,6 +40,7 @@
     englishDescription: '', category: 'SOCIAL', requiredFields: ['EXPERIENCE'], resumeOptional: false,
     disclosePay: !!opening.payRequired, currency: 'CNY', payPeriod: 'MONTH',
   });
+  const selectedForm = computed(() => opening.publishedForms?.find(row => row.code === content.category));
   const local = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const start = ref(local(new Date()));
@@ -147,8 +148,8 @@
       </a-space>
       <PublicJob v-if="preview" :job="content" :lang="lang" />
     </a-form>
-    <ApplicationFormPreview v-if="editing && preview" :key="JSON.stringify([content.requiredFields, content.resumeOptional])"
-      :job="content" :lang="lang" />
+    <ApplicationFormPreview v-if="editing && preview" :key="JSON.stringify([content.category, content.requiredFields, content.resumeOptional, selectedForm?.revision])"
+      :job="content" :lang="lang" :published="selectedForm" />
   </section>
 </template>
 <style scoped>
