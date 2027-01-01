@@ -2,7 +2,7 @@
 
 [任务](tasks.md) · [需求](requirements.md) · [技术设计](technical-design.md) · [决策表](review.md)
 
-**当前 24 项均未执行。** 下表是计划中的判定标准。D01–D06 已批准，批准其他方案时先修改预期再实施。
+下表为 24 项验收判定标准。实测范围和未覆盖的细节见文末，自动化套件计数不等于人工逐项签收。D01–D06 已批准，批准其他方案时先修改预期再实施。
 
 ## 样本与初始状态
 
@@ -59,3 +59,76 @@
 按[验证指南](../../ai-rules/verification.md)和[检查点手册](../v0.6.3/usage.md)留存提交、样本、角色、命令、结果和脱敏证据。A09–A12、A17、A20、A22 用独立连接核对最终事实，竞争用例不能只看返回码。A13、A18 检查网络载荷和旁路。A21、A22、A24 记录真实操作，模拟响应只证明界面。现有 Browser 六场景无法代替新团队功能验收。
 
 每项追加执行记录，字段为用例号、提交、平台、角色与前置状态、通过或失败或未测、证据位置、缺陷与复测。拒绝操作可写必要审计，不得写成功业务结果。所有样本限虚构数据。
+
+## 2027-01-01 本地执行记录
+
+基于 9fd83b2 的 v0.7 分支。PostgreSQL 16、临时 Redis、受控邮件接收器和本机 Chrome，全部使用虚构人员、申请和材料。正式 Web 与模拟 HTTP、浏览器与 Spring MVC 进程桥、独立 HTTP 服务三类证据分别核对。
+
+| 编号 | 实际证据与复测重点 |
+|---|---|
+| A01 | OfflineRecruitmentIT 的 EXEMPT 与 SINGLE 均完成登记、筛选、约面、发放、到岗，快照还原并重启后逐一对账 35 张表，各 1 次到岗、0 空余席位、0 邀约任务 |
+| A02 | RecruitingRolePolicyTest、RecruitingAccessPostgresTest、ApplicationAccessPostgresTest.teamBoundaries。核准集合与实际授权分开，移除接收人菜单后不能新增成员 |
+| A03 | dedicatedSummaryAndScreenRoles 与 browser-v07-team.py。R06 只能看部门统计，不得借此查看协作或档案。另由工作台范围测试覆盖部门和保密限制 |
+| A04 | teamBoundaries、dedicatedSummaryAndScreenRoles、oneCandidateTwoOpenings 和 confidentialScopeAndIntakeControl 分别验证角色、对象、同人异岗和保密范围 |
+| A05 | delegationAndHandoffRequireLiveAuthority 实测仅单条访问、转交再交回，旧读者不能重新取得协作权限 |
+| A06 | teamBoundaries、teamFollowAndReplacement 与 TeamPanelIT 覆盖无权提及、评论写入、关注提醒、取消和失权 |
+| A07 | 重复新增授权和重复改派返回同一记录；改派旧版本拒绝，仅保留一项未结任务。工作台已有提醒去重回归 |
+| A08 | delegationAndHandoffRequireLiveAuthority 以数据库时钟分别验证未生效、过期、有效代理。审批回避另见 OfferReviewAccessPostgresTest |
+| A09 | batchHandoffRechecksEveryOpeningAndLeavesStaleItemsPending 停用原负责人后待分配为 2，执行后剩 1。隐私交接、薪资与审批按独立套件核对 |
+| A10 | transferDoesNotCarryOldDepartmentGrant、expirationRemovesAccessOnCurrentSession、员工停用及会话撤销测试。未使用真实离职账号 |
+| A11 | 两职位预览后改变其中一项版本，执行分别返回 DONE 和 RECHECK，重复请求不再次转移。单元事务失败由原职位回滚测试补充 |
+| A12 | teamFollowAndReplacement、OpeningClosurePostgresTest、ApplicationCasePostgresTest 和邀请队列测试。未结协作任务可转派，原指派失效，席位按责任核对 |
+| A13 | screening、reassessment 拒绝含联系信息的未核准摘要，评估任务不含原件、邮件和文件名。未另做打印机或第三方缓存检查 |
+| A14 | screening、reassessment、independentReviewVisibilityAndPrivacy、draftCorrectionAndDefaultBlindness 检查未交、草稿、交卷及解锁前投影 |
+| A15 | screening 覆盖改派后旧任务拒写、接替人独立提交及正常复核 |
+| A16 | reassessment 两轮材料、退回补件、同一申请和旧轮拒写。SINGLE 另测一人草稿期间的交接 |
+| A17 | reviewAndNewMaterialSerialize 两种提交顺序均观测到不同 PostgreSQL 连接等待同一事务。先复核再补件不能沿用 PASS，先补件旧轮复核拒绝 |
+| A18 | EvaluationAccessPostgresTest 复核默认关闭、显式互看、未交、旁听、缺席、兼任及私注隔离 |
+| A19 | FlowAccessPostgresTest 的豁免范围、跨轮拒绝和迟交竞争用例。原场次必评以有效参与记录和豁免为依据 |
+| A20 | competingCorrectionsKeepOneRevision、draftCorrectionAndDefaultBlindness 验证同一评分人两个并发提交仅产生一条修订，原始分数与署名保留 |
+| A21 | browser-v07-team.py 覆盖 1280、375、390 三个宽度和 R04、R06、R07。browser-v07-mobile.py 覆盖简中、繁中、英文的 R08、R09、R11。各 9 个合成 HTTP 场景。英文样本在关键办理按钮上验证焦点和 Enter 键操作。未穷举每个语言与宽度组合或全部键盘路径 |
+| A22 | 手机浏览器核对审批的内容版本、回合和任务版本。approvalRaceAndRevision、approvalDecision、competingApprovals 及离线必审链在真实后端核对改稿、回避、字段撤销和竞争 |
+| A23 | upgrade_057.py 将 056 虚构样本升级后核对结构、角色、申请和重复执行拒绝。test_recovery.py 验证灾备保留协作记录，企业回导不复活关注。永久清除测试核对失败回滚及协作内容清理 |
+| A24 | SINGLE 同一应聘依次经过双人筛选、草稿、交接预览和确认、原负责人拒绝、接替人复核、推进、两轮面试、独立审批及到岗。多岗、补件和保密岗分别使用独立夹具，未将所有旁支混入单一演示账号 |
+
+### 验证中修复
+
+- 面评草稿无评分时的 TypeScript 可空类型，已由类型和提交策略测试复核。
+- 面评修订查询的 PostgreSQL 语法曾触发连接池 SQL 统计解析异常。改用子查询与显式修订号后，定向回归不再出现该异常。
+- 登录测试改为等待两个真实接口响应和验证码图像加载，不以一次网络空闲判断页面就绪。
+- 并发测试曾与其他场景共用同一邮箱并触发发信频率限制。改用不同虚构邮箱，未放宽正常限制。
+- 手机抽屉标题与返回按钮间距不足，改为独立布局，增加按钮与标题至少 8 像素间距断言。
+
+### 交付边界
+
+分支内提供升级文件及[操作说明](database.md)。已有 056 备份须配套旧版本恢复再升级。维护者只授权本轮仓库开发与隔离验证。未替换日常 5308、未迁移生产数据、未发布正式版本。证据保存在本机忽略目录，不把凭据、原始日志或运行资料提交到仓库。
+
+### 复现命令
+
+在根目录使用 PowerShell 7，先按[验证指南](../../ai-rules/verification.md)备好本机依赖和离线缓存。Windows 无符号链接权限时必须另行补测。
+
+~~~powershell
+pwsh -NoProfile -File scripts/check-regression.ps1 -Mode Quick
+pwsh -NoProfile -File scripts/check-regression.ps1 -Mode Backend
+pwsh -NoProfile -File scripts/check-regression.ps1 -Mode Integration
+python -I -B -X utf8 tests/v06/upgrade_057.py '<受信的056空库基线文件>'
+~~~
+
+[浏览器协作用例](../../../web/tests/browser-v07-team.py) · [三语手机用例](../../../web/tests/browser-v07-mobile.py) · [真实团队联调](../../../server/src/test/java/org/openats/infrastructure/security/TeamPanelIT.java) · [招聘主流程](../../../scripts/offline/verify_recruitment.py)
+
+离线制品按[安装说明](offline.md)另行制包，verify_media.py 检查镜像和文件系统层，offline_rehearsal.py 验证临时容器、默认不增权、重启、隔离、维护、备份、截止证明、预检及还原。演练机已有匹配镜像，未验证完全无缓存的物理新机。
+
+### 最终回归汇总
+
+2027-01-01，以 b04764e 对应的应用和测试源码运行 pwsh -NoProfile -File scripts/check-regression.ps1 -Mode Full -Base 9fd83b2。隔离构建中 server/src、web/src 和 web/tests 与本地最终源码逐文件核对一致。最终批次与前期定向复测不重复累计。
+
+| 范围 | 本次结果 |
+|---|---|
+| 工程检查 | 版本、动作目录、菜单与接口清单、维护报告和类型检查通过。工具 30 项、管理员 5 项、安装器 5 项、Node 170 项通过 |
+| 后端 | Maven 构建成功。816 项中 815 通过，0 失败、0 错误、1 跳过。接口 273/273、授权证据方法 244/244 |
+| 平台补测 | Windows 跳过 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles。断网 Linux 容器补跑本类 4/4，无跳过。存储实现和测试 class 与 Full 编译产物逐字节一致 |
+| 数据与集成 | PostgreSQL、11 项数据恢复及演示回归、96 表样本和 BaselineAccessTest 均通过。员工端 6 个 IT 类 9 项通过，登录首载及刷新、本机邮件与真实候选人 HTTP 通过 |
+| 浏览器和制品 | 双入口 6 项、团队 9 项、移动 9 项及品牌、隐私、迁移和 Offer 面板通过。447 文件预览包通过解压与启动检查，7 个身份的增强演示通过 |
+| 单独演练 | 056 至 057 的隔离迁移及拒绝重复执行通过。离线包 4 个镜像、31 个文件系统层核验通过。独立 Docker 安装、重启、隔离、备份和恢复通过 |
+
+Full 返回 2，仅 Maven 因上述平台跳过标为 INCOMPLETE，其余检查均 PASS。跨平台补测证据另计，未改写该次脚本状态。未执行远程 CI 或实际客户环境验收。
