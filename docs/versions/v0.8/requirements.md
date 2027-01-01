@@ -2,7 +2,7 @@
 
 [开发计划](tasks.md) · [技术设计](technical-design.md) · [决策与审查](review.md) · [验收](acceptance.md)
 
-状态为产品草案。依据[路线图](../../product/roadmap.md)和[产品定义](../../product/definition.md)的 F06、F15，联动 F04 职位、F13 材料、F17 本人入口、F32 国际化。D01–D06 是本版建议，确认前不作为已批准规则。
+本版业务方案已批准。依据[路线图](../../product/roadmap.md)和[产品定义](../../product/definition.md)的 F06、F15，联动 F04 职位、F13 材料、F17 本人入口、F32 国际化。D01–D06 按首选方案执行，结构变更独立确认。
 
 ## 1. 交付目标
 

@@ -22,7 +22,7 @@ opening 决定对外发布内容、时间、岗位资格及适用表单。applic
 
 | 入口 | 核心契约与授权 |
 |---|---|
-| POST /opening/publish 与 /opening/withdrawPublication/{id}/{version} | 现有 opening:reviseJD 及对象权限。提交职位、预期版本、有效窗口与发布内容，服务端应用披露策略。成功返回发布编号或下架结果 |
+| POST /opening/publish 与 /opening/withdrawPublication/{id}/{version} | 现有 opening:reviseJD、opening:stopIntake 及同一分工内的对应对象权限。提交职位、预期版本、有效窗口与发布内容，服务端应用披露策略。成功返回发布编号或下架结果 |
 | GET /careers/jobs | 保留现有调用。公开字段白名单，不直接序列化内部职位实体。列表和单条查询同源，失效时不给出内部原因 |
 | POST /portal/draft | 已有访问码路径继续工作。独立申请拟使用单独创建操作，避免改变旧接口的返回语义 |
 | 拟新增 POST /portal/guest/start、/resume、/receipt | 后两项同属 /portal/guest。start 接受发布编号、联系邮箱和请求号；resume 核验一份草稿的持有证明；receipt 只查同次提交的最小结果。具体方式见 D03，路径尚未注册 |
