@@ -6,16 +6,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.transaction.support.DefaultTransactionDefinition;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -186,7 +181,7 @@ class FlowMigrationPostgresTest extends FlowPostgresFixture {
         permitMigration();
         var left = migrationCommand("left",false,id);
         var right = migrationCommand("right",false,id);
-        var race = heldUntilBlocked(() -> call(HR,MIGRATION+"execute",left),
+        var race = orderedWrites(() -> call(HR,MIGRATION+"execute",left),
                 () -> call(HR,MIGRATION+"execute",right));
         var receipt = success(race.get(0));
         rejectedWithoutData(race.get(1));
@@ -197,7 +192,7 @@ class FlowMigrationPostgresTest extends FlowPostgresFixture {
         different.put("mappings",mappings);
         rejectedWithoutData(call(HR,MIGRATION+"execute",different));
         long owner = db.queryForObject("SELECT owner_assignment_id FROM t_opening",Long.class);
-        var revoked = heldUntilBlocked(() -> send(MANAGER,"revoke",Map.of("companyId",company,
+        var revoked = orderedWrites(() -> send(MANAGER,"revoke",Map.of("companyId",company,
                 "assignmentId",owner,"expectedVersion",1,"reason","End responsibility","requestId","lost")),
                 () -> call(HR,MIGRATION+"execute",left));
         denied(revoked.get(1));
@@ -218,7 +213,7 @@ class FlowMigrationPostgresTest extends FlowPostgresFixture {
         success(call(BACKUP,"/opening/reassign",handoff));
         var current = migrationFor(OTHER,"current",false,id);
         assertEquals(former.get("mappings"),current.get("mappings"));
-        var race = heldUntilBlocked(() -> call(OTHER,MIGRATION+"execute",current),
+        var race = orderedWrites(() -> call(OTHER,MIGRATION+"execute",current),
                 () -> call(HR,MIGRATION+"execute",former));
         denied(race.get(1));
         rejectedWithoutData(call(HR,MIGRATION+"execute",former));
@@ -251,41 +246,7 @@ class FlowMigrationPostgresTest extends FlowPostgresFixture {
 
     /** Run the first request in a real outer transaction. Commit only after PostgreSQL
      * confirms the other MVC worker is on an independent connection waiting for us. */
-    private List<JsonNode> heldUntilBlocked(Callable<JsonNode> winner, Callable<JsonNode> challenger) throws Exception {
-        var manager = bean(DataSourceTransactionManager.class);
-        var jdbc = new JdbcTemplate(java.util.Objects.requireNonNull(manager.getDataSource()));
-        var worker = Executors.newSingleThreadExecutor();
-        var tx = manager.getTransaction(new DefaultTransactionDefinition());
-        try {
-            Integer holder = jdbc.queryForObject("SELECT pg_backend_pid()",Integer.class);
-            var first = winner.call();
-            success(first);
-            long start = System.nanoTime();
-            var waiter = worker.submit(challenger);
-            List<Integer> waiting;
-            do {
-                waiting = jdbc.queryForList("""
-                        SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND ?=ANY(pg_blocking_pids(pid))
-                        """,Integer.class,holder);
-                if (!waiting.isEmpty()) break;
-                assertFalse(waiter.isDone(),"Competing command completed before the first transaction committed");
-                Thread.sleep(10);
-            } while (System.nanoTime()-start < TimeUnit.SECONDS.toNanos(30));
-            assertEquals(1,waiting.size(),"The second connection never waited on the first");
-            assertNotEquals(holder,waiting.get(0));
-            assertFalse(waiter.isDone());
-            manager.commit(tx);
-            var second = waiter.get(30,TimeUnit.SECONDS);
-            assertEquals(0,db.queryForObject("SELECT cardinality(pg_blocking_pids(?))",Integer.class,waiting.get(0)));
-            System.out.printf("Migration lock observed, elapsed to completion %d ms, business codes %d / %d%n",
-                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start),first.path("code").asInt(),second.path("code").asInt());
-            return List.of(first,second);
-        } finally {
-            if (!tx.isCompleted()) manager.rollback(tx);
-            worker.shutdownNow();
-            assertTrue(worker.awaitTermination(30,TimeUnit.SECONDS));
-        }
-    }
+
 
     @ParameterizedTest
     @ValueSource(strings={"advance","schedule","draft","handoff"})
@@ -341,7 +302,7 @@ class FlowMigrationPostgresTest extends FlowPostgresFixture {
         boolean handoff = "handoff".equals(action);
         Callable<JsonNode> competing = () -> call(handoff ? BACKUP : HR,endpoint,body);
         Callable<JsonNode> migration = () -> call(HR,MIGRATION+"execute",batch);
-        var race = migrationFirst ? heldUntilBlocked(migration,competing) : heldUntilBlocked(competing,migration);
+        var race = migrationFirst ? orderedWrites(migration,competing) : orderedWrites(competing,migration);
         if (migrationFirst && handoff) {
             // Reassignment compares the opening's own version. The old application visit still cannot be used.
             success(race.get(1));

@@ -121,6 +121,11 @@ class RecoveryTest(unittest.TestCase):
                 pending_email='next@example.invalid',new_proof_hash=repeat('3',64) WHERE access_id=1""")
             old_ref=db.execute("SELECT reference_hash FROM t_portal_access WHERE access_id=1").fetchone()[0]
             db.execute("UPDATE t_menu SET component='/authorization/menu/menu-list.vue', menu_name='Private Menu' WHERE menu_id=26")
+            db.execute("""INSERT INTO t_team_item(company_id,opening_id,owner_assignment_id,actor_id,assignment_id,
+                target_id,target_assignment_id,kind,body,request_id,digest)
+                SELECT company_id,opening_id,owner_assignment_id,owner_employee_id,owner_assignment_id,
+                  owner_employee_id,owner_assignment_id,'COMMENT','sample team record','fixture-team','sample'
+                FROM t_opening WHERE opening_id=1""")
             m=ops.capture(db,files,config,base,key)
             db.execute("UPDATE t_employee SET disabled_flag=true WHERE employee_id=3")
             db.execute("DELETE FROM t_application_reader WHERE application_id=1")
@@ -170,6 +175,7 @@ class RecoveryTest(unittest.TestCase):
                 self.assertEqual(state["status"],"ISOLATED")
                 ops.verify_admission(target,directory,state,proof,witness)
                 self.assertEqual(state["unknown"],2)
+                self.assertEqual(target.execute("SELECT body FROM t_team_item").fetchall(),[("sample team record",)])
                 self.assertEqual(target.execute("SELECT count(*) FROM t_resume_asset WHERE original_name='unbound.pdf' "
                     "AND expires_at<now()").fetchone(),(1,))
                 self.assertEqual(target.execute("SELECT offer_id,issue_seq,state,deadline FROM t_offer_dispatch "
@@ -224,6 +230,11 @@ class RecoveryTest(unittest.TestCase):
                 baseline.sample(owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
             root=files.parent
             key,witness=secrets.token_bytes(32),secrets.token_bytes(32)
+            db.execute("""INSERT INTO t_team_item(company_id,opening_id,owner_assignment_id,actor_id,assignment_id,
+                target_id,target_assignment_id,kind,request_id,digest)
+                SELECT company_id,opening_id,owner_assignment_id,owner_employee_id,owner_assignment_id,
+                  owner_employee_id,owner_assignment_id,'FOLLOW','fixture-follow','sample'
+                FROM t_opening WHERE opening_id=1""")
             db.execute("UPDATE t_employee SET login_pwd='NEVER_EXPORTED' WHERE employee_id=3")
             db.execute("UPDATE t_employee SET disabled_flag=true WHERE employee_id=5")
             db.execute("UPDATE t_portal_account SET session_hash=repeat('a',64),session_until=now()+interval '1 hour' WHERE account_id=1")
@@ -320,6 +331,7 @@ class RecoveryTest(unittest.TestCase):
                 baseline.check_files(target,directory/"files")
                 self.assertEqual(target.execute("SELECT count(*) FROM t_application").fetchone(),(18,))
                 self.assertEqual(target.execute("SELECT count(*) FROM t_application_reader").fetchone(),(0,))
+                self.assertEqual(target.execute("SELECT count(*) FROM t_team_item WHERE closed_at IS NOT NULL").fetchone(),(1,))
                 self.assertEqual(target.execute("SELECT status FROM t_transfer_batch WHERE direction='EXPORT' AND package_id=%s",
                                  (package,)).fetchone(),("DELIVERED",))
                 self.assertEqual(target.execute("SELECT count(*) FROM t_employee WHERE NOT disabled_flag").fetchone(),(0,))

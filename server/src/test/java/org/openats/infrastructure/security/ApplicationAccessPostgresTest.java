@@ -132,6 +132,12 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         success(submit(OTHER,root+"write",share));
         denied(submit(BACKUP,root+"close",close));
         db.update("UPDATE t_team_item SET starts_at=clock_timestamp()-interval '1 hour' WHERE kind='DELEGATE'");
+        db.update("UPDATE t_team_item SET ends_at=statement_timestamp() WHERE kind='DELEGATE'");
+        denied(submit(BACKUP,root+"close",close));
+        assertEquals(1,count("SELECT count(*) FROM t_team_item WHERE kind='TASK' AND closed_at IS NULL"));
+        share.put("requestId","delegate-renewed");
+        share.remove("startsAt");
+        success(submit(OTHER,root+"write",share));
         success(submit(BACKUP,root+"close",close));
         var handoff=new HashMap<String,Object>(Map.of("batchId","team","preview",true,"items",List.of(Map.of(
                 "openingId",opening,"ownerEmployeeId",OTHER,"previousAssignmentId",original,
@@ -153,6 +159,41 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         var returned=success(submit(BACKUP,root+"handoff",back));
         assertTrue(returned.get(0).path("allowed").asBoolean(),returned.toString());
         denied(submit(OTHER,root+"thread",query));
+    }
+
+    @Test
+    void batchHandoffRechecksEveryOpeningAndLeavesStaleItemsPending() throws Exception {
+        assign(OTHER,FULL,true);
+        assign(BACKUP,List.of("OPENING_READ","OPENING_REASSIGN"),false);
+        long later=success(submit(HR,"/opening/create",Map.of("companyId",company,"departmentId",WEST,
+                "title","Second opening","location","West","ownerEmployeeId",HR,"seatCount",1,
+                "requestId","job-two"))).required("openingId").asLong();
+        var moves=List.of(opening,later).stream().map(id -> Map.of("openingId",id,"ownerEmployeeId",OTHER,
+                "previousAssignmentId",firstAssignment.get("assignmentId").asLong(),
+                "expectedVersion",1,"requestId","move-"+id,"reason","change")).toList();
+        String endpoint="/opening/team/handoff";
+        var batch=new HashMap<String,Object>(Map.of("batchId","two","items",moves,"preview",true));
+        var preview=success(submit(BACKUP,endpoint,batch));
+        assertEquals(2,preview.size());
+        assertTrue(preview.get(0).get("allowed").asBoolean() && preview.get(1).get("allowed").asBoolean());
+        db.update("UPDATE t_opening SET version=version+1 WHERE opening_id=?",later);
+        db.update("UPDATE t_employee SET disabled_flag=true WHERE employee_id=?",HR);
+        try {
+            var pending=success(submit(BACKUP,"/opening/team/overview",Map.of("companyId",company)));
+            assertEquals(2,pending.findValues("needsOwner").stream().filter(JsonNode::asBoolean).count());
+            batch.put("preview",false);
+            var results=success(submit(BACKUP,endpoint,batch));
+            assertEquals("DONE",results.get(0).get("state").asText(),results.toString());
+            assertEquals("RECHECK",results.get(1).get("state").asText());
+            assertEquals(results,success(submit(BACKUP,endpoint,batch)));
+            assertEquals(1,count("SELECT count(*) FROM t_opening_handoff"));
+            assertEquals(1,count("SELECT count(*) FROM t_opening_seat WHERE owner_employee_id=41004"));
+            assertEquals(1,count("SELECT count(*) FROM t_opening_seat WHERE owner_employee_id=41003"));
+            assertEquals(1,success(submit(BACKUP,"/opening/team/overview",Map.of("companyId",company)))
+                    .findValues("needsOwner").stream().filter(JsonNode::asBoolean).count());
+        } finally {
+            db.update("UPDATE t_employee SET disabled_flag=false WHERE employee_id=?",HR);
+        }
     }
 
     @Test
@@ -1213,6 +1254,40 @@ class ApplicationAccessPostgresTest extends RecruitingPostgresFixture {
         assertEquals(1,db.queryForObject("SELECT count(*) FROM t_talent_invite WHERE status='CANCELLED'",Integer.class));
         success(detail(HR,id));
         assertEquals(2,db.queryForObject("SELECT count(*) FROM t_application",Integer.class));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans={true,false})
+    void reviewAndNewMaterialSerialize(boolean reviewFirst) throws Exception {
+        assign(OTHER,FULL,false);
+        var registration=input("screen-order");
+        // Separate fictional candidates: do not exhaust the shared mailbox quota in the full class.
+        registration.put("email","screen-order-"+reviewFirst+"@example.invalid");
+        long id=success(register(HR,registration)).required("applicationId").asLong();
+        String path="/application/screen/";
+        String panel=path+"panel/"+id;
+        String ref=success(submit(HR,"/application/portal/"+id,Map.of())).asText();
+        var proofs=collectProofs();
+        success(portal("request",null,Map.of("reference",ref)));
+        String session=success(portal("verify",null,Map.of("reference",ref,"proof",proofs.get(0)))).asText();
+        var initial=success(submit(HR,panel,Map.of()));
+        success(submit(HR,path+"dispatch",Map.of("applicationId",id,"visitId",initial.get("visitId"),
+                "resumeId",initial.get("resumeId"),"roundId",0,"employees",List.of(OTHER),
+                "summary",List.of("软件开发"),"approved",true)));
+        var task=success(submit(OTHER,path+"mine",Map.of())).get(0);
+        success(submit(OTHER,path+"rate",Map.of("taskId",task.get("taskId"),"version",1,"score",4,
+                "comment","sample","submit",true)));
+        var round=success(submit(HR,panel,Map.of())).get("history").get(0).get("round").get("roundId");
+        java.util.concurrent.Callable<JsonNode> review=()->submit(HR,path+"review",Map.of("applicationId",id,
+                "roundId",round,"decision","PASS","basis","first version"));
+        java.util.concurrent.Callable<JsonNode> supplement=()->portal("supplement",session,Map.of(
+                "requestId",java.util.UUID.randomUUID().toString(),"resumeText","Updated material"));
+        var responses=reviewFirst ? orderedWrites(review,supplement) : orderedWrites(supplement,review);
+        if (reviewFirst) success(responses.get(1)); else denied(responses.get(1));
+        assertEquals(1,count("SELECT count(*) FROM t_application_supplement"));
+        assertEquals(reviewFirst?1:0,count("SELECT count(*) FROM t_screen_round WHERE decision='PASS'"));
+        assertNotEquals(0,advance(HR,move(id,"old-screen")).get("code").asInt());
+        assertNotEquals(initial.get("resumeId"),success(submit(HR,panel,Map.of())).get("resumeId"));
     }
 
     @Test

@@ -184,6 +184,21 @@ class EvaluationAccessPostgresTest extends InterviewPostgresFixture {
     }
 
     @Test
+    void competingCorrectionsKeepOneRevision() throws Exception {
+        var planned=success(schedule(panel()));
+        success(result(HR,attendance(planned)));
+        success(result(OTHER,review(row(OTHER),"first",3)));
+        var latest=row(OTHER);
+        var left=review(latest,"left",4);
+        var right=review(latest,"right",5);
+        left.put("correctionReason","recheck"); left.put("requestId","left");
+        right.put("correctionReason","recheck"); right.put("requestId","right");
+        var race=orderedWrites(()->result(OTHER,left),()->result(OTHER,right));
+        rejected(race.get(1));
+        assertEquals(1,count("SELECT count(*) FROM t_interview_evaluation WHERE score=4 AND jsonb_array_length(revisions)=1"));
+    }
+
+    @Test
     void draftCorrectionAndDefaultBlindness() throws Exception {
         var form=panel();
         form.put("additionalScorers",List.of(BACKUP));

@@ -15,6 +15,9 @@ import org.openats.common.enums.LoginDeviceEnum;
 import org.openats.infrastructure.security.session.StaffSessions;
 import org.openats.modules.recruiting.config.RecruitingApprovalProperties;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -183,6 +186,42 @@ abstract class RecruitingPostgresFixture extends ManagementPostgresFixture {
         } finally {
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+        }
+    }
+
+    protected final List<JsonNode> orderedWrites(Callable<JsonNode> winner, Callable<JsonNode> challenger) throws Exception {
+        var manager = bean(DataSourceTransactionManager.class);
+        var jdbc = new JdbcTemplate(java.util.Objects.requireNonNull(manager.getDataSource()));
+        var worker = Executors.newSingleThreadExecutor();
+        var tx = manager.getTransaction(new DefaultTransactionDefinition());
+        try {
+            Integer holder = jdbc.queryForObject("SELECT pg_backend_pid()",Integer.class);
+            var first = winner.call();
+            success(first);
+            long start = System.nanoTime();
+            var waiter = worker.submit(challenger);
+            List<Integer> waiting;
+            do {
+                waiting = jdbc.queryForList("""
+                        SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND ?=ANY(pg_blocking_pids(pid))
+                        """,Integer.class,holder);
+                if (!waiting.isEmpty()) break;
+                assertFalse(waiter.isDone(),"Competing command completed before the first transaction committed");
+                Thread.sleep(10);
+            } while (System.nanoTime()-start < TimeUnit.SECONDS.toNanos(30));
+            assertEquals(1,waiting.size(),"The second connection never waited on the first");
+            assertNotEquals(holder,waiting.get(0));
+            assertFalse(waiter.isDone());
+            manager.commit(tx);
+            var second = waiter.get(30,TimeUnit.SECONDS);
+            assertEquals(0,db.queryForObject("SELECT cardinality(pg_blocking_pids(?))",Integer.class,waiting.get(0)));
+            System.out.printf("Transaction lock observed, elapsed to completion %d ms, business codes %d / %d%n",
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start),first.path("code").asInt(),second.path("code").asInt());
+            return List.of(first,second);
+        } finally {
+            if (!tx.isCompleted()) manager.rollback(tx);
+            worker.shutdownNow();
+            assertTrue(worker.awaitTermination(30,TimeUnit.SECONDS));
         }
     }
 
