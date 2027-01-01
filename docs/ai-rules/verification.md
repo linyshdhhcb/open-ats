@@ -59,7 +59,7 @@ pwsh -File scripts/check-regression.ps1 -Mode Full
 
 ## v0.7 团队协作回归
 
-先运行 Quick，验证生成目录、菜单与 273 条接口。后端使用 ApplicationAccessPostgresTest、EvaluationAccessPostgresTest、WorkbenchPostgresTest 和 PrivacyAccessPostgresTest 核对人员、交接与材料隔离。双连接竞争测试共用 RecruitingPostgresFixture.orderedWrites。限流场景使用不同虚构邮箱，禁止放宽发信策略。
+先运行 Quick，验证生成目录、菜单与 279 条接口。后端使用 ApplicationAccessPostgresTest、EvaluationAccessPostgresTest、WorkbenchPostgresTest 和 PrivacyAccessPostgresTest 核对人员、交接与材料隔离。双连接竞争测试共用 RecruitingPostgresFixture.orderedWrites。限流场景使用不同虚构邮箱，禁止放宽发信策略。
 
 在 web 执行 npm run build:preview 后，从根目录运行以下两组生产页面。第一组覆盖 3 个角色和 3 个宽度，第二组覆盖简历评估人、面试官、审批人各 3 种语言。Integration 另执行 TeamPanelIT 和 OfflineRecruitmentIT，复核真实 MVC 与数据库写入。
 
@@ -68,9 +68,9 @@ python -I -B -X utf8 web/tests/browser-v07-team.py web/dist
 python -I -B -X utf8 web/tests/browser-v07-mobile.py web/dist
 ~~~
 
-## 结构 057 独立部署回归
+## 结构 058 独立部署回归
 
-仅在虚构隔离环境执行。运行依赖见[运维说明](../versions/v0.7/operations.md)及[安装说明](../versions/v0.7/offline.md)。仓库根目录运行以下命令。脚本创建并关闭自己的临时 PostgreSQL。
+仅在虚构隔离环境执行。运行依赖见[运维说明](../versions/v0.8/operations.md)及[安装说明](../versions/v0.8/offline.md)。仓库根目录运行以下命令。脚本创建并关闭自己的临时 PostgreSQL。
 
 ~~~powershell
 python -I -B -X utf8 tests/v06/baseline.py
@@ -106,3 +106,7 @@ mvn -o "-Dtest=BrandPanelIT,PrivacyPanelIT,PrivacyContinuityIT,OfflineRecruitmen
 python -I -B -X utf8 tests/v06/candidate_http.py 'D:/release/openats-061'
 python -I -B -X utf8 tests/v06/staff_buttons.py 'D:/release/openats-061'
 ~~~
+
+## v0.8 访客申请
+
+在隔离制品目录含 server.jar、web 和 baseline.sql 时，从仓库运行 python -I -B -X utf8 tests/v06/guest_http.py <制品目录>。测试自建临时数据库、浏览器与本机邮件接收端。核对同邮箱独立草稿、换表、提交丢包重试、停收、弃稿和过期附件。Full 与 Integration 包含 Guest 步骤。读屏另附人工记录。

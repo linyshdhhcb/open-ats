@@ -2,7 +2,7 @@
 
 [任务](tasks.md) · [需求](requirements.md) · [设计](technical-design.md) · [决策](review.md)
 
-**A01–A32 均为拟验收场景，尚未执行。** 涉及 D01–D06 的期望按建议方案起草，变更决策时同步修订。原版本报告只用于识别回归范围。
+**A01–A32 是验收要求，实际验证范围见执行记录。** 六项决策已批准。原版本报告只用于识别回归范围。
 
 ## 夹具和判定
 
@@ -67,3 +67,24 @@
 每项记录提交号、时间、角色与样本、浏览器及辅助技术、步骤、预期与实际结果、数据变化、证据路径、失败修复及复测。竞争用例要有两条不同数据库连接和实际等待证据。模拟响应只证明页面交互；关键链路另用正式构建、真实 HTTP 服务和独立 SQL 核对。
 
 可复用 [发布测试](../../../server/src/test/java/org/openats/infrastructure/security/OpeningAccessPostgresTest.java)、[申请测试](../../../server/src/test/java/org/openats/infrastructure/security/ApplicationAccessPostgresTest.java)、[浏览器双入口](../../../web/tests/browser-entrypoints.py)、[官网品牌](../../../tests/v06/brand_browser.py)和[候选人 HTTP](../../../tests/v06/candidate_http.py)。现有邮件验证成功不计入无邮件独立续填证据。受控测试资料保存在忽略目录，禁止提交可用凭据或可识别内容。
+
+### 2027-01-01 隔离演练
+
+基于 9003b49，在 feat/v080-careers 分支使用 PostgreSQL 16、虚构企业和本机邮件接收器，未升级日常实例。证据仅保存在本机忽略目录 .runtime，源码提供可重复的入口。
+
+| 范围 | 证据及观察 |
+|---|---|
+| A01–A06 | OpeningAccessPostgresTest 和 guest_http.py 核对薪酬必填、公开字段筛选、职位列表返回焦点、专用嵌入响应头。Chrome 在两个模拟 HTTPS 父站中分别允许和拒绝加载，未连接外部网站 |
+| A07–A14、A23–A26 | ApplicationAccessPostgresTest 核对小时工、共用邮箱独立草稿、附件归属、会话轮换、重复分流及受理后只读。Chrome 另建校招、实习、小时工发布，逐份提交并用 SQL 核对晚班仅写入小时工申请。对照测试发现账号表可能已有其他用例的记录，改核对数量变化及本次邮箱 |
+| A15–A19、A21–A22 | [访客 HTTP](../../../tests/v06/guest_http.py) 用真实服务验证自动保存失败后手动恢复、换表确认、隐藏答案不入最终记录、提交丢包同号重试、停收只读、弃稿、PDF 到期改填正文。SQL 核对表单版本、应聘与材料，未新增账号或邮件。见 v08-g6.log 和 v08-g7.log |
+| A20 | guestPublicationRace 使用独立数据库连接，让停收、撤下、换表分别先于和晚于提交。变更侧直接执行事务 SQL，提交侧走应用接口。六次均观察到锁等待，提交先行保留原回执，失效先行拒绝并无新增应聘。v08-races2.log 共 49 项通过 |
+| A27–A28 | 新装对比 057 升级，重放阻断，恢复后凭据撤销，企业包排除访客授权。见 upgrade_058.py、test_recovery.py。离线介质检查 4 个镜像、31 层并完成安装重启和隔离恢复，见 v08-media.log、v08-mediafinal.log |
+| A29–A30 | Chrome 使用 375、390、1440 像素视口，375 下切换三语保留输入。验证键盘进入岗位、漏填定位、返回修改和回执焦点。PDF 用文件选择器接口传入。未使用实体手机软键盘 |
+| A31 | Windows 讲述人、Chrome 和两份隔离草稿。首次听到回执只读“状态”，改用可聚焦标题后复听。两份分别听到“已正式受理 · 回执 WEB-1”和“WEB-2”，并辨认核验、姓名必填、网络错误、简历正文、第二步与用途确认。浏览器自动操作配合实际系统音频核听，非独立用户研究。见 v08-reader2.log，音频不纳入仓库。复测两条表单完成后桌面连接超时，测试脚本等待关闭按钮超时退出，讲述人已确认关闭 |
+| A32 | Full 后端 825 项，824 项通过，Windows 跳过 LocalFileStorageTest.deniesSymbolicLinksInFoldersAndFiles，隔离 Linux 容器补跑该类 4 项均通过。核对 279 条路由和 245 个授权测试方法。新增 6 个并发参数在上述 49 项专项内，不能和 Full 重复累加 |
+
+### 结论与限制
+
+- 代码提交 0e9a008、32eab6f、7a60ac1、d0d15df。Quick 最终通过。Full 的 35 个检查项中 34 项通过，Maven 因 Windows 的单项跳过保留 INCOMPLETE，退出码 2。Linux 的补测单独列证，不改写 Full 结果。员工端 9 项集成通过，登录、演示、预览包、已核验候选人和访客入口通过。见 v08-lastquick.log、v08-full.log 和 v08-linux.log。
+- Full 的后端快照早于六个并发参数，访客快照早于三种追加发布。增补结果以 v08-races2.log 和 v08-g7.log 为准。首轮旧快照中的账号计数断言已修正，临时库连接重置涉及的组织测试在 Full 复跑通过。
+- 这些结果覆盖本页列出的场景组合。没有逐一穷举所有时钟边界、网络时序、移动设备、辅助软件和生产部署组合。未使用外部邮件、真实资料或生产库，未变更 5308。合并和发布另行办理。

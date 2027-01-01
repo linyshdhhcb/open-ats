@@ -2,7 +2,7 @@
 
 [需求](requirements.md) · [任务](tasks.md) · [决策](review.md) · [验收](acceptance.md)
 
-基线 9003b49，应用 0.7.0，PostgreSQL 057。沿用现有模块化单体、Vue 双入口和单企业部署。本页区分目前实现与拟议改动，不构成结构变更批准。
+基线 9003b49，应用 0.7.0，PostgreSQL 057。沿用现有模块化单体、Vue 双入口和单企业部署。目标版本 0.8.0、结构 058，已另行核准隔离验证。
 
 ## 1. 从现有调用链出发
 
@@ -24,8 +24,8 @@ opening 决定对外发布内容、时间、岗位资格及适用表单。applic
 |---|---|
 | POST /opening/publish 与 /opening/withdrawPublication/{id}/{version} | 现有 opening:reviseJD、opening:stopIntake 及同一分工内的对应对象权限。提交职位、预期版本、有效窗口与发布内容，服务端应用披露策略。成功返回发布编号或下架结果 |
 | GET /careers/jobs | 保留现有调用。公开字段白名单，不直接序列化内部职位实体。列表和单条查询同源，失效时不给出内部原因 |
-| POST /portal/draft | 已有访问码路径继续工作。独立申请拟使用单独创建操作，避免改变旧接口的返回语义 |
-| 拟新增 POST /portal/guest/start、/resume、/receipt | 后两项同属 /portal/guest。start 接受发布编号、联系邮箱和请求号；resume 核验一份草稿的持有证明；receipt 只查同次提交的最小结果。具体方式见 D03，路径尚未注册 |
+| POST /portal/draft | 已有访问码路径继续工作。独立申请使用单独创建操作，避免改变旧接口的返回语义 |
+| 新增 POST /portal/guest/start、/resume、/receipt | 另有 /exit 和 /discard，均在 /portal/guest 下。start 接受发布编号、联系邮箱、浏览器生成的独立续填码和请求号；resume 核验一份草稿的持有证明；receipt 只查同次提交的最小结果。具体方式见 D03，续填刷新编辑会话，退出使会话失效，放弃撤销整份授权 |
 | POST /portal/intake、/upload、/save、/submit | 服务器从受限上下文确定 accessId 和公司。按操作核权，上传再验资产所有权。保存和提交携带 publicationId、revision、requestId、answers、适用的 formRevisionId、noticeVersion、formAnswers、confirmVersion 及 intentConfirmed |
 | POST /application/intakeQueue/{id}、/application/resolveIntake | 现有 application:register 及本岗权限。按当前资格处理 REVIEW、UNASSIGNED，记录决定及操作者。并发处理只允许一个结果 |
 
@@ -49,7 +49,7 @@ opening 决定对外发布内容、时间、岗位资格及适用表单。applic
 
 ### 材料和隐私
 
-[057 基线](../../../database/baseline.sql)中 t_application.resume_id 非空，t_resume 的材料约束允许关联门户访问的报名记录没有正文和资产。优先复用已有真实姓名、来源和表单依据。无简历申请要在列表、详情、初筛、统计与导出中明确表示缺少原件；没有文件时隐藏预览和下载，不能生成空文件或默认评语。不得为此放宽手录或其他来源约束。
+[058 基线](../../../database/baseline.sql)中 t_application.resume_id 非空，t_resume 的材料约束允许关联门户访问的报名记录没有正文和资产。优先复用已有真实姓名、来源和表单依据。无简历申请要在列表、详情、初筛、统计与导出中明确表示缺少原件；没有文件时隐藏预览和下载，不能生成空文件或默认评语。不得为此放宽手录或其他来源约束。
 
 [PortalMapper](../../../server/src/main/resources/mapper/application/PortalMapper.xml)和[IntakeMapper](../../../server/src/main/resources/mapper/application/IntakeMapper.xml)已有访问到期、续期和草稿清理逻辑。草稿期限、编辑会话、临时材料及回执可用期分别处理。清理前核对有效引用、处理中请求和留存例外。过期访问立即拒绝，不能等待清理任务。恢复后已撤回、已失效或已清除的权利不得复活。
 
@@ -57,5 +57,5 @@ opening 决定对外发布内容、时间、岗位资格及适用表单。applic
 
 - 官网与员工端沿用现有主题和图标。公开列表卡片只含获准展示字段；详情含编号、岗位说明、材料要求、薪资及投递入口。预览与上线共用公开展示组件。
 - 求职者在申请、核对、结果三步中始终看见岗位和当前状态。不能把未核验的个人资料放入查询参数、浏览历史、错误报告、分析埋点或跨页面持久缓存。退回浏览器缓存、退出和切换身份均清理前一份可见资料。
-- 若 D06 需要结构变更，先补结构差异、存量转换和失效处理设计，核准后再同步增量、新装、清单、启动校验和备份恢复工具。不得用 057 既有记录补造核验、授权或告知确认。
-- 本轮未指定新结构号，不修改 release.json。代码实施时同步[行为地图](../../feature-map/README.md)、授权矩阵、性能目录、安装说明和回归工具。仅在隔离虚构环境演练。
+- [058 增量](../../../database/migrations/058_guest.sql)增加 t_guest_access，按访问记录隔离请求号、续填码摘要、会话摘要及期限和撤销状态，扩展小时工表单类别。恢复撤销访客授权。不得用 057 既有记录补造核验、授权或告知确认。
+- release.json 已指向应用 0.8.0 和结构 058。同步[行为地图](../../feature-map/README.md)、授权矩阵、性能目录、安装说明和回归工具。仅在隔离虚构环境演练。

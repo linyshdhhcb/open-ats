@@ -178,7 +178,7 @@ views/organization/employee/
 
 1. 目录整理保持业务逻辑、页面布局、交互、浏览器 URL、权限标识和接口契约不变。核对静态路由、动态菜单、组件引用、Pinia 标识、缓存和标签页。
 2. [菜单组件](../../web/src/router/menu-views.ts)直接使用 Vite 构建收集的 Vue 文件。菜单 path 决定浏览器地址，component 为 views 下以 / 开头的完整路径，大小写及 .vue 扩展名必须匹配。
-3. 新增、删除或移动 Vue 文件后执行 python -I -B -X utf8 scripts/check_migration.py --write-views，复核生成的 [服务端组件清单](../../server/src/main/resources/menu-views.txt)。服务端新增和编辑内部页面也会核对文件。既有 056 的九个组件路径按[升级与同版校准](../versions/v0.7/database.md)维护。自定义组件另行核查，禁止重灌基线。
+3. 新增、删除或移动 Vue 文件后执行 python -I -B -X utf8 scripts/check_migration.py --write-views，复核生成的 [服务端组件清单](../../server/src/main/resources/menu-views.txt)。服务端新增和编辑内部页面也会核对文件。既有 056 的九个组件路径按[升级与同版校准](../versions/v0.8/database.md)维护。自定义组件另行核查，禁止重灌基线。
 4. [静态检查](../../scripts/check_migration.py)核对当前页面、菜单种子和代码引用。组件不存在时不加载。修改页面后用两个正式构建入口覆盖刷新、深链与未知路径。
 5. 核对菜单动作、[权限指令](../../web/src/directives/permission-directive.ts)与服务端授权。有权用户验证菜单进入、深链、刷新和数据加载。无权用户验证操作不可见，并用隔离请求确认服务端拒绝。撤权后单独验证旧会话。
 
