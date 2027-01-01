@@ -33,6 +33,7 @@ def run(old):
                 before = db.execute("SELECT * FROM t_application ORDER BY application_id").fetchall()
                 assert before
                 db.execute(upgrade)
+                db.execute((ROOT/"database/migrations/058_guest.sql").read_text("utf8"))
                 current.check_schema(db)
                 current.check_role(db, "fixture_app")
                 assert before == db.execute("SELECT * FROM t_application ORDER BY application_id").fetchall()
@@ -45,8 +46,8 @@ def run(old):
                 else:
                     raise AssertionError("Upgrade replay must stop")
                 current.check_schema(db)
-            assert len(check(opts, root / "files")) == 96
-            print("056 to 057: current fingerprints, grants, A-D samples, replay refusal passed.")
+            assert len(check(opts, root / "files")) == 97
+            print("056 through 057 to 058: current fingerprints, grants, A-D samples, replay refusal passed.")
 
 
 if __name__ == "__main__":

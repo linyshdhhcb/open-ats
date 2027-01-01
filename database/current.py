@@ -1,4 +1,4 @@
-"""Validate PostgreSQL 057 or correct its shipped menu components during an isolated maintenance window."""
+"""Validate PostgreSQL 058 or correct its shipped menu components during an isolated maintenance window."""
 import argparse
 import getpass
 import hmac
@@ -15,13 +15,13 @@ from inventory import inventory, check_inventory
 
 HERE=Path(__file__).resolve().parent
 
-# Independent 057 fingerprints, verified against the initial 057 release.
+# Independent 058 fingerprints, verified against the initial 058 release.
 # Never bless drift by replacing them with output from an operating installation.
 EXPECTED=(
-    "176347327d7aa8668998d247b75554d4c327dcb3d549dc140a1b365a1d3d6fc7",
-    "7c22eeaad1ba48bab343af1e56c941d7190c847148b5891ebc5f03920f81cb98",
-    "0a67118b8a65d3f88ade23320037a5668861061b794cdc41a5ea67c37669632a",
-    "63b284588361372f7aa3ea42bbe2c90006391c56fb0d81b2fd24980384b2a32b",
+    "b32f37223bd4dc33a01e49ca57afa13fd095efc70b84719cfdda478d3e7913d7",
+    "20977a796369dba24466a15aa53bd334747db0ed6bcbecf2d6f427991ff26730",
+    "bf2f89ea7a6229455886e3b29aeccd2470c729a4a05ce67906eb507f90c657b3",
+    "748152e8150689510253d6dba31201cb606ab1dde96be3565ef3e5a3ccbbe33d",
 )
 ACTIONS = {
     400:(310,"application:brand"),
@@ -59,7 +59,7 @@ def check_schema(db):
     require(db.info.server_version//10000==16,"PostgreSQL 16 required")
     check_inventory(db,inventory())
     for label,actual,expected in zip(("columns","constraints","indexes","triggers"),contract(db),EXPECTED):
-        require(actual==expected,"Unexpected "+label+" for schema 057")
+        require(actual==expected,"Unexpected "+label+" for schema 058")
     require(not db.execute("""SELECT 1 FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated
         UNION ALL SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid
             WHERE c.relnamespace='public'::regnamespace AND (NOT i.indisvalid OR NOT i.indisready)
@@ -98,7 +98,7 @@ def check_role(db,role):
         AND has_table_privilege(r.oid,'v_flow_node','SELECT')
         AND has_schema_privilege(r.oid,'public','USAGE') AND NOT has_schema_privilege(r.oid,'public','CREATE')
         AND has_function_privilege(r.oid,'public.openats_transfer_allowed()','EXECUTE')
-        AND (SELECT count(*)=96 AND bool_and(has_table_privilege(r.oid,c.oid,'SELECT')
+        AND (SELECT count(*)=97 AND bool_and(has_table_privilege(r.oid,c.oid,'SELECT')
                  AND has_table_privilege(r.oid,c.oid,'INSERT') AND has_table_privilege(r.oid,c.oid,'UPDATE')
                  AND has_table_privilege(r.oid,c.oid,'DELETE'))
               FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind='r')
@@ -142,7 +142,7 @@ def brand(db, origins=(), web=None):
                                 or data[:4]==b"RIFF" and data[8:12]==b"WEBP"),"Invalid or oversized brand image")
 
 
-# Only these shipped 057 page components can be corrected. URL, identity and
+# Only these shipped 058 page components can be corrected. URL, identity and
 # organization fields never come from an executable file or a caller-supplied mapping.
 PAGES = {
     26:(50,"/menu/list","/authorization/menu/menu-list.vue","/permission/menu/menu-list.vue"),
@@ -172,7 +172,7 @@ def menu_preview(db):
                         for i,_,_,url,view,_ in rows),f"Conflicting route at {ident}")
         if row[4]==before:
             changes.append(dict(id=ident,path=path,before=before,after=after))
-    return dict(schema="057",changes=changes,digest=digest(canonical([head(db),changes])))
+    return dict(schema="058",changes=changes,digest=digest(canonical([head(db),changes])))
 
 
 def menu_apply(db,expected,*,stage=None,cutoff=None,witness=None):
@@ -249,7 +249,7 @@ def main():
             plan=check(db,args.files,args.app_role,args.trusted_origin,args.web)
         if args.mode=="check":
             require(not plan["changes"],"Pending seed corrections. Run menu-preview.")
-            print("057 schema, actions, menu, runtime role and files verified.")
+            print("058 schema, actions, menu, runtime role and files verified.")
         elif args.mode=="menu-preview":
             print(json.dumps(plan,ensure_ascii=False))
         else:
@@ -263,7 +263,7 @@ def main():
                 options=dict(stage=args.stage,cutoff=json.loads(read_file(args.cutoff)),witness=read_file(args.witness))
             require(read_file(args.admission).strip()==b"ISOLATED","Isolation changed")
             changed=menu_apply(db,args.preview_digest,**options)
-            print(json.dumps(dict(schema="057",updated=changed)))
+            print(json.dumps(dict(schema="058",updated=changed)))
 
 
 if __name__=="__main__":

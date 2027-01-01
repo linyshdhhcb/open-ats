@@ -119,7 +119,7 @@ public class DataSourceConfig {
             }
         } catch (SQLException e) {
             druidDataSource.close();
-            throw new IllegalStateException("OpenATS 数据库连接或 057 结构及权限检查失败，请运行 database/current.py check", e);
+            throw new IllegalStateException("OpenATS 数据库连接或 058 结构及权限检查失败，请运行 database/current.py check", e);
         }
 
         return druidDataSource;

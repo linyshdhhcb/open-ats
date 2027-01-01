@@ -90,7 +90,7 @@ class RecoveryTest(unittest.TestCase):
         with sample(owner_connection=True) as (opts,files), psycopg.connect(**opts) as db:
             root=files.parent
             config=root/"program-version"
-            config.write_bytes(b"release=057")
+            config.write_bytes(b"release=058")
             key=secrets.token_bytes(32)
             witness=secrets.token_bytes(32)
             base=root/"B"
@@ -119,6 +119,12 @@ class RecoveryTest(unittest.TestCase):
             db.execute("""UPDATE t_portal_access SET session_hash=repeat('1',64),session_until=now()+interval '1 hour',
                 proof_hash=repeat('2',64),proof_until=now()+interval '10 minutes',
                 pending_email='next@example.invalid',new_proof_hash=repeat('3',64) WHERE access_id=1""")
+            db.execute("""INSERT INTO t_guest_access(access_id,company_id,publication_id,start_id,credential_hash,
+                    session_hash,session_until,valid_until)
+                SELECT access_id,company_id,publication_id,gen_random_uuid(),repeat('d',64),repeat('c',64),
+                       now()+interval '20 minutes',now()+interval '2 days'
+                FROM t_portal_access WHERE publication_id IS NOT NULL LIMIT 1""")
+            self.assertEqual(db.execute("SELECT count(*) FROM t_guest_access").fetchone(),(1,))
             old_ref=db.execute("SELECT reference_hash FROM t_portal_access WHERE access_id=1").fetchone()[0]
             db.execute("UPDATE t_menu SET component='/authorization/menu/menu-list.vue', menu_name='Private Menu' WHERE menu_id=26")
             db.execute("""INSERT INTO t_team_item(company_id,opening_id,owner_assignment_id,actor_id,assignment_id,
@@ -175,6 +181,7 @@ class RecoveryTest(unittest.TestCase):
                 self.assertEqual(state["status"],"ISOLATED")
                 ops.verify_admission(target,directory,state,proof,witness)
                 self.assertEqual(state["unknown"],2)
+                self.assertEqual(target.execute("SELECT session_hash IS NULL AND revoked_at IS NOT NULL FROM t_guest_access").fetchall(),[(True,)])
                 self.assertEqual(target.execute("SELECT body FROM t_team_item").fetchall(),[("sample team record",)])
                 self.assertEqual(target.execute("SELECT count(*) FROM t_resume_asset WHERE original_name='unbound.pdf' "
                     "AND expires_at<now()").fetchone(),(1,))
@@ -271,6 +278,7 @@ class RecoveryTest(unittest.TestCase):
             self.assertNotIn(b"NEVER_EXPORTED",data["tables/t_employee.copy"])
             self.assertNotIn(b"a"*64,data["tables/t_portal_account.copy"])
             self.assertNotIn("tables/t_password_log.copy",data)
+            self.assertNotIn("tables/t_guest_access.copy",data)
             with self.assertRaises(ValueError):
                 ops.capture(db,files,policy,root/"duplicate",key,package)
             with self.assertRaises(ValueError):
@@ -381,7 +389,7 @@ class RecoveryTest(unittest.TestCase):
                 with self.subTest(path=name):
                     buf=io.BytesIO()
                     with ZipFile(buf,"w") as z:
-                        z.writestr("manifest.json",json.dumps(dict(source=source,schema=57,format=1,kind="enterprise")))
+                        z.writestr("manifest.json",json.dumps(dict(source=source,schema=58,format=1,kind="enterprise")))
                         z.writestr(name,b"fixture")
                     nonce=secrets.token_bytes(12)
                     path.write_bytes(ops.MAGIC+nonce+AESGCM(key).encrypt(nonce,buf.getvalue(),ops.MAGIC))

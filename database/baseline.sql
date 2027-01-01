@@ -1361,7 +1361,7 @@ CREATE TABLE t_form_revision (
     UNIQUE(company_id,kind,code,revision),
     UNIQUE(company_id,created_by,save_request),
     UNIQUE(company_id,published_by,publish_request),
-    CHECK ((kind='APPLICATION' AND code IN ('SOCIAL','CAMPUS','INTERN')) OR (kind='INTERVIEW' AND code='DEFAULT')),
+    CONSTRAINT ck_form_category CHECK ((kind='APPLICATION' AND code IN ('SOCIAL','CAMPUS','INTERN','HOURLY')) OR (kind='INTERVIEW' AND code='DEFAULT')),
     CHECK ((status='DRAFT' AND version=1 AND num_nonnulls(published_by,published_assignment_id,published_at,publish_request,publish_digest)=0)
         OR (status<>'DRAFT' AND version>=2 AND num_nonnulls(published_by,published_assignment_id,published_at,publish_request,publish_digest)=5)),
     FOREIGN KEY(company_id,source_revision_id) REFERENCES t_form_revision(company_id,form_revision_id),
@@ -2390,6 +2390,25 @@ CREATE INDEX idx_team_thread ON t_team_item(company_id,opening_id,application_id
 CREATE UNIQUE INDEX uq_team_follow ON t_team_item(company_id,opening_id,coalesce(application_id,0),actor_id)
     WHERE kind='FOLLOW' AND closed_at IS NULL;
 CREATE CONSTRAINT TRIGGER recovery_fact AFTER INSERT OR UPDATE OR DELETE ON t_team_item
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION openats_recovery_fact();
+
+CREATE TABLE t_guest_access (
+    access_id bigint PRIMARY KEY,
+    company_id bigint NOT NULL,
+    publication_id bigint NOT NULL REFERENCES t_opening_publication,
+    start_id uuid NOT NULL UNIQUE,
+    credential_hash char(64) NOT NULL UNIQUE,
+    session_hash char(64) UNIQUE,
+    session_until timestamptz,
+    valid_until timestamptz NOT NULL,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    CHECK ((session_hash IS NULL)=(session_until IS NULL)),
+    CHECK (revoked_at IS NULL OR session_hash IS NULL),
+    FOREIGN KEY(company_id,access_id) REFERENCES t_portal_access(company_id,access_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_guest_timeout ON t_guest_access(valid_until) WHERE revoked_at IS NULL;
+CREATE CONSTRAINT TRIGGER recovery_fact AFTER INSERT OR UPDATE OR DELETE ON t_guest_access
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION openats_recovery_fact();
 
 -- 初始部门、安全配置、邮件模板及菜单。首个管理员由独立脚本创建。

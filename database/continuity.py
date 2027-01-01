@@ -21,10 +21,10 @@ import psycopg
 from psycopg import sql
 from inventory import check_inventory, inventory, LOCAL_ONLY
 
-MAGIC = b"OpenATS-057-v1\0"
+MAGIC = b"OpenATS-058-v1\0"
 MAX_SIZE = 256 * 1024**2
 MAX_ITEMS = 10000
-SCHEMA = 57
+SCHEMA = 58
 PRIVATE = {
     "t_employee": {"login_pwd"},
     "t_portal_account": {"proof_hash", "proof_until", "session_hash", "session_until"},
@@ -508,6 +508,7 @@ def restore_data(db, manifest, data, app_role=None, delivery=None):
                 request_id,valid_until,position,'ISOLATED',%s FROM t_transfer_batch
             WHERE package_id=%s AND direction='EXPORT'""",(digest(canonical(manifest)),manifest["package"]))
     # No restored login references, leases, old copies or implicit dispatch.
+    db.execute("UPDATE t_guest_access SET session_hash=NULL,session_until=NULL,revoked_at=coalesce(revoked_at,clock_timestamp())")
     db.execute("UPDATE t_portal_account SET session_hash=NULL,session_until=NULL,proof_hash=NULL,proof_until=NULL")
     db.execute("""UPDATE t_portal_access SET session_hash=NULL,session_until=NULL,proof_hash=NULL,
         proof_until=NULL,pending_email=NULL,new_proof_hash=NULL,
@@ -675,6 +676,7 @@ def verify_admission(db, root, state, proof, witness):
     require(current==record["proof"]["events"],"Cutoff facts differ from restored history")
     checks=[
         "SELECT 1 FROM t_portal_access WHERE session_hash IS NOT NULL OR proof_hash IS NOT NULL OR pending_email IS NOT NULL",
+        "SELECT 1 FROM t_guest_access WHERE session_hash IS NOT NULL OR revoked_at IS NULL",
         "SELECT 1 FROM t_portal_account WHERE session_hash IS NOT NULL OR proof_hash IS NOT NULL",
         "SELECT 1 FROM t_interview_invite_item WHERE status IN ('SENDING','QUEUED','CLAIMED')",
         "SELECT 1 FROM t_transfer_batch WHERE status IN ('REQUESTED','READY','CLAIMED')",

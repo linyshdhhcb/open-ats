@@ -1,4 +1,4 @@
-"""Check the supported 057 contract independently from its installer and menu correction code."""
+"""Check the supported 058 contract independently from its installer and menu correction code."""
 import json
 from pathlib import Path
 import sys
@@ -11,7 +11,7 @@ from verify_postgres import temporary_database, psycopg
 import continuity
 import current
 
-# Retain the independent inventory of component paths published in the first 057 builds.
+# Retain the independent inventory of component paths published in the first 058 builds.
 PREVIOUS={
     26:"/authorization/menu/menu-list.vue", 76:"/authorization/role/role-list.vue",
     81:"/audit/operate-log/operate-log-list.vue", 109:"/settings/config/config-list.vue",
@@ -26,15 +26,15 @@ class CurrentDatabaseTest(unittest.TestCase):
         with temporary_database(owner_connection=True) as opts, psycopg.connect(**opts) as db:
             current.check_schema(db)
             current.check_role(db,"fixture_app")
-            self.assertEqual(continuity.MAGIC,b"OpenATS-057-v1\0")
-            self.assertEqual(continuity.SCHEMA,57)
+            self.assertEqual(continuity.MAGIC,b"OpenATS-058-v1\0")
+            self.assertEqual(continuity.SCHEMA,58)
             metadata=continuity.dictionary(db)
             self.assertEqual({name:len(entries) for name,entries in metadata.items()},
-                             {"columns":1148,"constraints":677,"indexes":256,"triggers":55})
-            # An existing signed 057 restore compares exact generated names and order too.
+                             {"columns":1158,"constraints":686,"indexes":261,"triggers":56})
+            # An existing signed 058 restore compares exact generated names and order too.
             ordered={name:sorted(entries) for name,entries in metadata.items()}
             self.assertEqual(continuity.digest(continuity.canonical(ordered)),
-                             "89a33da537e68b6b6d13f5b732622d6e1c2a96c49b1338bab1ffa33964c13f9f")
+                             "8af474dd589a46714dbad6bc3804d52ce790d3069d593f6e70c70be19c2af5a9")
             self.assertEqual(continuity.sequences(db)["t_menu_menu_id_seq"],["t_menu","menu_id",431,False])
             self.assertEqual(continuity.head(db)[1],1)
             self.assertEqual(db.execute("SELECT object_type,operation,object_key->>'menu_id' FROM t_recovery_change WHERE position=1").fetchone(),

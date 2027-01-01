@@ -139,7 +139,7 @@ def verify_restore(owner):
         with psycopg.connect(**dict(owner,dbname="isolated_restore")) as restored:
             actual=snapshot(restored)
             assert actual==before, sorted(k for k in set(before)|set(actual) if before.get(k)!=actual.get(k))
-    print("057 logical backup restored with matching facts, constraints, sequences and grants.")
+    print("058 logical backup restored with matching facts, constraints, sequences and grants.")
 
 
 def verify(params):
@@ -147,8 +147,8 @@ def verify(params):
         def scalar(statement):
             return db.execute(statement).fetchone()[0]
 
-        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 96
-        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 1148
+        assert scalar("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 97
+        assert scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema='public'") == 1158
         assert scalar("SELECT count(*) FROM t_employee") == 0
         assert scalar("""SELECT count(*) FROM information_schema.columns
                          WHERE table_schema='public' AND table_name='t_recruiting_assignment'
@@ -182,7 +182,7 @@ def verify(params):
         assert scalar("SELECT count(*) FROM t_role_employee") == scalar("SELECT count(*) FROM t_role_menu") == 0
         assert scalar("SELECT has_table_privilege('v_flow_node','SELECT')")
         assert scalar("SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated") == 0
-        assert scalar("SELECT count(*) FROM pg_trigger WHERE tgname='recovery_fact' AND tgenabled='O'") == 32
+        assert scalar("SELECT count(*) FROM pg_trigger WHERE tgname='recovery_fact' AND tgenabled='O'") == 33
 
     def bootstrap():
         with psycopg.connect(**params) as db:
