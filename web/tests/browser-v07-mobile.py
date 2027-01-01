@@ -22,7 +22,14 @@ def exercise(browser, dist, width, role, locale):
     def tr(s):
         return translations.get(s,s)
     def click(s):
-        page.get_by_role("button",name=tr(s),exact=True).click()
+        button = page.get_by_role("button",name=tr(s),exact=True)
+        if locale=="en_US":
+            expect(button).to_be_enabled()
+            button.focus()
+            expect(button).to_be_focused()
+            button.press("Enter")
+        else:
+            button.click()
     domain,view,buttons,right=PROFILES[role]
     menu=[dict(menuId=50,parentId=0,menuType=1,menuName="Team",visibleFlag=True),
           dict(menuId=80,parentId=50,menuType=2,menuName="Hiring",path="/"+domain,component=f"/{domain}/{view}.vue",visibleFlag=True)]

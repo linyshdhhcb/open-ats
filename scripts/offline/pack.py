@@ -41,7 +41,7 @@ def package(output, jar, dist, wheels=None):
     shutil.copytree(dist, output / "web")
     shutil.copyfile(jar, output / "server.jar")
     for file in [HERE / "install.py", HERE / "nginx.conf", ROOT / "database/baseline.sql",
-                 ROOT / "LICENSE", ROOT / "THIRD-PARTY-NOTICES.txt", ROOT / "docs/versions/v0.6.1/offline.md",
+                 ROOT / "LICENSE", ROOT / "THIRD-PARTY-NOTICES.txt", ROOT / "docs/versions/v0.7/offline.md",
                  ROOT / "release.json"]:
         shutil.copyfile(file, output / file.name)
     maintenance = output / "maintenance"
@@ -49,6 +49,8 @@ def package(output, jar, dist, wheels=None):
     for name in ("baseline.sql", "continuity.py", "inventory.py", "inventory.csv",
                  "requirements.txt", "requirements-continuity.txt", "current.py", "README.md"):
         shutil.copyfile(ROOT / "database" / name, maintenance / name)
+    (maintenance / "migrations").mkdir()
+    shutil.copyfile(ROOT / "database/migrations/057_team.sql", maintenance / "migrations/057_team.sql")
     if wheels is not None:
         bundled = list(wheels.glob("*.whl"))
         if not bundled or any(not item.is_file() or item.is_symlink() for item in bundled):
@@ -57,7 +59,7 @@ def package(output, jar, dist, wheels=None):
         for item in bundled:
             shutil.copyfile(item, maintenance / "wheels" / item.name)
     for name in ("operations.md", "database.md", "inventory.md", "privacy.md"):
-        folder = "v0.6" if name in {"inventory.md", "privacy.md"} else "v0.6.1"
+        folder = "v0.6" if name in {"inventory.md", "privacy.md"} else "v0.7"
         guide = (ROOT / "docs/versions" / folder / name).read_text(encoding="utf-8")
         guide = guide.replace("../../../database/", "maintenance/").replace("../v0.6/", "")
         guide = guide.replace("[验收记录](acceptance.md)", f"源码仓库 docs/versions/{folder}/acceptance.md")
