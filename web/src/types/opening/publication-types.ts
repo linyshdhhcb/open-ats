@@ -1,6 +1,7 @@
 export const categories = {
   SOCIAL: ['社会招聘', 'Experienced'],
   CAMPUS: ['校园招聘', 'Graduates'],
+  HOURLY: ['小时工', 'Hourly'],
   INTERN: ['实习', 'Internships'],
 };
 export const fields = {

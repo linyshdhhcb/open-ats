@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { uiDateTime } from '/@/i18n/ui';
+  import { ui, uiDateTime } from '/@/i18n/ui';
   import { computed, onMounted, reactive, ref } from 'vue';
   import { message, Popconfirm } from 'ant-design-vue';
   import { openingApi } from '/@/api/opening/opening-api';
@@ -11,6 +11,8 @@
   const props = defineProps<{ opening: OpeningDetail }>();
   const emit = defineEmits<{ saved: [] }>();
   const opening = props.opening;
+  const publicLink = (id: number) => new URL('/careers.html?id=' + id, window.location.origin).href;
+  function selectLink(event: FocusEvent) { (event.target as HTMLInputElement).select(); }
   const current = ref<Publication>();
   const busy = ref(false);
   const ready = ref(false);
@@ -36,9 +38,10 @@
     title: opening.title, englishTitle: '', location: opening.location,
     description: jd ? jd.responsibilities + '\n\n' + jd.requirements : '',
     englishDescription: '', category: 'SOCIAL', requiredFields: ['EXPERIENCE'], resumeOptional: false,
-    disclosePay: false, currency: 'CNY', payPeriod: 'MONTH',
+    disclosePay: !!opening.payRequired, currency: 'CNY', payPeriod: 'MONTH',
   });
   const local = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const start = ref(local(new Date()));
   const end = ref(local(new Date(Date.now() + 30 * 86400000)));
   const valid = computed(() => [content.title, content.englishTitle, content.location, content.description, content.englishDescription]
@@ -52,10 +55,12 @@
       previous.value = prior;
       if (row.revisionNo === opening.jdRevisionNo) Object.assign(content, prior);
     }
+    if (opening.payRequired) content.disclosePay = true;
     ready.value = true;
   });
   function changeCategory() {
-    content.requiredFields = content.category === 'SOCIAL' ? ['EXPERIENCE'] : ['EDUCATION'];
+    content.requiredFields = content.category === 'HOURLY' ? [] : content.category === 'SOCIAL' ? ['EXPERIENCE'] : ['EDUCATION'];
+    content.resumeOptional = content.category === 'HOURLY';
     preview.value = false;
   }
   async function save(withdraw: boolean) {
@@ -72,7 +77,7 @@
             maximum: content.disclosePay ? content.maximum : undefined },
         });
       }
-      message.success(withdraw ? '已下架' : '已保存发布版本');
+      message.success(ui(withdraw ? '已下架' : '已保存发布版本'));
       emit('saved');
     } finally {
       busy.value = false;
@@ -83,6 +88,9 @@
 <template>
   <section v-if="ready">
     <h3>{{ $ui('招聘官网') }}</h3>
+    <label v-if="current">{{ $ui('公开链接') }}
+      <input readonly :value="publicLink(current.publicationId)" @focus="selectLink" style="width:100%;margin-bottom:12px" />
+    </label>
     <a-space wrap>
       <template v-if="current">
         <a :href="'/careers.html?id=' + current.publicationId" target="_blank" rel="noopener">{{ $ui('发布 #') }}{{ current.publicationId }} · JD v{{ current.revisionNo }}</a>
@@ -94,7 +102,7 @@
       </a-button>
       <span v-else>{{ $ui('普通职位开放收件并填写 JD 后可发布') }}</span>
     </a-space>
-    <a-form v-if="editing" layout="vertical" @input="preview = false">
+    <a-form v-if="editing" layout="vertical" @input="preview = false" @submit.prevent>
       <a-form-item :label="$ui('中文标题')"><a-input v-model:value="content.title" :maxlength="120" /></a-form-item>
       <a-form-item :label="$ui('英文标题')"><a-input v-model:value="content.englishTitle" :maxlength="120" /></a-form-item>
       <a-form-item :label="$ui('工作地')"><a-input v-model:value="content.location" :maxlength="160" /></a-form-item>
@@ -102,18 +110,19 @@
       <a-form-item :label="$ui('英文职位说明 · Markdown')"><a-textarea v-model:value="content.englishDescription" :rows="5" :maxlength="10000" /></a-form-item>
       <a-form-item :label="$ui('招聘类型')">
         <a-radio-group v-model:value="content.category" @change="changeCategory">
-          <a-radio v-for="(names, key) in categories" :key="key" :value="key">{{ names[0] }}</a-radio>
+          <a-radio v-for="(names, key) in categories" :key="key" :value="key">{{ $ui(names[0]) }}</a-radio>
         </a-radio-group>
       </a-form-item>
       <a-form-item :label="$ui('申请表必填项 · 姓名和联系方式始终必填')">
         <a-checkbox-group v-model:value="content.requiredFields">
-          <a-checkbox v-for="(names, key) in fields" :key="key" :value="key">{{ names[0] }}</a-checkbox>
+          <a-checkbox v-for="(names, key) in fields" :key="key" :value="key">{{ $ui(names[0]) }}</a-checkbox>
         </a-checkbox-group>
       </a-form-item>
       <a-space wrap>
         <a-checkbox v-model:checked="content.resumeOptional">{{ $ui('允许免简历') }}</a-checkbox>
-        <a-checkbox v-model:checked="content.disclosePay">{{ $ui('公开薪资') }}</a-checkbox>
+        <a-checkbox v-model:checked="content.disclosePay" :disabled="opening.payRequired">{{ $ui('公开薪资') }}</a-checkbox>
       </a-space>
+      <p v-if="opening.payRequired">{{ $ui('该职位必须公开薪资范围') }}</p>
       <a-space v-if="content.disclosePay" wrap>
         <a-input-number v-model:value="content.minimum" :precision="0" :min="1" :placeholder="$ui('下限')" />
         <a-input-number v-model:value="content.maximum" :precision="0" :min="1" :placeholder="$ui('上限')" />
@@ -121,6 +130,7 @@
         <a-select v-model:value="content.payPeriod" :options="Object.entries(periods).map(([value, label]) => ({ value, label: $ui(label[0]) }))" />
       </a-space>
       <a-form-item :label="$ui('有效期 · 本地时间')">
+        <p>{{ $ui('当前设备时间') }} · {{ timezone }}</p>
         <a-space wrap>
           <input v-model="start" type="datetime-local" :aria-label="$ui('开始时间')" />
           <input v-model="end" type="datetime-local" :aria-label="$ui('结束时间')" />

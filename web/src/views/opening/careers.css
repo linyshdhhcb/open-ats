@@ -485,3 +485,10 @@ body {
 .careers :is(.language, .job .view) { display: inline-flex; align-items: center; gap: var(--icon-gap); }
 .careers .detail article > :is(h2, h3, p), .careers .identity h1 { margin-block: var(--control-gap); }
 .careers .about p { margin-block: var(--control-gap) var(--group-gap); }
+
+.careers .mast nav button { white-space: nowrap; font-weight: inherit; }
+.careers .detail .window { font-size: 14px; color: #526580; margin-block: 20px 8px; }
+.careers .detail .direct { margin: 0 12px 12px 0; }
+.careers .detail .apply { background: var(--panel-bg); color: var(--brand); border: 1px solid currentColor; }
+.careers .detail:focus { outline: none; }
+.careers .job:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }

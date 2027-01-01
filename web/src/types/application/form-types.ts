@@ -1,6 +1,6 @@
 export type Language = 'zh_CN' | 'zh_TW' | 'en_US';
 export type Translation = Record<Language, string>;
-export type FormCode = 'SOCIAL' | 'CAMPUS' | 'INTERN' | 'DEFAULT';
+export type FormCode = 'SOCIAL' | 'CAMPUS' | 'INTERN' | 'HOURLY' | 'DEFAULT';
 export type FormKind = 'APPLICATION' | 'INTERVIEW';
 export interface Option { key: string; label: Translation; disabled?: boolean }
 export type FieldType = 'SHORT' | 'LONG' | 'NUMBER' | 'DATE' | 'SINGLE' | 'MULTI';

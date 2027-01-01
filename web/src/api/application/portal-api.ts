@@ -24,7 +24,9 @@ export async function post<T>(path: string, data: object, session?: string): Pro
   if (session) headers.set('X-Portal-Session', session);
   const response = await fetch(careersBase + '/portal/' + path, {
     method: 'POST', credentials: 'omit', cache: 'no-store', headers, body: JSON.stringify(data),
-  });
+  }).catch(() => { throw new Error(path === 'submit'
+    ? '未收到提交结果，请原样重试或重新核验查看回执。'
+    : '网络发生错误'); });
   if (!response.ok) throw new Error('服务暂不可用，请稍后重试');
   const result = await response.json();
   if (result.code !== 0) throw new Error(result.msg || '请重新核验');
@@ -44,6 +46,15 @@ export interface Answers {
 }
 import type { FormAnswers, Questionnaire } from '/@/types/application/form-types';
 
+export interface GuestAccess {
+  session: string;
+  publicationId?: number;
+  validUntil: string;
+  draftDays: number;
+  assetHours: number;
+  sessionMinutes: number;
+}
+
 export interface IntakeState {
   questionnaire?: Questionnaire;
   formAnswers?: FormAnswers;
@@ -55,7 +66,7 @@ export interface IntakeState {
   form?: Pick<PublicationContent, 'title' | 'category' | 'requiredFields' | 'resumeOptional'> & { publicationId: number };
   answers?: Answers;
   filename?: string;
-  status: 'DRAFT' | 'REVIEW' | 'UNASSIGNED' | 'ACCEPTED' | 'DUPLICATE';
+  status: 'DRAFT' | 'CLOSED' | 'RECEIVED' | 'REVIEW' | 'UNASSIGNED' | 'ACCEPTED' | 'DUPLICATE';
   receipt?: string;
 }
 

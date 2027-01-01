@@ -3,7 +3,7 @@
   import { useI18n } from 'vue-i18n';
   import { messages } from '/@/i18n';
   import { ui } from '/@/i18n/ui';
-  import { computed, ref, onUnmounted, watchEffect } from 'vue';
+  import { computed, ref, nextTick, onUnmounted, watchEffect } from 'vue';
   import { EnvironmentOutlined, ArrowRightOutlined, CloseOutlined } from '@ant-design/icons-vue';
   import { careersBase, post } from '/@/api/application/portal-api';
   import CareerAction from '/@/components/opening/career-action.vue';
@@ -11,6 +11,7 @@
   import CareerSearch from './components/career-search.vue';
   import PublicJob from './components/public-job.vue';
   import CandidateAccount from './components/candidate-account.vue';
+  import GuestApplication from '../application/guest-application.vue';
   import CandidatePortal from '../application/candidate-portal.vue';
   import { categories, type Publication, type PublicationContent } from '/@/types/opening/publication-types';
   import { publicUrl, brandColor, displayText, type DisplayField, type Site } from './site-brand';
@@ -22,7 +23,7 @@
   const lang = computed(() => locale.value === 'en_US' ? 1 : 0);
   const en = computed(() => !!lang.value);
   const id = ref(query().get('id'));
-  const mode = ref(query().has('portal') || query().has('draft') ? 'application' : query().has('login') ? 'account' : 'jobs');
+  const mode = ref(query().has('guest') ? 'guest' : query().has('portal') || query().has('draft') ? 'application' : query().has('login') ? 'account' : 'jobs');
   const token = ref('');
   const keyword = ref('');
   const category = ref('');
@@ -61,11 +62,25 @@
     if (target !== 'home') params.set('page', target);
     params.set('lang', locale.value === 'en_US' ? 'en' : locale.value === 'zh_TW' ? 'zh-TW' : 'zh-CN');
     if (term) params.set('q', term);
+    if (target === 'jobs' || target === 'campus') {
+      if (city.value) params.set('city', city.value);
+      if (category.value && target === 'jobs') params.set('category', category.value);
+    }
     if (publication) params.set('id', String(publication));
     if (login) params.set('login', '1');
     return location.pathname + (params.size ? '?' + params : '');
   }
+  const guestView = ref<InstanceType<typeof GuestApplication>>();
+  let previousUrl = location.href;
+  function back() {
+    if (guestView.value && !guestView.value.canLeave()) {
+      history.pushState(null, '', previousUrl);
+      return;
+    }
+    restore();
+  }
   function visit(href: string) {
+    if (guestView.value && !guestView.value.canLeave()) return;
     if (location.pathname + location.search !== href) history.pushState(null, '', href);
     restore();
   }
@@ -75,32 +90,49 @@
     visit(href);
   }
   function navigate(publication?: number, login = false) {
-    visit(path(campus.value ? 'campus' : 'jobs', publication, login, keyword.value.trim()));
+    const list = campus.value ? 'campus' : 'jobs';
+    if (publication && !id.value) history.replaceState(null, '', path(list, undefined, false, keyword.value.trim()));
+    visit(path(list, publication, login, keyword.value.trim()));
+  }
+  function guest(publication?: number) {
+    visit(path(campus.value ? 'campus' : 'jobs', publication, false, keyword.value.trim()) + '&guest=1');
   }
   function restore() {
+    previousUrl = location.href;
+    const previous = id.value;
+    const fromList = mode.value === 'jobs' && !previous;
     const params = query();
     const target = params.get('page');
     id.value = params.get('id');
-    mode.value = params.has('login') ? 'account' : params.has('portal') || params.has('draft') ? 'application' : 'jobs';
+    mode.value = params.has('guest') ? 'guest' : params.has('login') ? 'account' : params.has('portal') || params.has('draft') ? 'application' : 'jobs';
     page.value = target === 'campus' ? 'campus' : id.value || target === 'jobs' ? 'jobs' : target === 'about' ? 'about' : 'home';
     const requested = params.get('lang');
     if (requested === 'en' || requested === 'zh-TW' || requested === 'zh-CN') {
       locale.value = requested === 'en' ? 'en_US' : requested === 'zh-TW' ? 'zh_TW' : 'zh_CN';
     }
     keyword.value = params.get('q') || '';
-    category.value = city.value = '';
+    category.value = Object.hasOwn(categories, params.get('category') || '') ? params.get('category')! : '';
+    city.value = params.get('city') || '';
     window.scrollTo(0, 0);
+    void nextTick(() => {
+      if (mode.value !== 'jobs') return;
+      if (previous && !id.value && /^\d+$/.test(previous)) {
+        document.getElementById('job-' + previous)?.focus();
+      } else if (fromList && id.value) document.querySelector<HTMLElement>('.detail')?.focus();
+    });
   }
   function search() {
     visit(path(campus.value ? 'campus' : 'jobs', undefined, false, keyword.value.trim()));
   }
   function reset() {
+    category.value = city.value = keyword.value = '';
     visit(path(page.value));
   }
   function switchLanguage(value: string) {
     const params = query();
     params.set('lang', value === 'en_US' ? 'en' : value === 'zh_TW' ? 'zh-TW' : 'zh-CN');
     history.replaceState(null, '', location.pathname + '?' + params + location.hash);
+    previousUrl = location.href;
   }
   restore();
   watchEffect(() => {
@@ -124,10 +156,10 @@
     token.value = '';
     accessGeneration.value++;
   }
-  window.addEventListener('popstate', restore);
+  window.addEventListener('popstate', back);
   window.addEventListener('pagehide', clear);
   onUnmounted(() => {
-    window.removeEventListener('popstate', restore);
+    window.removeEventListener('popstate', back);
     window.removeEventListener('pagehide', clear);
   });
   async function load() {
@@ -173,13 +205,17 @@
             :aria-current="mode === 'jobs' && page === key ? 'page' : undefined"
             >{{ $ui(labels[lang]) }}</a
           >
+          <button type="button" @click="guest()">{{ $ui('续填与回执') }}</button>
         </nav>
         <LanguageSelect @change="switchLanguage" />
         <CareerAction class="sign" @click="navigate(undefined, true)">{{ token ? (en ? 'My applications' : $ui('我的申请')) : en ? 'Log in' : $ui('登录') }}</CareerAction>
       </div>
     </header>
     <div v-if="mode !== 'jobs'" :key="accessGeneration" class="access-bg">
-      <CandidatePortal v-if="mode === 'application'" />
+      <GuestApplication ref="guestView" v-if="mode === 'guest'" :key="id || 'resume'" :publication="current?.publicationId"
+        :title="(en && current?.job.englishTitle) || current?.job.title" :loading="loading"
+        :unavailable="!!id && !current" @leave="navigate()" />
+      <CandidatePortal v-else-if="mode === 'application'" />
       <CandidateAccount
         v-else
         :key="id || 'home'"
@@ -201,7 +237,7 @@
         <h2>{{ name }}</h2>
         <p>{{ text('about') || text('intro') }}</p>
         <CareerAction class="more" :href="path('jobs')" @click="follow($event, path('jobs'))"
-          >{{ en ? 'Explore positions' : $ui('查看在招职位') }} <ArrowRightOutlined
+          >{{ en ? 'Explore positions' : $ui('查看在招职位') }} <ArrowRightOutlined aria-hidden="true"
         /></CareerAction>
       </div>
       <img v-if="!heroFailed && publicUrl(site.hero)" @error="heroFailed = true" :src="publicUrl(site.hero)" alt="" referrerpolicy="no-referrer" />
@@ -217,7 +253,7 @@
       </section>
       <div class="frame shortcuts">
         <a v-for="key in ['jobs', 'campus', 'about'] as const" :key="key" :href="path(key)" @click="follow($event, path(key))"
-          >{{ $ui(tabs[key][lang]) }} <ArrowRightOutlined
+          >{{ $ui(tabs[key][lang]) }} <ArrowRightOutlined aria-hidden="true"
         /></a>
       </div>
     </main>
@@ -252,6 +288,7 @@
           v-for="row in visible"
           v-else
           :key="row.publicationId"
+          :id="'job-' + row.publicationId"
           class="job"
           :href="path(page, row.publicationId, false, keyword)"
           @click.prevent="navigate(row.publicationId)"
@@ -260,17 +297,21 @@
             <b>{{ en ? row.job.englishTitle || row.job.title : row.job.title }}</b>
             <span><EnvironmentOutlined /> {{ row.job.location }}　/　{{ $ui(categories[row.job.category][lang]) }}</span>
           </div>
-          <span class="view">{{ en ? 'View job' : $ui('查看详情') }} <ArrowRightOutlined /></span>
+          <span class="view">{{ en ? 'View job' : $ui('查看详情') }} <ArrowRightOutlined aria-hidden="true" /></span>
         </a>
       </section>
     </main>
-    <main v-else class="frame detail">
+    <main v-else class="frame detail" tabindex="-1">
       <button @click="navigate()">← {{ $ui(tabs[page][lang]) }}</button>
       <p v-if="loading">{{ en ? 'Loading…' : $ui('加载中…') }}</p>
       <button v-else-if="failed" @click="load">{{ en ? 'Retry' : $ui('重新加载') }}</button>
       <template v-else-if="current">
+        <p class="window">{{ $ui('发布编号') }} #{{ current.publicationId }} · {{ $ui('截止时间') }}
+          <time :datetime="current.endsAt">{{ new Date(current.endsAt).toLocaleString(locale.replace('_','-'), {timeZoneName:'short'}) }}</time>
+        </p>
         <PublicJob :job="current.job" :lang="lang" />
-        <CareerAction class="apply" @click="navigate(current.publicationId, true)">{{ en ? 'Apply' : $ui('申请职位') }} <ArrowRightOutlined /></CareerAction>
+        <CareerAction class="direct" @click="guest(current.publicationId)">{{ $ui('免注册申请') }} <ArrowRightOutlined aria-hidden="true" /></CareerAction>
+        <CareerAction class="apply" @click="navigate(current.publicationId, true)">{{ token ? $ui('使用当前账号申请') : $ui('登录后申请') }} <ArrowRightOutlined aria-hidden="true" /></CareerAction>
       </template>
       <p v-else>{{ en ? 'Position no longer available' : $ui('职位已下架或暂未开放') }}</p>
     </main>
