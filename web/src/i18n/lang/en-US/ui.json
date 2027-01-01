@@ -2768,5 +2768,6 @@
   "退信原因": "Bounce reason",
   "地址无效": "Invalid address",
   "收件箱不可用": "Mailbox unavailable",
-  "收件策略拒绝": "Rejected by recipient policy"
+  "收件策略拒绝": "Rejected by recipient policy",
+  "其他": "Other"
 }
