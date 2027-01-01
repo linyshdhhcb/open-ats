@@ -39,7 +39,7 @@
     <a-button :loading="loading" @click="refresh">{{ $ui('刷新任务') }}</a-button>
     <a-empty v-if="data && !data.length" :description="$ui('暂无评估任务')" />
     <a-alert v-if="initialTaskId && !loading && !selected" type="warning" :message="$ui('事项已更新或已无权查看')" />
-    <p v-for="task in initialTaskId ? [] : data" :key="task.taskId">
+    <p style="margin-top: 14px" v-for="task in initialTaskId ? [] : data" :key="task.taskId">
       <a-button :disabled="busy" @click="selected = { ...task }">
         {{ $ui('任务 #') }}{{ task.taskId }} {{ $ui('· 第') }} {{ task.roundNo }} {{ $ui('轮 ·') }} {{ task.submitted ? $ui('已提交') : task.version > 1 ? $ui('草稿未交') : $ui('未起草') }}
       </a-button>

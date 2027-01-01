@@ -89,7 +89,7 @@ def exercise(browser, web, sample):
     mode = sample["mode"]
     seen = []
     failures = []
-    staff = "owner"
+    staff = "first" if mode=="SINGLE" else "owner"
 
     def intercept(route):
         url = urlsplit(route.request.url)
@@ -120,7 +120,9 @@ def exercise(browser, web, sample):
     page.on("pageerror", lambda error: print("UI", str(error)[:180], file=sys.stderr, flush=True))
     page.goto(ORIGIN + "/#/opening/list", wait_until="networkidle")
 
-    def call(path, body=None, actor="owner", *, reject=False, method="POST"):
+    def call(path, body=None, actor=None, *, reject=False, method="POST"):
+        if actor is None:
+            actor=staff
         response = page.evaluate("""async ({path,body,actor,method}) => {
             const reply = await fetch('/api/' + path, { method,
                 headers: {'Content-Type':'application/json','X-Fixture-Actor':actor},
@@ -154,10 +156,29 @@ def exercise(browser, web, sample):
     panel = "application/screen/panel/" + str(app)
     context = call(panel)
     call("application/screen/dispatch", dict(applicationId=app, visitId=context["visitId"],
-         resumeId=context["resumeId"], roundId=0, employees=[sample["interviewer"]], summary=["数据分析"], approved=True))
+         resumeId=context["resumeId"], roundId=0, employees=[sample["interviewer"],sample["lead"]] if mode=="SINGLE" else [sample["interviewer"]], summary=["数据分析"], approved=True))
     task, = call("application/screen/mine", actor="interviewer")
     call("application/screen/rate", dict(taskId=task["taskId"], version=1, score=4, comment="Meets role", submit=True),
          "interviewer")
+    if mode=="SINGLE":
+        other,=call("application/screen/mine",actor="reviewer")
+        assert "Meets role" not in str(other) and "Offline Candidate" not in str(other)
+        rate = dict(taskId=other["taskId"],version=1,score=3,comment="Draft",submit=False)
+        call("application/screen/rate",rate,"reviewer")
+        assert "Meets role" not in str(call(panel))
+        call("opening/team/write",dict(openingId=opening,applicationId=app,kind="COMMENT",body="handover",
+             expectedVersion=job["version"],requestId="team-note"))
+        command = dict(batchId="offline",preview=True,items=[dict(openingId=opening,expectedVersion=job["version"],
+            previousAssignmentId=sample["initialAssignment"],ownerEmployeeId=sample["successor"],
+            reason="transfer",requestId="handover")])
+        preview,=call("opening/team/handoff",command,"reviewer")
+        assert preview["allowed"],preview
+        command["preview"]=False
+        done,=call("opening/team/handoff",command,"reviewer")
+        assert done["state"]=="DONE",done
+        call(panel,actor="first",reject=True)
+        staff="owner"
+        call("application/screen/rate",dict(rate,version=2,submit=True,comment="Ready"),"reviewer")
     round_id = call(panel)["history"][0]["round"]["roundId"]
     call("application/screen/review", dict(applicationId=app, roundId=round_id, decision="PASS", basis="screened"))
     screen("application", "推进到面试")

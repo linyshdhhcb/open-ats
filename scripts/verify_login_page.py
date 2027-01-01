@@ -123,9 +123,11 @@ def verify_browser(url):
                 page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort())
                 results = {}
                 page.on("response", lambda r: results.update({r.url.split("?")[0]: r}))
-                page.goto(origin + "/#/login", wait_until="networkidle", timeout=45000)
-                missing = [path for path in public if origin + "/api" + path not in results]
-                assert not missing, f"Login page did not request {missing}"
+                # An idle interval can precede lazy loading the login component on a busy build host.
+                with page.expect_response(lambda r: r.url.split("?")[0] == origin + "/api/login/getCaptcha",
+                                          timeout=60000), page.expect_response(
+                        lambda r: r.url.split("?")[0] == origin + "/api/login/getTwoFactorLoginFlag", timeout=60000):
+                    page.goto(origin + "/#/login", wait_until="domcontentloaded", timeout=45000)
                 for path in public:
                     response = results[origin + "/api" + path]
                     body = response.json()
@@ -135,7 +137,7 @@ def verify_browser(url):
                     else:
                         assert isinstance(body["data"], bool)
                 page.locator("img.captcha-img").wait_for(timeout=10000)
-                assert page.locator("img.captcha-img").evaluate("img => img.naturalWidth > 0")
+                page.wait_for_function("document.querySelector('img.captcha-img')?.naturalWidth > 0", timeout=15000)
                 print("PASS packaged login page, two-factor setting, rendered challenge")
                 page.goto(origin + "/#/system/employee")
                 page.wait_for_url(origin + "/#/login", timeout=10000)

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INTENTS = ("docs", "design", "review", "feature", "bugfix", "refactor", "verify", "deliver")
 SKILLS = "workflow architect feature bugfix review database verification browser-test refactor delivery".split()
 QUICK = set("Release Recruiting Contracts Inventory ToolTests Maintenance Bootstrap Installer Types Web".split())
-BROWSER = set(("PostgreSQL Continuity Baseline WebInstall Build Entrypoints Website Forms Access "
+BROWSER = set(("PostgreSQL Continuity Baseline WebInstall Build Entrypoints Collaboration Mobile Website Forms Access "
                "Build-privacy Build-talent Build-data Panel-migration Panel-privacy Panel-data "
                "Offer Staff Login Preview Demo Candidate").split())
 GATES = {"Quick": QUICK, "Backend": {"Maven"}, "Integration": BROWSER | {"Jar"},

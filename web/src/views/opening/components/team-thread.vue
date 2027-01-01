@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { computed, ref, shallowRef, watch } from 'vue';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
+  import { stageLabels } from '/@/utils/application-stage-utils';
   import { useUserStore } from '/@/store/auth/user-store';
   import { ui } from '/@/i18n/ui';
   import { requestId } from '/@/utils/recruiting-id-utils';
@@ -100,7 +101,7 @@
   <a-spin v-if="loading" />
   <a-result v-else-if="!data" status="warning" :title="$ui('事项已更新或已无权查看')" />
   <template v-else>
-    <p v-if="data.stage">{{ $ui('应聘阶段') }} · {{ data.stage }}</p>
+    <p v-if="data.stage">{{ $ui('应聘阶段') }} · {{ $ui(stageLabels[data.stage as keyof typeof stageLabels] || data.stage) }}</p>
     <p v-if="replacing">{{ $ui('改派') }} #{{ replacing.id }}
       <a-button :disabled="busy || !!retry" @click="reset">{{ $ui('取消') }}</a-button>
     </p>
@@ -127,7 +128,7 @@
       <a-button :disabled="busy" @click="retry = undefined; refresh()">{{ $ui('刷新核对') }}</a-button>
     </a-space>
     <article v-for="item in data.items" :key="item.id">
-      <strong>{{ $ui(labels[item.kind]) }} #{{ item.id }}</strong> · #{{ item.actor }} → #{{ item.target }}
+      <strong>{{ $ui(labels[item.kind]) }} #{{ item.id }}</strong> · #{{ item.actor }} <span v-if="item.target !== item.actor">→ #{{ item.target }}</span>
       <a-tag v-if="item.closed_at">{{ $ui('已结束') }}</a-tag>
       <a-tag v-else-if="item.overdue" color="red">{{ $ui('已逾期') }}</a-tag>
       <a-tag v-else-if="!item.active">{{ $ui('不在有效期') }}</a-tag>
@@ -142,6 +143,8 @@
   </template>
 </template>
 <style scoped>
-  article { margin-top: 16px; border-top: 1px solid var(--ant-color-border, #8884); padding-top: 14px; overflow-wrap: anywhere; }
+  h3 { margin: 0 0 12px; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+  form { margin-top: 16px; }
+  article { margin-top: 20px; border-top: 1px solid var(--ant-color-border, #8884); padding-top: 14px; overflow-wrap: anywhere; }
   article p { margin: 8px 0; white-space: pre-wrap; }
 </style>

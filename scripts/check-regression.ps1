@@ -104,11 +104,12 @@ if ($Mode -in 'Full','Integration') {
     # The staging tree contains no .env files, user profiles, production data or previous builds.
     Copy-Item "$root/release.json","$root/LICENSE","$root/README.md","$root/THIRD-PARTY-NOTICES.txt" $work
     Get-ChildItem -File "$root/database" | Copy-Item -Destination "$work/database"
+    Copy-Item "$root/database/migrations" "$work/database" -Recurse
     Copy-Item "$root/scripts" $work -Recurse
     New-Item -ItemType Directory -Path "$work/web","$work/tests","$work/docs/versions","$work/contracts" | Out-Null
     Copy-Item "$root/contracts/*.json" "$work/contracts"
     Copy-Item "$root/docs/STATUS.md","$root/docs/guides" "$work/docs" -Recurse
-    Copy-Item "$root/docs/versions/v0.6.1" "$work/docs/versions" -Recurse
+    Copy-Item "$root/docs/versions/v0.7" "$work/docs/versions" -Recurse
     Copy-Item "$root/tests/v06" "$work/tests" -Recurse
     foreach ($item in 'src','public','scripts','tests','index.html','careers.html','package*.json','vite.config.ts','tsconfig.json') {
         Copy-Item "$root/web/$item" "$work/web" -Recurse
@@ -125,6 +126,8 @@ if ($Mode -in 'Full','Integration') {
     Invoke-RegressionStep Build "$work/web" { npm run build:preview }
     if ($results.Build -eq 'PASS') {
         Invoke-RegressionStep Entrypoints $work { & $Python -I -B -X utf8 web/tests/browser-entrypoints.py web/dist --channel chrome }
+        Invoke-RegressionStep Collaboration $work { & $Python -I -B -X utf8 web/tests/browser-v07-team.py web/dist }
+        Invoke-RegressionStep Mobile $work { & $Python -I -B -X utf8 web/tests/browser-v07-mobile.py web/dist }
         Invoke-RegressionStep Website $work { & $Python -I -B -X utf8 tests/v06/brand_browser.py web/dist }
         Invoke-RegressionStep Forms $work { & $Python -I -B -X utf8 scripts/offline/verify_forms.py web/dist }
         Invoke-RegressionStep Access $work { & $Python -I -B -X utf8 tests/v06/baseline_access.py --browser }
@@ -135,7 +138,7 @@ if ($Mode -in 'Full','Integration') {
             Invoke-RegressionStep "Panel-$panel" $work { & $Python -I -B -X utf8 "web/tests/browser-v06-$panel.py" }
         }
         Invoke-RegressionStep Offer $work { & $Python -I -B -X utf8 scripts/verify_offer_panel.py }
-        $integration = 'BrandPanelIT','PrivacyPanelIT','PrivacyContinuityIT','OfflineRecruitmentIT','RecruitingPanelIT'
+        $integration = 'TeamPanelIT','BrandPanelIT','PrivacyPanelIT','PrivacyContinuityIT','OfflineRecruitmentIT','RecruitingPanelIT'
         Invoke-RegressionStep Staff "$work/server" { mvn @settings "-Dtest=$($integration -join ',')" test }
         if ($results.Staff -eq 'PASS') {
             foreach ($class in $integration) {

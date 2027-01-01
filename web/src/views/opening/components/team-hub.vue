@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, ref, shallowRef, watch } from 'vue';
+  import { stageLabels } from '/@/utils/application-stage-utils';
   import { useUserStore } from '/@/store/auth/user-store';
   import { useAuthorizedQuery } from '/@/composables/use-authorized-query';
   import { assignmentApi } from '/@/api/recruiting/assignment-api';
@@ -83,12 +84,12 @@
     <a-spin v-if="locating" />
     <a-button v-else-if="!companies" @click="locate">{{ $ui('重试') }}</a-button>
     <template v-else-if="id">
-      <a-space wrap>
+      <div class="team-toolbar">
         <a-select v-if="companies.length > 1" @change="(value: number) => company = value" :disabled="pending || !!frozen" :aria-label="$ui('选择公司')"
           :options="companies.map(c => ({value:c.companyId,label:c.companyName}))" :value="id" />
         <a-button v-if="selected" @click="selected = undefined; refresh()">{{ $ui('返回列表') }}</a-button>
         <a-button v-else :disabled="pending || !!frozen" @click="clearBatch(); refresh()">{{ $ui('刷新') }}</a-button>
-      </a-space>
+      </div>
       <a-spin v-if="loading" />
       <TeamThread v-else-if="selected" :job="selected" :company="id" />
       <section v-else-if="data">
@@ -101,8 +102,12 @@
         </details>
         <h3 v-if="data.totals.length">{{ $ui('部门汇总') }}</h3>
         <article v-for="total in data.totals" :key="total.department + total.stage">
-          <strong>{{ $ui('部门') }} #{{ total.department }} · {{ total.stage }}</strong>
-          <p>{{ $ui('在招职位') }} {{ total.openings }} · {{ $ui('在途人数') }} {{ total.applications }} · {{ $ui('已逾期') }} {{ total.overdue }}</p>
+          <strong>{{ $ui('部门') }} #{{ total.department }} · {{ total.stage === '-' ? '—' : $ui(stageLabels[total.stage as keyof typeof stageLabels] || total.stage) }}</strong>
+          <dl class="totals">
+            <div><dt>{{ $ui('在招职位') }}</dt><dd>{{ total.openings }}</dd></div>
+            <div><dt>{{ $ui('在途人数') }}</dt><dd>{{ total.applications }}</dd></div>
+            <div><dt>{{ $ui('已逾期') }}</dt><dd>{{ total.overdue }}</dd></div>
+          </dl>
         </article>
         <a-checkbox v-if="data.jobs.some(job => job.canTransfer)" v-model:checked="onlyVacant" :disabled="!!frozen || pending">{{ $ui('仅看待分配职位') }}</a-checkbox>
         <a-empty v-if="!jobs.length && !data.totals.length" />
@@ -142,7 +147,10 @@
   </a-drawer>
 </template>
 <style scoped>
-  section { margin-top: 18px; }
+  .team-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .totals { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0,1fr)); margin: 14px 0 0; }
+  .totals dt { opacity: .72; font-size: 13px; }
+  .totals dd { margin: 4px 0; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
   article { margin: 12px 0; padding: 12px 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
   .receiver { margin-top: 8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .receiver :deep(.ant-select) { flex:1 1 210px; min-width:0; }

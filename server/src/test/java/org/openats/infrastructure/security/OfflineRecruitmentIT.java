@@ -28,7 +28,8 @@ class OfflineRecruitmentIT extends RecruitingPostgresFixture {
     private record Snapshot(String mode, JdbcTemplate copy, Map<String,String> expected) {}
     private final List<Snapshot> snapshots = new ArrayList<>();
     private long company;
-    private final Map<String, Long> actors = Map.of("owner",HR,"interviewer",OTHER,"reviewer",BACKUP,"manager",MANAGER);
+    private final Map<String, Long> actors = Map.of("owner",HR,"interviewer",OTHER,"reviewer",BACKUP,"manager",MANAGER,"first",WILDCARD);
+    private long initialAssignment;
 
     private long assign(long employee,String role,List<String> actions,List<String> fields) throws Exception {
         var data=grant(company,role+"-"+employee);
@@ -49,18 +50,28 @@ class OfflineRecruitmentIT extends RecruitingPostgresFixture {
                 "INSERT INTO t_role_employee(role_id,employee_id) VALUES (43030,41003),(43031,41004),(43032,41008)");
         startSession(OTHER);
         startSession(BACKUP);
-        var main=approval("main",MANAGER,List.of(EAST,WEST),List.of(MANAGER,HR,OTHER,BACKUP));
+        var main=approval("main",MANAGER,List.of(EAST,WEST),List.of(MANAGER,HR,OTHER,BACKUP,WILDCARD));
         main.setConfigActions(List.of("FORM_READ","FORM_EDIT","FORM_PUBLISH"));
         main.setApproverEmployeeIds(List.of(HR,BACKUP));
         main.setInterviewerEmployeeIds(List.of(OTHER));
         var all=new ArrayList<>(BUSINESS);
-        all.addAll(List.of("INTERVIEW_RESULT","OFFER_APPROVE"));
+        all.addAll(List.of("INTERVIEW_RESULT","OFFER_APPROVE","SCREEN_EVALUATE","OPENING_REASSIGN","TEAM_COLLABORATE"));
+        main.setManagerEmployeeIds(List.of(BACKUP));
         main.setActions(all);
         main.setFields(List.of("CONTACT","SALARY"));
         bean(RecruitingApprovalProperties.class).setApprovals(List.of(main));
         company=initialize().required("companyId").asLong();
         assign(HR,"R04",BUSINESS,List.of("CONTACT","SALARY"));
-        assign(OTHER,"R04",List.of("OPENING_READ","APPLICATION_READ"),List.of());
+        assign(OTHER,"R08",List.of("SCREEN_EVALUATE"),List.of());
+        if ("SINGLE".equals(mode)) {
+            db.update("INSERT INTO t_role_employee(role_id,employee_id) VALUES(43030,41005)");
+            db.update("INSERT INTO t_role_menu(role_id,menu_id) VALUES(43032,321),(43032,323),(43032,341)");
+            var first = new ArrayList<>(BUSINESS);
+            first.add("TEAM_COLLABORATE");
+            initialAssignment = assign(WILDCARD,"R04",first,List.of("CONTACT","SALARY"));
+            assign(BACKUP,"R03",List.of("OPENING_READ","OPENING_REASSIGN"),List.of());
+            assign(BACKUP,"R08",List.of("SCREEN_EVALUATE"),List.of());
+        }
         assign(OTHER,"R09",List.of("INTERVIEW_RESULT"),List.of());
         var rule=new OfferProperties.Rule();
         rule.setCompanyId(company);
@@ -80,7 +91,7 @@ class OfflineRecruitmentIT extends RecruitingPostgresFixture {
                 "DELETE FROM t_interview_receipt","DELETE FROM t_interview_evaluation","DELETE FROM t_interview_participation",
                 "DELETE FROM t_interview","DELETE FROM t_form_revision","DELETE FROM t_screen_round","DELETE FROM t_advance_receipt",
                 "DELETE FROM t_application_receipt","DELETE FROM t_stage_visit","DELETE FROM t_application",
-                "DELETE FROM t_resume","DELETE FROM t_candidate","DELETE FROM t_opening_receipt","DELETE FROM t_opening_seat",
+                "DELETE FROM t_resume","DELETE FROM t_candidate","DELETE FROM t_opening_handoff","DELETE FROM t_opening_receipt","DELETE FROM t_opening_seat",
                 "DELETE FROM t_opening_period","DELETE FROM t_opening","DELETE FROM t_role_employee WHERE role_id BETWEEN 43030 AND 43032",
                 "DELETE FROM t_role_menu WHERE role_id BETWEEN 43030 AND 43032","DELETE FROM t_role WHERE role_id BETWEEN 43030 AND 43032");
     }
@@ -117,13 +128,17 @@ class OfflineRecruitmentIT extends RecruitingPostgresFixture {
                 .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         try (var reader=process.inputReader(StandardCharsets.UTF_8);
              var stdin=new PrintWriter(process.getOutputStream(),true,StandardCharsets.UTF_8)) {
-            stdin.println(json.writeValueAsString(Map.of("company",company,"owner",HR,"interviewer",OTHER,
-                    "department",WEST,"mode",mode)));
+            stdin.println(json.writeValueAsString(Map.of("company",company,"owner","SINGLE".equals(mode) ? WILDCARD : HR,"interviewer",OTHER,
+                    "department",WEST,"mode",mode,"lead",BACKUP,"successor",HR,"initialAssignment",initialAssignment)));
             for (String command; (command=reader.readLine())!=null;)
                 stdin.println(json.writeValueAsString(reply(json.readTree(command))));
             assertTrue(process.waitFor(15,TimeUnit.SECONDS));
             assertEquals(0,process.exitValue());
         } finally { if (process.isAlive()) process.destroyForcibly(); }
+        if ("SINGLE".equals(mode)) {
+            assertEquals(1,count("SELECT count(*) FROM t_opening_handoff WHERE previous_employee_id=41005 AND new_employee_id=41003"));
+            assertEquals(2,count("SELECT count(*) FROM t_screen_task WHERE submitted_at IS NOT NULL"));
+        }
         assertEquals(1,count("SELECT count(*) FROM t_application WHERE stage='ARRIVED'"));
         assertEquals(1,count("SELECT count(*) FROM t_candidate"));
         assertEquals(1,count("SELECT count(*) FROM t_opening_seat WHERE status='FILLED'"));
@@ -151,7 +166,7 @@ class OfflineRecruitmentIT extends RecruitingPostgresFixture {
                 "t_interview_receipt","t_interview_invite_item","t_offer","t_offer_content","t_offer_review",
                 "t_offer_review_event","t_offer_issue","t_offer_action","t_offer_dispatch","t_offer_response",
                 "t_seat_occupation","t_onboarding","t_onboarding_handoff","t_onboarding_event","t_recruiting_assignment",
-                "t_form_revision","t_flow_revision")) {
+                "t_form_revision","t_flow_revision","t_opening_handoff","t_team_item")) {
             result.put(table,source.queryForObject("""
                 SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)), '[]')::text, 'UTF8')), 'hex')
                 FROM %s x
