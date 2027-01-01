@@ -38,6 +38,11 @@ def run(old):
                 assert before == db.execute("SELECT * FROM t_application ORDER BY application_id").fetchall()
                 assert not db.execute("SELECT FROM t_interview WHERE peer_sharing").fetchone()
                 assert not db.execute("SELECT FROM t_team_item").fetchone()
+                assert not db.execute("SELECT FROM t_guest_access").fetchone()
+                category=db.execute("""SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                    WHERE conrelid='public.t_form_revision'::regclass AND conname='ck_form_category'
+                    AND convalidated""").fetchone()
+                assert category and "HOURLY" in category[0]
                 try:
                     db.execute(upgrade)
                 except psycopg.errors.RaiseException:

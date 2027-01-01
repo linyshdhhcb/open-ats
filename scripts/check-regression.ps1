@@ -109,7 +109,7 @@ if ($Mode -in 'Full','Integration') {
     New-Item -ItemType Directory -Path "$work/web","$work/tests","$work/docs/versions","$work/contracts" | Out-Null
     Copy-Item "$root/contracts/*.json" "$work/contracts"
     Copy-Item "$root/docs/STATUS.md","$root/docs/guides" "$work/docs" -Recurse
-    Copy-Item "$root/docs/versions/v0.7" "$work/docs/versions" -Recurse
+    Copy-Item "$root/docs/versions/v0.7","$root/docs/versions/v0.8" "$work/docs/versions" -Recurse
     Copy-Item "$root/tests/v06" "$work/tests" -Recurse
     foreach ($item in 'src','public','scripts','tests','index.html','careers.html','package*.json','vite.config.ts','tsconfig.json') {
         Copy-Item "$root/web/$item" "$work/web" -Recurse
@@ -157,6 +157,7 @@ if ($Mode -in 'Full','Integration') {
             Copy-Item "$work/database/baseline.sql" "$work/package"
             Copy-Item "$work/web/dist" "$work/package/web" -Recurse
             Invoke-RegressionStep Candidate $work { & $Python -I -B -X utf8 tests/v06/candidate_http.py package }
+            Invoke-RegressionStep Guest $work { & $Python -I -B -X utf8 tests/v06/guest_http.py package }
         } else { $results.Candidate = 'NOT_RUN' }
     } else { $results.Browser = 'NOT_RUN' }
 }

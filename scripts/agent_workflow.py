@@ -13,7 +13,7 @@ SKILLS = "workflow architect feature bugfix review database verification browser
 QUICK = set("Release Recruiting Contracts Inventory ToolTests Maintenance Bootstrap Installer Types Web".split())
 BROWSER = set(("PostgreSQL Continuity Baseline WebInstall Build Entrypoints Collaboration Mobile Website Forms Access "
                "Build-privacy Build-talent Build-data Panel-migration Panel-privacy Panel-data "
-               "Offer Staff Login Preview Demo Candidate").split())
+               "Offer Staff Login Preview Demo Candidate Guest").split())
 GATES = {"Quick": QUICK, "Backend": {"Maven"}, "Integration": BROWSER | {"Jar"},
          "Full": QUICK | BROWSER | {"Maven"}}
 
