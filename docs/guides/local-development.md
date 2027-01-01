@@ -1,8 +1,8 @@
 # 持久化开发环境
 
-0.6.1 开发版使用 Java 17 兼容源码和 PostgreSQL 结构 056。本轮工程治理尚未合入 main 或发布，也未变更日常 5308 实例。下列命令只用于新的本地开发目录及隔离虚构数据。
+0.7.0 开发版使用 Java 17 兼容源码和 PostgreSQL 结构 057。本轮团队协作版本尚未合入 main 或发布，也未变更日常 5308 实例。下列命令只用于新的本地开发目录及隔离虚构数据。
 
-[工程计划](../versions/v0.6.1/tasks.md) · [数据库维护](../versions/v0.6.1/database.md) · [验收记录](../versions/v0.6.1/acceptance.md) · [离线新安装](../versions/v0.6.1/offline.md)
+[工程计划](../versions/v0.7/tasks.md) · [数据库维护](../versions/v0.7/database.md) · [验收记录](../versions/v0.7/acceptance.md) · [离线新安装](../versions/v0.7/offline.md)
 
 ## 准备工具和依赖
 
@@ -27,7 +27,7 @@ try {
 
 ## 连接开发实例
 
-新库按[初始化与授权](../../database/README.md#建库与授权)创建 UTF-8 数据库及普通应用账号，只在全新空库导入 `database/baseline.sql` 一次。已有 056 库先做[结构和菜单检查](../versions/v0.6.1/database.md)。已停止支持旧版客户端、旧版服务端和更早结构的就地升级或降级，禁止对存量库重放空库基线。
+新库按[初始化与授权](../../database/README.md#建库与授权)创建 UTF-8 数据库及普通应用账号，只在全新空库导入 `database/baseline.sql` 一次。已有 056 库先按手册做 057 升级，已有 057 库先做[结构和菜单检查](../versions/v0.7/database.md)。已停止支持旧版客户端、旧版服务端和更早结构的就地升级或降级，禁止对存量库重放空库基线。
 
 明确指定开发实例。下例端口仅为示例，请先确认 PostgreSQL、Redis 均属于本次开发，缓存也与其他应用隔离。密码在交互式终端输入，避免进入命令历史和版本库。
 
@@ -92,4 +92,4 @@ pwsh -File scripts/check-regression.ps1 -Mode Full -Python $python
 
 ## 文件和恢复
 
-简历支持正文及私有 PDF，单份最多 10 MB。原件保存在 PostgreSQL 的 `t_resume_asset`，预览和下载分别鉴权。数据库之外的通用文件、配置及恢复凭证也需按范围保管。仅复制运行目录不能恢复完整业务。异常时先停止写入和外发，再按[056 隔离恢复流程](../versions/v0.6.1/database.md#同结构备份与迁出)核对最新业务事实和限制事件。
+简历支持正文及私有 PDF，单份最多 10 MB。原件保存在 PostgreSQL 的 `t_resume_asset`，预览和下载分别鉴权。数据库之外的通用文件、配置及恢复凭证也需按范围保管。仅复制运行目录不能恢复完整业务。异常时先停止写入和外发，再按[057 隔离恢复流程](../versions/v0.7/database.md#同结构备份与迁出)核对最新业务事实和限制事件。

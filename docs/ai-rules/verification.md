@@ -57,9 +57,20 @@ pwsh -File scripts/check-regression.ps1 -Mode Full
 
 说明变更、移除的契约及保留的业务历史，列实际命令、结果、允许与拒绝用例、拒绝后副作用、未测范围及原因。记录位置按[贡献约定](../../CONTRIBUTING.md)选择。测试失效先找原因，不降低断言，不把缺环境写成通过。
 
-## 结构 056 独立部署回归
+## v0.7 团队协作回归
 
-仅在虚构隔离环境执行。运行依赖见[运维说明](../versions/v0.6.1/operations.md)及[安装说明](../versions/v0.6.1/offline.md)。仓库根目录运行以下命令。脚本创建并关闭自己的临时 PostgreSQL。
+先运行 Quick，验证生成目录、菜单与 273 条接口。后端使用 ApplicationAccessPostgresTest、EvaluationAccessPostgresTest、WorkbenchPostgresTest 和 PrivacyAccessPostgresTest 核对人员、交接与材料隔离。双连接竞争测试共用 RecruitingPostgresFixture.orderedWrites。限流场景使用不同虚构邮箱，禁止放宽发信策略。
+
+在 web 执行 npm run build:preview 后，从根目录运行以下两组生产页面。第一组覆盖 3 个角色和 3 个宽度，第二组覆盖简历评估人、面试官、审批人各 3 种语言。Integration 另执行 TeamPanelIT 和 OfflineRecruitmentIT，复核真实 MVC 与数据库写入。
+
+~~~powershell
+python -I -B -X utf8 web/tests/browser-v07-team.py web/dist
+python -I -B -X utf8 web/tests/browser-v07-mobile.py web/dist
+~~~
+
+## 结构 057 独立部署回归
+
+仅在虚构隔离环境执行。运行依赖见[运维说明](../versions/v0.7/operations.md)及[安装说明](../versions/v0.7/offline.md)。仓库根目录运行以下命令。脚本创建并关闭自己的临时 PostgreSQL。
 
 ~~~powershell
 python -I -B -X utf8 tests/v06/baseline.py

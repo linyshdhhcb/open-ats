@@ -121,29 +121,30 @@ def verify_browser(url):
                 page = browser.new_page()
                 origin = f"http://{HOST}:{server.server_port}"
                 page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort())
-                results = {}
-                page.on("response", lambda r: results.update({r.url.split("?")[0]: r}))
-                # An idle interval can precede lazy loading the login component on a busy build host.
-                with page.expect_response(lambda r: r.url.split("?")[0] == origin + "/api/login/getCaptcha",
-                                          timeout=60000), page.expect_response(
-                        lambda r: r.url.split("?")[0] == origin + "/api/login/getTwoFactorLoginFlag", timeout=60000):
-                    page.goto(origin + "/#/login", wait_until="domcontentloaded", timeout=45000)
-                for path in public:
-                    response = results[origin + "/api" + path]
-                    body = response.json()
-                    assert response.status == 200 and body["code"] == 0 and body["ok"] is True, path
-                    if path.endswith("getCaptcha"):
-                        assert body["data"]["captchaBase64Image"] and body["data"]["captchaUuid"]
-                    else:
-                        assert isinstance(body["data"], bool)
-                page.locator("img.captcha-img").wait_for(timeout=10000)
-                page.wait_for_function("document.querySelector('img.captcha-img')?.naturalWidth > 0", timeout=15000)
+                def check_page(navigate):
+                    # Login is lazy-loaded. Both requests must originate from this navigation.
+                    with page.expect_response(lambda r: r.url.split("?")[0] == origin + "/api/login/getCaptcha",
+                                              timeout=60000) as image, page.expect_response(
+                            lambda r: r.url.split("?")[0] == origin + "/api/login/getTwoFactorLoginFlag",
+                            timeout=60000) as flag:
+                        navigate()
+                    for event in (image, flag):
+                        response = event.value
+                        body = response.json()
+                        assert response.status == 200 and body["code"] == 0 and body["ok"] is True
+                        if event is image:
+                            assert body["data"]["captchaBase64Image"] and body["data"]["captchaUuid"]
+                        else:
+                            assert isinstance(body["data"], bool)
+                    page.locator("img.captcha-img").wait_for(timeout=45000)
+                    page.wait_for_function("document.querySelector('img.captcha-img')?.naturalWidth > 0", timeout=15000)
+                    assert page.url == origin + "/#/login"
+
+                check_page(lambda: page.goto(origin + "/#/login", wait_until="domcontentloaded", timeout=45000))
                 print("PASS packaged login page, two-factor setting, rendered challenge")
                 page.goto(origin + "/#/system/employee")
-                page.wait_for_url(origin + "/#/login", timeout=10000)
-                page.reload(wait_until="networkidle")
-                page.locator("img.captcha-img").wait_for(timeout=10000)
-                assert page.url == origin + "/#/login"
+                page.wait_for_url(origin + "/#/login", timeout=30000)
+                check_page(lambda: page.reload(wait_until="domcontentloaded", timeout=45000))
                 print("PASS anonymous deep link and login refresh")
                 browser.close()
         finally:

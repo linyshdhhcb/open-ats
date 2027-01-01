@@ -1,6 +1,6 @@
 # v0.7 团队协作开发计划
 
-六项决策已批准，进入实施与验证。依据[产品路线图](../../product/roadmap.md)推进 F05 招聘团队、F20 简历评估、F30 组织与权限，联动工作台、面试和单级审批。
+六项决策已批准，分支实现及测试证据见[验收记录](acceptance.md)。依据[产品路线图](../../product/roadmap.md)推进 F05 招聘团队、F20 简历评估、F30 组织与权限，联动工作台、面试和单级审批。
 
 [产品需求](requirements.md) · [技术设计](technical-design.md) · [决策与自审](review.md) · [验收矩阵](acceptance.md)
 

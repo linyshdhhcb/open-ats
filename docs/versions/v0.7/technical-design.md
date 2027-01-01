@@ -2,7 +2,7 @@
 
 [需求](requirements.md) · [已批准项](review.md) · [任务](tasks.md) · [验收](acceptance.md)
 
-设计基准为 9fd83b2。应用 0.6.1、结构 056。下列为开发设计，不代表已建表、已启用新动作或已经完成验收。继续采用现有 Java 模块化单体、Vue 员工端和 PostgreSQL，不增加独立队列或常驻服务。
+设计基准为 9fd83b2，原应用 0.6.1、结构 056。当前实现对应应用 0.7.0、结构 057。继续采用现有 Java 模块化单体、Vue 员工端和 PostgreSQL，不增加独立队列或常驻服务。
 
 ## 1. 当前实现与改动点
 
@@ -73,6 +73,19 @@ PC 从招聘分工、职位、应聘、面试与工作台进入，手机从待�
 
 ## 5. 数据与交付
 
-如需结构变更，从 056 起单独审批增量和新装基线，核对新旧安装的表、约束、索引、授权、恢复日志及结构检查。同步 release.json、库存清单、备份恢复、企业回导和隐私清除。已有授权缺少任期或期限时列出待核准项，不虚构同意、时间、草稿或历史评分。异常时保持隔离，先核对截止事实和实际写入，禁止直接降表、重灌日常库或恢复失效权限。
+结构变更已按 D06 核准，从 056 编写增量和新装基线，核对新旧安装的表、约束、索引、授权、恢复日志及结构检查。同步 release.json、库存清单、备份恢复、企业回导和隐私清除。已有授权缺少任期或期限时列出待核准项，不虚构同意、时间、草稿或历史评分。异常时保持隔离，先核对截止事实和实际写入，禁止直接降表、重灌日常库或恢复失效权限。
 
 新增动作要同步目录、生成文件、独立授权矩阵、API 计数、菜单、前端、性能目录及[行为地图](../../feature-map/README.md)。新接口增加允许、拒绝、重复提交和并发证据。开发完成后更新实际影响清单与版本号，本轮按 D01–D06 实施。
+
+## 6. 实现对照
+
+| 功能 | 实现位置 | 可观察行为 |
+|---|---|---|
+| 角色选项与授予 | [动作目录](../../../contracts/recruiting.json)、[分工服务](../../../server/src/main/java/org/openats/modules/recruiting/service/RecruitingService.java) | 7 类可授角色，56 个业务动作，单次最多 52 项。新角色无 CONTACT、SALARY 字段 |
+| 团队入口 | [TeamController](../../../server/src/main/java/org/openats/modules/opening/controller/TeamController.java) 与 [TeamService](../../../server/src/main/java/org/openats/modules/opening/service/TeamService.java) | /opening/team/overview 为员工入口并复核分工。thread、write、close 要求 application:board，handoff 要求 opening:reassign |
+| 责任和提醒 | [057 增量](../../../database/migrations/057_team.sql)、[职位事务](../../../server/src/main/resources/mapper/opening/OpeningMapper.xml) | t_team_item 记录成员、单条协助、关注、评论、任务和代理。提醒按当前有效范围查询，站内协作区展示，不额外发送邮件。交接时关闭旧委托、移除旧读者，原任务保留后可再派 |
+| 交接核对 | [团队面板](../../../web/src/views/opening/components/team-hub.vue)、[协作明细](../../../web/src/views/opening/components/team-thread.vue) | 从工作台、招聘职位或招聘看板进入。每批至多 50 个职位。按批次与职位生成请求号，使用原职位回执、交接履历和阻断检查。异常项查原对象后重试；已完成的操作在本人记录中按权限查询 |
+| 评估与更正 | [筛选服务](../../../server/src/main/java/org/openats/modules/application/service/ScreenService.java)、[面试映射](../../../server/src/main/resources/mapper/interview/InterviewMapper.xml) | 简历评估沿用轮次，未交齐前负责人只见状态。面试场次单独存互看策略，参与记录保存本人草稿。评价保留当前值与有序修订，公开投影不返回历史私注或表单答案 |
+| 隔离与清除 | [隐私写操作](../../../server/src/main/resources/mapper/application/PrivacyDataMapper.xml)、[灾备及回导](../../../database/continuity.py) | 受限应聘停止协作访问；永久清除处理单条协作、草稿与修订。企业迁入关闭原协作关系，灾备还原核对原记录 |
+
+团队协作不代替业务签署，普通任务代理只可以完成该项协作任务。面评、审批和隐私工单由对应领域继续核权。单条协助提供指定应聘的阶段和讨论，不发放完整档案或原件权。R06 的在招岗位以阶段行内去重，不能将各行职位数相加当成部门唯一职位数。

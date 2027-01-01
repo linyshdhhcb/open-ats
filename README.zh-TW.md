@@ -6,7 +6,7 @@
 
 OpenATS 是供單一企業自行部署的招募管理系統。應徵者可透過徵才網站投遞履歷，人資也能手動登錄應徵資料或受理員工推薦。招募人員、用人主管、面試官和簽核人員可共同處理同一筆應徵紀錄。
 
-**目前原始碼為 0.6.1 開發版，資料庫結構為 056。** 本次工程調整尚未合併至 main 或對外發佈，日常 5308 環境尚未切換。請僅使用隔離環境和虛構資料。[工程計畫](docs/versions/v0.6.1/tasks.md) · [驗收與限制](docs/versions/v0.6.1/acceptance.md) · [專案現況](docs/STATUS.md)
+**目前原始碼為 0.7.0 開發版，資料庫結構為 057。** 本次工程調整尚未合併至 main 或對外發佈，日常 5308 環境尚未切換。請僅使用隔離環境和虛構資料。[工程計畫](docs/versions/v0.7/tasks.md) · [驗收與限制](docs/versions/v0.7/acceptance.md) · [專案現況](docs/STATUS.md)
 
 已發佈的開源預覽版仍為 `v0.3.0-preview.1`。[該版驗收紀錄](docs/versions/v0.3/acceptance.md)只適用於當時的版本。目前原始碼已停止支援舊版用戶端、舊版伺服器，以及從早期資料庫結構就地升級或降級。
 
@@ -17,7 +17,7 @@ OpenATS 是供單一企業自行部署的招募管理系統。應徵者可透過
 | 暫時體驗 | 依[預覽啟動指南](docs/guides/preview-deployment.md)建置，使用 `--demo-data` 載入三個職缺、四筆應徵和一場待評分面試。結束時清除本次資料 |
 | 示範新版功能 | 在 `--demo-data` 後加 `--governance-demo`，依[示範步驟](docs/guides/preview-demo.md)檢查三語品牌、表單修訂、進行中應徵流程轉移和隱私申請審核。加 `--single-approval` 可另設獨立錄用簽核人 |
 | 保留本機開發資料 | 依[本機開發指南](docs/guides/local-development.md)設定專用資料庫、快取、管理員及招募分工 |
-| 隔離安裝與還原 | 新安裝請參閱[離線手冊](docs/versions/v0.6.1/offline.md)。現有 056 請先[核對資料庫及同版選單](docs/versions/v0.6.1/database.md)，不要重新匯入基線 |
+| 隔離安裝與還原 | 新安裝請參閱[離線手冊](docs/versions/v0.7/offline.md)。現有 057 請先[核對資料庫及同版選單](docs/versions/v0.7/database.md)，不要重新匯入基線 |
 
 ## 招募流程
 
